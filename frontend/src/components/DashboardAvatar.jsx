@@ -20,22 +20,26 @@ export default function DashboardAvatar({ src, onSelect, en }) {
             <X size={20} />
           </button>
         </div>
-        <div className="avatar-options">
-          {customerAvatars.map(option => (
-            <button type="button" key={option.url} aria-pressed={option.url === current}
-              onClick={() => {
-                if (option.url !== current) {
-                  onSelect(option.url);
-                }
-                dialog.current.close();
-              }}>
-              <img src={option.url} alt="" />
-              {option.url === current && <Check size={22} aria-hidden="true" />}
-              {en ? option.en : option.vi}
-            </button>
-          ))}
-        </div>
+        <AvatarOptions current={current} en={en} onSelect={url => {
+          if (url !== current) onSelect(url);
+          dialog.current.close();
+        }} />
       </dialog>
     </>
+  );
+}
+
+export function AvatarOptions({ current, en, onSelect }) {
+  return (
+    <div className="avatar-options">
+      {customerAvatars.map(option => (
+        <button type="button" key={option.url} aria-pressed={option.url === current}
+          onClick={() => onSelect(option.url)}>
+          <img src={option.url} alt="" />
+          {option.url === current && <Check size={22} aria-hidden="true" />}
+          {en ? option.en : option.vi}
+        </button>
+      ))}
+    </div>
   );
 }

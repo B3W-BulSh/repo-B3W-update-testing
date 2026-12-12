@@ -11,6 +11,7 @@ import {
 } from "../domain/usecases/storageEntryAccess";
 import Header from "../components/Header";
 import PageBackground from "../components/PageBackground";
+import StoragePinField from "../components/StoragePinField";
 import StorageDeclareItemsDialog from "../components/StorageDeclareItemsDialog";
 import "../styles/customer-my-units.css";
 import "../styles/customer-storage-entry.css";
@@ -82,7 +83,6 @@ export default function CustomerStoragePass() {
   };
 
   const [unlockPin, setUnlockPin] = useState("");
-  const [showUnlockPin, setShowUnlockPin] = useState(false);
   const [unlockError, setUnlockError] = useState("");
   const [unlockLoading, setUnlockLoading] = useState(false);
 
@@ -192,14 +192,22 @@ export default function CustomerStoragePass() {
             <section className="storage-entry-card">
               <span className="material-symbols-outlined storage-entry-icon" aria-hidden="true">{isUnitUnlocked ? "lock_open" : "dialpad"}</span>
               <h2>{isVi ? "Mở kho bằng PIN" : "Unlock with PIN"}</h2>
-              {awaitingHandover ? <p>{isVi ? "Mã PIN được kích hoạt sau khi hoàn tất nhận kho tại cơ sở." : "Your PIN becomes active after handover."}</p> : isSuspended ? <p role="status">{isVi ? "Quyền ra vào đang tạm khóa. Vui lòng liên hệ cơ sở." : "Access is suspended. Please contact the facility."}</p> : isUnitUnlocked ? (
-                <><p>{isVi ? "Bạn có thể thêm và quản lý đồ trong kho." : "You can now manage your stored items."}</p><button type="button" className="storage-entry-primary" onClick={handleLockStorage}>{isVi ? "Khóa kho" : "Lock storage"}</button></>
-              ) : (
+              {awaitingHandover ? <p>{isVi ? "Mã PIN được kích hoạt sau khi hoàn tất nhận kho tại cơ sở." : "Your PIN becomes active after handover."}</p> : isSuspended ? <p role="status">{isVi ? "Quyền ra vào đang tạm khóa. Vui lòng liên hệ cơ sở." : "Access is suspended. Please contact the facility."}</p> : (
                 <form onSubmit={handleVerifyUnlockSubmit} className="storage-entry-pin-form">
-                  <label htmlFor="entry-pin">{isVi ? "Nhập mã PIN 6 số" : "Enter your 6-digit PIN"}</label>
-                  <div className="storage-entry-pin-input"><input id="entry-pin" type={showUnlockPin ? "text" : "password"} inputMode="numeric" autoComplete="off" maxLength={6} value={unlockPin} placeholder="••••••" onChange={e => {setUnlockPin(e.target.value.replace(/\D/g, "").slice(0,6));setUnlockError("");}} /><button type="button" onClick={()=>setShowUnlockPin(!showUnlockPin)} aria-label={isVi ? (showUnlockPin ? "Ẩn PIN" : "Hiện PIN") : (showUnlockPin ? "Hide PIN" : "Show PIN")}><span className="material-symbols-outlined" aria-hidden="true">{showUnlockPin ? "visibility_off" : "visibility"}</span></button></div>
-                  {unlockError && <p role="alert" className="storage-entry-error">{unlockError}</p>}
-                  <button type="submit" className="storage-entry-primary" disabled={unlockPin.length !== 6 || unlockLoading || credentialsLoading}>{unlockLoading ? t("common.loading", "Loading...") : (isVi ? "Mở kho" : "Unlock storage")}</button>
+                  <StoragePinField key={`${selectedRentalId}-${isUnitUnlocked}`} isVi={isVi} value={unlockPin}
+                    onChange={pin => { setUnlockPin(pin); setUnlockError(""); }}
+                    verified={isUnitUnlocked} busy={unlockLoading} error={unlockError} />
+                  {isUnitUnlocked ? (
+                    <>
+                      <p>{isVi ? "Bạn có thể thêm và quản lý đồ trong kho." : "You can now manage your stored items."}</p>
+                      <button type="button" className="storage-entry-primary" onClick={handleLockStorage}>{isVi ? "Khóa kho" : "Lock storage"}</button>
+                    </>
+                  ) : (
+                    <>
+                      {unlockError && <p id="entry-pin-error" role="alert" className="storage-entry-error">{unlockError}</p>}
+                      <button type="submit" className="storage-entry-primary" disabled={unlockPin.length !== 6 || unlockLoading || credentialsLoading}>{unlockLoading ? t("common.loading", "Loading...") : (isVi ? "Mở kho" : "Unlock storage")}</button>
+                    </>
+                  )}
                 </form>
               )}
             </section>

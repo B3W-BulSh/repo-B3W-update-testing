@@ -7,6 +7,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
 import { appUrl, siteUrl } from "../config/portals";
+import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -48,7 +49,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     !isStaffRole;
   const isStorageRoute = location.pathname === "/storage" || location.pathname.startsWith("/storage/");
   // Unified Pricing (/storage) shows the Customer shell for signed-in Customers and the public header for Guests.
-  const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute);
+  const isCustomerProfile = isCustomerOnly && location.pathname === "/account/profile";
+  const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute) || isCustomerProfile;
   const customerAvatar = useCustomerAvatar(user?.avatarUrl);
   const avatar = isCustomerPortal || isCustomerOnly ? customerAvatar : { url: user?.avatarUrl };
   const displayUserBadge = showUserBadge && !isCustomerPortal;
@@ -192,7 +194,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   };
 
   // Highlight active customer menu item from the route when rendered by the shared shell.
-  const activeKey = active || activeKeyForPath(location.pathname);
+  const activeKey = isCustomerProfile ? "dashboard" : active || activeKeyForPath(location.pathname);
   // The shared header is not told by the page, so read the same rules from the path:
   // staff screens and an employee's own profile hide the customer menu.
   const hideForPath = location.pathname.startsWith("/staff/") ||
@@ -227,7 +229,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         )}
 
         {!shouldHideCustomerNav && (
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="relative hidden items-center gap-1 lg:flex">
+            {isCustomerPortal && <CustomerNavUnderline activeKey={activeKey} />}
             {NAV_DEFINITIONS.map((item) => {
               const isProtected = item.key !== "rent" && item.key !== "home";
               const label = navLabel(item);
@@ -394,7 +397,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       )}
 
       {!shouldHideCustomerNav && (
-        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="relative flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+          {isCustomerPortal && <CustomerNavUnderline activeKey={activeKey} />}
           {NAV_DEFINITIONS.map((item) => (
             <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
               className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>

@@ -57,3 +57,16 @@ html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child > :l
 @media(max-width:640px) {
   html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child { padding-inline: 12px; gap: 12px; }
 }
+
+/* Preserve the customer tabs' existing 2px underline while it travels. */
+.gobox-customer-header nav:has(> .customer-nav-underline) a[aria-current="page"] {
+  box-shadow: none !important;
+  text-decoration: none !important;
+}
+.customer-nav-underline {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  background: var(--customer-nav-line, #282828);
+  pointer-events: none;
+}

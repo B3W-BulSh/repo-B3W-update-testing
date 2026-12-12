@@ -123,7 +123,7 @@ export default function PendingRefundBankInfo({ refunds, onSubmitted }) {
   if (!refunds.length && !doneIds.length) return null;
 
   return (
-    <section className="mb-5 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
+    <section className="refund-bank mb-5 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
       {refunds.some(r => !doneIds.includes(r.refundId)) && <>
       <div className="mb-3 flex items-center gap-2 text-amber-900">
         <Landmark size={18} />
