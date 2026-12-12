@@ -94,6 +94,7 @@ export function useManagementShell() {
     badge: "FACILITY",
     items: [
       { id: "manager-dashboard", label: t("nav.dashboard", "Dashboard"), to: "/manager/dashboard" },
+      { id: "manager-reservations", label: t("nav.reservations", "Reservations"), to: "/manager/reservations" },
       { id: "manager-units", label: t("nav.units_layout", "Units & Layout"), to: "/manager/units" },
       {
         id: "manager-transfer-requests",
