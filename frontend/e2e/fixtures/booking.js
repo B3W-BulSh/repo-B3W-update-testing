@@ -14,7 +14,7 @@ export class BookingPage {
   constructor(page) {
     this.page = page;
     this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
-    this.payButton = page.getByRole("button", { name: /^Thanh toán [\d.]+ đ/ });
+    this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 
   async open() {
@@ -61,12 +61,14 @@ export class BookingPage {
     await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
   }
 
-  // Details -> quote. Returns the first-payment amount shown on the pay button, e.g. "250.000 đ".
+  // Details -> quote. Returns the first-payment amount shown in the quote, e.g. "250.000 đ".
   async openQuote() {
     await this.toQuote.click();
-    await expect(this.page.getByRole("heading", { name: "Kiểm tra & thanh toán", level: 1 })).toBeVisible();
+    await this.page.getByRole("button", { name: /Thông tin chính xác/ }).click();
+    const amount = await this.page.locator(".pc-due output").innerText();
+    await this.page.getByRole("button", { name: /^Hoàn tất$/ }).click();
     await expect(this.payButton).toBeEnabled();
-    return (await this.payButton.innerText()).match(/[\d.]+ đ/)[0];
+    return amount.match(/[\d.]+ đ/)[0];
   }
 
   // Step 4 -> QR page. Registers the reservation for cleanup and returns the API payload.
@@ -84,7 +86,7 @@ export class BookingPage {
   // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
   async simulatePaid() {
     await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
-    await expect(this.page.getByRole("heading", { name: "Đã ghi nhận thanh toán" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Thanh toán thành công" })).toBeVisible();
   }
 
   // Backend is the source of truth for reservation state.

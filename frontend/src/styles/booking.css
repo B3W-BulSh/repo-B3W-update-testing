@@ -360,3 +360,21 @@
   .booking-step-stage{animation:none!important}
   .booking-stepper-sticky,.booking-step-connector-fill,.booking-step-node,.booking-step-num,.booking-step-check,.booking-step-label,.quote-ticket-details summary svg{transition:none!important}
 }
+
+.booking-page.booking-top-controls { padding-bottom: 0; }
+.booking-step-actions {
+  max-width: 1190px; margin: auto; display: grid; align-items: center;
+  grid-template-columns: 1fr minmax(360px, 2.6fr) 1fr; gap: 12px;
+}
+.booking-step-actions > nav { grid-column: 2; width: 100%; }
+.booking-step-actions > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  justify-self: start; padding: 10px 14px; border: 1px solid var(--bk-line);
+  border-radius: 6px; background: var(--bk-card); color: var(--bk-ink); font: inherit; font-weight: 600;
+}
+.booking-step-actions > button[type=submit] { justify-self: end; background: #282828; color: white; white-space: nowrap; }
+@media (max-width: 850px) {
+  .booking-step-actions { grid-template-columns: 1fr auto; gap: 5px; }
+  .booking-step-actions > nav { grid-column: 1 / -1; grid-row: 1; }
+  .booking-step-actions > button { padding: 6px 10px; font-size: 13px; min-height: 36px; }
+}

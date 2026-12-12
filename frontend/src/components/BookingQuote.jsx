@@ -1,12 +1,78 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import "../styles/booking-terminal.css";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { GoodsSummary } from "./BookingGoods";
 import { EARLY_MOVE_OUT_NOTICE } from "../domain/usecases/earlyMoveOut";
-import { Box, CalendarDays, ChevronDown, Clock, QrCode, ShieldCheck, Tag } from "lucide-react";
-import { getStorageUnitPhoto } from "../constants/assets";
-import { UNIT_TYPE_PHOTOS } from "../constants/unitTypePhotos";
+import { QrCode, ShieldCheck, Tag } from "lucide-react";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 
-// Tạm ẩn ô "Mã khuyến mại" vì chưa kích hoạt trong giai đoạn này. Đổi thành true để hiện lại.
-const SHOW_PROMO_CODE = false;
+// Mask the untyped text without changing line breaks or screen-reader content.
+function useTerminalTyping(stage, lang, setStage) {
+  const typingRoot = useRef(null);
+  const played = useRef(false);
+  useLayoutEffect(() => {
+    const root = typingRoot.current;
+    if (!root || (stage === "details" && played.current)) return;
+    const typingPrices = stage === "prices";
+    if (!CSS.highlights || !Intl.Segmenter ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!typingPrices) return;
+      const frame = requestAnimationFrame(() => setStage("offer"));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const segments = new Intl.Segmenter(lang, { granularity: "grapheme" });
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const pending = new Highlight();
+    const letters = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement.closest("button, svg") || !node.data.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      pending.add(range);
+      for (const { index } of segments.segment(node.data)) {
+        letters.push({ range, node, index });
+      }
+    }
+    CSS.highlights.set("booking-untyped", pending);
+    const started = performance.now();
+    const interval = typingPrices ? Math.min(18, 1800 / letters.length) : Math.min(24, 3600 / letters.length);
+    let cursor = 0;
+    let frame;
+    function clear() {
+      CSS.highlights.delete("booking-untyped");
+      root.classList.remove("is-typing");
+      cancelAnimationFrame(frame);
+    }
+    function type(now) {
+      const count = Math.min(letters.length, Math.floor((now - started) / interval));
+      while (cursor < count) {
+        const { range, node } = letters[cursor++];
+        const next = letters[cursor];
+        range.setStart(node, next?.node === node ? next.index : node.length);
+      }
+      if (cursor === letters.length) {
+        clear();
+        if (typingPrices) setStage("offer");
+        else played.current = true;
+        return;
+      }
+      const rect = letters[cursor].range.getClientRects()[0];
+      if (rect) {
+        const bounds = root.getBoundingClientRect();
+        root.style.setProperty("--caret-x", (rect.left - bounds.left) + "px");
+        root.style.setProperty("--caret-y", (rect.top - bounds.top) + "px");
+        root.style.setProperty("--caret-height", rect.height + "px");
+        root.classList.add("is-typing");
+      }
+      frame = requestAnimationFrame(type);
+    }
+    frame = requestAnimationFrame(type);
+    return clear;
+  }, [stage, lang, setStage]);
+  return typingRoot;
+}
 
 function Card({ title, children }) {
   return (
@@ -18,6 +84,8 @@ function Card({ title, children }) {
 }
 
 export default function BookingQuote({
+  paymentAction,
+  submitting,
   onEditDetails,
   onEditGoods,
   draft,
@@ -25,281 +93,141 @@ export default function BookingQuote({
   facility,
   size,
   quote,
-  isLive = true,
-  promo,
-  setPromo,
+  onChangePromotion,
 }) {
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isEn = lang === "en";
   const editHandler = onEditGoods || onEditDetails;
-  const applyPromo = () =>
-    setPromo({
-      code: draft.promoCode.trim().toUpperCase(),
-      valid: isLive || draft.promoCode.trim().toUpperCase() === "GOBOX100",
-    });
+  const [entry, setEntry] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [message, setMessage] = useState("");
+  const applied = quote.appliedPromotionCode;
+  async function updateCode(code) {
+    if (checking) return;
+    setMessage("");
+    setChecking(true);
+    try {
+      await onChangePromotion(code);
+      setEntry("");
+    } catch (err) {
+      setMessage(apiErrorText(err, lang, isEn
+        ? "Could not update the discount. Try again."
+        : "Chưa thể cập nhật mã giảm giá. Vui lòng thử lại."));
+    } finally {
+      setChecking(false);
+    }
+  }
 
+  const [stage, setStage] = useState("details");
+  const [finish, setFinish] = useState("idle");
+  const busy = checking || finish !== "idle";
+  useEffect(() => {
+    if (finish === "idle") return;
+    const timer = window.setTimeout(() => {
+      if (finish === "loading") {
+        setFinish("done");
+      } else {
+        setFinish("idle");
+        setStage("method");
+      }
+    }, finish === "loading" ? 1600 : 850);
+    return () => window.clearTimeout(timer);
+  }, [finish]);
+
+  const typingRoot = useTerminalTyping(stage, lang, setStage);
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (stage !== "loading") return;
+    const start = performance.now();
+    const interval = window.setInterval(() => {
+      const elapsed = performance.now() - start;
+      setProgress(Math.min(100, Math.floor(elapsed / 23)));
+      if (elapsed >= 2450) setStage("prices");
+    }, 50);
+    return () => window.clearInterval(interval);
+  }, [stage]);
   return (
-    <div className="booking-quote-layout">
-      <div>
-        <Card title={isEn ? "Selected storage" : "Chi tiết kho đã chọn"}>
-          <div className="quote-storage">
-            <img
-              src={UNIT_TYPE_PHOTOS[size?.id] || facility?.imageUrl || getStorageUnitPhoto("S-DRY", facility?.id)}
-              alt={`${isEn ? "Storage" : "Kho"}: ${size?.name || tx("Kho")}`}
-            />
-            <div>
-              <h3>{facility?.name}</h3>
-              <p>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</p>
-              <div className="quote-badges">
-                <span>
-                  <Box size={14} aria-hidden="true" />
-                  {size?.name || tx("Ô kho")} · {size?.area != null ? `${size.area} m²` : ""}
-                </span>
-                <span>{draft.volume} m³</span>
-                <span>{draft.storageMode === "frozen" ? tx("Kho đông lạnh") : tx("Kho thường")}</span>
-              </div>
-              {size?.dimensions && (
-                <p>
-                  <Box size={15} aria-hidden="true" />
-                  {isEn ? "Dimensions:" : "Kích thước:"} {size.dimensions}
-                </p>
-              )}
-              <p>
-                <CalendarDays size={15} aria-hidden="true" />
-                {isEn ? "Start date:" : "Ngày bắt đầu thuê:"}{" "}
-                {draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")}
-              </p>
-              <p>
-                <Clock size={15} aria-hidden="true" />
-                {isEn ? "Term:" : "Thời hạn:"} {tx(draft.duration)}
-              </p>
-            </div>
-          </div>
-
+    <div className="pc-station">
+      <div className="pc-case">
+        <div className="pc-rim" aria-hidden="true"><b>GoBox</b><i /></div>
+        <div className="pc-screen">
+        {stage === "details" && <section ref={typingRoot} className="pc-manifest">
+          <small>{isEn ? "Selected storage" : "Kho đã chọn"}</small>
+          <h2>{facility?.name}</h2>
+          <dl className="pc-facts">
+            <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name}</dd></div>
+            <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
+            <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area} m²`}</dd></div>
+            <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
+          </dl>
           <GoodsSummary
             embedded
             categories={draft.goodsCategories}
             description={draft.goodsDescription}
             onEdit={editHandler}
           />
-        </Card>
-
-        {quote && (
-          <Card title={isEn ? "Price breakdown" : "Chi tiết báo giá"}>
-            <div className="quote-price-main">
-              <Box size={23} aria-hidden="true" />
-              <span>
-                {isEn ? "Base storage rent" : "Tiền thuê kho cơ bản"}
-                <small>
-                  {quote.months > 1
-                    ? isEn
-                      ? `${quote.months} months · ${localizedMoney(quote.baseMonthlyRate)}/month`
-                      : `${quote.months} tháng · ${localizedMoney(quote.baseMonthlyRate)}/tháng`
-                    : `${quote.months} ${isEn ? "month" : "tháng"}`}
-                </small>
-              </span>
-              <strong>{localizedMoney(quote.storage)}</strong>
-            </div>
-
-            <dl className="quote-breakdown">
-              {quote.bookingFee > 0 && (
-                <div>
-                  <dt>{isEn ? "Booking fee" : "Phí đặt chỗ"}</dt>
-                  <dd>{localizedMoney(quote.bookingFee)}</dd>
-                </div>
-              )}
-              {quote.discount > 0 && (
-                <div className="quote-discount">
-                  <dt>
-                    {isEn ? "Promotion (first period)" : "Khuyến mại (kỳ đầu)"}{" "}
-                    {promo?.code || quote.appliedPromotionCode}
-                  </dt>
-                  <dd>−{localizedMoney(quote.discount)}</dd>
-                </div>
-              )}
-              <div>
-                <dt>
-                  {isEn ? "Subtotal" : "Tạm tính"}
-                  <small>
-                    {isEn
-                      ? [
-                          "Full-term rent",
-                          quote.bookingFee > 0 ? "+ booking fee" : "",
-                          quote.discount > 0 ? "− discount" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")
-                      : [
-                          "Tiền thuê toàn kỳ",
-                          quote.bookingFee > 0 ? "+ phí đặt chỗ" : "",
-                          quote.discount > 0 ? "− khuyến mại" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                  </small>
-                </dt>
-                <dd>{localizedMoney(quote.contractTaxableSubtotal)}</dd>
-              </div>
-              <div>
-                <dt>
-                  {quote.months > 1
-                    ? isEn
-                      ? `VAT (full contract${quote.vatRatePercent > 0 ? ` · ${quote.vatRatePercent}%` : ""})`
-                      : `VAT toàn hợp đồng${quote.vatRatePercent > 0 ? ` (${quote.vatRatePercent}%)` : ""}`
-                    : quote.vatRatePercent > 0
-                      ? `VAT (${quote.vatRatePercent}%)`
-                      : "VAT"}
-                </dt>
-                <dd>{localizedMoney(quote.tax)}</dd>
-              </div>
-              <div>
-                <dt>
-                  {isEn ? "Security deposit" : "Tiền cọc"}
-                  <small>{tx("Hoàn trả theo điều kiện hợp đồng")}</small>
-                </dt>
-                <dd>{localizedMoney(quote.deposit)}</dd>
-              </div>
+          <button className="pc-action" type="button" onClick={() => { setProgress(0); setStage("loading"); }}>{isEn ? "Confirm details" : "Thông tin chính xác"} →</button>
+        </section>}
+        {stage === "loading" && <section className="pc-loading" role="status"><span>{isEn ? "Preparing your quote" : "Đang lập báo giá"}</span><strong>{progress}%</strong><progress value={progress} max="100" /></section>}
+        {(stage === "prices" || stage === "offer") && quote && (
+          <section className="pc-prices" aria-label={isEn ? "Quote" : "Báo giá"}>
+            <dl ref={stage === "prices" ? typingRoot : null} className="pc-costs">
+              <div><dt>{isEn ? "Storage rent" : "Tiền thuê kho"} · {quote.months} {isEn ? (quote.months === 1 ? "month" : "months") : "tháng"}</dt><dd>{localizedMoney(quote.storage)}</dd></div>
+              {quote.bookingFee > 0 && <div><dt>{isEn ? "Booking fee" : "Phí đặt chỗ"}</dt><dd>{localizedMoney(quote.bookingFee)}</dd></div>}
+              <div><dt>{isEn ? "Refundable deposit" : "Tiền cọc"}</dt><dd>{localizedMoney(quote.deposit)}</dd></div>
+              <div><dt>VAT{quote.vatRatePercent > 0 && ` (${quote.vatRatePercent}%)`}</dt><dd>{localizedMoney(quote.tax)}</dd></div>
+              {quote.discount > 0 && <div className="pc-saving"><dt>{isEn ? "First-period discount" : "Giảm giá kỳ đầu"}</dt><dd>−{localizedMoney(quote.discount)}</dd></div>}
+              <div className="pc-sum"><dt>{isEn ? "Contract total" : "Tổng hợp đồng"}</dt><dd>{localizedMoney(quote.total)}</dd></div>
             </dl>
-
-            <div className="quote-total">
-              <strong>{isEn ? "Contract total" : "Tổng hợp đồng"}</strong>
-              <strong>{localizedMoney(quote.total)}</strong>
-            </div>
-
-            <section
-              className="quote-first-ticket"
-              aria-label={isEn ? "First payment summary" : "Thanh toán lần đầu"}
-            >
-              <span className="quote-ticket-eyebrow">
-                {isEn ? "FIRST PAYMENT ONLY" : "THANH TOÁN LẦN ĐẦU CHỈ"}
-              </span>
-              <strong className="quote-ticket-amount">{localizedMoney(quote.firstPayment)}</strong>
-              <p className="quote-ticket-note">
-                {(() => {
-                  const parts = isEn
-                    ? [
-                        "first month's rent",
-                        quote.deposit > 0 ? "refundable deposit" : "",
-                        quote.bookingFee > 0 ? "booking fee" : "",
-                        quote.firstPeriodTax > 0 ? "first-period VAT" : "",
-                      ].filter(Boolean)
-                    : [
-                        "tiền thuê tháng đầu",
-                        quote.deposit > 0 ? "tiền cọc" : "",
-                        quote.bookingFee > 0 ? "phí đặt chỗ" : "",
-                        quote.firstPeriodTax > 0 ? "VAT kỳ đầu" : "",
-                      ].filter(Boolean);
-                  const discountSuffix =
-                    quote.discount > 0
-                      ? isEn
-                        ? " (after promotion discount)"
-                        : " (đã trừ khuyến mại)"
-                      : "";
-                  const includesText = isEn
-                    ? `Includes ${parts.join(", ")}${discountSuffix}.`
-                    : `Gồm ${parts.join(", ")}${discountSuffix}.`;
-                  const scheduleText =
-                    quote.months > 1
-                      ? isEn
-                        ? " Remaining monthly rent invoices are issued 7 days before each monthly billing date under your contract."
-                        : " Tiền thuê các tháng còn lại được phát hành hóa đơn định kỳ hàng tháng (trước hạn 7 ngày) theo lịch hợp đồng."
-                      : "";
-                  return `${includesText}${scheduleText}`;
-                })()}
-              </p>
-
-              <details className="quote-ticket-details">
-                <summary>
-                  <span>{isEn ? "Payment breakdown" : "Chi tiết khoản thanh toán"}</span>
-                  <ChevronDown size={15} aria-hidden="true" />
-                </summary>
-                <dl className="quote-ticket-list">
-                  <div>
-                    <dt>{isEn ? "First month's rent" : "Tiền thuê tháng đầu"}</dt>
-                    <dd>{localizedMoney(quote.baseMonthlyRate)}</dd>
-                  </div>
-                  {quote.discount > 0 && (
-                    <div className="is-discount">
-                      <dt>
-                        {isEn ? "First-period discount" : "Khuyến mại kỳ đầu"}{" "}
-                        {promo?.code || quote.appliedPromotionCode}
-                      </dt>
-                      <dd>−{localizedMoney(quote.discount)}</dd>
-                    </div>
-                  )}
-                  {quote.bookingFee > 0 && (
-                    <div>
-                      <dt>{isEn ? "Booking fee" : "Phí đặt chỗ"}</dt>
-                      <dd>{localizedMoney(quote.bookingFee)}</dd>
-                    </div>
-                  )}
-                  {(quote.firstPeriodTax > 0 || quote.vatRatePercent > 0) && (
-                    <div>
-                      <dt>
-                        {isEn
-                          ? `First-period VAT${quote.vatRatePercent > 0 ? ` (${quote.vatRatePercent}%)` : ""}`
-                          : `VAT kỳ đầu${quote.vatRatePercent > 0 ? ` (${quote.vatRatePercent}%)` : ""}`}
-                      </dt>
-                      <dd>{localizedMoney(quote.firstPeriodTax)}</dd>
-                    </div>
-                  )}
-                  {quote.deposit > 0 && (
-                    <div>
-                      <dt>{isEn ? "Security deposit" : "Tiền cọc"}</dt>
-                      <dd>{localizedMoney(quote.deposit)}</dd>
-                    </div>
-                  )}
-                  <div className="is-sum">
-                    <dt>{isEn ? "Due now" : "Tổng thanh toán lần đầu"}</dt>
-                    <dd>{localizedMoney(quote.firstPayment)}</dd>
-                  </div>
-                </dl>
-              </details>
-            </section>
-
-            <p role="note" className="quote-policy-note">
-              {isEn ? EARLY_MOVE_OUT_NOTICE.en : EARLY_MOVE_OUT_NOTICE.vi}
-            </p>
-          </Card>
-        )}
-
-        {SHOW_PROMO_CODE && (
-          <Card title={tx("Mã khuyến mại")}>
-            <div className="quote-promo">
-              <label>
-                <span className="sr-only">{tx("Mã khuyến mại")}</span>
-                <input
-                  value={draft.promoCode || ""}
-                  placeholder={tx("Nhập mã khuyến mại")}
-                  maxLength={40}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+            {stage === "offer" && <>
+              <section className="pc-deal">
+                <div className="pc-due">
+                  <strong>{isEn ? "FIRST PAYMENT ONLY" : "THANH TOÁN LẦN ĐẦU CHỈ"}</strong>
+                  <output>{localizedMoney(quote.firstPayment)}</output>
+                </div>
+                {quote.months > 1 && <p>{isEn ? "Remaining months are billed 7 days before each due date." : "Các tháng sau xuất hóa đơn trước hạn 7 ngày."}</p>}
+                <div className="pc-code">
+                  <label htmlFor="booking-discount"><Tag size={14} aria-hidden="true" />{isEn ? "Discount code" : "Mã giảm giá"}</label>
+                  <input id="booking-discount" maxLength={40} autoComplete="off"
+                    value={applied || entry} disabled={busy} readOnly={Boolean(applied)}
+                    placeholder={isEn ? "Enter code" : "Nhập mã"}
+                    aria-describedby={message ? "code-feedback" : undefined}
+                    onChange={(e) => { setEntry(e.target.value); setMessage(""); }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
                       e.preventDefault();
-                      if (draft.promoCode?.trim()) applyPromo();
-                    }
-                  }}
-                  onChange={(e) => {
-                    patch({ promoCode: e.target.value });
-                    setPromo(null);
-                  }}
-                />
-              </label>
-              <button type="button" disabled={!draft.promoCode?.trim()} onClick={applyPromo}>
-                {tx("Áp dụng")}
-              </button>
-            </div>
-            {promo && !isLive && (
-              <p role="status" className={promo.valid ? "quote-discount" : "quote-error"}>
-                <Tag size={15} aria-hidden="true" />
-                {promo.valid ? tx("Đã áp dụng mã mẫu.") : tx("Mã không hợp lệ.")}
-              </p>
-            )}
-          </Card>
+                      if (!applied && entry.trim()) updateCode(entry.trim().toUpperCase());
+                    }}
+                  />
+                  <button type="button" disabled={busy || (!applied && !entry.trim())}
+                    onClick={() => updateCode(applied ? "" : entry.trim().toUpperCase())}>
+                    {checking ? "…" : applied ? (isEn ? "Remove" : "Xóa mã") : (isEn ? "Apply" : "Áp dụng")}
+                  </button>
+                </div>
+                {message && <p id="code-feedback" role="alert">{message}</p>}
+              </section>
+              <p className="pc-policy">{isEn ? EARLY_MOVE_OUT_NOTICE.en : EARLY_MOVE_OUT_NOTICE.vi}</p>
+              <div className="pc-review-actions">
+                <button type="button" className="pc-return" disabled={busy} onClick={() => setStage("details")}>
+                  ← {isEn ? "Review storage details" : "Xem lại thông tin kho"}
+                </button>
+                <div className="pc-finish-slot">
+                  <button type="button" className="pc-finish" data-phase={finish}
+                    disabled={busy} aria-busy={finish === "loading"}
+                    onClick={() => setFinish(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "done" : "loading")}>
+                    <span className="pc-finish-label">{isEn ? "Finish" : "Hoàn tất"}</span>
+                    <span className="pc-spinner" aria-hidden="true" />
+                    <span className="pc-finish-done" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                      {isEn ? "Confirmed" : "Đã xác nhận"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </>}
+          </section>
         )}
-      </div>
-
-      <div>
-        <Card title={isEn ? "Payment method" : "Phương thức thanh toán"}>
+        {stage === "method" && <Card title={isEn ? "Payment method" : "Phương thức thanh toán"}>
           <div className="quote-method-fixed" role="group" aria-label={isEn ? "Supported payment method" : "Phương thức thanh toán hỗ trợ"}>
             <label className="is-selected quote-method-option">
               <input
@@ -328,8 +256,16 @@ export default function BookingQuote({
                 : "Thanh toán thành công xác nhận đặt chỗ, chưa phải bàn giao kho. Mã PIN sẽ được kích hoạt sau khi nhân viên kiểm tra CCCD và bàn giao kho tại cơ sở."}
             </p>
           </div>
-        </Card>
+          <div className="pc-payment-actions">
+            <button type="button" className="pc-return" disabled={submitting} onClick={() => setStage("offer")}>
+              ← {isEn ? "Back" : "Quay lại"}
+            </button>
+            {paymentAction}
+          </div>
+        </Card>}
+        </div>
       </div>
+      <div className="pc-keyboard" aria-hidden="true"><i /><i /><i /></div>
     </div>
   );
 }

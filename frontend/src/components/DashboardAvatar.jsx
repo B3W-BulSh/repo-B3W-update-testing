@@ -1,0 +1,41 @@
+import { useRef } from "react";
+import { Camera, Check, X } from "lucide-react";
+import { customerAvatars, useCustomerAvatar } from "../hooks/useCustomerAvatar";
+
+export default function DashboardAvatar({ src, onSelect, en }) {
+  const dialog = useRef(null);
+  const { url: current, onError } = useCustomerAvatar(src);
+  const title = en ? "Choose an avatar" : "Chọn ảnh đại diện";
+  return (
+    <>
+      <button type="button" className="depot-avatar" aria-label={title} aria-haspopup="dialog"
+        onClick={() => dialog.current.showModal()}>
+        <img src={current} alt="" onError={onError} />
+        <Camera size={22} aria-hidden="true" />
+      </button>
+      <dialog className="avatar-picker" ref={dialog} aria-label={title}>
+        <div className="avatar-picker-heading">
+          <strong>{title}</strong>
+          <button type="button" aria-label={en ? "Close" : "Đóng"} onClick={() => dialog.current.close()}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="avatar-options">
+          {customerAvatars.map(option => (
+            <button type="button" key={option.url} aria-pressed={option.url === current}
+              onClick={() => {
+                if (option.url !== current) {
+                  onSelect(option.url);
+                }
+                dialog.current.close();
+              }}>
+              <img src={option.url} alt="" />
+              {option.url === current && <Check size={22} aria-hidden="true" />}
+              {en ? option.en : option.vi}
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}

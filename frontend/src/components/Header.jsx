@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useCustomerActivity } from "../context/CustomerActivityContext";
 import { Undo2, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUserRound, ChevronDown, ArrowUpRight } from "lucide-react";
+import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
@@ -48,6 +49,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const isStorageRoute = location.pathname === "/storage" || location.pathname.startsWith("/storage/");
   // Unified Pricing (/storage) shows the Customer shell for signed-in Customers and the public header for Guests.
   const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute);
+  const customerAvatar = useCustomerAvatar(user?.avatarUrl);
+  const avatar = isCustomerPortal || isCustomerOnly ? customerAvatar : { url: user?.avatarUrl };
   const displayUserBadge = showUserBadge && !isCustomerPortal;
   const isHome = location.pathname === "/home";
   const isMarketing = isHome || ["/contact", "/locations"].includes(location.pathname) || (!isCustomerOnly && isStorageRoute);
@@ -60,6 +63,9 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     return () => window.removeEventListener("scroll", update);
   }, []);
   const [liveNotice, setLiveNotice] = useState(null);
+  const currentBooking = location.pathname === "/customer/qr-payment" && location.state?.order?.code;
+  const isBookingConfirmation = currentBooking &&
+    liveNotice?.message === `Đơn đặt kho ${currentBooking} đã được xác nhận.`;
   const headerRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
   const navLockRef = useRef(0); // while a menu-triggered scroll runs, keep the clicked item highlighted
@@ -282,8 +288,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                 className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-ds-ink transition hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ds-navy text-[13px] font-bold text-white overflow-hidden">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  {avatar.url ? (
+                    <img src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
                   ) : (
                     isCorePortal ? <CircleUserRound size={26} strokeWidth={1.7} aria-hidden="true" /> : (user.fullName || user.email || "U").charAt(0).toUpperCase()
                   )}
@@ -484,7 +490,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         </div>
       )}
 
-      {liveNotice && (
+      {liveNotice && !isBookingConfirmation && (
         <div
           role="status"
           className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-amber-950 shadow-sm"
