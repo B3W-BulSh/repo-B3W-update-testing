@@ -51,6 +51,13 @@ const TEXT = {
       : ["Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau.", "Too many incorrect PIN attempts. Please try again later."];
   },
   "Rental.MoveOutOutsideContract": () => ["Ngày trả kho phải nằm trong thời hạn hợp đồng.", "The move-out date must be within the rental period."],
+  // #153: the allowed renewal length comes from the BOM renewal policy; read it from the server message.
+  "Rental.InvalidRenewalMonths": (m) => {
+    const [min, max] = nums(m);
+    return min && max
+      ? [`Số tháng gia hạn phải từ ${min} đến ${max} tháng.`, `Renewal length must be between ${min} and ${max} months.`]
+      : ["Số tháng gia hạn không hợp lệ.", "The renewal length is not allowed."];
+  },
   "Rental.InvalidMoveOutDate": () => ["Ngày trả kho không được trước hôm nay.", "The move-out date cannot be earlier than today."],
   "Rental.MoveOutAlreadyRequested": () => [
     "Hợp đồng này đã có yêu cầu trả kho đang chờ xử lý.",

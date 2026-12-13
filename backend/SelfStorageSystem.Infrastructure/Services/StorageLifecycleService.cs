@@ -100,6 +100,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .ToListAsync(cancellationToken);
 
         var (policyGraceDays, policyDefaultAfterDays) = await LoadOverduePolicyAsync(cancellationToken);
+        // #153: lead time for renewal and monthly invoices comes from the active renewal policy (default 7 days).
+        var renewalPolicy = await RenewalPolicyReader.LoadAsync(_db, defaultToday, _rentalSettings, cancellationToken);
+        var invoiceLeadDays = renewalPolicy.InvoiceDaysBeforeExpiry;
 
         // 2. T-7 Expiry Reminders, Renewal Invoice Generation, and ExpiringSoon Transition
         var candidateT7Agreements = await _db.RentalAgreements
@@ -119,7 +122,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
             var daysToEnd = ag.EndDate.DayNumber - localToday.DayNumber;
 
-            // Multi-month agreements (>= 45 days): generate monthly installment invoices (T-7 before each monthly anniversary)
+            // Multi-month agreements (>= 45 days): generate monthly installment invoices (T-N before each monthly anniversary, N = renewal policy)
             if (ag.MonthlyRateSnapshot > 0 && ag.MoveOutRequest == null && (ag.EndDate.DayNumber - ag.StartDate.DayNumber) >= 45)
             {
                 var paidUpfrontMultipleMonths = ag.Invoices.Any(i =>
@@ -133,7 +136,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     {
                         var cycleDueDate = ag.StartDate.AddMonths(k);
                         if (cycleDueDate > ag.EndDate.AddDays(-15)) break;
-                        if (cycleDueDate.DayNumber - localToday.DayNumber > 7) break;
+                        if (cycleDueDate.DayNumber - localToday.DayNumber > invoiceLeadDays) break;
 
                         var monthPeriod = $"AUTO-MTH-{cycleDueDate:yyyyMMdd}";
                         var hasMonthInvoice = ag.Invoices.Any(i =>
@@ -198,8 +201,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 }
             }
 
-            // T-7 .. T-0 (inclusive): generate reminder + auto renewal invoice if customer has not requested move-out
-            if (daysToEnd >= 0 && daysToEnd <= 7 && ag.MoveOutRequest == null)
+            // T-N .. T-0 (inclusive, N = renewal policy): generate reminder + auto renewal invoice if customer has not requested move-out
+            if (daysToEnd >= 0 && daysToEnd <= invoiceLeadDays && ag.MoveOutRequest == null)
             {
                 if (ag.Status == RentalAgreementStatusConstants.Active)
                 {

@@ -861,7 +861,7 @@ public class BusinessOperationsServiceTests
     [Theory]
     [InlineData("deposit", "{\"deposit_months\":1}")]
     [InlineData("cancellation", "{\"refund_percent\":100}")]
-    [InlineData("renewal", "{\"auto_invoice_days_before\":7}")]
+    // renewal is applied since #153 (see RenewalPolicyTests).
     [InlineData("move_out", "{\"refund_percent\":100}")]
     public async Task CreatePolicyVersion_ForTypeNotReadByBusinessLogic_IsRejected(string policyType, string content)
     {
