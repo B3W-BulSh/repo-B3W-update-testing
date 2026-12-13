@@ -1589,7 +1589,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             var targetRate = await _dbContext.FacilityRates
                 .AsNoTracking()
-                .Where(r => r.FacilityId == resolvedFacilityId && r.UnitTypeId == requestedUnitTypeId.Value && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                .Where(r => r.FacilityId == resolvedFacilityId && r.UnitTypeId == requestedUnitTypeId.Value)
+                .Where(EffectivePeriod.FacilityRateOn(today))
                 .OrderByDescending(r => r.ValidFrom)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -1603,7 +1604,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 // Fallback 1: Lấy mức giá chuẩn từ PriceRanges
                 var priceRange = await _dbContext.PriceRanges
                     .AsNoTracking()
-                    .Where(p => p.UnitTypeId == requestedUnitTypeId.Value && p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today))
+                    .Where(p => p.UnitTypeId == requestedUnitTypeId.Value)
+                    .Where(EffectivePeriod.PriceRangeOn(today))
                     .OrderByDescending(p => p.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
 
@@ -1617,7 +1619,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                     // Fallback 2: Lấy FacilityRate của cơ sở khác cùng loại kho
                     var anyRate = await _dbContext.FacilityRates
                         .AsNoTracking()
-                        .Where(r => r.UnitTypeId == requestedUnitTypeId.Value && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                        .Where(r => r.UnitTypeId == requestedUnitTypeId.Value)
+                        .Where(EffectivePeriod.FacilityRateOn(today))
                         .OrderByDescending(r => r.ValidFrom)
                         .FirstOrDefaultAsync(cancellationToken);
 
@@ -1846,7 +1849,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         var targetRate = await _dbContext.FacilityRates
             .AsNoTracking()
-            .Where(r => r.FacilityId == request.RequestedFacilityId && r.UnitTypeId == request.RequestedUnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+            .Where(r => r.FacilityId == request.RequestedFacilityId && r.UnitTypeId == request.RequestedUnitTypeId)
+            .Where(EffectivePeriod.FacilityRateOn(today))
             .OrderByDescending(r => r.ValidFrom)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -1863,7 +1867,8 @@ public partial class CustomerRentalService : ICustomerRentalService
             // Fallback 1: Lấy mức giá chuẩn từ PriceRanges
             var priceRange = await _dbContext.PriceRanges
                 .AsNoTracking()
-                .Where(p => p.UnitTypeId == request.RequestedUnitTypeId && p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today))
+                .Where(p => p.UnitTypeId == request.RequestedUnitTypeId)
+                .Where(EffectivePeriod.PriceRangeOn(today))
                 .OrderByDescending(p => p.ValidFrom)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -1877,7 +1882,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 // Fallback 2: Lấy FacilityRate của cơ sở khác cùng loại kho
                 var anyRate = await _dbContext.FacilityRates
                     .AsNoTracking()
-                    .Where(r => r.UnitTypeId == request.RequestedUnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                    .Where(r => r.UnitTypeId == request.RequestedUnitTypeId)
+                    .Where(EffectivePeriod.FacilityRateOn(today))
                     .OrderByDescending(r => r.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
 

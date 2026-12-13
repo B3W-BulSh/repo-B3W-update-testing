@@ -644,12 +644,11 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
         return (graceDays, defaultAfterDays);
     }
 
-    private static FeeRule? ResolveLateFeeRule(IReadOnlyList<FeeRule> rules, long facilityId, DateOnly today)
+    internal static FeeRule? ResolveLateFeeRule(IReadOnlyList<FeeRule> rules, long facilityId, DateOnly today)
     {
         return rules
             .Where(r => (r.FacilityId == facilityId || r.FacilityId == null)
-                        && r.ValidFrom <= today
-                        && (r.ValidTo == null || r.ValidTo >= today))
+                        && EffectivePeriod.Contains(r.ValidFrom, r.ValidTo, today))
             .OrderByDescending(r => r.FacilityId == facilityId ? 1 : 0)
             .ThenByDescending(r => r.ValidFrom)
             .ThenByDescending(r => r.Id)

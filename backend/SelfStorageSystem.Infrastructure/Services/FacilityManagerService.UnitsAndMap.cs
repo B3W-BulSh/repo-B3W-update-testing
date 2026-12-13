@@ -1235,7 +1235,8 @@ public partial class FacilityManagerService : IFacilityManagerService
             }
             var targetRate = await _dbContext.FacilityRates
                 .AsNoTracking()
-                .Where(r => r.FacilityId == targetUnit.FacilityId && r.UnitTypeId == targetUnit.UnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                .Where(r => r.FacilityId == targetUnit.FacilityId && r.UnitTypeId == targetUnit.UnitTypeId)
+                .Where(EffectivePeriod.FacilityRateOn(today))
                 .OrderByDescending(r => r.ValidFrom)
                 .FirstOrDefaultAsync(cancellationToken);
             if (targetRate != null)

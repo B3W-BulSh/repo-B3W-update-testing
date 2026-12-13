@@ -1088,9 +1088,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         var targetRate = await _dbContext.FacilityRates
             .AsNoTracking()
             .Where(r => r.FacilityId == transfer.RequestedFacilityId
-                     && r.UnitTypeId == transfer.RequestedUnitTypeId
-                     && r.ValidFrom <= today
-                     && (r.ValidTo == null || r.ValidTo >= today))
+                     && r.UnitTypeId == transfer.RequestedUnitTypeId)
+            .Where(EffectivePeriod.FacilityRateOn(today))
             .OrderByDescending(r => r.ValidFrom)
             .FirstOrDefaultAsync(ct);
 
