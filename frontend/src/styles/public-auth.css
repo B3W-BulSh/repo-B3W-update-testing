@@ -28,9 +28,9 @@ html body .gobox-auth-dialog .bg-ds-hairline { background: #deddd7; }
   color: #282828;
 }
 .gobox-auth-page-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   max-width: 1120px;
   width: 100%;
@@ -43,12 +43,9 @@ html body .gobox-auth-dialog .bg-ds-hairline { background: #deddd7; }
   align-items: center;
   text-decoration: none;
 }
-.gobox-auth-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
+.gobox-auth-page-header .gobox-language-menu { justify-self: end; }
 .gobox-auth-page-back {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,12 +112,14 @@ footer.gobox-auth-page-footer .footer-contact-bar > :is(a, button) {
 @media (max-width: 520px) {
   .gobox-auth-page-header { padding: 14px 16px; gap: 8px; }
   .gobox-auth-page-brand .gobox-brand-logo { width: 118px; height: auto; }
-  .gobox-auth-page-back { padding-inline: 10px; }
+  .gobox-auth-page-back { padding-inline: 8px; gap: 4px; font-size: 13px; }
   .gobox-auth-page-footer { padding-inline: 12px; gap: 14px; }
   .gobox-auth-page-footer .footer-contact { width: 100%; display: grid; justify-items: center; }
 }
+@media (max-width: 375px) {
+  .gobox-auth-page-header { padding-inline: 10px; gap: 4px; }
+  .gobox-auth-page-brand .gobox-brand-logo { width: 96px; }
+}
 @media (max-width: 360px) {
-  .gobox-auth-page-back { width: 40px; }
-  .gobox-auth-page-back span { display: none; }
   .gobox-auth-page-main { padding: 24px 12px 36px; }
 }

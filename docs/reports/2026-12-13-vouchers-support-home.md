@@ -27,9 +27,9 @@ Hai script chạy thủ công trên cơ sở dữ liệu local. Không đưa và
 
 ## Đăng nhập và đăng ký
 
-- Dùng chung cách trình bày menu ngôn ngữ với Home. Tách mỗi ngôn ngữ thành một dòng có cờ và dấu chọn. Nút về Home có biểu tượng ngôi nhà và tên truy cập cho màn hình hẹp.
+- Dùng chung cách trình bày menu ngôn ngữ với Home. Tách mỗi ngôn ngữ thành một dòng có cờ và dấu chọn. Nút “← Quay lại” (Back) ở bên trái luôn dẫn về /home. Căn giữa logo GoBox, giữ bộ chọn ngôn ngữ bên phải và hiển thị nhãn nút cả trên điện thoại.
 - Dùng chung bốn biểu tượng liên hệ và hiệu ứng của footer, giữ đường dẫn Bảng giá và Trung tâm trợ giúp. Không thay đổi xác thực hay OTP.
-- Kiểm tra đổi ngôn ngữ và độ rộng trang tại 320, 375 và 1280 px.
+- Đã kiểm tra đổi ngôn ngữ, đường dẫn về Home và bố cục ở chiều rộng 320, 375, 376, 390 và 1280 px.
 
 ## Điểm cần kiểm tra khi review
 
