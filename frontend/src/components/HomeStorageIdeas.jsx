@@ -19,7 +19,7 @@ export default function HomeStorageIdeas({ label }) {
     <section id="storage-ideas" className="g5-storage-ideas" aria-labelledby="storage-ideas-title">
       <div className="g5-storage-ideas-heading">
         <div>
-          <h2 id="storage-ideas-title" className="g5-section-title">{label("Bạn có thể lưu trữ gì?", "What we can store")}</h2>
+          <h2 id="storage-ideas-title" className="g5-section-title">{label("Bạn có thể lưu trữ gì tại GoBox?", "What You Can Store at GoBox")}</h2>
 
         </div>
       </div>

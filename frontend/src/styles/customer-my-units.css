@@ -2,8 +2,51 @@
 .rental-layout{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:48px;margin-top:20px;align-items:start}
 .rental-visual{position:sticky;top:128px;min-width:0;padding:12px 0 24px}
 .rental-visual-scene{position:relative;isolation:isolate;display:flex;align-items:center;min-height:420px;padding:38px 0}
-.rental-visual-scene:before{content:"";position:absolute;z-index:-1;inset:15px -20px;background:url('../assets/customer/warehouse-courtyard.png') center/cover;opacity:.24;mask-image:radial-gradient(ellipse,#000 30%,transparent 72%)}
-.rental-model-enter{width:100%;animation:rental-unit-arrive .38s ease-out both}.rental-model-scene{width:100%;height:auto;display:block;overflow:visible}
+/* Light warehouse backdrop. The floor lines follow the two axes of the unit illustration. */
+.rental-page {
+  --yard-light: #fff9ee;
+  --yard-floor: #e2d6c2;
+  --yard-line: #907a573b;
+  isolation: isolate;
+  background-image: linear-gradient(115deg, var(--yard-light), #f5f3ec 72%);
+}
+.rental-page:has(.rental-visual.is-cold) {
+  --yard-light: #f4fbff;
+  --yard-floor: #c9dce5;
+  --yard-line: #4d768f40;
+}
+.rental-page:has(.rental-visual)::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("../assets/about/warehouse-warm.webp") center / cover no-repeat;
+  filter: saturate(.45);
+  opacity: .19;
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 56%, transparent 89%);
+}
+.rental-visual-scene::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 -4% -5%;
+  background:
+    repeating-linear-gradient(9.55deg, var(--yard-line) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(-23.14deg, var(--yard-line) 0 1px, transparent 1px 30px),
+    var(--yard-floor);
+  mask-image: radial-gradient(ellipse 50% 24% at 50% 73%, black 28%, transparent 100%);
+}
+.rental-visual .rental-model-scene { filter: drop-shadow(0 14px 10px #312e2636); }
+.rental-layout .rental-info { box-shadow: 0 10px 32px #443a290d; }
+@media (max-width: 700px) {
+  .rental-page:has(.rental-visual)::before {
+    height: 500px;
+    mask-image: linear-gradient(transparent, black 26%, black 55%, transparent);
+  }
+}
+.rental-model-enter{width:100%;position:relative}.rental-model-scene{width:100%;height:auto;display:block;overflow:visible}
 .rental-step{position:absolute;left:50%;transform:translateX(-50%);z-index:2;width:44px;height:38px;display:grid;place-items:center;border:1px solid #d7d2c6;border-radius:5px;background:#fffefa;color:#4e493f;cursor:pointer}.rental-step:hover:not(:disabled){background:#e9e5da}.rental-step:disabled{opacity:.28;cursor:default}.rental-step-up{top:0}.rental-step-down{bottom:0}
 .rental-step:focus-visible,.rental-details summary:focus-visible{outline:2px solid #9b442c;outline-offset:4px}
 .rental-selector{max-width:370px;margin:20px auto 0;text-align:center}.rental-position{display:block;font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;margin-bottom:15px}.rental-position>span{font-size:15px;color:#857b6c;font-weight:400}
@@ -11,11 +54,9 @@
 .rental-category{font-size:16px;color:#655e54;margin-top:12px}.rental-location{display:flex;align-items:start;gap:7px;font-size:14px;color:#655e54;line-height:1.6;margin-top:20px}.rental-location .material-symbols-outlined{font-size:19px;margin-top:2px}.rental-facts{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:22px 0;margin-top:4px}.rental-facts dt{font-size:12px;color:#655e54;margin-bottom:6px}.rental-facts dd{font-size:17px;font-weight:600}
 .rental-primary-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:4px}.rental-access-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex-basis:100%;margin-bottom:5px}.rental-access-actions>button{height:48px;justify-content:center;font-size:16px}
 .rental-details{border-top:1px solid #deddd7;border-bottom:1px solid #deddd7}.rental-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;padding:18px 0;font-size:15px;font-weight:500}.rental-details summary::-webkit-details-marker{display:none}.rental-details[open] summary .material-symbols-outlined{transform:rotate(180deg)}.rental-details>section{margin:0 0 20px!important;padding:14px!important;box-shadow:none!important}.rental-details dl{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-@keyframes rental-unit-arrive{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:1400px){.rental-visual-scene{min-height:480px}}
 @media(max-width:900px){.rental-workspace{padding:16px 20px 40px}.rental-layout{gap:24px;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}.rental-info{padding:22px}.rental-visual-scene{min-height:320px}}
-@media(max-width:700px){.rental-layout{grid-template-columns:1fr;gap:24px;margin-top:20px}.rental-visual{position:relative;top:auto;padding:0}.rental-visual-scene{max-width:390px;min-height:0;margin:auto;padding:25px 20px}.rental-step{left:25px;width:34px;height:34px}.rental-step-up{top:30%}.rental-step-down{top:55%;bottom:auto}.rental-selector{margin:0 auto;max-width:360px}.rental-position{font-size:20px;margin-bottom:8px}.rental-info{padding:20px}.rental-facts dd{font-size:15px}.rental-details dl{grid-template-columns:1fr!important}}
-@media(prefers-reduced-motion:reduce){.rental-model-enter{animation:none}}
+@media(max-width:700px){.rental-layout{grid-template-columns:1fr;gap:24px;margin-top:20px}.rental-visual{position:relative;top:auto;padding:0}.rental-visual-scene{max-width:390px;min-height:0;margin:auto;padding:25px 6px 25px 46px}.rental-step{left:25px;width:34px;height:34px}.rental-step-up{top:30%}.rental-step-down{top:55%;bottom:auto}.rental-selector{margin:0 auto;max-width:360px}.rental-position{font-size:20px;margin-bottom:8px}.rental-info{padding:20px}.rental-facts dd{font-size:15px}.rental-details dl{grid-template-columns:1fr!important}}
 
 .rental-refund-notice:empty{display:none}.rental-refund-notice:not(:empty){margin-bottom:20px}
 .rental-top-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:22px}.rental-top-actions button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:8px 13px;border:1px solid transparent;border-radius:5px;font-size:14px;font-weight:600;cursor:pointer}.rental-top-actions .material-symbols-outlined{font-size:18px}.rental-return-button{background:#a44f2d!important;color:#fff!important}.rental-return-button:hover{background:#863e23!important}.rental-transfer-button{background:#2458d3!important;border-color:#2458d3!important;color:#fff!important;transition:background .18s,border-color .18s}.rental-transfer-button:hover{background:#1d46ad!important;border-color:#1d46ad!important}.rental-transfer-button:active{background:#183b91!important}
@@ -36,8 +77,69 @@
 .rental-info-header .rental-primary-actions{grid-column:1/-1;grid-row:4;min-width:0}
 .rental-type-tag{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid;border-radius:5px;font-size:12px;font-weight:650;line-height:1.3;letter-spacing:.025em;text-transform:uppercase;white-space:nowrap}
 .rental-type-tag .material-symbols-outlined{font-size:16px}
-.rental-type-tag.is-cold{color:#12629f;background:#e7f4fc;border-color:#b9dcf2}
-.rental-type-tag.is-standard{color:#835132;background:#f3e9db;border-color:#dfcbb0}
+.rental-type-tag.is-cold {
+  color: #12629f;
+  --tag-fill: #e7f4fc;
+  --tag-edge: #b9dcf2;
+  --tag-light: #0074ed;
+  --tag-tail: 50%;
+}
+.rental-type-tag.is-standard {
+  color: #835132;
+  --tag-fill: #f3e9db;
+  --tag-edge: #dfcbb0;
+  --tag-light: #b57a3e;
+  --tag-tail: 78%;
+}
+.rental-type-tag {
+  position: relative;
+  background: var(--tag-fill);
+  border-color: var(--tag-edge);
+}
+.rental-snow { display: none; }
+
+@property --rental-light-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 90deg;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .rental-type-tag {
+    border-color: transparent;
+    background:
+      linear-gradient(var(--tag-fill), var(--tag-fill)) padding-box,
+      conic-gradient(from var(--rental-light-angle), var(--tag-edge) var(--tag-tail), var(--tag-light)) border-box;
+    animation: rental-edge 8s linear infinite;
+  }
+  .rental-snow {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: #208ae2;
+  }
+  .rental-snow svg {
+    position: absolute;
+    top: -10px;
+    opacity: 0;
+    animation: rental-flurry 4.6s ease-in-out infinite;
+  }
+  .rental-snow svg:nth-child(n+4) { top: calc(100% - 1px); }
+  .rental-snow svg:nth-child(1) { left: 4%; animation-delay: -1s; }
+  .rental-snow svg:nth-child(2) { left: 43%; animation-delay: -3s; }
+  .rental-snow svg:nth-child(3) { left: 82%; animation-delay: -1.8s; }
+  .rental-snow svg:nth-child(4) { left: 16%; animation-delay: -3.6s; }
+  .rental-snow svg:nth-child(5) { left: 55%; animation-delay: -0.4s; }
+  .rental-snow svg:nth-child(6) { left: 92%; animation-delay: -2.4s; }
+}
+@keyframes rental-edge {
+  to { --rental-light-angle: 450deg; }
+}
+@keyframes rental-flurry {
+  0% { transform: translate(-5px, -5px) rotate(-30deg); }
+  32% { opacity: .88; }
+  65%, 100% { opacity: 0; transform: translate(6px, 5px) rotate(95deg); }
+}
 @media(max-width:1100px){.rental-info-header{grid-template-columns:minmax(0,1fr)}.rental-info-header .rental-category{grid-column:1/-1}.rental-info-header .rental-top-actions{grid-column:1/-1;grid-row:4;justify-content:flex-start}.rental-info-header .rental-facts{grid-row:3}.rental-info-header .rental-primary-actions{grid-row:5}}
 
 .rental-page{min-height:calc(100dvh - var(--rental-page-top, 96px))}
@@ -137,4 +239,21 @@
  .rental-map-stage{padding:10px 10px 10px}
  .rental-map-frame{--map-inset:6px;max-height:60dvh}
  .rental-map-footer{gap:8px;font-size:11.5px}
+}
+
+.rental-frost {
+  position: absolute;
+  inset: 62% 6% 2%;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at 32% 65%, #effbff, transparent 45%),
+    radial-gradient(ellipse at 67% 55%, #d7f6ff, transparent 42%);
+  opacity: 0;
+  animation: rental-frost-drift 1.45s .2s ease-out;
+}
+@keyframes rental-frost-drift {
+  0% { opacity: 0; transform: translateY(10px) scale(.65); }
+  35% { opacity: .42; }
+  100% { opacity: 0; transform: translateY(-18px) scale(1.1); }
 }

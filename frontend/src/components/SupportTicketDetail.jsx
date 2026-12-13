@@ -116,6 +116,8 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
     return () => { active = false; };
   }, [ticketId, attempt, t]);
 
+  const canRate = ["resolved", "closed"].includes(ticket?.status?.toLowerCase())
+    || Boolean(ticket?.resolution?.trim() || ticket?.resolvedAt);
   const hasExistingRating = Boolean(ticket?.rating || ticket?.ratingScore || ratingSaved);
 
   return (
@@ -168,9 +170,9 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3.5">
             {[
-              [t("common.status", "Trạng thái"), translateStatus(ticket.displayStatus || ticket.status)],
+              [t("common.status", "Trạng thái"), translateStatus(ticket.status || ticket.displayStatus)],
               [t("support.priority", "Mức ưu tiên"), translateStatus(ticket.priority)],
-              [t("support.category", "Phân loại"), ticket.category || "—"],
+              [t("support.category", "Phân loại"), t("support.cat_" + ticket.category, ticket.category || "—")],
               [t("common.created_at", "Thời gian tạo"), ticket.createdAt ? formatDate(ticket.createdAt) : "—"],
               [t("common.unit", "Ô kho"), ticket.unitName || "—"],
               [t("common.facility", "Cơ sở"), ticket.facilityName || "—"],
@@ -276,7 +278,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
                 </p>
               )}
             </div>
-          ) : (
+          ) : canRate && (
             <form onSubmit={handleRate} aria-busy={ratingBusy} className="space-y-4 border-t border-zinc-200 dark:border-zinc-800 pt-5">
               <fieldset disabled={ratingBusy} className="space-y-4">
                 <div>

@@ -1,0 +1,101 @@
+.help-center {
+  --color-ds-primary: #282828;
+  --color-ds-primary-hover: #48443e;
+  --color-ds-primary-active: #813c26;
+  --color-ds-primary-soft: #f5e6dc;
+  --color-ds-ink: #282828;
+  --color-ds-muted: #615c55;
+  --color-ds-hairline: #deddd7;
+  --color-ds-line: #deddd7;
+  --color-ds-sunken: #f5f4ef;
+  --color-ds-navy: #282828;
+  color: var(--color-ds-ink);
+  background: var(--color-ds-sunken);
+}
+.help-center :focus-visible { outline: 3px solid #b76440; outline-offset: 3px; }
+.help-center .material-symbols-outlined { width: 1em; overflow: hidden; flex-shrink: 0; }
+.help-bar { background: #fdfcf8; }
+.help-bar .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 42px; }
+.help-bar .gobox-language-options button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px; }
+.help-bar .gobox-language-options button:hover { background: #eeeae2; }
+.help-bar .help-action { background: #282828; color: white; border-radius: 6px; padding: 12px 18px; margin-inline: 8px; font-weight: 600; }
+.help-bar .help-action:hover { background: #48443e; }
+.help-hero {
+  color: white;
+  background: linear-gradient(95deg, #191610f5, #221a13c9 44%, #251e161a 95%),
+    url("../assets/about/warehouse-warm.webp") center 52% / cover;
+  padding-block: clamp(56px, 6vw, 96px);
+}
+.help-hero > div > :first-child, .help-home h2, .help-topic article h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.help-hero h1:first-child { font-size: clamp(36px, 4vw, 64px); }
+.help-hero.is-compact { padding-block: 36px; }
+.help-hero #help-search {
+  background: #fff;
+  color: #282828;
+  height: 56px;
+  padding: 0 16px 0 50px;
+  border-radius: 8px;
+}
+.help-hero #help-search:focus { outline: 3px solid #ffdb9c; outline-offset: 3px; }
+.help-contacts .material-symbols-outlined { color: #ffdb9c; font-size: 20px; }
+.help-home { padding-block: clamp(40px,5vw,84px); }
+.help-home > section + section { margin-top: clamp(54px,6vw,100px); }
+.help-home h2 { margin-bottom: 30px; }
+.help-home > section:last-child h2 { font-size: 24px; margin-bottom: 8px; }
+.help-home .help-tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 8px;
+  height: 100%;
+  padding: clamp(18px,1.65vw,26px);
+  background: #fffefa;
+  border: 1px solid #deddd7;
+  border-radius: 12px;
+  transition: border-color .2s, background .2s;
+}
+.help-tile:hover { border-color: #ae8c71; background: white; }
+.help-tile .material-symbols-outlined:first-child { color: #90432a; font-size: 30px; margin-bottom: 14px; }
+.help-tile .material-symbols-outlined:last-child { grid-area: 1 / 2; color: #736e65; font-size: 20px; }
+.help-tile .help-label, .help-tile .help-summary { grid-column: 1 / -1; }
+.help-label { font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+.help-summary { color: #615c55; font-size: 14px; line-height: 1.55; }
+.help-home li > a:not(.help-tile) { padding-block: 18px; font-size: 16px; font-weight: 500; }
+.help-home li > a:not(.help-tile):hover, .help-topic aside a:hover { color: #90432a; }
+.help-topic article h2 { font-weight: 650; }
+.help-topic article section:target h2 { color: #90432a; }
+.help-topic aside a[href^="tel"] { white-space: nowrap; }
+html body .help-center footer.ds-footer { background: #282828 !important; }
+.help-center footer.ds-footer :is(h2, li, p) { color: #fdfcf7; }
+.help-center footer.ds-footer > div { padding-inline: 24px; }
+.help-center footer.ds-footer > div > p { color: #c8c6be; }
+.help-topic article p { line-height: 1.75; }
+.help-topic aside button { background: #ffdb9c; color: #282828; }
+.help-topic aside button:hover { background: #fff1d2; }
+@media (max-width: 900px) {
+  .help-hero { background-image: linear-gradient(#211911bb,#1c150de8), url("../assets/about/warehouse-warm.webp"); }
+  .help-contacts { max-width: 490px; }
+}
+@media (max-width: 639px) {
+  .help-bar > div { padding-inline: 12px; height: 64px; gap: 4px; }
+  .help-bar .gobox-brand-logo { width: clamp(74px,24vw,112px); height: auto; }
+  .help-bar nav { font-size: 13px; gap: 0; }
+  .help-bar .help-action { margin: 0 4px; padding: 11px 8px; }
+  .help-bar nav > a { padding-inline: 5px; }
+  .help-bar nav > span { display: none; }
+  .help-bar .gobox-language-options { right: auto; left: -60px; }
+  .help-contacts { font-size: 14px; gap: 10px 18px; }
+  .help-hero #help-search { font-size: 16px; padding-right: 6px; }
+  .help-hero #help-search::placeholder { font-size: 14px; }
+  .help-home .help-tile { grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+  .help-tile .help-label { grid-column: 2; font-size: 16px; }
+  .help-tile .help-summary { display: none; }
+  .help-tile .material-symbols-outlined:first-child { margin: 0; font-size: 24px; }
+  .help-tile .material-symbols-outlined:last-child { grid-column: 3; }
+}

@@ -2,10 +2,12 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useCustomerActivity } from "../context/CustomerActivityContext";
 import { Undo2, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUserRound, ChevronDown, ArrowUpRight } from "lucide-react";
+import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
 import { appUrl, siteUrl } from "../config/portals";
+import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -47,7 +49,10 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     !isStaffRole;
   const isStorageRoute = location.pathname === "/storage" || location.pathname.startsWith("/storage/");
   // Unified Pricing (/storage) shows the Customer shell for signed-in Customers and the public header for Guests.
-  const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute);
+  const isCustomerProfile = isCustomerOnly && location.pathname === "/account/profile";
+  const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute) || isCustomerProfile;
+  const customerAvatar = useCustomerAvatar(user?.avatarUrl);
+  const avatar = isCustomerPortal || isCustomerOnly ? customerAvatar : { url: user?.avatarUrl };
   const displayUserBadge = showUserBadge && !isCustomerPortal;
   const isHome = location.pathname === "/home";
   const isMarketing = isHome || ["/contact", "/locations"].includes(location.pathname) || (!isCustomerOnly && isStorageRoute);
@@ -60,6 +65,9 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     return () => window.removeEventListener("scroll", update);
   }, []);
   const [liveNotice, setLiveNotice] = useState(null);
+  const currentBooking = location.pathname === "/customer/qr-payment" && location.state?.order?.code;
+  const isBookingConfirmation = currentBooking &&
+    liveNotice?.message === `Đơn đặt kho ${currentBooking} đã được xác nhận.`;
   const headerRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
   const navLockRef = useRef(0); // while a menu-triggered scroll runs, keep the clicked item highlighted
@@ -186,7 +194,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   };
 
   // Highlight active customer menu item from the route when rendered by the shared shell.
-  const activeKey = active || activeKeyForPath(location.pathname);
+  const activeKey = isCustomerProfile ? "dashboard" : active || activeKeyForPath(location.pathname);
   // The shared header is not told by the page, so read the same rules from the path:
   // staff screens and an employee's own profile hide the customer menu.
   const hideForPath = location.pathname.startsWith("/staff/") ||
@@ -221,7 +229,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         )}
 
         {!shouldHideCustomerNav && (
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="relative hidden items-center gap-1 lg:flex">
+            {isCustomerPortal && <CustomerNavUnderline activeKey={activeKey} />}
             {NAV_DEFINITIONS.map((item) => {
               const isProtected = item.key !== "rent" && item.key !== "home";
               const label = navLabel(item);
@@ -282,8 +291,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                 className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-ds-ink transition hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ds-navy text-[13px] font-bold text-white overflow-hidden">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  {avatar.url ? (
+                    <img src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
                   ) : (
                     isCorePortal ? <CircleUserRound size={26} strokeWidth={1.7} aria-hidden="true" /> : (user.fullName || user.email || "U").charAt(0).toUpperCase()
                   )}
@@ -327,6 +336,11 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                         >
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">warehouse</span>
                           {t("nav.my_units", "My Units")}
+                        </Link>
+                        <Link to="/customer/vouchers" onClick={() => setMenuOpen(false)} role="menuitem"
+                          className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800">
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
+                          {lang === "vi" ? "Voucher của tôi" : "My vouchers"}
                         </Link>
                         <Link
                           to="/customer/billing"
@@ -388,7 +402,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       )}
 
       {!shouldHideCustomerNav && (
-        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="relative flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+          {isCustomerPortal && <CustomerNavUnderline activeKey={activeKey} />}
           {NAV_DEFINITIONS.map((item) => (
             <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
               className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
@@ -484,7 +499,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         </div>
       )}
 
-      {liveNotice && (
+      {liveNotice && !isBookingConfirmation && (
         <div
           role="status"
           className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-amber-950 shadow-sm"

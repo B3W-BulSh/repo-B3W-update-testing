@@ -21,9 +21,9 @@ export const HELP_TOPICS = [
         id: "dang-ky",
         q: "Đăng ký tài khoản GoBox như thế nào?",
         a: [
-          "Trên trang chủ, rê chuột (hoặc chạm) vào nút “Đăng nhập / Đăng ký” ở góc phải, chọn “Đăng ký ngay”.",
+          "Chọn “Đăng nhập” ở đầu trang này, sau đó chọn “Đăng ký ngay”.",
           "Điền họ tên, email, số điện thoại, số CCCD và mật khẩu, đồng ý điều khoản rồi nhấn “Đăng ký”. GoBox gửi mã OTP 6 số tới email của bạn — nhập mã này để kích hoạt tài khoản.",
-          "Bạn cũng có thể đăng ký nhanh bằng tài khoản Google.",
+          "Nếu thấy nút Google, bạn cũng có thể dùng tài khoản Google để đăng ký.",
         ],
       },
       {
@@ -66,30 +66,30 @@ export const HELP_TOPICS = [
         id: "chon-kich-thuoc",
         q: "Tôi nên chọn kho kích thước nào?",
         a: [
-          "GoBox có 5 quy mô: tủ lưu trữ cá nhân 1 m², kho tiêu chuẩn S 3 m², M 6 m², L 10 m² và kho doanh nghiệp XL 16 m².",
-          "Xem mô tả từng loại ở mục “Dịch vụ” trên trang chủ. Khi đặt kho, bạn có thể nhập thể tích đồ cần gửi để hệ thống gợi ý kích thước phù hợp.",
+          "Vào “Bảng giá”, chọn địa chỉ và loại kho thường hoặc kho lạnh. So sánh diện tích, kích thước và giá thuê theo tháng của các kho còn trống.",
+          "Đo món đồ lớn nhất và chừa một lối đi nếu bạn thường xuyên lấy hàng. Nếu cần kho lớn hơn, hãy liên hệ GoBox để được tư vấn.",
         ],
       },
       {
         id: "cach-dat",
         q: "Đặt thuê kho như thế nào?",
         a: [
-          "Đăng nhập, chọn “Thuê ô kho”, sau đó chọn cơ sở, loại kho, ngày bắt đầu và thời hạn thuê. Hệ thống hiển thị giá tạm tính trước khi bạn xác nhận.",
-          "Xác nhận và thanh toán để hoàn tất đặt chỗ. Đơn đặt của bạn hiển thị trong “Kho của tôi & Đơn đặt”.",
+          "Vào “Thuê ô kho”, chọn cơ sở và loại kho. Khi đặt chỗ, chọn ngày bắt đầu, thời hạn thuê và khai báo hàng dự kiến gửi.",
+          "Ở bước “Kiểm tra & thanh toán”, kiểm tra thông tin kho, phí và số tiền cần trả trước khi quét mã QR. Khi thanh toán được xác nhận, mở “Kho của tôi” để xem hợp đồng.",
         ],
       },
       {
         id: "giu-cho",
         q: "Đơn đặt chưa thanh toán được giữ chỗ bao lâu?",
         a: [
-          "Đơn đặt chưa thanh toán chỉ được giữ chỗ trong một khoảng thời gian giới hạn. Quá thời gian này, đơn tự hủy và ô kho được mở lại cho khách khác — hãy thanh toán ngay sau khi đặt.",
+          "Xem thời gian còn lại ở mục “Hạn thanh toán” trên trang QR. Nếu hết hạn, kiểm tra trạng thái đơn trước khi chuyển tiền hoặc đặt lại.",
         ],
       },
       {
         id: "huy-dat",
         q: "Tôi có thể hủy đơn đặt kho không?",
         a: [
-          "Có thể hủy đơn đặt khi chưa nhận kho: vào “Kho của tôi & Đơn đặt”, mở chi tiết đơn và chọn hủy. Khoản hoàn (nếu có) được tính theo chính sách hiện hành của GoBox.",
+          "Nếu chưa chuyển tiền, chọn “Hủy giữ chỗ” trên trang thanh toán QR. Nếu đã thanh toán, mở “Kho của tôi” và chọn “Hủy trước ngày nhận kho” nếu có. Kiểm tra khoản hoàn dự kiến trước khi xác nhận.",
         ],
       },
     ],
@@ -104,14 +104,14 @@ export const HELP_TOPICS = [
         id: "phuong-thuc",
         q: "GoBox hỗ trợ hình thức thanh toán nào?",
         a: [
-          "GoBox nhận thanh toán bằng chuyển khoản qua mã VietQR. Quét mã bằng ứng dụng ngân hàng, giữ nguyên số tiền và nội dung chuyển khoản; hệ thống tự xác nhận khi nhận được tiền.",
+          "Quét mã VietQR trên phiếu thanh toán bằng ứng dụng ngân hàng. Giữ nguyên số tiền và nội dung chuyển khoản để GoBox đối soát tự động.",
         ],
       },
       {
         id: "chua-cap-nhat",
         q: "Tôi đã chuyển khoản nhưng đơn chưa được cập nhật?",
         a: [
-          "Việc xác nhận thường mất vài phút. Nếu sau đó đơn vẫn chưa cập nhật, hãy gửi yêu cầu hỗ trợ loại “Thanh toán” kèm ảnh biên lai chuyển khoản.",
+          "Chọn “Tôi đã chuyển khoản” để kiểm tra lại. Nếu tài khoản đã bị trừ tiền, đừng chuyển lần nữa. Gửi yêu cầu hỗ trợ kèm mã đặt chỗ và biên lai giao dịch nếu đơn vẫn chưa cập nhật.",
         ],
       },
       {
@@ -139,7 +139,7 @@ export const HELP_TOPICS = [
         q: "Thủ tục nhận kho gồm những gì?",
         a: [
           "Đến cơ sở GoBox theo ngày đã chọn, mang theo email xác nhận đặt kho và CCCD.",
-          "Nhân viên cơ sở kiểm tra CCCD và bàn giao ô kho. Mã PIN trong email xác nhận có hiệu lực sau khi bàn giao.",
+          "Nhân viên kiểm tra giấy tờ và bàn giao kho. Mã PIN 6 số chỉ được kích hoạt sau khi hoàn tất bàn giao.",
         ],
       },
       {
@@ -150,7 +150,7 @@ export const HELP_TOPICS = [
       {
         id: "gio-hoat-dong",
         q: "Giờ hoạt động của cơ sở GoBox?",
-        a: ["Các cơ sở GoBox mở cửa 07:00 – 21:00 mỗi ngày. Địa chỉ từng cơ sở xem tại mục “Hệ thống kho” trên trang chủ."],
+        a: ["Xem địa chỉ ở mục “Địa điểm kho”. Để xác nhận giờ nhận hoặc trả kho tại cơ sở, gọi GoBox trong khung giờ hỗ trợ từ 07:00 đến 21:00 mỗi ngày."],
       },
     ],
   },
@@ -163,25 +163,25 @@ export const HELP_TOPICS = [
       {
         id: "xem-pin",
         q: "Xem và đổi mã PIN mở kho ở đâu?",
-        a: ["Vào “Mã PIN mở kho” trong tài khoản để xem mã PIN của từng kho đang thuê và đổi mã khi cần."],
+        a: ["Trong “Kho của tôi”, chọn kho rồi mở “PIN & chia sẻ”. Nhấn biểu tượng mắt để xem mã PIN hiện tại. Để đổi mã, chọn “Tạo mã PIN mới”, nhập mã hiện tại và mã mới gồm 6 số."],
       },
       {
         id: "nguoi-uy-quyen",
         q: "Người thân có thể ra vào kho của tôi không?",
-        a: ["Có. Bạn có thể thêm người được ủy quyền ra vào kho trong phần quản lý kho đang thuê, và thu hồi quyền bất cứ lúc nào."],
+        a: ["Mở “Kho của tôi”, chọn kho rồi vào “PIN & chia sẻ” để quản lý người được cấp quyền. Không gửi mã PIN cá nhân cho người khác."],
       },
       {
         id: "pin-bi-khoa",
         q: "Tại sao mã PIN của tôi bị tạm khóa?",
         a: [
-          "Mã PIN bị tạm khóa khi hợp đồng quá hạn thanh toán. Thanh toán hoặc gia hạn hợp đồng để mở lại quyền ra vào kho.",
-          "Nếu bạn đã thanh toán mà PIN vẫn bị khóa, hãy gửi yêu cầu loại “Mã PIN / Bàn phím số” và chọn mức ưu tiên “Khẩn cấp”.",
+          "Kiểm tra xem bạn đã nhận bàn giao kho chưa và hợp đồng có quá hạn không. Nếu quyền ra vào bị tạm khóa, liên hệ cơ sở để kiểm tra.",
+          "Nếu đang ở cơ sở và không thể mở kho, hãy gọi GoBox hoặc gửi yêu cầu khẩn cấp kèm mã kho. Không ghi mã PIN trong yêu cầu.",
         ],
       },
       {
         id: "lich-su",
         q: "Tôi có xem được lịch sử ra vào kho không?",
-        a: ["Có. Lịch sử mở kho được hiển thị cùng trang “Mã PIN mở kho”."],
+        a: ["Để kiểm tra một lượt ra vào, hãy gửi yêu cầu cho GoBox, ghi rõ mã kho và khoảng thời gian cần kiểm tra."],
       },
     ],
   },
@@ -207,13 +207,13 @@ export const HELP_TOPICS = [
         id: "tra-kho",
         q: "Tôi muốn trả kho?",
         a: [
-          "Gửi yêu cầu trả kho trong “Kho của tôi” và chọn ngày trả. Nhân viên sẽ kiểm tra tình trạng kho khi bạn trả, sau đó quyết toán tiền cọc.",
+          "Vào “Kho của tôi”, chọn kho rồi nhấn “Trả kho”. Làm theo hướng dẫn để gửi yêu cầu. Sau khi kiểm tra kho, nhân viên sẽ xác định các khoản phát sinh nếu có.",
         ],
       },
       {
         id: "hoan-coc",
         q: "Tôi nhận lại tiền cọc bằng cách nào?",
-        a: ["Sau khi kiểm tra trả kho, bạn cung cấp thông tin tài khoản ngân hàng trong tài khoản GoBox để nhận khoản hoàn cọc."],
+        a: ["Mở “Hoàn cọc và trả kho”. Khi được yêu cầu, chọn ngân hàng, nhập số tài khoản và tên chủ tài khoản, rồi nhấn “Gửi STK nhận hoàn cọc”. Theo dõi trạng thái chuyển khoản ngay tại đây."],
       },
     ],
   },
@@ -227,8 +227,8 @@ export const HELP_TOPICS = [
         id: "yeu-cau-chuyen",
         q: "Tôi muốn đổi sang kho khác?",
         a: [
-          "Trong “Kho của tôi”, chọn hợp đồng và gửi yêu cầu chuyển kho. Hệ thống cho bạn xem trước phần chênh lệch trước khi gửi.",
-          "Yêu cầu được quản lý cơ sở xem xét. Bạn có thể đổi lịch hoặc hủy yêu cầu khi yêu cầu chưa hoàn tất.",
+          "Trong “Kho của tôi”, chọn kho đang thuê rồi nhấn “Chuyển kho”. Kiểm tra các lựa chọn và chi phí hiển thị trước khi gửi yêu cầu.",
+          "Nếu cần thay đổi yêu cầu đã gửi, liên hệ GoBox và cung cấp mã hợp đồng.",
         ],
       },
     ],
@@ -257,7 +257,7 @@ export const HELP_TOPICS = [
         id: "theo-doi",
         q: "Theo dõi yêu cầu đã gửi ở đâu?",
         a: [
-          "Danh sách yêu cầu nằm ngay trên trang “Gửi yêu cầu”, chia theo trạng thái: đang chờ, đã phân công và đã giải quyết. Khi yêu cầu được giải quyết, bạn có thể xác nhận và đánh giá.",
+          "Chọn “Gửi yêu cầu” để mở trang hỗ trợ trong tài khoản. Lọc danh sách theo trạng thái và mở từng yêu cầu để xem cập nhật.",
         ],
       },
       {
@@ -290,14 +290,22 @@ const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d
 
 // Accent-insensitive search over questions and answers.
 export function searchHelp(query, translate = (text) => text) {
-  const words = fold(query).split(/\s+/).filter((w) => w.length > 1);
+  const tokenize = (text) => fold(text).match(/[a-z0-9]+/g) ?? [];
+  const words = tokenize(query).filter((w) => w.length > 1);
   if (!words.length) return [];
   const results = [];
   for (const topic of HELP_TOPICS) {
     for (const faq of topic.faqs) {
-      const q = fold(translate(faq.q)), a = fold(faq.a.map(translate).join(" "));
-      let score = 0;
-      for (const w of words) { if (q.includes(w)) score += 3; else if (a.includes(w)) score += 1; else { score = -1; break; } }
+      const q = tokenize(translate(faq.q));
+      const a = tokenize(faq.a.map(translate).join(" "));
+      const phrase = words.join(" ");
+      let score = q.join(" ").includes(phrase) ? 8 : a.join(" ").includes(phrase) ? 4 : 0;
+      for (const w of words) {
+        if (q.includes(w)) score += 3;
+        else if (a.includes(w)) score += 1;
+        else if (w === words.at(-1) && [...q, ...a].some(token => token.startsWith(w))) score += 0.5;
+        else { score = -1; break; }
+      }
       if (score > 0) results.push({ topic, faq, score });
     }
   }

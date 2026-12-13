@@ -1,5 +1,12 @@
 namespace SelfStorageSystem.Domain.Constants;
 
+// Shared customer campaigns only. Other promotion codes stay private.
+public static class CustomerVoucherCampaigns
+{
+    public const string Welcome = "CHAOMUNG";
+    public const string Victory = "CHIENTHANG";
+}
+
 public static class PromotionDiscountTypeConstants
 {
     public const string Percentage = "percentage";

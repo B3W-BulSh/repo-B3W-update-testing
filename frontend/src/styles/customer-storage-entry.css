@@ -3,7 +3,42 @@
 .storage-entry-heading{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:24px}.storage-entry-heading h1{font-size:32px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.storage-entry-status{padding:5px 12px;border:1px solid #deddd7;background:#fffefa;border-radius:20px;font-size:13px;color:#655e54}
 .storage-entry-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px;align-items:start}
 .storage-entry-card{min-width:0;padding:30px;background:#fffefa;border:1px solid #deddd7;border-radius:6px}.storage-entry-card h2{font-size:23px;font-weight:600;margin-bottom:16px}.storage-entry-card>p{color:#655e54;line-height:1.6;margin-bottom:20px}.storage-entry-icon{font-size:32px;color:#857b6c;margin-bottom:20px}
-.storage-entry-pin-form{display:grid;gap:16px}.storage-entry-pin-form label{font-size:14px;color:#655e54}.storage-entry-pin-input{display:flex;border:1px solid #cfc8ba;border-radius:5px;overflow:hidden;background:#fffefa}.storage-entry-pin-input:focus-within{outline:2px solid #9b442c;outline-offset:2px}.storage-entry-pin-input input{width:100%;min-width:0;padding:16px;font-size:28px;letter-spacing:.25em;background:transparent;border:0;outline:none}.storage-entry-pin-input button{padding:0 16px;cursor:pointer}
+.storage-entry-pin-form { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.entry-code-heading, .entry-code-heading button {
+  display: flex; align-items: center; gap: 6px; font-size: 14px;
+}
+.entry-code-heading { justify-content: space-between; margin-bottom: 10px; color: #655e54; }
+.entry-code-heading button { color: #282828; font-weight: 600; padding: 6px 0; cursor: pointer; }
+.entry-code-row { display: flex; position: relative; height: clamp(46px, 13vw, 60px); }
+.entry-code-row #entry-pin {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  cursor: text; z-index: 1; font-size: 16px; padding: 0; border: 0;
+}
+.entry-code-cell {
+  flex: 1 1 0; min-width: 0; display: grid; place-items: center;
+  overflow: hidden; background: #f1f0ea; color: #282828;
+  font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px #dcd7cd;
+  transition: background .16s, box-shadow .16s;
+}
+.entry-code-row:focus-within [data-active="true"] {
+  background: #fff9ef;
+  box-shadow: inset 0 0 0 2px #9b442c;
+}
+.entry-code-row input[aria-invalid="true"] ~ .entry-code-cell { box-shadow: inset 0 0 0 1.5px #be3434; }
+.entry-code-row:focus-within .entry-code-caret {
+  width: 2px; height: 24px; background: #9b442c;
+  animation: entry-code-blink 1.1s steps(1) infinite;
+}
+@keyframes entry-code-blink { 60% { opacity: 0; } }
+.entry-code-success {
+  position: absolute; inset: 0; display: flex; justify-content: center; align-items: center;
+  gap: 8px; border-radius: 14px; color: #073b2e; background: #94e4b8; font-weight: 650;
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-code-row:focus-within .entry-code-caret { animation: none; }
+  .entry-code-cell { transition: none; }
+}
 .storage-entry-primary{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:12px 20px;background:#282828;color:#fffefa;border-radius:5px;font-size:15px;font-weight:600;cursor:pointer}.storage-entry-primary:hover{background:#474238}.storage-entry-primary:disabled{opacity:.45;cursor:not-allowed}.storage-entry-error{color:#b3261e;font-size:14px}
 .storage-entry-inventory-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid #deddd7}.storage-entry-inventory-heading h2{margin:0}.storage-entry-empty{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;color:#857b6c;font-size:15px;line-height:1.6}.storage-entry-empty>.material-symbols-outlined{font-size:42px}.storage-entry-table{overflow-x:auto;margin-top:16px}.storage-entry-table table{width:100%;text-align:left;font-size:14px}.storage-entry-table th{font-weight:500;color:#857b6c}.storage-entry-table td,.storage-entry-table th{padding:14px 10px;border-bottom:1px solid #deddd7}.storage-entry-table td button{color:#b3261e;cursor:pointer}.storage-entry button:focus-visible{outline:2px solid #9b442c;outline-offset:3px}
 @media(max-width:760px){.storage-entry-main{padding:20px}.storage-entry-grid{grid-template-columns:1fr}.storage-entry-card{padding:22px}.storage-entry-heading h1{font-size:26px}}

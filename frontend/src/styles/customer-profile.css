@@ -1,0 +1,65 @@
+html[data-gobox-portal] .customer-profile main {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 0;
+  color: #f6f9ff;
+  --color-slate-100: #ffffff1c;
+  --color-slate-200: #ffffff30;
+  --color-slate-300: #ffffff40;
+  --color-slate-400: #afc3db;
+  --color-slate-500: #bacce1;
+  --color-slate-600: #c9dbef;
+  --color-slate-700: #deebfc;
+  --color-slate-800: #f1f6fc;
+  --color-slate-900: white;
+
+  & > div:first-child { gap: 10px; flex-wrap: wrap; }
+  & > .rounded-2xl {
+    background: linear-gradient(120deg, #142c45ed, #091a30ed);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 16px 50px #0003;
+    border-radius: 22px;
+    padding: clamp(16px, 3vw, 30px);
+  }
+  & h1 { color: #fff; font: 700 28px/1.25 Manrope, sans-serif; }
+  & h2 { font-size: 18px; }
+  & .text-xs { font-size: 14px; line-height: 1.45; }
+  & .text-\[11px\] { font-size: 13px; line-height: 1.45; }
+  & :is(.bg-slate-50,.bg-slate-50\/60) { background: #ffffff08; }
+  & :is(.bg-amber-50\/40,.bg-blue-50\/50) {
+    background: #ffdc960c;
+    border-color: #ffdc9645;
+    & :is(.text-amber-950,.text-amber-600,.text-blue-900) { color: #ffdfaa; }
+    & p { color: #e7dccc; }
+  }
+  & :is(input,textarea) {
+    font-weight: 500;
+    background: #051628bb;
+    border-color: #ffffff38;
+    color: #fff;
+    scroll-margin-top: calc(var(--gobox-header-height, 76px) + 18px);
+    &:disabled { color: #bfd0e4; background: #ffffff0a; }
+    &::placeholder { color: #98aec6; }
+  }
+  & :focus-visible { outline: 2px solid #ffdc96; outline-offset: 2px; }
+  & :is(button,a).bg-white {
+    color: #eff5ff;
+    background: #19314b;
+    border-color: #ffffff40;
+    &:hover { background: #294563; }
+    &.text-rose-600 { color: #ffb6bd; }
+  }
+  & button.bg-zinc-900 {
+    background: #ffdc96 !important;
+    color: #102035 !important;
+    border-radius: 10px;
+    &:hover:not(:disabled) { background: #ffe8bd !important; }
+  }
+  & .text-blue-600 { color: #ffdc96; }
+  & .text-red-600 { color: #ffb6bd; }
+}
+@media (max-width: 639px) {
+  .customer-profile { padding-top: calc(var(--gobox-header-height, 120px) + 16px); }
+  .customer-profile::before { background-position: 74% center; }
+  html[data-gobox-portal] .customer-profile main input.text-xs { font-size: 16px; }
+}

@@ -1,10 +1,23 @@
 /* Unified GoBox Pricing page & detail dialog (Home Core tokens). */
 .gobox-pricing-page {
+  isolation: isolate;
   background: #fdfcf7;
   color: #282828;
 }
 
+.gobox-pricing-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("../assets/about/warehouse-warm.webp") center / cover no-repeat;
+  filter: blur(2px) saturate(.65);
+  opacity: .11;
+}
+
 .gobox-pricing-page main.pricing-main {
+  background: transparent !important;
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
@@ -19,68 +32,6 @@
   gap: 20px;
   border-bottom: 1px solid #deddd7;
   padding-bottom: 4px;
-}
-
-.pricing-modes {
-  display: flex;
-  gap: 28px;
-}
-
-.pricing-modes button {
-  position: relative;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: #655e54;
-  padding: 12px 0 14px;
-  font: inherit;
-  cursor: pointer;
-}
-
-html body .gobox-pricing-page .pricing-modes button {
-  font-size: clamp(17px, 1.5vw, 21px);
-  font-weight: 600;
-  transition: color 200ms ease, border-color 200ms ease;
-}
-
-.pricing-modes button[aria-pressed="true"] {
-  border-color: #282828;
-  color: #282828;
-}
-
-html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="true"] {
-  color: #1769aa !important;
-  border-color: #1769aa;
-}
-
-.pricing-mode-icon {
-  display: inline-block;
-  vertical-align: middle;
-  margin-left: 7px;
-}
-
-.pricing-snow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  color: #3086bd;
-}
-
-.pricing-snowflake {
-  position: absolute;
-  opacity: 0;
-  animation: pricing-snow-drift 3.2s ease-in-out infinite;
-}
-
-.pricing-snowflake-0 { left: -10px; top: 4px; }
-.pricing-snowflake-1 { right: 15%; top: -2px; animation-delay: -.8s; }
-.pricing-snowflake-2 { right: -12px; bottom: 12px; animation-delay: -1.6s; }
-.pricing-snowflake-3 { left: 20%; bottom: 7px; animation-delay: -2.4s; width: 9px; height: 9px; }
-
-@keyframes pricing-snow-drift {
-  0%, 100% { opacity: 0; transform: translateY(-5px) rotate(0deg); }
-  30%, 65% { opacity: .8; }
-  90% { opacity: 0; transform: translateY(7px) rotate(65deg); }
 }
 
 .pricing-filter-toggle {
@@ -142,7 +93,7 @@ html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="
 
 .pricing-filter-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr)) auto;
   gap: 14px 16px;
   align-items: end;
 }
@@ -159,7 +110,7 @@ html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="
   color: #403b34;
 }
 
-.pricing-filter-field :is(select, input[type="date"]) {
+.pricing-filter-field :is(select, input[role="combobox"]) {
   width: 100%;
   min-height: 42px;
   padding: 8px 12px;
@@ -194,12 +145,23 @@ html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="
   accent-color: #282828;
 }
 
-.pricing-filter-error {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: #b3261e;
+.pricing-address-control { position: relative; }
+.pricing-address-control input[role="combobox"] { padding-right: 36px; text-overflow: ellipsis; }
+.pricing-address-control input::placeholder { color: #403b34; opacity: 1; }
+.pricing-address-control button {
+  position: absolute; inset: 0 0 0 auto; width: 36px;
+  display: grid; place-items: center; cursor: pointer;
 }
+.pricing-address [data-part="positioner"] { z-index: 10; width: var(--reference-width); }
+.pricing-address-list {
+  max-height: min(260px, var(--available-height, 260px)); overflow-y: auto;
+  border: 1px solid #c8c1b6; border-radius: 6px; background: #fffefa;
+  box-shadow: 0 8px 20px #37230a1a; font-size: 14px;
+}
+.pricing-address-list > div { padding: 10px 12px; }
+.pricing-address-list [role="option"] { cursor: pointer; }
+.pricing-address-list [data-highlighted] { background: #eeeae2; }
+.pricing-address-list [data-selected] { font-weight: 650; }
 
 .pricing-filter-actions {
   display: flex;
@@ -232,11 +194,8 @@ html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="
   border-color: #655e54;
 }
 
-.pricing-btn-apply {
-  min-height: 40px !important;
-  padding: 8px 20px !important;
-  font-size: 14px !important;
-}
+.pricing-filter-actions .pricing-reset { background: #ad302d; border-color: #ad302d; color: white; }
+.pricing-filter-actions .pricing-reset:hover { background: #892521; border-color: #892521; }
 
 .pricing-active-tags {
   display: flex;
@@ -276,7 +235,6 @@ html body .gobox-pricing-page .pricing-modes .pricing-frozen-mode[aria-pressed="
   color: #282828;
 }
 
-.pricing-period-hint,
 .pricing-status-line {
   margin: 12px 0 0;
   font-size: 13px;
@@ -511,14 +469,6 @@ html body :is(.gobox-pricing-page, .gobox-pricing-dialog) .pricing-primary:disab
 .pricing-detail-link:hover {
   color: #282828;
   background: #f1f0ea;
-}
-
-.gobox-pricing-page .pricing-cost-note {
-  margin: 18px 0 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #655e54;
-  text-align: center;
 }
 
 .pricing-empty {
@@ -856,9 +806,6 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
     flex-wrap: wrap;
     gap: 12px;
   }
-  .pricing-modes {
-    gap: 18px;
-  }
   .pricing-filter-grid {
     grid-template-columns: 1fr;
   }
@@ -896,7 +843,6 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pricing-snowflake { animation: none; opacity: .65; }
   html body :is(.gobox-pricing-page, .gobox-pricing-dialog) :is(button, a, .pricing-grid) {
     transition: none;
     transform: none;
@@ -906,7 +852,6 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
 .pricing-city-tag { display: inline-block; margin-inline-start: 4px; padding: 2px 7px; background: #efeee7; color: #554e43; border-radius: 4px; font-size: .75rem; }
 
 .pricing-toolbar { justify-content: flex-start; }
-.pricing-filter-form .pricing-modes { flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
 .pricing-card-image { position: relative; }
 .pricing-cold-label {
   position: absolute;

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useRentalPreview } from "../hooks/useRentalPreview";
 import { useAuth } from "../hooks/useAuth";
 import { useSignalR } from "./SignalRContext";
 import { CUSTOMER_ROLES, hasAnyRole } from "../constants/roles";
@@ -39,7 +40,8 @@ export function CustomerActivityProvider({ children }) {
   }, [owner, subscribe, refresh]);
 
   const data = snapshot?.owner === owner ? snapshot : null;
-  const { rentals, refunds, rentalError, refundError } = data || {};
+  const { refunds, rentalError, refundError } = data || {};
+  const rentals = useRentalPreview(data?.rentals);
   const returning = (rentals || []).filter(r => ["move_out_scheduled", "checkout_pending"].includes(r.status) || r.penaltyAmount > 0);
   const cases = new Set(returning.map(r => String(r.agreementId)));
   for (const r of refunds || []) cases.add(r.agreementId == null ? `refund-${r.refundId}` : String(r.agreementId));

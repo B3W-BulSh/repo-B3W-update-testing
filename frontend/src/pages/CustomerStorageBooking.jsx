@@ -139,7 +139,6 @@ export default function CustomerStorageBooking() {
 
   const [draft, setDraft] = useState(initialDraft);
   const [dependencyNotice, setDependencyNotice] = useState("");
-  const [promo, setPromo] = useState(null);
 
   // Live availability check on Details step (by date + duration)
   const [dateAvailability, setDateAvailability] = useState({ status: "idle", count: null, error: "" });
@@ -151,6 +150,7 @@ export default function CustomerStorageBooking() {
   const [pricingError, setPricingError] = useState("");
   const [pricingRetry, setPricingRetry] = useState(0);
   const quoteSeqRef = useRef(0);
+  const ownerUserId = user?.id;
 
   // Price-change alert state (when backend returns 409 Reservation.QuoteChanged)
   const [priceChangedNotice, setPriceChangedNotice] = useState(null); // { previousAmount, currentAmount }
@@ -332,16 +332,16 @@ export default function CustomerStorageBooking() {
     selectedCatalogType?.id,
     startDateIso,
     draft.durationMonths,
-    promo?.code || "",
     pricingRetry,
   ]);
 
+  const appliedCode = livePricing?.key === pricingKey ? livePricing.data.appliedPromotionCode : undefined;
   const bookingKey = JSON.stringify([
     facility?.id,
     selectedCatalogType?.id,
     startDateIso,
     draft.durationMonths,
-    promo?.code || "",
+    appliedCode || "",
     draft.goodsCategories,
     draft.goodsDescription.trim(),
   ]);
@@ -381,17 +381,25 @@ export default function CustomerStorageBooking() {
               : "Không còn ô kho trống cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác."
           );
         }
-        return catalogApi.getPricingQuote({
+        const request = {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
-          promotionCode: promo?.code || undefined,
-        });
+        };
+        const code = readScopedStorage(BOOKING_DRAFT_STORAGE_KEY, ownerUserId)?.promoCode;
+        if (!code) return catalogApi.getPricingQuote(request).then(data => ({ data }));
+        return catalogApi.getPricingQuote({ ...request, promotionCode: code })
+          .then(data => ({ data }))
+          .catch(async err => {
+            if ((err?.raw?.errorCode ?? err?.errorCode) !== "Catalog.InvalidVoucher") throw err;
+            // An expired or unavailable voucher must never block the normal quote.
+            return { data: await catalogApi.getPricingQuote(request), voucherError: apiErrorText(err, lang) };
+          });
       })
-      .then((data) => {
+      .then(({ data, voucherError }) => {
         if (!active || seq !== quoteSeqRef.current) return;
-        setLivePricing({ key: pricingKey, data });
+        setLivePricing({ key: pricingKey, data, voucherError });
         setPriceChangedNotice((prev) =>
           prev && prev.previousAmount != null
             ? { previousAmount: prev.previousAmount, currentAmount: data.firstPaymentAmount }
@@ -415,7 +423,7 @@ export default function CustomerStorageBooking() {
       });
 
     return () => { active = false; };
-  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, promo?.code, pricingKey, lang, isEn]);
+  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId]);
 
   // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
   if (!selection) {
@@ -424,6 +432,23 @@ export default function CustomerStorageBooking() {
 
   const liveQuote = isQuoteStep && !pricingError && livePricing?.key === pricingKey ? livePricing.data : null;
   const quote = liveQuote ? getLiveBookingQuote(liveQuote) : null;
+
+  async function changePromotion(code) {
+    const seq = quoteSeqRef.current;
+    const data = await catalogApi.getPricingQuote({
+      facilityId: Number(facility.id),
+      unitTypeId: Number(selectedCatalogType.id),
+      startDate: startDateIso,
+      durationMonths: Number(draft.durationMonths),
+      promotionCode: code || undefined,
+    });
+    if (seq !== quoteSeqRef.current) return;
+    if (code && !data.appliedPromotionCode) throw new Error("Promotion was not applied");
+    patch({ promoCode: data.appliedPromotionCode || "" });
+    setLivePricing((current) => current?.key === pricingKey ? { key: pricingKey, data } : current);
+    setPriceChangedNotice(null);
+    setSubmitError("");
+  }
 
   const selectedSize = selectedCatalogType
     ? {
@@ -537,7 +562,7 @@ export default function CustomerStorageBooking() {
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
-          promotionCode: promo?.code || undefined,
+          promotionCode: appliedCode || undefined,
           idempotencyKey: pending.idempotencyKey,
           expectedFirstPaymentAmount: liveQuote.firstPaymentAmount,
           goodsCategories: draft.goodsCategories,
@@ -576,7 +601,7 @@ export default function CustomerStorageBooking() {
         selectedSize,
         serviceName: isEn ? "Warehouse drop-off" : "Tôi mang đồ đến kho",
         quote: liveQuote,
-        promoCode: promo?.code,
+        promoCode: appliedCode,
         reservation,
         checkout,
         ownerUserId: user?.id,
@@ -642,7 +667,7 @@ export default function CustomerStorageBooking() {
       navigateStep("quote");
       return;
     }
-    if (canConfirm) {
+    if (canConfirm && event.nativeEvent.submitter?.name === "confirmPayment") {
       payByQr();
     }
   };
@@ -650,10 +675,25 @@ export default function CustomerStorageBooking() {
   const invalidSelection = !catalogLoading && !catalogError && (!facility || !selectedCatalogType || !selectedOffer);
 
   return (
-    <div className="booking-page">
+    <div className="booking-page booking-top-controls">
       <BookingBackdrop variant="booking" />
       <Header active="rent" />
       <BookingStepper
+        backAction={!catalogLoading && !catalogError && !invalidSelection && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => (isQuoteStep ? navigateStep("details") : handleChangeSelection())}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            {isQuoteStep ? (isEn ? "Back to details" : "Quay lại thông tin") : (isEn ? "Change selection" : "Đổi lựa chọn")}
+          </button>
+        )}
+        nextAction={!isQuoteStep && !catalogLoading && !catalogError && !invalidSelection && (
+          <button type="submit" form="booking-form" disabled={!validDetails}>
+            {isEn ? "Review & payment" : "Kiểm tra & thanh toán"} <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        )}
         currentStep={isQuoteStep ? 2 : 1}
         lang={lang}
         canNavigateStep={(step) => step === 1 && isQuoteStep && !submitting}
@@ -694,7 +734,7 @@ export default function CustomerStorageBooking() {
           </Panel>
         ) : (
           <div key={isQuoteStep ? "quote" : "details"} className="booking-step-stage">
-            <h1 ref={headingRef} tabIndex={-1}>
+            <h1 className={isQuoteStep ? "sr-only" : undefined} ref={headingRef} tabIndex={-1}>
               {isQuoteStep
                 ? (isEn ? "Review & payment" : "Kiểm tra & thanh toán")
                 : (isEn ? "Booking details" : "Thông tin đặt kho")}
@@ -1107,6 +1147,17 @@ export default function CustomerStorageBooking() {
 
                   {!pricingError && quote && (
                     <BookingQuote
+                      submitting={submitting}
+                      paymentAction={(
+                        <button className="booking-next quote-pay-button" type="submit" name="confirmPayment" disabled={!canConfirm}>
+                          {submitting
+                            ? (isEn ? "Processing…" : "Đang tạo mã QR…")
+                            : priceChangedNotice?.currentAmount != null
+                              ? (isEn ? "Confirm new price" : "Xác nhận giá mới")
+                              : (isEn ? "Pay" : "Thanh toán")}
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      )}
                       onEditDetails={() => navigateStep("details")}
                       onEditGoods={() => navigateStep("details")}
                       draft={{
@@ -1119,9 +1170,8 @@ export default function CustomerStorageBooking() {
                       facility={facility}
                       size={selectedSize}
                       quote={quote}
-                      isLive={true}
-                      promo={promo}
-                      setPromo={setPromo}
+                      initialVoucherError={livePricing.voucherError}
+                      onChangePromotion={changePromotion}
                     />
                   )}
                 </>
@@ -1131,34 +1181,7 @@ export default function CustomerStorageBooking() {
         )}
       </main>
 
-      {!catalogLoading && !catalogError && !invalidSelection && (
-        <div className="booking-bottom">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => (isQuoteStep ? navigateStep("details") : handleChangeSelection())}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            {isQuoteStep ? (isEn ? "Back to details" : "Quay lại thông tin") : (isEn ? "Change selection" : "Đổi lựa chọn")}
-          </button>
 
-          <button
-            className={`booking-next${isQuoteStep ? " quote-pay-button" : ""}`}
-            form="booking-form"
-            type="submit"
-            disabled={isQuoteStep ? !canConfirm : !validDetails}
-          >
-            {isQuoteStep
-              ? submitting
-                ? (isEn ? "Processing…" : "Đang tạo mã QR…")
-                : priceChangedNotice?.currentAmount != null
-                ? `${isEn ? "Confirm new price" : "Xác nhận giá mới"} ${quote ? localizedMoney(quote.firstPayment) : ""}`
-                : `${isEn ? "Pay" : "Thanh toán"} ${quote ? localizedMoney(quote.firstPayment) : ""}`
-              : (isEn ? "Review & payment" : "Kiểm tra & thanh toán")}
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

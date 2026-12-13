@@ -20,6 +20,7 @@ import paymentApi from "../services/api/paymentApi";
 import reservationApi from "../services/api/reservationApi";
 import { SEPAY_ORDER_STORAGE_KEY, resolveOrderQrCandidates } from "../constants/sepayConfig";
 import "../styles/booking.css";
+import "../styles/booking-printer.css";
 
 const HOLD_SECONDS = 15 * 60;
 
@@ -55,6 +56,7 @@ export default function CustomerQrPayment() {
     order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS
   );
   const [copied, setCopied] = useState(false);
+  const [slipReturned, setSlipReturned] = useState(false);
   const [outcome, setOutcome] = useState("pending"); // pending | succeeded | reconciliation | failed | cancelled | expired
   const [checking, setChecking] = useState(false);
   const [simulating, setSimulating] = useState(false);
@@ -62,6 +64,13 @@ export default function CustomerQrPayment() {
   const [retryingCheckout, setRetryingCheckout] = useState(false);
   const [statusError, setStatusError] = useState("");
   const cancelLockRef = useRef(false);
+
+  const paid = outcome === "succeeded";
+  useEffect(() => {
+    if (!paid) return;
+    const timer = window.setTimeout(() => setSlipReturned(true), 950);
+    return () => window.clearTimeout(timer);
+  }, [paid]);
 
   const applyBackendStatus = (result) => {
     const nextOutcome = classifyPaymentOutcome(result, left);
@@ -226,11 +235,11 @@ export default function CustomerQrPayment() {
   };
 
   const copyContent = async () => {
-    const value = order?.transferContent || order?.code || "";
+    const value = paid ? order.code : order?.transferContent || order?.code || "";
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
+      setCopied(value);
       setTimeout(() => setCopied(false), 1500);
     } catch { /* clipboard blocked */ }
   };
@@ -259,40 +268,6 @@ export default function CustomerQrPayment() {
         <div className="qr-actions">
           <Link to="/storage" className="qr-primary-btn">
             {isEn ? "Go to Pricing" : "Chọn kho tại Bảng giá"}
-          </Link>
-        </div>
-      </section>
-    );
-  } else if (outcome === "succeeded") {
-    body = (
-      <section className="qr-card qr-card-success" role="status">
-        <span className="qr-status-icon is-success" aria-hidden="true">
-          <CheckCircle2 size={36} />
-        </span>
-        <h1>{isEn ? "Payment confirmed" : "Đã ghi nhận thanh toán"}</h1>
-        <p className="qr-muted">
-          {isEn ? "Payment is confirmed for reservation " : "Đã xác nhận thanh toán cho đơn "}
-          <strong>{order.code}</strong>.{" "}
-          {isEn
-            ? "Your contract is now in My Units awaiting handover."
-            : "Hợp đồng đã xuất hiện trong Kho của tôi và đang chờ bàn giao tại cơ sở."}
-        </p>
-
-        <div className="qr-handover-notice">
-          <strong>{isEn ? "Next step: Facility handover & PIN activation" : "Bước tiếp theo: Nhận bàn giao kho & kích hoạt PIN"}</strong>
-          <p>
-            {isEn
-              ? "Payment confirms your booking, not unit handover. Bring your confirmation email and ID card to the facility so staff can hand over the unit and activate your PIN."
-              : "Thanh toán thành công chưa đồng nghĩa đã nhận bàn giao kho. Vui lòng mang theo email xác nhận và CCCD đến cơ sở để nhân viên bàn giao ô kho và kích hoạt mã PIN."}
-          </p>
-        </div>
-
-        <div className="qr-actions">
-          <Link to="/customer/my-units" className="qr-primary-btn">
-            {tx("Kho của tôi")}
-          </Link>
-          <Link to="/customer/dashboard" className="qr-secondary-btn">
-            {tx("Về trang chủ")}
           </Link>
         </div>
       </section>
@@ -399,96 +374,144 @@ export default function CustomerQrPayment() {
     ].filter(([, v]) => v);
 
     body = (
-      <div className="qr-layout">
-        <div className="qr-timer-bar">
-          <div className="qr-timer-row">
-            <span>
-              <Clock size={17} aria-hidden="true" />
-              {tx("Hạn thanh toán:")}
-            </span>
-            <strong className="qr-timer-digits" aria-live="off">
-              {mm}:{ss}
-            </strong>
+      <div className={paid ? "qr-layout is-paid" : "qr-layout"}>
+        <div className="slip-printer">
+          <div className="slip-housing">
+            <div className="slip-controls">
+              <span className="slip-brand" aria-hidden="true">GoBox</span>
+              {paid ? (
+                <div className="printer-confirmed"><Check size={16} aria-hidden="true" /> PAYMENT OK</div>
+              ) : <div className="qr-timer-bar">
+                <div className="qr-timer-row">
+                  <span>
+                    <Clock size={17} aria-hidden="true" />
+                    {tx("Hạn thanh toán:")}
+                  </span>
+                  <strong className="qr-timer-digits" aria-live="off">
+                    {mm}:{ss}
+                  </strong>
+                </div>
+                <div className="qr-timer-track">
+                  <div className="qr-timer-fill" style={{ width: `${Math.min(100, (left / HOLD_SECONDS) * 100)}%` }} />
+                </div>
+              </div>}
+              <span className="slip-light" aria-hidden="true" />
+            </div>
+            <div className="slip-slot" aria-hidden="true" />
           </div>
-          <div className="qr-timer-track">
-            <div className="qr-timer-fill" style={{ width: `${Math.min(100, (left / HOLD_SECONDS) * 100)}%` }} />
+          <div className="slip-feed">
+            {paid && (
+              <section className="payment-slip confirmed-slip" role="status">
+                <CheckCircle2 className="slip-check" size={38} aria-hidden="true" />
+                <h1>{isEn ? "Payment successful" : "Thanh toán thành công"}</h1>
+                <div className="qr-amount">{localizedMoney(order.amount)}</div>
+                <div className="slip-reference">
+                  <code>{order.code}</code>
+                  <button type="button" onClick={copyContent} className="qr-copy-btn">
+                    {copied === order.code ? <Check size={14} /> : <Copy size={14} />}
+                    {copied === order.code ? tx("Đã chép") : tx("Sao chép")}
+                  </button>
+                </div>
+                <dl className="qr-summary-list">
+                  {rows.map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{tx(value)}</dd></div>
+                  ))}
+                </dl>
+                <div className="slip-seals">
+                  <span className="handover-label">{isEn ? "Awaiting handover" : "Chờ bàn giao kho"}</span>
+                  <strong className="paid-stamp" aria-hidden="true">{isEn ? "PAID" : "ĐÃ THANH TOÁN"}</strong>
+                </div>
+              </section>
+            )}
+            {(!paid || !slipReturned) && <section className="payment-slip transfer-slip" inert={paid} aria-hidden={paid}>
+              <h1>{isEn ? "SePay QR payment" : "Thanh toán QR SePay"}</h1>
+              <p className="qr-code-line">
+                {tx("Mã đặt chỗ:")} <strong>{order.code}</strong>
+              </p>
+
+              <div className="qr-box">
+                {qrSrc ? (
+                  <img
+                    key={qrSrc}
+                    src={qrSrc}
+                    onError={handleQrError}
+                    alt={`${isEn ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`}
+                    className="qr-image"
+                  />
+                ) : (
+                  <div role="alert" className="qr-error-text">
+                    <p>
+                      {qrCandidates.length === 0
+                        ? (isEn
+                          ? "Bank QR is unavailable because the receiving bank account is not configured."
+                          : "Không thể hiển thị mã QR do hệ thống chưa cấu hình tài khoản ngân hàng nhận tiền.")
+                        : (isEn
+                          ? "Could not load the bank QR image. Please try again or transfer manually."
+                          : "Không tải được ảnh mã QR chuyển khoản. Vui lòng thử lại hoặc chuyển khoản thủ công.")}
+                    </p>
+                    {qrCandidates.length > 0 && (
+                      <button type="button" onClick={retryQrImage} className="qr-secondary-btn">
+                        {isEn ? "Retry QR" : "Tải lại QR"}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="qr-amount">{localizedMoney(order.amount)}</div>
+
+              <dl className="qr-summary-list">
+                <div>
+                  <dt>{tx("Nội dung chuyển khoản")}</dt>
+                  <dd className="qr-copy-cell">
+                    <code>{transferRef}</code>
+                    <button type="button" onClick={copyContent} className="qr-copy-btn">
+                      {copied === transferRef ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                      {copied === transferRef ? tx("Đã chép") : tx("Sao chép")}
+                    </button>
+                  </dd>
+                </div>
+                {order.bankName && (
+                  <div>
+                    <dt>{isEn ? "Bank" : "Ngân hàng"}</dt>
+                    <dd>{order.bankName}</dd>
+                  </div>
+                )}
+                {order.accountNo && (
+                  <div>
+                    <dt>{isEn ? "Account number" : "Số tài khoản"}</dt>
+                    <dd><code>{order.accountNo}</code></dd>
+                  </div>
+                )}
+                {order.accountName && (
+                  <div>
+                    <dt>{isEn ? "Account holder" : "Chủ tài khoản"}</dt>
+                    <dd>{order.accountName}</dd>
+                  </div>
+                )}
+                {rows.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{tx(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>}
           </div>
         </div>
 
-        <section className="qr-card">
-          <h1>{isEn ? "SePay QR payment" : "Thanh toán QR SePay"}</h1>
-          <p className="qr-code-line">
-            {tx("Mã đặt chỗ:")} <strong>{order.code}</strong>
-          </p>
-
-          <div className="qr-box">
-            {qrSrc ? (
-              <img
-                key={qrSrc}
-                src={qrSrc}
-                onError={handleQrError}
-                alt={`${isEn ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`}
-                className="qr-image"
-              />
-            ) : (
-              <div role="alert" className="qr-error-text">
-                <p>
-                  {qrCandidates.length === 0
-                    ? (isEn
-                      ? "Bank QR is unavailable because the receiving bank account is not configured."
-                      : "Không thể hiển thị mã QR do hệ thống chưa cấu hình tài khoản ngân hàng nhận tiền.")
-                    : (isEn
-                      ? "Could not load the bank QR image. Please try again or transfer manually."
-                      : "Không tải được ảnh mã QR chuyển khoản. Vui lòng thử lại hoặc chuyển khoản thủ công.")}
-                </p>
-                {qrCandidates.length > 0 && (
-                  <button type="button" onClick={retryQrImage} className="qr-secondary-btn">
-                    {isEn ? "Retry QR" : "Tải lại QR"}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="qr-amount">{localizedMoney(order.amount)}</div>
-
-          <dl className="qr-summary-list">
-            <div>
-              <dt>{tx("Nội dung chuyển khoản")}</dt>
-              <dd className="qr-copy-cell">
-                <code>{transferRef}</code>
-                <button type="button" onClick={copyContent} className="qr-copy-btn">
-                  {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                  {copied ? tx("Đã chép") : tx("Sao chép")}
-                </button>
-              </dd>
+        {paid ? (
+          <section className="receipt-next">
+            <p>{isEn
+              ? "Bring your ID and confirmation email to the facility. Staff will hand over your unit and activate your PIN."
+              : "Mang CCCD và email xác nhận đến cơ sở để nhân viên bàn giao kho và kích hoạt mã PIN."}</p>
+            <Link className="receipt-billing" to="/customer/billing">{isEn ? "View invoices" : "Xem hóa đơn"}</Link>
+            <div className="qr-sub-actions">
+              <Link to="/customer/dashboard" className="qr-secondary-btn">{tx("Về trang chủ")}</Link>
+              <Link to="/customer/my-units" className="qr-primary-btn">{tx("Kho của tôi")} →</Link>
             </div>
-            {order.bankName && (
-              <div>
-                <dt>{isEn ? "Bank" : "Ngân hàng"}</dt>
-                <dd>{order.bankName}</dd>
-              </div>
-            )}
-            {order.accountNo && (
-              <div>
-                <dt>{isEn ? "Account number" : "Số tài khoản"}</dt>
-                <dd><code>{order.accountNo}</code></dd>
-              </div>
-            )}
-            {order.accountName && (
-              <div>
-                <dt>{isEn ? "Account holder" : "Chủ tài khoản"}</dt>
-                <dd>{order.accountName}</dd>
-              </div>
-            )}
-            {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{tx(v)}</dd>
-              </div>
-            ))}
-          </dl>
-
+          </section>
+        ) : <section className="qr-card slip-actions" aria-label={isEn ? "Payment actions" : "Thao tác thanh toán"}>
           <p className="qr-instruction">
             {tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản để hệ thống đối soát tự động.")}
           </p>
@@ -530,7 +553,7 @@ export default function CustomerQrPayment() {
               </button>
             </div>
           )}
-        </section>
+        </section>}
       </div>
     );
   }
@@ -539,9 +562,9 @@ export default function CustomerQrPayment() {
     <div className="booking-page booking-page-qr">
       <BookingBackdrop variant="qr" />
       <Header active="rent" />
-      <BookingStepper currentStep={stepperStep} lang={lang} />
+      <BookingStepper completed={paid} currentStep={stepperStep} lang={lang} />
       <main className="booking-main qr-page-main">
-        <div key={outcome === "succeeded" ? "complete" : outcome} className="booking-step-stage">
+        <div key={paid ? "pending" : outcome} className="booking-step-stage">
           {body}
         </div>
       </main>

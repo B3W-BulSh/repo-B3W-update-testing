@@ -6,7 +6,11 @@ import { useLanguage } from "../context/LanguageContext";
 import authApi from "../services/api/authApi";
 import mediaService from "../api/mediaService";
 import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
-import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
+import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
+import { AvatarOptions } from "../components/DashboardAvatar";
+import "../styles/customer-warehouse-dashboard.css";
+import "../styles/customer-profile.css";
 import {
   Lock,
   ShieldCheck,
@@ -72,6 +76,8 @@ export default function Profile() {
   const isStaff = hasAnyRole(userRoles, STAFF_ROLES);
   const isOperations = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
   const isEmployee = isAdmin || isOperations || isManager || isStaff;
+  const customer = !isEmployee && hasAnyRole(userRoles, CUSTOMER_ROLES);
+  const avatar = useCustomerAvatar(avatarUrl);
 
   const roleBadge = isAdmin
     ? {
@@ -103,6 +109,8 @@ export default function Profile() {
     ? { to: "/manager/dashboard", label: isVi ? "← Về Trang quản lý cơ sở" : "← Back to Manager Console" }
     : isStaff
     ? { to: "/staff/dashboard", label: isVi ? "← Về Bàn làm việc nhân viên" : "← Back to Staff Dashboard" }
+    : customer
+    ? { to: "/customer/dashboard", label: isVi ? "← Về trang chủ" : "← Back to dashboard" }
     : { to: "/customer/my-units", label: isVi ? "← Về Danh sách kho của tôi" : "← Back to My Units" };
 
   const avatarSubtitle = isAdmin
@@ -208,7 +216,7 @@ export default function Profile() {
   const handleRemoveAvatar = () => {
     setAvatarUrl("");
     updateAvatar?.("");
-    setMsg({ type: "ok", text: isVi ? "Đã gỡ ảnh đại diện, trở về chữ cái mặc định." : "Avatar removed." });
+    setMsg({ type: "ok", text: isVi ? "Đã gỡ ảnh đại diện." : "Avatar removed." });
   };
 
   const submitProfile = async (e) => {
@@ -308,7 +316,7 @@ export default function Profile() {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#f8faff] text-[#0b1c30]">
+    <div className={customer ? "night-dashboard customer-profile" : "min-h-screen bg-[#f8faff] text-[#0b1c30]"}>
       <Header active="profile" hideCustomerNav={isEmployee && !userRoles.includes("storage_customer")} />
 
       <main className="mx-auto max-w-2xl px-4 py-8 space-y-6">
@@ -321,7 +329,7 @@ export default function Profile() {
             {backLink.label}
           </Link>
           <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${roleBadge.bg}`}>
-            {roleBadge.label}
+            {customer ? (isVi ? "Khách hàng" : "Customer") : roleBadge.label}
           </span>
         </div>
 
@@ -329,7 +337,8 @@ export default function Profile() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
           <div>
             <h1 className="text-xl font-extrabold text-[#0b1c30] tracking-tight">
-              {isVi ? "Hồ sơ cá nhân & Thông tin tài khoản" : "Personal Profile & Account Details"}
+              {customer ? (isVi ? "Hồ sơ cá nhân" : "My profile") :
+                (isVi ? "Hồ sơ cá nhân & Thông tin tài khoản" : "Personal Profile & Account Details")}
             </h1>
             <p className="mt-1 text-xs text-slate-500">
               {isVi
@@ -342,7 +351,9 @@ export default function Profile() {
           <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
             <div className="relative group shrink-0">
               <div className="h-20 w-20 rounded-full border-2 border-white shadow-md overflow-hidden bg-[#0b1c30] text-white flex items-center justify-center text-2xl font-bold">
-                {avatarUrl ? (
+                {customer ? (
+                  <img src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
+                ) : avatarUrl ? (
                   <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
                 ) : (
                   userInitial
@@ -405,7 +416,10 @@ export default function Profile() {
           </div>
 
           {/* PRESET AVATARS POPUP / PANEL */}
-          {showPresets && (
+          {showPresets && customer && (
+            <AvatarOptions current={avatar.url} en={!isVi} onSelect={handleSelectPreset} />
+          )}
+          {showPresets && !customer && (
             <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2">
               <div className="text-[11px] font-bold text-blue-900 uppercase tracking-wide">
                 {isVi ? "Chọn một trong các ảnh đại diện mẫu dưới đây:" : "Select one of the preset avatars:"}
