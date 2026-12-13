@@ -378,7 +378,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             // Tự động tạo yêu cầu chuyển kho khẩn cấp (unit_transfer_requests) đẩy lên cho Facility Manager
             if (ticket.AgreementId.HasValue && ticket.StorageUnitId.HasValue)
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = BusinessDate.Today();
                 var existingTransfer = await _dbContext.UnitTransferRequests
                     .FirstOrDefaultAsync(tr => tr.AgreementId == ticket.AgreementId.Value && tr.Status == "pending", cancellationToken);
                 if (existingTransfer == null)
@@ -1246,7 +1246,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         {
             activeAllocation.Status = AllocationStatusConstants.Released;
             activeAllocation.EndedAt = now;
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today();
             if (today > activeAllocation.AllocationStartDate)
             {
                 activeAllocation.AllocationEndDate = today;

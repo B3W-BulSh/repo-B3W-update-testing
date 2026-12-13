@@ -1,4 +1,4 @@
--- Additive migration. Retire old types from NEW sales only; never rewrite units/orders/rates.
+﻿-- Additive migration. Retire old types from NEW sales only; never rewrite units/orders/rates.
 SET XACT_ABORT ON;
 SET QUOTED_IDENTIFIER ON;
 BEGIN TRANSACTION;
@@ -25,5 +25,7 @@ INSERT INTO core.unit_types(code,name,width_m,length_m,height_m,climate_controll
 SELECT code,name,width,length,height,CASE WHEN mode='frozen' THEN 1 ELSE 0 END,NULL,
  N'GoBox V2; temperature, load and pallet capacity require operational configuration.',1,mode,size,1
 FROM @types t WHERE NOT EXISTS (SELECT 1 FROM core.unit_types u WHERE u.code=t.code);
+-- Issue #79: sửa lại tên đã bị lỗi font nếu loại kho đã tồn tại từ lần chạy trước (file phải lưu UTF-8 có BOM).
+UPDATE u SET u.name=t.name, u.updated_at=SYSUTCDATETIME() FROM core.unit_types u JOIN @types t ON t.code=u.code WHERE u.name <> t.name COLLATE Latin1_General_BIN2;
 UPDATE core.unit_types SET is_bookable=0 WHERE code IN ('MINI-DRY','S-DRY','M-DRY','L-WARM','XL-CLIMATE','S-SEAFOOD','M-SEAFOOD','M-WARM');
 COMMIT;

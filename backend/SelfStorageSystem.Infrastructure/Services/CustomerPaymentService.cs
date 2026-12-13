@@ -854,7 +854,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
             foreach (var ovd in overdueInvoices)
             {
-                if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= DateOnly.FromDateTime(now.UtcDateTime))
+                if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= BusinessDate.FromInstant(now))
                 {
                     var isAutoRenewalInvoice = !string.IsNullOrWhiteSpace(ovd.BillingPeriod)
                         && (ovd.BillingPeriod.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
@@ -1049,7 +1049,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         if (agreement == null) return;
 
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = BusinessDate.FromInstant(now);
         var activeAlloc = agreement.UnitAllocations
             .FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
 

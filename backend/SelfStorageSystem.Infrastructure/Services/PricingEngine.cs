@@ -255,7 +255,7 @@ public sealed class PricingEngine(
     {
         if (op == PromotionOperatorConstants.In)
         {
-            var tokens = ruleValue.Trim('[', ']').Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
+            var tokens = ruleValue.Trim('[', ']').Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var token in tokens)
             {
                 if (long.TryParse(token.Trim(), out var candidate) && candidate == actualValue)
@@ -280,7 +280,7 @@ public sealed class PricingEngine(
     {
         if (op == PromotionOperatorConstants.In)
         {
-            var tokens = ruleValue.Trim('[', ']').Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
+            var tokens = ruleValue.Trim('[', ']').Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var token in tokens)
             {
                 if (decimal.TryParse(token.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var candidate) &&
