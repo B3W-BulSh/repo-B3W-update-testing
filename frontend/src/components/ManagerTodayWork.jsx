@@ -256,7 +256,8 @@ export function ScrollArea({ className = "", children, itemLabel = "mục", scro
 }
 
 /* ---------- Việc cần làm hôm nay ---------- */
-export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "Việc cần làm hôm nay", allLink = "/manager/expiring-contracts" }) {
+// bare: dùng bên trong khung tab của trang Tổng quan (không viền card, không tiêu đề riêng)
+export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "Việc cần làm hôm nay", allLink = "/manager/expiring-contracts", bare = false }) {
   const [filter, setFilter] = useState(null);
 
   const counts = useMemo(() => {
@@ -297,6 +298,7 @@ export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "V
         });
       });
     return [...byKey.values()]
+      .filter((r) => !r.unassigned) // không hiện dòng "Chưa phân công" trong bảng
       .map((r) => ({ ...r, presence: r.unassigned ? null : staffPresence(r.person, now) }))
       .sort(
         (a, b) =>
@@ -307,10 +309,13 @@ export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "V
   }, [visible, staff, now]);
 
 
+  // Trong khung tab: bảng hiện đủ, cuộn theo cả trang (không cuộn riêng)
+  const TableBox = bare ? "div" : ScrollArea;
+
   return (
-    <section className={`${card} flex flex-col p-5 xl:col-span-2`}>
+    <section className={bare ? "flex flex-col" : `${card} flex flex-col p-5 xl:col-span-2`}>
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
-        <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">{title}</h2>
+        {!bare && <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">{title}</h2>}
         <Link to={allLink} className="ml-auto text-xs font-semibold text-[#835132] hover:underline">
           Xem tất cả →
         </Link>
@@ -350,13 +355,12 @@ export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "V
           {filter ? "Không có việc nào thuộc nhóm này hôm nay." : "Hôm nay chưa có việc nào được giao."}
         </p>
       ) : (
-        <ScrollArea className="mt-4 overflow-hidden rounded-lg border border-[#deddd7]" maxHeight={430} itemLabel="người">
+        <TableBox className="mt-4 overflow-hidden rounded-lg border border-[#deddd7]" {...(bare ? {} : { maxHeight: 430, itemLabel: "người" })}>
           <table className="w-full border-collapse text-[13px]">
             <thead>
               <tr>
                 <th className="sticky top-0 z-[1] whitespace-nowrap border-b border-[#deddd7] bg-[#f7f5ef] px-3 py-2.5 text-left text-[11px] font-semibold text-[#655e54]">Nhân viên</th>
-                <th className="sticky top-0 z-[1] whitespace-nowrap border-b border-[#deddd7] bg-[#f7f5ef] px-3 py-2.5 text-left text-[11px] font-semibold text-[#655e54]">Ô kho phụ trách</th>
-                <th className="sticky top-0 z-[1] whitespace-nowrap border-b border-[#deddd7] bg-[#f7f5ef] px-3 py-2.5 text-left text-[11px] font-semibold text-[#655e54]">Loại việc</th>
+                <th className="sticky top-0 z-[1] whitespace-nowrap border-b border-[#deddd7] bg-[#f7f5ef] px-3 py-2.5 text-left text-[11px] font-semibold text-[#655e54]">Việc &amp; ô kho phụ trách</th>
                 <th className="sticky top-0 z-[1] whitespace-nowrap border-b border-[#deddd7] bg-[#f7f5ef] px-3 py-2.5 text-left text-[11px] font-semibold text-[#655e54] text-right">Trạng thái</th>
               </tr>
             </thead>
@@ -382,33 +386,36 @@ export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "V
                       </span>
                     </div>
                   </td>
-                  {/* Mã ô kho */}
-                  <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {r.units.slice(0, 3).map((u) => (
-                        <span key={u} className="whitespace-nowrap rounded border border-[#deddd7] bg-[#fffefa] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#4e493f]">
-                          {u}
-                        </span>
-                      ))}
-                      {r.units.length > 3 && (
-                        <span className="rounded bg-[#f1f0ea] px-1.5 py-0.5 text-[11px] font-semibold text-[#655e54]" title={r.units.join(", ")}>
-                          +{r.units.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  {/* Tag loại việc */}
-                  <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {r.types.map((ty) => {
-                        const meta = TASK_TYPES[ty] || TASK_TYPES.checkin;
+                  {/* Mỗi việc 1 dòng: loại việc → giờ → các ô kho của việc đó */}
+                  <td className="px-3 py-2">
+                    <ul className="flex flex-col gap-1.5">
+                      {r.tasks.map((t) => {
+                        const meta = TASK_TYPES[t.type] || TASK_TYPES.checkin;
+                        const codes = String(t.unit || "").split(",").map((u) => u.trim()).filter(Boolean);
+                        const from = new Date(t.start);
+                        const to = new Date(t.end);
+                        const hm = (d) => (Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
                         return (
-                          <span key={ty} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.pill}`}>
-                            {meta.label}
-                          </span>
+                          <li key={t.id} className="flex flex-wrap items-center gap-1.5">
+                            <span className={`w-[76px] shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[11px] font-semibold ${meta.pill}`}>
+                              {meta.label}
+                            </span>
+                            <span className="w-[78px] shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[#655e54]">
+                              {hm(from)}{hm(to) ? `–${hm(to)}` : ""}
+                            </span>
+                            {codes.length ? (
+                              codes.map((u) => (
+                                <span key={u} className="whitespace-nowrap rounded border border-[#deddd7] bg-[#fffefa] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#4e493f]">
+                                  {u}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[11px] text-[#9a9389]">{t.title}</span>
+                            )}
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   </td>
                   {/* Online / Offline */}
                   <td className="px-3 py-2.5 text-right">
@@ -424,14 +431,14 @@ export function TodayTasksCard({ tasks, staff = [], now = Date.now(), title = "V
               ))}
             </tbody>
           </table>
-        </ScrollArea>
+        </TableBox>
       )}
     </section>
   );
 }
 
 /* ---------- Nhân sự hôm nay (theo việc được giao, không theo ca) ---------- */
-export function StaffTodayCard({ staff, now = Date.now(), link = "/manager/shifts" }) {
+export function StaffTodayCard({ staff, now = Date.now(), link = "/manager/shifts", bare = false }) {
   const rows = useMemo(() => {
     return staff
       .map((s) => {
@@ -444,9 +451,9 @@ export function StaffTodayCard({ staff, now = Date.now(), link = "/manager/shift
   const onlineCount = rows.filter((r) => r.online).length;
 
   return (
-    <section className={`${card} flex flex-col p-5`}>
+    <section className={bare ? "flex flex-col" : `${card} flex flex-col p-5`}>
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">Nhân sự hôm nay</h2>
+        {!bare && <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">Nhân sự hôm nay</h2>}
         <Link to={link} className="ml-auto text-xs font-semibold text-[#835132] hover:underline">
           Giao việc →
         </Link>
@@ -458,6 +465,27 @@ export function StaffTodayCard({ staff, now = Date.now(), link = "/manager/shift
         <p className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54]">
           Hôm nay chưa có nhân viên nào làm việc.
         </p>
+      ) : bare ? (
+        // Trong khung tab: mỗi nhân viên là một thẻ riêng, 4 thẻ một hàng
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {rows.map((r) => (
+            <li key={r.id ?? r.name} data-row-id={r.id ?? r.name} className="flex cursor-pointer flex-col gap-2 rounded-lg border border-[#d6d1c6] bg-[#fffefa] p-3">
+              <span className="flex items-center gap-2.5">
+                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#deddd7] bg-[#eeeae2] text-xs font-bold text-[#6b3f24]">
+                  {initials(r.name)}
+                  <span className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#fffefa] ${r.online ? "bg-[#12b76a]" : "bg-[#c8c1b6]"}`} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#1c1b19]">{r.name}</span>
+              </span>
+              <span className="flex items-center justify-between border-t border-[#efece5] pt-2">
+                <span className="text-[11.5px] text-[#4e493f]">{r.hours}</span>
+                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${r.online ? "bg-[#e6f4ec] text-[#05603a]" : "bg-[#ebe8e0] text-[#3d3a35]"}`}>
+                  {r.online ? "Online" : "Offline"}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <ScrollArea maxHeight={490} itemLabel="nhân viên">
           <ul>

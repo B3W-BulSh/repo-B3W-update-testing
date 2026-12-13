@@ -1,9 +1,13 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import managerUserService from "../api/managerUserService";
+import { TabMark, useSmoothTabSwitch, useTabMark } from "../components/SmoothTabs";
+import StaffAvatar from "../components/StaffAvatar";
+import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
 
 const STAFF_POSITIONS = [
   "Nhân viên cơ sở (Facility Staff)",
@@ -13,9 +17,17 @@ const STAFF_POSITIONS = [
   "Nhân viên kỹ thuật (Technical Staff)",
 ];
 
+// Mã nhân viên dạng SE123456 (dùng mã có sẵn nếu đúng dạng, không thì tạo từ ID)
+const staffCode = (s) => {
+  const raw = String(s?.employeeCode || s?.staffCode || "").trim();
+  if (/^SE\d{6}$/i.test(raw)) return raw.toUpperCase();
+  const id = s?.userId ?? s?.id ?? s?.employeeId ?? 0;
+  return `SE${String(id).replace(/\D/g, "").padStart(6, "0").slice(-6)}`;
+};
+
 export default function ManagerFacilityUsersPage() {
   const { t, translateStatus } = useLanguage();
-  const { activeFacility, facilityId, facilities } = useManagerFacility();
+  const { facilityId } = useManagerFacility();
   // Nhận tab & từ khoá từ ô tìm kiếm chung trên header (?tab=customers&q=...)
   const [searchParams] = useSearchParams();
   const urlTab = searchParams.get("tab") === "customers" ? "customers" : null;
@@ -53,6 +65,7 @@ export default function ManagerFacilityUsersPage() {
   const [toastMsg, setToastMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const requestId = useRef(0);
+  const customerReqId = useRef(0);
 
   const isManagerRole = (role) => {
     const r = (role || "").toLowerCase();
@@ -82,31 +95,33 @@ export default function ManagerFacilityUsersPage() {
 
   // Load Customers List
   const loadCustomers = async () => {
-    const cur = ++requestId.current;
+    const cur = ++customerReqId.current;
     setCustomersLoading(true);
     setErrorMsg("");
     try {
       const data = await managerUserService.getFacilityCustomers(facilityId);
-      if (cur === requestId.current) {
+      if (cur === customerReqId.current) {
         setCustomers(Array.isArray(data) ? data : []);
       }
     } catch (err) {
-      if (cur === requestId.current) {
+      if (cur === customerReqId.current) {
         setErrorMsg(err.message || "Không thể tải danh sách khách hàng cơ sở.");
       }
     } finally {
-      if (cur === requestId.current) setCustomersLoading(false);
+      if (cur === customerReqId.current) setCustomersLoading(false);
     }
   };
 
+  // Tải cả nhân viên và khách hàng một lần; đổi tab không tải lại
   useEffect(() => {
-    if (activeTab === "staff") {
-      loadStaffs();
-    } else {
-      loadCustomers();
-    }
+    loadStaffs();
+    loadCustomers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facilityId, activeTab]);
+  }, [facilityId]);
+
+  // Tab: khối trắng trượt + cuộn mượt lên đầu trang khi đổi tab
+  const [tabsRef, tabMark] = useTabMark(activeTab, [staffList.length, customers.length]);
+  const { holdRef, holdStyle, switchTab } = useSmoothTabSwitch();
 
   // Tab 1: Filtered Staff
   const filteredStaffList = useMemo(() => {
@@ -114,6 +129,8 @@ export default function ManagerFacilityUsersPage() {
     if (!q) return staffList;
     return staffList.filter(
       (s) =>
+        staffCode(s).toLowerCase().includes(q) ||
+        String(s.identityNumber || s.citizenId || "").toLowerCase().includes(q) ||
         (s.fullName || s.name || "").toLowerCase().includes(q) ||
         (s.email || "").toLowerCase().includes(q) ||
         (s.phoneNumber || "").toLowerCase().includes(q) ||
@@ -128,12 +145,29 @@ export default function ManagerFacilityUsersPage() {
     return customers.filter(
       (c) =>
         (c.fullName || "").toLowerCase().includes(q) ||
+        String(c.identityNumber || "").toLowerCase().includes(q) ||
+        String(c.customerCode || "").toLowerCase().includes(q) ||
         (c.phoneNumber || "").toLowerCase().includes(q) ||
         (c.email || "").toLowerCase().includes(q) ||
         (c.unitCode || "").toLowerCase().includes(q) ||
         (c.agreementNo || "").toLowerCase().includes(q)
     );
   }, [customers, customerSearch]);
+  // Bấm vào dòng để làm nổi bật (khối màu trượt theo dòng được chọn)
+  const staffRows = useRowHighlight([filteredStaffList, activeTab]);
+  const custRows = useRowHighlight([filteredCustomers, activeTab]);
+  // Khóa cuộn trang phía sau khi khung đang mở
+  useEffect(() => {
+    if (!staffModalMode) return undefined;
+    const lenis = window.__goboxLenis;
+    lenis?.stop?.();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      lenis?.start?.();
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [staffModalMode]);
 
   // Handlers for Staff Modals
   function openCreateStaffModal() {
@@ -217,6 +251,14 @@ export default function ManagerFacilityUsersPage() {
   }
 
   // Toggle Active / Inactive for Staff
+  // "Xóa": hệ thống chưa có API xóa hẳn nhân viên, nên chuyển tài khoản sang Ngừng hoạt động (giữ lịch sử ca làm)
+  async function handleDeleteStaff(staff) {
+    const name = staff.fullName || staff.name || "nhân viên này";
+    if ((staff.isActive ?? true) === false) return;
+    if (!window.confirm(`Xóa ${name} khỏi cơ sở? Tài khoản sẽ chuyển sang Ngừng hoạt động.`)) return;
+    await handleToggleStaffStatus(staff);
+  }
+
   async function handleToggleStaffStatus(staff) {
     const targetStaffId = staff?.userId ?? staff?.id;
     if (!targetStaffId) return;
@@ -251,20 +293,17 @@ export default function ManagerFacilityUsersPage() {
           <h1 className="text-xl font-bold text-slate-900">
             {t("nav.staff_customers", "Nhân sự & Khách hàng")}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Cơ sở quản lý: <strong className="text-slate-800">{activeFacility?.name ? `${activeFacility.name} (${activeFacility.code || `ID: ${facilityId}`})` : facilityId ? `Cơ sở #${facilityId}` : "Tất cả cơ sở"}</strong>
-          </p>
         </div>
 
         {/* Tab switchers */}
-        <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+        <div ref={tabsRef} className="relative flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+          <TabMark mark={tabMark} color="#ffffff" className="rounded-lg shadow-xs" />
           <button
             type="button"
-            onClick={() => setActiveTab("staff")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-              activeTab === "staff"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            data-tab="staff"
+            onClick={() => activeTab === "staff" || switchTab(() => setActiveTab("staff"))}
+            className={`relative z-[3] inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors duration-300 ${
+              activeTab === "staff" ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">badge</span>
@@ -273,11 +312,10 @@ export default function ManagerFacilityUsersPage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab("customers")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-              activeTab === "customers"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            data-tab="customers"
+            onClick={() => activeTab === "customers" || switchTab(() => setActiveTab("customers"))}
+            className={`relative z-[3] inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors duration-300 ${
+              activeTab === "customers" ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">group</span>
@@ -300,23 +338,24 @@ export default function ManagerFacilityUsersPage() {
         </div>
       )}
 
+      <div ref={holdRef} style={holdStyle}>
       {/* ========================================================
           TAB 1: STAFF MANAGEMENT
           ======================================================== */}
       {activeTab === "staff" && (
-        <div className="space-y-4">
+        <div className="space-y-3 rounded-2xl border border-[#e3e0d8] bg-[#fffefa] p-4 shadow-[0_1px_2px_rgba(28,27,25,0.05),0_6px_16px_rgba(28,27,25,0.05)]">
           {/* Controls bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <span className="material-symbols-outlined text-slate-400 text-[18px]">search</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="relative flex w-full max-w-xs items-center">
+              <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-slate-400">search</span>
               <input
                 type="search"
                 value={staffSearch}
                 onChange={(e) => setStaffSearch(e.target.value)}
-                placeholder="Tìm nhân viên theo tên, email, SĐT, vị trí..."
-                className="w-full text-xs text-slate-900 outline-none bg-transparent placeholder-slate-400"
+                placeholder="Tìm theo mã, tên, CCCD, email, SĐT..."
+                className="w-full rounded-lg border border-[#d6d1c6] bg-[#fffefa] py-2 pl-9 pr-3 text-xs text-slate-900 outline-none placeholder-slate-400 focus:border-[#835132]"
               />
-            </div>
+            </label>
 
             <div className="flex items-center gap-2">
               <button
@@ -339,28 +378,31 @@ export default function ManagerFacilityUsersPage() {
           </div>
 
           {/* Staff Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full text-left text-xs text-slate-700">
-              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3">{t("manager.staff_name_or_code", "Mã NV / Tên")}</th>
-                  <th className="px-4 py-3">{t("common.email", "Email")}</th>
-                  <th className="px-4 py-3">{t("common.phone", "Số điện thoại")}</th>
-                  <th className="px-4 py-3">{t("common.role", "Chức vụ")}</th>
-                  <th className="px-4 py-3 text-center">{t("common.status", "Trạng thái")}</th>
-                  <th className="px-4 py-3 text-right">{t("common.actions", "Thao tác")}</th>
+          <div ref={staffRows.wrapRef} onClick={staffRows.onClick} className="relative overflow-x-auto">
+            <RowHighlight rect={staffRows.rect} />
+            <table className="w-full min-w-max whitespace-nowrap text-left text-xs text-slate-700">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-3 py-2.5">Mã ID</th>
+                  <th className="px-3 py-2.5">Họ và tên</th>
+                  <th className="px-3 py-2.5">Số CCCD</th>
+                  <th className="px-3 py-2.5">{t("common.email", "Email")}</th>
+                  <th className="px-3 py-2.5">{t("common.phone", "Số điện thoại")}</th>
+                  <th className="px-3 py-2.5">{t("common.role", "Chức vụ")}</th>
+                  <th className="px-3 py-2.5 text-center">{t("common.status", "Trạng thái")}</th>
+                  <th className="px-3 py-2.5 text-right">{t("common.actions", "Thao tác")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {staffLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                       {t("manager.loading_staff", "Đang tải danh sách nhân viên...")}
                     </td>
                   </tr>
                 ) : filteredStaffList.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                       {t("manager.no_staff", "Không có nhân viên nào phù hợp.")}
                     </td>
                   </tr>
@@ -371,35 +413,32 @@ export default function ManagerFacilityUsersPage() {
                     const isUpdating = statusUpdatingId === currentStaffId;
 
                     return (
-                      <tr key={currentStaffId ?? staff.employeeCode} className="hover:bg-slate-50/60 transition">
-                        <td className="px-4 py-3 font-semibold text-slate-900">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 font-bold text-zinc-900 dark:text-zinc-100 text-[11px]">
-                              {(staff.fullName || staff.name || "S").charAt(0).toUpperCase()}
-                            </span>
-                            <div>
-                              <div>{staff.fullName || staff.name || `Staff #${currentStaffId}`}</div>
-                              <span className="text-[10px] text-slate-400 font-mono">ID: {currentStaffId}</span>
-                            </div>
+                      <tr key={currentStaffId ?? staff.employeeCode} className="cursor-pointer hover:bg-slate-50/60 transition">
+                        <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{staffCode(staff)}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <StaffAvatar name={staff.fullName || staff.name || ""} />
+                            <span className="text-[12.5px] text-[#1c1b19]">{staff.fullName || staff.name || `Staff #${currentStaffId}`}</span>
                           </div>
                         </td>
-
-                        <td className="px-4 py-3 text-slate-600 font-mono text-[11px]">
-                          {staff.email || "—"}
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">
+                          {staff.identityNumber || staff.citizenId || staff.nationalId || "—"}
                         </td>
 
-                        <td className="px-4 py-3 text-slate-700 font-semibold">
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">{staff.email || "—"}</td>
+
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">
                           {staff.phoneNumber || staff.phone || "—"}
                         </td>
 
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                             {staff.position || staff.role || "Nhân viên cơ sở"}
                           </span>
                         </td>
 
                         {/* Toggle Active / Inactive */}
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 py-2.5 text-center">
                           <button
                             type="button"
                             disabled={isUpdating}
@@ -421,14 +460,25 @@ export default function ManagerFacilityUsersPage() {
                         </td>
 
                         {/* Action buttons */}
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openEditStaffModal(staff)}
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
-                          >
-                            Sửa
-                          </button>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditStaffModal(staff)}
+                              className="rounded-lg border border-[#d6d1c6] bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-[#f1f0ea]"
+                            >
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!isActive || isUpdating}
+                              onClick={() => handleDeleteStaff(staff)}
+                              title={isActive ? "Xóa nhân viên khỏi cơ sở (ngừng hoạt động tài khoản)" : "Nhân viên đã ngừng hoạt động"}
+                              className="rounded-lg border border-[#f3b4ae] bg-[#fff6f5] px-3 py-1 text-xs font-semibold text-[#b42318] transition hover:bg-[#fde8e6] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              Xóa
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -444,34 +494,19 @@ export default function ManagerFacilityUsersPage() {
           TAB 2: FACILITY CUSTOMERS (READ-ONLY)
           ======================================================== */}
       {activeTab === "customers" && (
-        <div className="space-y-4">
-          {/* Info banner */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-950 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[20px] text-blue-600">visibility</span>
-              <div>
-                <p className="font-bold text-blue-900">
-                  Danh sách khách hàng đang thuê tại cơ sở
-                </p>
-                <p className="text-[11px] text-blue-700 mt-0.5">Tra cứu thông tin liên hệ và tình trạng hợp đồng thuê của từng khách hàng.</p>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Search bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <span className="material-symbols-outlined text-slate-400 text-[18px]">search</span>
+        <div className="space-y-3 rounded-2xl border border-[#e3e0d8] bg-[#fffefa] p-4 shadow-[0_1px_2px_rgba(28,27,25,0.05),0_6px_16px_rgba(28,27,25,0.05)]">
+          {/* Thanh công cụ gọn: ô tìm kiếm nhỏ bên trái, nút bên phải (giống tab Nhân viên) */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="relative flex w-full max-w-xs items-center">
+              <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-slate-400">search</span>
               <input
                 type="search"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="Tìm khách hàng theo tên, SĐT, email, mã kho, hợp đồng..."
-                className="w-full text-xs text-slate-900 outline-none bg-transparent placeholder-slate-400"
+                placeholder="Tìm theo mã, tên, CCCD, SĐT, mã kho..."
+                className="w-full rounded-lg border border-[#d6d1c6] bg-[#fffefa] py-2 pl-9 pr-3 text-xs text-slate-900 outline-none placeholder-slate-400 focus:border-[#835132]"
               />
-            </div>
-
+            </label>
             <button
               type="button"
               onClick={loadCustomers}
@@ -483,28 +518,31 @@ export default function ManagerFacilityUsersPage() {
           </div>
 
           {/* Customer Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full text-left text-xs text-slate-700">
-              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3">{t("manager.customer_name_or_code", "Mã KH / Họ tên")}</th>
-                  <th className="px-4 py-3">{t("common.phone", "Số điện thoại")}</th>
-                  <th className="px-4 py-3">{t("common.email", "Email")}</th>
-                  <th className="px-4 py-3">{t("manager.unit_in_use", "Ô kho sử dụng")}</th>
-                  <th className="px-4 py-3">{t("manager.agreements", "Hợp đồng")}</th>
-                  <th className="px-4 py-3 text-center">{t("common.status", "Trạng thái")}</th>
+          <div ref={custRows.wrapRef} onClick={custRows.onClick} className="relative overflow-x-auto">
+            <RowHighlight rect={custRows.rect} />
+            <table className="w-full min-w-max whitespace-nowrap text-left text-xs text-slate-700">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-3 py-2.5">Mã KH</th>
+                  <th className="px-3 py-2.5">Họ và tên</th>
+                  <th className="px-3 py-2.5">Số CCCD</th>
+                  <th className="px-3 py-2.5">{t("common.email", "Email")}</th>
+                  <th className="px-3 py-2.5">{t("common.phone", "Số điện thoại")}</th>
+                  <th className="px-3 py-2.5">{t("manager.unit_in_use", "Ô kho sử dụng")}</th>
+                  <th className="px-3 py-2.5">{t("manager.agreements", "Hợp đồng")}</th>
+                  <th className="px-3 py-2.5 text-center">{t("common.status", "Trạng thái")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {customersLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                       {t("manager.loading_customers", "Đang tải danh sách khách hàng...")}
                     </td>
                   </tr>
                 ) : filteredCustomers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                       {t("manager.no_customers", "Không có khách hàng nào phù hợp.")}
                     </td>
                   </tr>
@@ -513,42 +551,28 @@ export default function ManagerFacilityUsersPage() {
                     const cusId = cus.customerId ?? cus.id ?? idx;
                     const hasActiveRentals = (cus.activeAgreements ?? 0) > 0 || cus.status === "active";
                     return (
-                      <tr key={cusId} className="hover:bg-slate-50/60 transition">
-                        <td className="px-4 py-3 font-semibold text-slate-900">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-700 text-[11px]">
-                              {(cus.fullName || "K").charAt(0).toUpperCase()}
-                            </span>
-                            <div>
-                              <div>{cus.fullName || `Khách hàng #${cusId}`}</div>
-                              <span className="text-[10px] text-slate-400 font-mono">{cus.customerCode || `#CUS-${cusId}`}</span>
-                            </div>
+                      <tr key={cusId} className="cursor-pointer hover:bg-slate-50/60 transition">
+                        <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{cus.customerCode || `#CUS-${cusId}`}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <StaffAvatar name={cus.fullName || ""} />
+                            <span className="text-[12.5px] text-[#1c1b19]">{cus.fullName || `Khách hàng #${cusId}`}</span>
                           </div>
                         </td>
-
-                        <td className="px-4 py-3 text-slate-800 font-semibold">
-                          {cus.phoneNumber || "—"}
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">
+                          {cus.identityNumber || cus.citizenId || cus.nationalId || "—"}
                         </td>
-
-                        <td className="px-4 py-3 text-slate-600 font-mono text-[11px]">
-                          {cus.email || "—"}
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">{cus.email || "—"}</td>
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">{cus.phoneNumber || "—"}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-900">
+                          {cus.unitCode || (cus.activeAgreements > 0 ? `${cus.activeAgreements} ô đang thuê` : "—")}
                         </td>
-
-                        <td className="px-4 py-3">
-                          <span className="inline-block rounded bg-blue-50 px-2 py-0.5 text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                            {cus.unitCode ? `Kho ${cus.unitCode}` : (cus.activeAgreements > 0 ? `${cus.activeAgreements} kho đang thuê` : "Chưa có kho")}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3 font-mono font-medium text-slate-700">
+                        <td className="px-3 py-2.5 text-[12.5px] text-[#1c1b19]">
                           {cus.agreementNo || `${cus.activeAgreements ?? 0} đang hoạt động (${cus.totalAgreements ?? 0} tổng)`}
                         </td>
-
-                        <td className="px-4 py-3 text-center">
-                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize ${
-                            hasActiveRentals
-                              ? "bg-emerald-50 text-emerald-800"
-                              : "bg-slate-100 text-slate-600"
+                        <td className="px-3 py-2.5 text-center">
+                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            hasActiveRentals ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"
                           }`}>
                             {cus.status || (hasActiveRentals ? "Đang thuê" : "Đã trả kho")}
                           </span>
@@ -562,15 +586,17 @@ export default function ManagerFacilityUsersPage() {
           </div>
         </div>
       )}
+      </div>
 
       {/* ========================================================
           MODAL: THÊM / SỬA NHÂN VIÊN
           ======================================================== */}
-      {staffModalMode && (
+      {staffModalMode && createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          data-lenis-prevent
+          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto p-4 bg-black/50 backdrop-blur-xs"
         >
           <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -706,7 +732,8 @@ export default function ManagerFacilityUsersPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -13,6 +13,8 @@ function PageTransition({ children }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Trang quản trị: giữ nguyên menu, chỉ phần nội dung chuyển động (xem AdminLayouts)
+    if (/^\/(manager|admin|ops)(\/|$)/.test(location.pathname)) return;
 
     // Reset to initial state
     el.style.opacity = "0";

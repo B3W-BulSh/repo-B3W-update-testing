@@ -91,9 +91,32 @@ html[data-gobox-portal="manager"] .admin-profile-menu { background: #fffefa; bor
 /* Sidebar tối ấm #282828 như Figma */
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar { background: #282828 !important; color: #d6d1c6; }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar :is(div,hr) { border-color: #3d3a35 !important; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a { color: #d6d1c6; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a { color: #fffefa; }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a:hover { background: #34312c !important; color: #fffefa; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a[aria-current="page"] { background: #3d3a35 !important; color: #fffefa !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a[aria-current="page"] { background: transparent !important; color: #fffefa !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav :is(p,button) { color: #938b7e; }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:last-child a { color: #d6d1c6; }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:last-child a:hover { background: #34312c; color: #fffefa; }
+
+/* Sidebar quản trị: ô nền mục đang chọn trượt mượt khi đổi trang */
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar .gb-nav-indicator { background: #3d3a35; }
+.gb-nav-indicator--animate { transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Nội dung trang quản trị hiện dần khi đổi trang (menu giữ nguyên) */
+@keyframes gb-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.gb-page-in { animation: gb-page-in 0.24s ease-out; }
+@media (prefers-reduced-motion: reduce) { .gb-nav-indicator--animate { transition: none; } .gb-page-in { animation: none; } }
+
+/* Khung quản trị (Manager/Staff): sidebar 240px, ô logo và thanh header cùng cao 56px, đường viền dưới thẳng hàng */
+@media (min-width: 1024px) {
+  html[data-gobox-portal] .admin-shell:not(.admin-task-shell) > .admin-desktop-sidebar { width: 240px; }
+  html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:first-child { height: 56px; min-height: 56px; box-sizing: border-box; padding: 0 20px !important; }
+  html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-topbar { height: 56px; min-height: 56px; padding: 0 28px; }
+}
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar .gobox-brand-logo { height: 34px !important; width: auto !important; max-width: 100%; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-topbar h1 { font-size: 15px; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a { font-size: 13px; padding-top: 7px; padding-bottom: 7px; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a .material-symbols-outlined { font-size: 18px !important; }
+
+/* Mọi trang Manager/Staff dùng chung nền xám kem như trang Tổng quan; card bên trong giữ nền trắng */
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell),
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) #admin-content { background: #f1f0ea !important; }

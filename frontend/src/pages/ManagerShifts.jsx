@@ -1,1413 +1,493 @@
-import { useLanguage } from "../context/LanguageContext";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
-import { DUTY_ROLES } from "../constants/managerConstants";
+import { useLanguage } from "../context/LanguageContext";
 import { USER_ROLES } from "../constants/roles";
-import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
-import BUSINESS_CONFIG from "../config/businessConfig";
 
-// Standard shift presets for drag-and-drop quick scheduling
-const SHIFT_PRESETS = [
-  {
-    type: "morning",
-    name: "Morning Shift",
-    code: "MS",
-    time: "06:00 - 14:00",
-    startHour: 6,
-    endHour: 14,
-    hours: 8,
-    containerClass: "border-[#a6f4c5] bg-[#eefdf5] text-[#027a48]",
-    codeClass: "bg-[#d1fadf] text-[#027a48]",
-    defaultLocation: "Warehouse Zone A",
-  },
-  {
-    type: "afternoon",
-    name: "Afternoon Shift",
-    code: "AS",
-    time: "14:00 - 22:00",
-    startHour: 14,
-    endHour: 22,
-    hours: 8,
-    containerClass: "border-[#fedf89] bg-[#fef9ee] text-[#b54708]",
-    codeClass: "bg-[#fef0c7] text-[#b54708]",
-    defaultLocation: "Receiving Dock",
-  },
-  {
-    type: "night",
-    name: "Night Shift",
-    code: "NS",
-    time: "22:00 - 06:00",
-    startHour: 22,
-    endHour: 30, // cross to next day
-    hours: 8,
-    containerClass: "border-[#c7d7fe] bg-[#f5f6ff] text-[#3538cd]",
-    codeClass: "bg-[#e0eaff] text-[#3538cd]",
-    defaultLocation: "Night Watch Zone B",
-  },
-  {
-    type: "duty24h",
-    name: "24h Shift",
-    code: "24H",
-    time: "08:00 - 08:00",
-    startHour: 8,
-    endHour: 32,
-    hours: 24,
-    containerClass: "border-[#99f6e4] bg-[#f0fdf9] text-[#0f766e]",
-    codeClass: "bg-[#ccfbf1] text-[#0f766e]",
-    defaultLocation: "Facility Security",
-  },
+/**
+ * Lịch làm việc (giao việc theo buổi).
+ * - Hàng ngang: các ngày trong tuần. Cột dọc: buổi Sáng / Chiều / Tối.
+ * - Bấm "Giao việc" trong một ô → khung nhỏ hiện ra: chọn nhân viên, ngày, giờ, ô kho và loại việc.
+ * - Lưu bằng API có sẵn: tạo ca (shift) theo khung giờ + phân công nhân viên, rồi tạo việc (staff task) cho nhân viên đó.
+ *   Tên ca = "<Loại việc> · <mã ô kho>" để lịch tải lại được từ shift-roster.
+ */
+
+const SLOTS = [
+  { key: "morning", label: "Sáng", start: "06:00", end: "12:00" },
+  { key: "afternoon", label: "Chiều", start: "12:00", end: "18:00" },
+  { key: "evening", label: "Tối", start: "18:00", end: "22:00" },
 ];
 
-const AVATAR_LIST = DEFAULT_STAFF_AVATARS;
+// Loại việc → mã task của backend (check_in, check_out, inspection, maintenance, support, other)
+const TASK_TAGS = [
+  { key: "checkin", label: "Nhận kho", taskType: "check_in", cls: "bg-[#e6f4ec] text-[#05603a] border-[#a6d9bd]" },
+  { key: "checkout", label: "Trả kho", taskType: "check_out", cls: "bg-[#f3e9db] text-[#6b3f24] border-[#dcc3a3]" },
+  { key: "cleaning", label: "Dọn dẹp", taskType: "other", cls: "bg-[#e7f0f8] text-[#0b4a7a] border-[#b3cfe6]" },
+  { key: "inspection", label: "Kiểm tra", taskType: "inspection", cls: "bg-[#fdf1d6] text-[#7a2e0e] border-[#ecd6a3]" },
+  { key: "maintenance", label: "Bảo trì", taskType: "maintenance", cls: "bg-[#ebe8e0] text-[#3d3a35] border-[#d6d1c6]" },
+];
+const tagOfShiftName = (name = "") => TASK_TAGS.find((t) => String(name).toLowerCase().startsWith(t.label.toLowerCase())) || null;
 
-const getStaffAvatar = (id) => {
-  const num = Number(id) || 0;
-  return AVATAR_LIST[Math.abs(num) % AVATAR_LIST.length];
+const DAY_NAMES = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+const pad = (n) => String(n).padStart(2, "0");
+const dayKeyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = (value) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "--:--" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+const toList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : []);
 
-// Compute 7 dynamic week days (Monday - Sunday)
-const computeWeekDays = (baseDate) => {
+function computeWeek(baseDate) {
   const d = new Date(baseDate);
-  const day = d.getDay();
-  const diff = (day === 0 ? -6 : 1) - day;
+  const diff = (d.getDay() === 0 ? -6 : 1) - d.getDay();
   const monday = new Date(d);
   monday.setDate(d.getDate() + diff);
   monday.setHours(0, 0, 0, 0);
-
-  const days = [];
-  const dayNames = [
-    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
-  ];
-
-  for (let i = 0; i < 7; i++) {
+  const todayKey = dayKeyOf(new Date());
+  return DAY_NAMES.map((name, i) => {
     const cur = new Date(monday);
     cur.setDate(monday.getDate() + i);
-    const yyyy = cur.getFullYear();
-    const mm = String(cur.getMonth() + 1).padStart(2, "0");
-    const dd = String(cur.getDate()).padStart(2, "0");
-    const key = `${yyyy}-${mm}-${dd}`;
-    const today = new Date();
-    const isToday =
-      cur.getDate() === today.getDate() &&
-      cur.getMonth() === today.getMonth() &&
-      cur.getFullYear() === today.getFullYear();
+    const key = dayKeyOf(cur);
+    return { key, date: cur, name, label: `${pad(cur.getDate())}/${pad(cur.getMonth() + 1)}`, isToday: key === todayKey, isWeekend: i >= 5 };
+  });
+}
 
-    days.push({
-      key,
-      dateObj: cur,
-      dayName: dayNames[i],
-      dateFormatted: `${dd}/${mm}`,
-      isToday,
-      isWeekend: i >= 5,
-    });
-  }
-  return days;
-};
+// Buổi của một mốc giờ (theo giờ bắt đầu)
+function slotOf(value) {
+  const d = new Date(value);
+  const minutes = d.getHours() * 60 + d.getMinutes();
+  const found = SLOTS.find((s) => {
+    const [sh, sm] = s.start.split(":").map(Number);
+    const [eh, em] = s.end.split(":").map(Number);
+    return minutes >= sh * 60 + sm && minutes < eh * 60 + em;
+  });
+  return found?.key || (minutes < 6 * 60 ? "morning" : "evening");
+}
 
-// Component: Individual Shift Card (Compact Mode)
-function ShiftCard({ shift, onDelete }) {
-  const DeleteButton = () => (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onDelete?.();
-      }}
-      className="absolute -top-1 -right-1 z-10 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#d92d20] shadow-sm border border-[#fda29b] hover:bg-[#fee4e2] transition cursor-pointer"
-      title="Xóa ca này"
-    >
-      <span className="text-[10px] font-bold leading-none">✕</span>
-    </button>
-  );
+/* ---------- Cửa sổ giao việc (nổi giữa màn hình, nền phía sau tối đi) ---------- */
+function AssignModal({ week, initial, staff, units, onClose, onSubmit }) {
+  const ref = useRef(null);
+  const [form, setForm] = useState({ employeeId: "", date: initial.date, start: initial.start, end: initial.end, tag: "", units: [] });
+  const [unitQuery, setUnitQuery] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  // 1. Morning Shift (MS)
-  if (shift.type === "morning") {
-    return (
-      <div className="group relative rounded-lg border border-[#a6f4c5] bg-[#eefdf5] py-1 px-2 transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-[11px] font-bold text-[#027a48]">{shift.name}</span>
-          <span className="shrink-0 rounded bg-[#d1fadf] px-1 py-0.2 text-[9px] font-black uppercase text-[#027a48]">
-            {shift.code || "MS"}
-          </span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-extrabold text-[#054f31]">
-          <span>{shift.time}</span>
-          {shift.location && (
-            <span className="truncate text-[9px] font-medium text-[#027a48] max-w-[75px]" title={shift.location}>
-              {shift.location.replace(/^Role:\s*/, "")}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    ref.current?.querySelector("select, input, button")?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose]);
 
-  // 2. Afternoon Shift (AS)
-  if (shift.type === "afternoon") {
-    return (
-      <div className="group relative rounded-lg border border-[#fedf89] bg-[#fef9ee] py-1 px-2 transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-[11px] font-bold text-[#b54708]">{shift.name}</span>
-          <span className="shrink-0 rounded bg-[#fef0c7] px-1 py-0.2 text-[9px] font-black uppercase text-[#b54708]">
-            {shift.code || "AS"}
-          </span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-extrabold text-[#7a2e05]">
-          <span>{shift.time}</span>
-          {shift.location && (
-            <span className="truncate text-[9px] font-medium text-[#b54708] max-w-[75px]" title={shift.location}>
-              {shift.location.replace(/^Role:\s*/, "")}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const suggestions = useMemo(() => {
+    const q = unitQuery.trim().toLowerCase();
+    return units.filter((u) => !form.units.includes(u.code) && (!q || u.code.toLowerCase().includes(q) || u.name.toLowerCase().includes(q))).slice(0, 8);
+  }, [units, unitQuery, form.units]);
 
-  // 3. Night Shift (NS)
-  if (shift.type === "night") {
-    return (
-      <div className="group relative rounded-lg border border-[#c7d7fe] bg-[#f5f6ff] py-1 px-2 transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-[11px] font-bold text-[#3538cd]">{shift.name}</span>
-          <span className="shrink-0 rounded bg-[#e0eaff] px-1 py-0.2 text-[9px] font-black uppercase text-[#3538cd]">
-            {shift.code || "NS"}
-          </span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-extrabold text-[#282d97]">
-          <span>{shift.time}</span>
-          {shift.location && (
-            <span className="truncate text-[9px] font-medium text-[#444ce7] max-w-[75px]" title={shift.location}>
-              {shift.location.replace(/^Role:\s*/, "")}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const set = (patch) => {
+    setError("");
+    setForm((f) => ({ ...f, ...patch }));
+  };
+  const addUnit = (code) => {
+    set({ units: [...form.units, code] });
+    setUnitQuery("");
+  };
 
-  // 4. Night Shift - Conflict / Warning
-  if (shift.type === "night_conflict" || shift.warning) {
-    return (
-      <div className="group relative rounded-lg border border-[#fecdca] bg-[#fff1f3] py-1 px-2 transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-[11px] font-bold text-[#b42318]">{shift.name}</span>
-          <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-[#fee4e2] px-1 py-0.2 text-[9px] font-extrabold text-[#d92d20]">
-            <span>{shift.warning || "Conflict"}</span>
-          </span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-extrabold text-[#912018]">
-          <span>{shift.time}</span>
-          {shift.location && (
-            <span className="truncate text-[9px] font-medium text-[#b42318] max-w-[75px]" title={shift.location}>
-              {shift.location.replace(/^Role:\s*/, "")}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.employeeId) return setError("Chọn nhân viên nhận việc.");
+    if (!form.tag) return setError("Chọn loại việc.");
+    if (form.units.length === 0) return setError("Chọn ít nhất một ô kho.");
+    if (!form.start || !form.end || form.end <= form.start) return setError("Giờ kết thúc phải sau giờ bắt đầu.");
+    setSaving(true);
+    try {
+      await onSubmit(form);
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Không giao được việc. Thử lại.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  // 5. Leave
-  if (shift.type === "leave") {
-    return (
-      <div className="group relative flex min-h-[44px] flex-col items-center justify-center rounded-lg border border-[#e9d7fe] bg-[#faf5ff] py-1 px-2 text-center transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="text-[11px] font-extrabold text-[#6941c6]">{shift.name}</div>
-        <div className="text-[9px] font-medium text-[#7f56d9]">{shift.location || "Annual Leave"}</div>
-      </div>
-    );
-  }
-
-  // 6. Rest Day / REST
-  if (shift.type === "rest") {
-    return (
-      <div className="group relative flex min-h-[44px] flex-col items-center justify-center rounded-lg border border-[#e4e7ec] bg-[#f8f9fc] py-1 px-2 text-center transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="text-[11px] font-black uppercase tracking-wider text-[#475467]">{shift.name}</div>
-        <div className="text-[9px] font-bold uppercase tracking-widest text-[#98a2b3]">{shift.code || "REST"}</div>
-      </div>
-    );
-  }
-
-  // 7. 24h Shift
-  if (shift.type === "duty24h") {
-    return (
-      <div className="group relative rounded-lg border border-[#99f6e4] bg-[#f0fdf9] py-1 px-2 transition hover:shadow-xs">
-        <DeleteButton />
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-[11px] font-bold text-[#0f766e]">{shift.name}</span>
-          <span className="shrink-0 rounded bg-[#ccfbf1] px-1 py-0.2 text-[9px] font-black text-[#0f766e]">24H</span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-extrabold text-[#115e59]">
-          <span>{shift.time}</span>
-          {shift.location && (
-            <span className="truncate text-[9px] font-medium text-[#0f766e] max-w-[75px]" title={shift.location}>
-              {shift.location.replace(/^Role:\s*/, "")}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const field = "h-10 w-full rounded-lg border border-[#c8c1b6] bg-[#fffefa] px-3 text-[13.5px] text-[#1c1b19] focus:border-[#835132] focus:outline-none focus:ring-2 focus:ring-[#835132]/25";
+  const label = "mb-1.5 block text-[12.5px] font-semibold text-[#1c1b19]";
+  const slotOfTime = SLOTS.find((x) => x.start === form.start && x.end === form.end)?.key || "";
 
   return (
-    <div className="group relative rounded-lg border border-[#dfe7f5] bg-white py-1 px-2 text-xs text-[#0b1c30] hover:shadow-xs transition">
-      <DeleteButton />
-      <div className="font-bold text-[11px]">{shift.name}</div>
-      <div className="text-[9px] text-[#8996a9]">{shift.time}</div>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1c1b19]/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="assign-title" className="w-full max-w-[540px] rounded-xl bg-[#fffefa] p-6 text-left shadow-[0_24px_60px_rgba(0,0,0,0.3)]">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="flex items-start gap-3 border-b border-[#e3e0d8] pb-4">
+          <div className="min-w-0 flex-1">
+            <h2 id="assign-title" className="text-[20px] font-bold text-[#1c1b19]">Giao việc cho nhân viên</h2>
+            <p className="mt-1 text-[13px] text-[#4e493f]">Chỉ nhân viên được chọn mới nhận việc và thông báo.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="rounded-md p-1.5 text-[#4e493f] hover:bg-[#f1f0ea]">
+            <X size={18} />
+          </button>
+        </div>
+
+        <label className="block">
+          <span className={label}>Nhân viên nhận việc *</span>
+          <select className={field} value={form.employeeId} onChange={(e) => set({ employeeId: e.target.value })}>
+            <option value="">— Chọn nhân viên —</option>
+            {staff.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.code ? ` (${s.code})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className={label}>Ngày làm *</span>
+            <select className={field} value={form.date} onChange={(e) => set({ date: e.target.value })}>
+              {!week.some((d) => d.key === form.date) && <option value={form.date}>{form.date}</option>}
+              {week.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.name} ({d.label})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className={label}>Buổi *</span>
+            <select
+              className={field}
+              value={slotOfTime}
+              onChange={(e) => {
+                const sl = SLOTS.find((x) => x.key === e.target.value);
+                if (sl) set({ start: sl.start, end: sl.end });
+              }}
+            >
+              {!slotOfTime && <option value="">Giờ tuỳ chọn</option>}
+              {SLOTS.map((sl) => (
+                <option key={sl.key} value={sl.key}>
+                  {sl.label} ({sl.start} – {sl.end})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className={label}>Từ giờ</span>
+            <input type="time" className={field} value={form.start} onChange={(e) => set({ start: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className={label}>Đến giờ</span>
+            <input type="time" className={field} value={form.end} onChange={(e) => set({ end: e.target.value })} />
+          </label>
+        </div>
+
+        <div>
+          <span className={label}>Ô kho cần giao *</span>
+          {form.units.length > 0 && (
+            <div className="mb-1.5 flex flex-wrap gap-1">
+              {form.units.map((code) => (
+                <span key={code} className="inline-flex items-center gap-1 rounded border border-[#d6d1c6] bg-[#f7f5ef] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-[#3d3a35]">
+                  {code}
+                  <button type="button" aria-label={`Bỏ ${code}`} onClick={() => set({ units: form.units.filter((c) => c !== code) })} className="text-[#6f685e] hover:text-[#b42318]">
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="relative">
+            <input
+              className={field}
+              value={unitQuery}
+              onChange={(e) => setUnitQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && suggestions[0]) {
+                  e.preventDefault();
+                  addUnit(suggestions[0].code);
+                }
+              }}
+              placeholder="Gõ mã ô kho, vd A-101"
+              aria-label="Tìm ô kho"
+            />
+            {unitQuery && suggestions.length > 0 && (
+              <ul className="absolute left-0 right-0 top-full z-10 mt-1 max-h-44 overflow-y-auto rounded-md border border-[#c8c1b6] bg-[#fffefa] py-1 shadow-lg">
+                {suggestions.map((u) => (
+                  <li key={u.code}>
+                    <button type="button" onClick={() => addUnit(u.code)} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] hover:bg-[#f1f0ea]">
+                      <span className="font-mono font-semibold">{u.code}</span>
+                      <span className="truncate text-[#4e493f]">{u.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <span className={label}>Loại việc *</span>
+          <div className="flex flex-wrap gap-1.5">
+            {TASK_TAGS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={form.tag === t.key}
+                onClick={() => set({ tag: t.key })}
+                className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                  form.tag === t.key ? t.cls : "border-[#c8c1b6] bg-[#fffefa] text-[#4e493f] hover:border-[#835132]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && <p className="text-[12px] font-semibold text-[#b42318]">{error}</p>}
+
+        <div className="flex justify-end gap-2.5 border-t border-[#e3e0d8] pt-4">
+          <button type="button" onClick={onClose} className="h-10 rounded-lg border border-[#c8c1b6] px-4 text-[13px] font-semibold text-[#1c1b19] hover:bg-[#f1f0ea]">
+            Huỷ
+          </button>
+          <button type="submit" disabled={saving} className="h-10 rounded-lg bg-[#1c1b19] px-5 text-[13px] font-semibold text-[#fffefa] hover:bg-[#3d3a35] disabled:opacity-60">
+            {saving ? "Đang giao…" : "Xác nhận giao việc"}
+          </button>
+        </div>
+      </form>
+      </div>
     </div>
   );
 }
 
-function ManagerShifts() {
-  const { t, formatCurrency, translateStatus } = useLanguage();
+/* ---------- Trang Lịch làm việc ---------- */
+export default function ManagerShifts() {
+  const { t } = useLanguage();
   const { facilityId } = useManagerFacility();
-
-  // Dynamic date state
   const [baseDate, setBaseDate] = useState(() => new Date());
-  const weekDays = useMemo(() => computeWeekDays(baseDate), [baseDate]);
-
-  // Backend state (zero hardcoded mock data)
-  const [staffList, setStaffList] = useState([]);
-  const [shifts, setShifts] = useState([]);
+  const week = useMemo(() => computeWeek(baseDate), [baseDate]);
+  const [staff, setStaff] = useState([]);
+  const [units, setUnits] = useState([]);
+  const [roster, setRoster] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [assignFor, setAssignFor] = useState(null); // { date, start, end } → mở cửa sổ giao việc
 
-  // Drag-and-drop & brush tool states
-  const [draggingPreset, setDraggingPreset] = useState(null);
-  const [dragOverCell, setDragOverCell] = useState(null); // { employeeId, dayKey }
-  const [selectedBrush, setSelectedBrush] = useState(null);
-  const [activeCellPopover, setActiveCellPopover] = useState(null); // { staffId, dayKey }
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [assignForm, setAssignForm] = useState({
-    employeeId: "",
-    dayKey: "",
-    presetType: SHIFT_PRESETS[0].type,
-    dutyRole: DUTY_ROLES[0].value,
-  });
-  const [assignSubmitting, setAssignSubmitting] = useState(false);
-  const popoverRef = useRef(null);
-
-  // Close floating quick-assign popover when clicking outside
-  useEffect(() => {
-    if (!activeCellPopover) return;
-    const handleOutsideClick = (e) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target)) {
-        setActiveCellPopover(null);
-      }
-    };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  }, [activeCellPopover]);
-
-  // Formatted week title
-  const weekLabel = useMemo(() => {
-    if (weekDays.length === 0) return "";
-    const first = weekDays[0];
-    const last = weekDays[weekDays.length - 1];
-    return `${first.dateFormatted} - ${last.dateFormatted}/${last.dateObj.getFullYear()}`;
-  }, [weekDays]);
-
-  // Fetch real staff, shifts & shift-roster from backend
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!facilityId) return;
-    let active = true;
     setLoading(true);
     setError("");
-
-    const fromDate = weekDays[0].dateObj.toISOString();
-    const localWeekEnd = new Date(weekDays[weekDays.length - 1].dateObj.getTime() + 86399999);
-    const utcWeekEnd = new Date(`${weekDays[weekDays.length - 1].key}T23:59:59.999Z`);
-    const toDate = (utcWeekEnd > localWeekEnd ? utcWeekEnd : localWeekEnd).toISOString();
-
-    Promise.allSettled([
+    const from = week[0].date;
+    const to = new Date(week[6].date.getTime() + 86399999);
+    const [staffRes, unitsRes, rosterRes] = await Promise.allSettled([
       managerService.getFacilityStaff(facilityId),
-      managerService.getShifts(facilityId),
-      managerService.getShiftRoster(facilityId, { fromDate, toDate }),
-    ])
-      .then(([staffRes, shiftsRes, rosterRes]) => {
-        if (!active) return;
+      managerService.getUnits(facilityId, { pageSize: 500 }),
+      managerService.getShiftRoster(facilityId, { fromDate: from.toISOString(), toDate: to.toISOString() }),
+    ]);
+    if (staffRes.status === "fulfilled") {
+      setStaff(
+        toList(staffRes.value)
+          .filter((s) => {
+            const role = String(s.assignmentRole || s.role || "").toLowerCase();
+            const active = !s.employmentStatus || String(s.employmentStatus).toLowerCase() === "active";
+            return active && role !== "facility_manager" && role !== "manager" && s.assignmentRole !== USER_ROLES.FACILITY_MANAGER;
+          })
+          .map((s) => ({ id: s.employeeId || s.userId, name: s.fullName, code: s.employeeCode }))
+          .sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"))
+      );
+    }
+    if (unitsRes.status === "fulfilled") {
+      setUnits(
+        toList(unitsRes.value)
+          .map((u) => ({ code: u.unitCode, name: u.unitTypeName || u.categoryName || "" }))
+          .filter((u) => u.code)
+          .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }))
+      );
+    }
+    if (rosterRes.status === "fulfilled") setRoster(toList(rosterRes.value));
+    else setError(rosterRes.reason?.message || "Không tải được lịch làm việc.");
+    setLoading(false);
+  }, [facilityId, week]);
 
-        // 1. Shifts from backend
-        let loadedShifts = [];
-        if (shiftsRes.status === "fulfilled" && Array.isArray(shiftsRes.value)) {
-          loadedShifts = shiftsRes.value;
-          setShifts(loadedShifts);
-        }
+  useEffect(() => {
+    load();
+  }, [load]);
 
-        // 2. Real staff members from backend (Strictly filter out Facility Managers)
-        let initialStaff = [];
-        if (staffRes.status === "fulfilled" && Array.isArray(staffRes.value) && staffRes.value.length > 0) {
-          initialStaff = staffRes.value
-            .filter((s) => {
-              const role = String(s.assignmentRole || s.role || "").toLowerCase();
-              return (
-                role !== USER_ROLES.FACILITY_MANAGER.toLowerCase() &&
-                role !== "facility_manager" &&
-                role !== "manager" &&
-                s.assignmentRole !== USER_ROLES.FACILITY_MANAGER && (!s.employmentStatus || String(s.employmentStatus).toLowerCase() === "active")
-              );
-            })
-            .map((s) => ({
-              id: s.employeeId || s.userId,
-              name: s.fullName,
-              title: s.dutyRole === "shift_lead" ? "Shift Lead" : "Operations Staff",
-              code: s.employeeCode,
-              avatar: getStaffAvatar(s.employeeId || s.userId),
-              standardHours: BUSINESS_CONFIG.WORKLOAD.STANDARD_SHIFT_HOURS_PER_WEEK,
-              shifts: {}, // key: dayKey -> array of shifts
-            }));
-        }
-
-        // 3. Merge Live Roster Assignments (shifts can be multiple per day)
-        if (rosterRes.status === "fulfilled" && Array.isArray(rosterRes.value)) {
-          const rosterItems = rosterRes.value;
-
-          // Merge any employee from roster not yet in initialStaff (excluding managers)
-          rosterItems.forEach((item) => {
-            const dutyRole = String(item.dutyRole || "").toLowerCase();
-            if (dutyRole === "manager" || dutyRole === "facility_manager") return;
-            if (!initialStaff.some((s) => s.id === item.employeeId)) {
-              initialStaff.push({
-                id: item.employeeId,
-                name: item.employeeName || `Staff ${item.employeeCode}`,
-                title: item.dutyRole === "shift_lead" ? "Shift Lead" : "Duty Staff",
-                code: item.employeeCode || `EMP-${item.employeeId}`,
-                avatar: getStaffAvatar(item.employeeId),
-                standardHours: BUSINESS_CONFIG.WORKLOAD.STANDARD_SHIFT_HOURS_PER_WEEK,
-                shifts: {},
-              });
-            }
-          });
-
-          // Map shifts into staff arrays
-          rosterItems.forEach((item) => {
-            const target = initialStaff.find((s) => s.id === item.employeeId);
-            if (!target) return;
-
-            const d = new Date(item.startsAt).toISOString().slice(0, 10);
-            const nameLower = (item.shiftName || "").toLowerCase();
-
-            let type = "morning";
-            let code = "MS";
-            let hours = 8;
-            if (nameLower.includes("chiều") || nameLower.includes("afternoon")) {
-              type = "afternoon";
-              code = "AS";
-            } else if (nameLower.includes("đêm") || nameLower.includes("night")) {
-              type = "night";
-              code = "NS";
-            } else if (nameLower.includes("24h") || nameLower.includes("24")) {
-              type = "duty24h";
-              code = "24H";
-              hours = 24;
-            } else if (nameLower.includes("phép") || nameLower.includes("leave")) {
-              type = "leave";
-              code = "P";
-              hours = 0;
-            } else if (nameLower.includes("bù") || nameLower.includes("rest")) {
-              type = "rest";
-              code = "REST";
-              hours = 0;
-            }
-
-            const startTime = new Date(item.startsAt).toLocaleTimeString("en-GB", {
-              timeZone: "UTC",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            });
-            const endTime = new Date(item.endsAt).toLocaleTimeString("en-GB", {
-              timeZone: "UTC",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            });
-
-            if (!target.shifts[d]) {
-              target.shifts[d] = [];
-            }
-
-            target.shifts[d].push({
-              shiftId: item.shiftId,
-              type,
-              name: item.shiftName,
-              code,
-              time: `${startTime} - ${endTime}`,
-              location: item.dutyRole ? `Role: ${item.dutyRole}` : "Operations Area",
-              hours,
-            });
-          });
-        }
-
-        setStaffList(initialStaff);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err?.message || "Failed to load shift roster from server.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [facilityId, baseDate]);
-
-  // Compute calculated staff roster with accurate hours & overtime
-  const staffRosterWithHours = useMemo(() => {
-    return staffList.map((staff) => {
-      let actualHours = 0;
-      Object.values(staff.shifts || {}).forEach((shList) => {
-        if (Array.isArray(shList)) {
-          shList.forEach((sh) => {
-            actualHours += sh.hours || 0;
-          });
-        }
-      });
-
-      let hoursStatus = "exact";
-      let hoursLabel = `${actualHours}h / 40h`;
-
-      if (actualHours > 40) {
-        hoursStatus = "overtime";
-        hoursLabel = `${actualHours}h / 40h (+${actualHours - 40}h OT)`;
-      } else if (actualHours < 40) {
-        hoursStatus = "under";
-        hoursLabel = `${actualHours}h / 40h`;
-      }
-
-      return {
-        ...staff,
-        actualHours,
-        hoursStatus,
-        hoursLabel,
-      };
+  // Việc của từng ô (ngày × buổi)
+  const cells = useMemo(() => {
+    const map = new Map();
+    roster.forEach((r) => {
+      const key = `${dayKeyOf(new Date(r.startsAt))}|${slotOf(r.startsAt)}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
     });
-  }, [staffList]);
+    map.forEach((list) => list.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)));
+    return map;
+  }, [roster]);
 
-  // Dynamic daily summary calculations
-  const dailySummary = useMemo(() => {
-    const summary = {};
-    weekDays.forEach((day) => {
-      let morning = 0;
-      let afternoon = 0;
-      let night = 0;
-
-      staffList.forEach((s) => {
-        const shList = s.shifts?.[day.key] || [];
-        shList.forEach((sh) => {
-          if (sh.type === "morning") morning++;
-          else if (sh.type === "afternoon") afternoon++;
-          else if (sh.type === "night" || sh.type === "duty24h") night++;
-        });
-      });
-
-      const isShortage = night === 0 && (morning > 0 || afternoon > 0);
-      summary[day.key] = {
-        morning: `${morning} Staff`,
-        afternoon: `${afternoon} Staff`,
-        night: night > 0 ? `${night} Staff` : "Night Shortage",
-        isShortage,
-      };
+  const assign = async (form) => {
+    const tag = TASK_TAGS.find((x) => x.key === form.tag);
+    const unitText = form.units.length > 3 ? `${form.units.slice(0, 3).join(", ")} +${form.units.length - 3}` : form.units.join(", ");
+    const title = `${tag.label} · ${unitText}`;
+    const startsAt = new Date(`${form.date}T${form.start}:00`);
+    const endsAt = new Date(`${form.date}T${form.end}:00`);
+    const shift = await managerService.createShift(facilityId, {
+      shiftName: title,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      status: "open",
+      allowPast: true,
     });
-    return summary;
-  }, [weekDays, staffList]);
-
-  // Filtered staff list by search query
-  const filteredStaff = useMemo(() => {
-    if (!searchQuery.trim()) return staffRosterWithHours;
-    const q = searchQuery.toLowerCase();
-    return staffRosterWithHours.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.title.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q)
-    );
-  }, [staffRosterWithHours, searchQuery]);
-
-  // --- Drag and Drop Handlers ---
-  const handleDragStart = (e, preset) => {
-    setDraggingPreset(preset);
-    e.dataTransfer.setData("application/json", JSON.stringify(preset));
-    e.dataTransfer.effectAllowed = "copy";
-  };
-
-  const handleDragEnd = () => {
-    setDraggingPreset(null);
-    setDragOverCell(null);
-  };
-
-  const handleDragOver = (e, employeeId, dayKey) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
-    if (dragOverCell?.employeeId !== employeeId || dragOverCell?.dayKey !== dayKey) {
-      setDragOverCell({ employeeId, dayKey });
-    }
-  };
-
-  const handleDragLeave = () => {
-    setDragOverCell(null);
-  };
-
-  const handleDrop = async (e, staff, dayKey) => {
-    e.preventDefault();
-    setDragOverCell(null);
-
-    let preset = draggingPreset;
-    if (!preset) {
-      try {
-        const data = e.dataTransfer.getData("application/json");
-        if (data) preset = JSON.parse(data);
-      } catch {
-        preset = null;
-      }
-    }
-
-    if (!preset) return;
-    await assignPresetToCell(staff, dayKey, preset);
-  };
-
-  // Click brush tool / direct cell click
-  const handlePresetClick = (preset) => {
-    if (selectedBrush?.type === preset.type) {
-      setSelectedBrush(null);
-    } else {
-      setSelectedBrush(preset);
-    }
-  };
-
-  const handleCellClick = async (staff, dayKey) => {
-    if (selectedBrush) {
-      // If brush tool active, assign selected brush directly to this cell
-      await assignPresetToCell(staff, dayKey, selectedBrush);
-    }
-  };
-
-  // Helper to determine if two shift intervals on the same day overlap
-  const isShiftOverlapping = (presetA, presetB) => {
-    const hoursMap = {
-      morning: { start: 6, end: 14 },
-      afternoon: { start: 14, end: 22 },
-      night: { start: 22, end: 30 },
-      duty24h: { start: 8, end: 32 },
-      leave: { start: 0, end: 24 },
-      rest: { start: 0, end: 24 },
-    };
-    const a = hoursMap[presetA.type] || { start: presetA.startHour || 6, end: presetA.endHour || 14 };
-    const b = hoursMap[presetB.type] || { start: presetB.startHour || 6, end: presetB.endHour || 14 };
-    return Math.max(a.start, b.start) < Math.min(a.end, b.end);
-  };
-
-  // Core assignment function: assigns a shift strictly to the selected staff member
-  const assignPresetToCell = async (staff, dayKey, preset, dutyRole = DUTY_ROLES[0].value) => {
-    setError("");
-
-    const existingShifts = Array.isArray(staff.shifts?.[dayKey]) ? staff.shifts[dayKey] : [];
-    const alreadyHasThisShift = existingShifts.some(
-      (s) => s.type === preset.type || s.name?.toLowerCase() === preset.name?.toLowerCase()
-    );
-    if (alreadyHasThisShift) {
-      setNotice(`${staff.name} đã được phân ${preset.name} vào ngày ${dayKey}.`);
-      setTimeout(() => setNotice(""), 3000);
-      return;
-    }
-
-    // Find any existing shifts that overlap in time with the new preset
-    const conflictingShifts = existingShifts.filter((s) => isShiftOverlapping(s, preset));
-
-    const previousStaffList = staffList;
-    const previousShifts = shifts;
-
-    // Build startsAt and endsAt ISO dates
-    const [year, month, day] = dayKey.split("-").map(Number);
-    const startHour = preset.startHour || 6;
-    const endHour = preset.endHour || 14;
-
-    const startDate = new Date(Date.UTC(year, month - 1, day, startHour, 0, 0));
-    const endDate = new Date(Date.UTC(year, month - 1, day, endHour % 24, 0, 0));
-    if (endHour >= 24) {
-      endDate.setUTCDate(endDate.getUTCDate() + 1);
-    }
-
-    const tempShiftId = Date.now() + Math.floor(Math.random() * 1000);
-    const newShiftItem = {
-      shiftId: tempShiftId,
-      type: preset.type,
-      name: preset.name,
-      code: preset.code,
-      time: preset.time,
-      location: dutyRole ? `Role: ${dutyRole}` : preset.defaultLocation || "Operations Area",
-      hours: preset.hours || 0,
-    };
-
-    // Optimistically update: remove conflicting shifts and append new one
-    setStaffList((prev) =>
-      prev.map((s) => {
-        if (s.id === staff.id) {
-          const nonConflictingShifts = (s.shifts?.[dayKey] || []).filter(
-            (cur) => !conflictingShifts.some((c) => c.shiftId === cur.shiftId)
-          );
-          return {
-            ...s,
-            shifts: {
-              ...s.shifts,
-              [dayKey]: [...nonConflictingShifts, newShiftItem],
-            },
-          };
-        }
-        return s;
-      })
-    );
-
-    if (conflictingShifts.length > 0) {
-      setNotice(`Đã chuyển sang ${preset.name} (${preset.time}) cho ${staff.name}.`);
-    } else {
-      setNotice(`Đã phân ${preset.name} (${preset.time}) cho ${staff.name}!`);
-    }
-    setTimeout(() => setNotice(""), 3000);
-
-    // Call backend API for the targeted employee
-    if (facilityId) {
-      try {
-        // 1. Delete conflicting assignments on backend first to prevent overlap errors
-        for (const conf of conflictingShifts) {
-          if (conf.shiftId) {
-            try {
-              await managerService.deleteShiftAssignment(facilityId, conf.shiftId, staff.id);
-            } catch (delErr) {
-              console.warn("Could not remove old conflicting shift:", delErr);
-            }
-          }
-        }
-
-        // 2. Find or create matching shift template
-        let matchingShift = shifts.find(
-          (sh) =>
-            sh.shiftName?.toLowerCase() === preset.name.toLowerCase() &&
-            new Date(sh.startsAt).toISOString().slice(0, 10) === dayKey
-        );
-
-        if (!matchingShift) {
-          const created = await managerService.createShift(facilityId, {
-            shiftName: preset.name,
-            startsAt: startDate.toISOString(),
-            endsAt: endDate.toISOString(),
-            status: "open",
-            allowPast: true,
-          });
-          matchingShift = created;
-          if (created) {
-            setShifts((prev) => [...prev, created]);
-          }
-        }
-
-        // 3. Assign strictly to the selected employee and sync real shiftId in UI state
-        if (matchingShift?.id) {
-          await managerService.createShiftAssignment(facilityId, {
-            shiftId: matchingShift.id,
-            employeeId: staff.id,
-            dutyRole,
-            allowPast: true,
-          });
-
-          setStaffList((prev) =>
-            prev.map((s) => {
-              if (s.id !== staff.id) return s;
-              const currentDayShifts = Array.isArray(s.shifts?.[dayKey]) ? s.shifts[dayKey] : [];
-              return {
-                ...s,
-                shifts: {
-                  ...s.shifts,
-                  [dayKey]: currentDayShifts.map((item) =>
-                    item.shiftId === tempShiftId ? { ...item, shiftId: matchingShift.id } : item
-                  ),
-                },
-              };
-            })
-          );
-        }
-      } catch (err) {
-        // Rollback optimistic state when backend save fails
-        setStaffList(previousStaffList);
-        setShifts(previousShifts);
-        setNotice("");
-        const errorMessage =
-          err?.response?.data?.message ||
-          err?.response?.data?.errors?.join?.(", ") ||
-          err?.message ||
-          "Không thể lưu phân ca làm việc";
-        setError(errorMessage);
-        setTimeout(() => setError(""), 5000);
-      }
-    }
-  };
-
-  // Delete individual shift from array
-  const handleDeleteShift = async (staff, dayKey, shiftIndex, shiftItem) => {
-    const previousStaffList = staffList;
-    setStaffList((prev) =>
-      prev.map((s) => {
-        if (s.id === staff.id) {
-          const currentShifts = Array.isArray(s.shifts?.[dayKey]) ? [...s.shifts[dayKey]] : [];
-          currentShifts.splice(shiftIndex, 1);
-          return {
-            ...s,
-            shifts: {
-              ...s.shifts,
-              [dayKey]: currentShifts,
-            },
-          };
-        }
-        return s;
-      })
-    );
-
-    setNotice(`Removed shift for ${staff.name}.`);
-    setTimeout(() => setNotice(""), 2500);
-
-    if (facilityId && shiftItem?.shiftId) {
-      try {
-        await managerService.deleteShiftAssignment(facilityId, shiftItem.shiftId, staff.id);
-      } catch (err) {
-        // Rollback optimistic state when backend delete fails
-        setStaffList(previousStaffList);
-        setNotice("");
-        const errorMessage =
-          err?.response?.data?.message ||
-          err?.response?.data?.errors?.join?.(", ") ||
-          err?.message ||
-          "Failed to remove shift assignment";
-        setError(errorMessage);
-        setTimeout(() => setError(""), 5000);
-      }
-    }
-  };
-
-  const handlePlusClick = (e, staff, dayKey) => {
-    e.stopPropagation();
-    if (selectedBrush) {
-      assignPresetToCell(staff, dayKey, selectedBrush);
-      return;
-    }
-    setActiveCellPopover((prev) =>
-      prev && prev.staffId === staff.id && prev.dayKey === dayKey
-        ? null
-        : { staffId: staff.id, dayKey }
-    );
-  };
-
-  const handleQuickAssignFromPopover = async (staff, dayKey, presetType) => {
-    const preset = SHIFT_PRESETS.find((p) => p.type === presetType);
-    if (preset) {
-      await assignPresetToCell(staff, dayKey, preset);
-    }
-    setActiveCellPopover(null);
-  };
-
-  const openAssignModal = (prefillStaff = null, prefillDayKey = null) => {
-    const defaultStaff = prefillStaff || staffList[0] || null;
-    const todayMatch = weekDays.find((d) => d.isToday);
-    const defaultDay = prefillDayKey || todayMatch?.key || weekDays[0]?.key || "";
-    setAssignForm({
-      employeeId: defaultStaff ? String(defaultStaff.id) : "",
-      dayKey: defaultDay,
-      presetType: selectedBrush?.type || SHIFT_PRESETS[0].type,
-      dutyRole: DUTY_ROLES[0].value,
-    });
-    setAssignModalOpen(true);
-  };
-
-  const handleManualAssignSubmit = async (e) => {
-    e.preventDefault();
-    const targetStaff = staffList.find((s) => String(s.id) === String(assignForm.employeeId));
-    const targetPreset = SHIFT_PRESETS.find((p) => p.type === assignForm.presetType);
-
-    if (!targetStaff) {
-      setError("Vui lòng chọn nhân viên cụ thể cần giao ca.");
-      return;
-    }
-    if (!assignForm.dayKey) {
-      setError("Vui lòng chọn ngày trực.");
-      return;
-    }
-    if (!targetPreset) {
-      setError("Vui lòng chọn loại ca trực.");
-      return;
-    }
-
-    setAssignSubmitting(true);
+    if (!shift?.id) throw new Error("Không tạo được khung giờ làm việc.");
+    await managerService.createShiftAssignment(facilityId, { shiftId: shift.id, employeeId: Number(form.employeeId), dutyRole: "staff", allowPast: true });
+    // Tạo việc để nhân viên thấy trong cổng Staff (không chặn nếu backend từ chối)
     try {
-      await assignPresetToCell(targetStaff, assignForm.dayKey, targetPreset, assignForm.dutyRole);
-      setAssignModalOpen(false);
-    } finally {
-      setAssignSubmitting(false);
+      await managerService.createStaffTask(facilityId, {
+        assignedEmployeeId: Number(form.employeeId),
+        shiftId: shift.id,
+        taskType: tag.taskType,
+        title: `${title} (${form.start}–${form.end})`,
+        dueAt: startsAt.toISOString(),
+      });
+    } catch {
+      /* lịch vẫn có phân công; việc có thể giao lại sau */
+    }
+    const who = staff.find((s) => String(s.id) === String(form.employeeId))?.name || "nhân viên";
+    setNotice(`Đã giao "${title}" cho ${who}.`);
+    await load();
+  };
+
+  const remove = async (item) => {
+    try {
+      await managerService.deleteShiftAssignment(facilityId, item.shiftId, item.employeeId);
+      setNotice(`Đã bỏ việc của ${item.employeeName || "nhân viên"}.`);
+      await load();
+    } catch (err) {
+      setError(err?.message || "Không bỏ được việc này.");
     }
   };
 
-  // Navigation handlers
-  const handlePrevWeek = () => {
-    setBaseDate((prev) => new Date(prev.getTime() - 7 * 86400000));
-  };
+  const closeAssign = useCallback(() => setAssignFor(null), []);
 
-  const handleNextWeek = () => {
-    setBaseDate((prev) => new Date(prev.getTime() + 7 * 86400000));
-  };
-
-  const handleCurrentWeek = () => {
-    setBaseDate(new Date());
-  };
+  const moveWeek = (n) =>
+    setBaseDate((d) => {
+      const next = new Date(d);
+      next.setDate(d.getDate() + n * 7);
+      return next;
+    });
+  const weekLabel = `${week[0].label} – ${week[6].label}/${week[6].date.getFullYear()}`;
 
   return (
     <div className="space-y-4">
-      {/* Top Header Bar: Title, Week Selector, Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-black tracking-tight text-[#0b1c30]">
-            {t("manager.staff_roster", "Bảng phân ca nhân viên")}
-          </h1>
-          <p className="mt-0.5 text-xs text-[#58657a]">
-
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Week Navigation Pills */}
-          <div className="inline-flex items-center rounded-xl border border-[#dfe7f5] bg-white p-1 shadow-2xs">
-            <button
-              type="button"
-              onClick={handlePrevWeek}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#58657a] hover:bg-[#f8faff] hover:text-[#0b1c30] transition"
-              title="Previous week"
-            >
-              <span className="text-base font-bold">‹</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCurrentWeek}
-              className="px-3 text-xs font-bold text-[#0b1c30] hover:text-zinc-900 dark:text-zinc-100 transition"
-              title="Jump to current week"
-            >
-              {weekLabel}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleNextWeek}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#58657a] hover:bg-[#f8faff] hover:text-[#0b1c30] transition"
-              title="Next week"
-            >
-              <span className="text-base font-bold">›</span>
-            </button>
-          </div>
-
-          {/* Quick search input */}
-          <div>
-            <input
-              type="text"
-              placeholder="Search staff name, code..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 w-44 rounded-xl border border-[#dfe7f5] bg-white px-3 text-xs font-medium text-[#0b1c30] outline-none transition focus:w-56 focus:border-zinc-900 dark:border-zinc-100"
-            />
-          </div>
-
-          {/* Targeted Manual Staff Shift Assignment Button */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={staffList.length === 0 || !facilityId}
-              onClick={() => openAssignModal()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-600 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 transition disabled:opacity-50"
-              title={t("shifts.assign_specific_staff", "Giao ca cho nhân viên chỉ định")}
-            >
-              <span>+ {t("shifts.assign_specific_staff", "Giao ca cho nhân viên")}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* DRAGGABLE SHIFT PRESETS TOOLBAR (Clean strip: NO pan_tool icon, NO title header) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#dfe7f5] bg-white p-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {SHIFT_PRESETS.map((preset) => {
-            const isSelectedBrush = selectedBrush?.type === preset.type;
-            return (
-              <div
-                key={preset.type}
-                draggable
-                onDragStart={(e) => handleDragStart(e, preset)}
-                onDragEnd={handleDragEnd}
-                onClick={() => handlePresetClick(preset)}
-                title="Drag and drop onto a date cell or click to select brush"
-                className={`group relative flex cursor-grab items-center gap-1.5 rounded-xl border px-3 py-1.5 transition select-none active:cursor-grabbing hover:shadow-md hover:-translate-y-0.5 ${
-                  preset.containerClass
-                } ${
-                  isSelectedBrush ? "ring-2 ring-offset-1 ring-zinc-900/20 dark:ring-zinc-100/20 scale-[1.03]" : ""
-                }`}
-              >
-                <span className="text-xs font-black">{preset.name}</span>
-                <span className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${preset.codeClass}`}>
-                  {preset.code}
-                </span>
-                <span className="font-mono text-[11px] font-extrabold opacity-90">
-                  {preset.time}
-                </span>
-                {preset.hours > 0 && (
-                  <span className="rounded-full bg-white/80 px-1.5 py-0.2 text-[9px] font-black shadow-2xs">
-                    {preset.hours}h
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {selectedBrush && (
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[22px] font-bold text-[#1c1b19]">{t("nav.shifts", "Lịch làm việc")}</h1>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button type="button" onClick={() => moveWeek(-1)} aria-label="Tuần trước" className="flex h-8 w-8 items-center justify-center rounded-md border border-[#c8c1b6] bg-[#fffefa] hover:bg-[#f1f0ea]">
+            <ChevronLeft size={16} />
+          </button>
+          <span className="min-w-[150px] text-center text-[13px] font-semibold text-[#1c1b19]">{weekLabel}</span>
+          <button type="button" onClick={() => moveWeek(1)} aria-label="Tuần sau" className="flex h-8 w-8 items-center justify-center rounded-md border border-[#c8c1b6] bg-[#fffefa] hover:bg-[#f1f0ea]">
+            <ChevronRight size={16} />
+          </button>
+          <button type="button" onClick={() => setBaseDate(new Date())} className="h-8 rounded-md border border-[#c8c1b6] bg-[#fffefa] px-3 text-xs font-semibold hover:bg-[#f1f0ea]">
+            Hôm nay
+          </button>
           <button
             type="button"
-            onClick={() => setSelectedBrush(null)}
-            className="inline-flex items-center gap-1 rounded-xl border border-[#fda29b] bg-[#fffbfa] px-2.5 py-1 text-[11px] font-bold text-[#b42318] hover:bg-[#fee4e2] transition shadow-2xs"
+            onClick={() => {
+              const today = week.find((d) => d.isToday) || week[0];
+              setAssignFor({ date: today.key, start: SLOTS[0].start, end: SLOTS[0].end });
+            }}
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-[#1c1b19] px-3.5 text-xs font-semibold text-[#fffefa] hover:bg-[#3d3a35]"
           >
-            Cancel ({selectedBrush.name})
+            <Plus size={14} /> Giao việc
           </button>
-        )}
+        </div>
       </div>
 
       {notice && (
-        <div role="status" className="flex items-center gap-2 rounded-xl bg-[#ecfdf3] px-4 py-2.5 text-xs font-bold text-[#027a48] border border-[#a6f4c5]">
-          <span>{notice}</span>
+        <div role="status" className="flex items-center rounded-md border border-[#a6d9bd] bg-[#e6f4ec] px-3 py-2 text-xs font-semibold text-[#05603a]">
+          {notice}
+          <button type="button" onClick={() => setNotice("")} aria-label="Đóng thông báo" className="ml-auto">
+            <X size={14} />
+          </button>
         </div>
       )}
-
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl bg-[#fff1f3] px-4 py-2.5 text-xs font-bold text-[#b42318] border border-[#fecdca]">
-          <span>{error}</span>
+        <div role="alert" className="rounded-md border border-[#f3b4ae] bg-[#fff6f5] px-3 py-2 text-xs font-semibold text-[#b42318]">
+          {error}
         </div>
       )}
 
-      {/* Main Roster Matrix Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#eaecf0] bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] border-collapse text-left">
-            {/* Table Header */}
-            <thead>
-              <tr className="border-b border-[#eaecf0] bg-white text-xs font-bold">
-                {/* Staff Column Header */}
-                <th className="w-[280px] min-w-[280px] p-3.5 align-middle border-r border-[#eaecf0] bg-white">
-                  <div className="flex items-center justify-between">
-                    <span className="font-black uppercase tracking-wider text-[#0b1c30]">
-                      ON-DUTY STAFF ({filteredStaff.length})
-                    </span>
-                    <span className="rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[10px] font-bold text-[#475467]">
-                      Standard: {BUSINESS_CONFIG.WORKLOAD.STANDARD_SHIFT_HOURS_PER_WEEK}h
-                    </span>
-                  </div>
+      <div className="overflow-x-auto rounded-lg border border-[#c8c1b6] bg-[#fffefa]">
+        <table className="w-full min-w-[980px] table-fixed border-collapse">
+          <thead>
+            <tr className="bg-[#f7f5ef]">
+              <th className="w-[92px] border-b border-r border-[#e3e0d8] px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-[#3d3a35]">Buổi</th>
+              {week.map((d) => (
+                <th key={d.key} className={`border-b border-r border-[#e3e0d8] px-2 py-2 text-center last:border-r-0 ${d.isToday ? "bg-[#f3e9db]" : ""}`}>
+                  <span className={`block text-[11px] font-bold uppercase tracking-wide ${d.isWeekend ? "text-[#835132]" : "text-[#3d3a35]"}`}>{d.name}</span>
+                  <span className={`block text-[15px] font-bold ${d.isToday ? "text-[#835132]" : "text-[#1c1b19]"}`}>{d.label}</span>
                 </th>
-
-                {/* Day Columns */}
-                {weekDays.map((day) => (
-                  <th
-                    key={day.key}
-                    className={`min-w-[175px] p-3 text-center align-middle border-r border-[#eaecf0] transition ${
-                      day.isToday ? "bg-[#f8faff] border-t-4 border-t-[#1d5fe5]" : "bg-white"
-                    }`}
-                  >
-                    {day.isToday && (
-                      <div className="inline-block rounded-full bg-zinc-900 text-white px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white mb-1 shadow-2xs">
-                        {t("common.today", "Hôm nay")}
-                      </div>
-                    )}
-                    <div className={`text-[12px] font-medium ${day.isToday ? "text-zinc-900 dark:text-zinc-100 font-extrabold" : "text-[#475467]"}`}>
-                      {day.dayName}
-                    </div>
-                    <div className={`mt-0.5 text-base font-black ${day.isToday ? "text-zinc-900 dark:text-zinc-100" : "text-[#0b1c30]"}`}>
-                      {day.dateFormatted}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            {/* Table Body: Staff Rows */}
-            <tbody className="divide-y divide-[#eaecf0]">
-              {loading ? (
-                <tr>
-                  <td colSpan={weekDays.length + 1} className="py-12 text-center text-xs font-bold text-[#8996a9]">
-                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-900 dark:border-zinc-100 border-t-transparent mb-2" />
-                    <div>{t("common.loading", "Đang tải dữ liệu...")}</div>
-                  </td>
-                </tr>
-              ) : filteredStaff.length === 0 ? (
-                <tr>
-                  <td colSpan={weekDays.length + 1} className="py-10 text-center text-xs font-semibold text-[#8996a9]">
-                    {t("manager.no_staff_shifts", "Chưa có nhân viên nào tại cơ sở này.")}
-                  </td>
-                </tr>
-              ) : (
-                filteredStaff.map((staff) => (
-                  <tr key={staff.id} className="hover:bg-[#fcfdfd] transition">
-                    {/* Left Column: Staff Card */}
-                    <td className="w-[280px] min-w-[280px] p-3.5 align-top border-r border-[#eaecf0] bg-white">
-                      <div className="flex items-start gap-3">
-                        <div className="relative shrink-0">
-                          <img
-                            src={staff.avatar}
-                            alt={staff.name}
-                            className="h-10 w-10 rounded-full object-cover border border-[#eaecf0]"
-                          />
-                          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[#12b76a]" />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px] font-extrabold text-[#0b1c30]">
-                            {staff.name}
-                          </div>
-                          <div className="truncate text-[11px] font-medium text-[#475467]">
-                            {staff.title} • {staff.code}
-                          </div>
-
-                          {/* Hours status badge */}
-                          <div className="mt-1.5">
-                            {staff.hoursStatus === "overtime" ? (
-                              <span className="inline-block rounded-md border border-[#fedf89] bg-[#fef0c7] px-2 py-0.5 text-[10px] font-black text-[#b54708]">
-                                {staff.hoursLabel}
-                              </span>
-                            ) : staff.hoursStatus === "under" ? (
-                              <span className="inline-block rounded-md border border-[#a6f4c5] bg-[#ecfdf3] px-2 py-0.5 text-[10px] font-black text-[#027a48]">
-                                {staff.hoursLabel}
-                              </span>
-                            ) : (
-                              <span className="inline-block rounded-md border border-[#a6f4c5] bg-[#d1fadf] px-2 py-0.5 text-[10px] font-black text-[#027a48]">
-                                {staff.hoursLabel}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Day Cells: Supports multiple shifts per day + minimalist '+' drop target */}
-                    {weekDays.map((day) => {
-                      const dayShifts = Array.isArray(staff.shifts?.[day.key])
-                        ? staff.shifts[day.key]
-                        : staff.shifts?.[day.key]
-                        ? [staff.shifts[day.key]]
-                        : [];
-
-                      const isDropTarget =
-                        dragOverCell?.employeeId === staff.id && dragOverCell?.dayKey === day.key;
-
-                      const isPopoverOpen =
-                        activeCellPopover?.staffId === staff.id && activeCellPopover?.dayKey === day.key;
-
-                      return (
-                        <td
-                          key={day.key}
-                          onDragOver={(e) => handleDragOver(e, staff.id, day.key)}
-                          onDragLeave={handleDragLeave}
-                          onDrop={(e) => handleDrop(e, staff, day.key)}
-                          className={`group relative min-w-[170px] max-w-[190px] p-2 align-top border-r border-[#eaecf0] transition-colors ${
-                            day.isToday ? "bg-[#f8faff]/50" : ""
-                          } ${isDropTarget ? "bg-[#eef4ff]/70" : ""}`}
-                        >
-                          {/* Quick Add '+' Button for Cell with >= 1 shift (Hover only) */}
-                          {dayShifts.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={(e) => handlePlusClick(e, staff, day.key)}
-                              className="absolute top-1.5 right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:bg-blue-600 hover:text-white hover:border-blue-600 shadow-2xs opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
-                              title="Thêm ca trực khác cho ngày này"
-                            >
-                              <span className="text-xs font-bold leading-none">+</span>
-                            </button>
-                          )}
-
-                          {/* Shifts container with min-h-[88px] */}
-                          <div className="flex flex-col gap-1.5 min-h-[88px]">
-                            {dayShifts.length === 0 ? (
-                              /* Empty Cell: Clean subtle drop target, '+' appears on hover */
-                              <div
-                                onClick={(e) => handlePlusClick(e, staff, day.key)}
-                                className={`group/btn flex flex-1 min-h-[88px] w-full flex-col items-center justify-center rounded-xl border border-dashed transition-all cursor-pointer ${
-                                  isDropTarget
-                                    ? "border-2 border-blue-600 bg-blue-50/80 shadow-inner scale-[1.01]"
-                                    : "border-slate-200/80 bg-slate-50/30 hover:border-blue-400 hover:bg-blue-50/30"
-                                }`}
-                                title={
-                                  selectedBrush
-                                    ? `Nhấp để gán ${selectedBrush.name}`
-                                    : "Nhấp để gán nhanh ca trực (Sáng, Chiều, Đêm)"
-                                }
-                              >
-                                <span className="text-base font-bold text-slate-400 group-hover/btn:text-blue-600 group-hover/btn:scale-110 transition-all opacity-80 group-hover/btn:opacity-100">
-                                  +
-                                </span>
-                              </div>
-                            ) : (
-                              /* Cell with >= 1 shift: Only Compact Shift Cards, NO big dashed '+' button */
-                              dayShifts.map((sh, idx) => (
-                                <ShiftCard
-                                  key={sh.shiftId || idx}
-                                  shift={sh}
-                                  onDelete={() => handleDeleteShift(staff, day.key, idx, sh)}
-                                />
-                              ))
-                            )}
-                          </div>
-
-                          {/* Floating Popover: Absolute positioning, z-50, shadow-2xl, DOES NOT STRETCH TABLE HEIGHT */}
-                          {isPopoverOpen && (
-                            <div
-                              ref={popoverRef}
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute top-2 right-2 z-50 w-52 rounded-xl border border-blue-100 bg-white p-2.5 shadow-2xl space-y-1.5 animate-in fade-in zoom-in-95 duration-150"
-                            >
-                              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                                <span className="text-[11px] font-bold text-slate-800">{t("manager.quick_assign_shift", "Gán ca nhanh")}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveCellPopover(null)}
-                                  className="h-5 w-5 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-                                  title="Đóng"
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                              <div className="grid grid-cols-1 gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickAssignFromPopover(staff, day.key, "morning")}
-                                  className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-left text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition shadow-2xs cursor-pointer"
-                                >
-                                  <span>🌅 Morning</span>
-                                  <span className="font-mono text-[9px] font-semibold text-emerald-600">06:00 - 14:00</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickAssignFromPopover(staff, day.key, "afternoon")}
-                                  className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition shadow-2xs cursor-pointer"
-                                >
-                                  <span>☀️ Afternoon</span>
-                                  <span className="font-mono text-[9px] font-semibold text-amber-600">14:00 - 22:00</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickAssignFromPopover(staff, day.key, "night")}
-                                  className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-left text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 transition shadow-2xs cursor-pointer"
-                                >
-                                  <span>🌙 Night</span>
-                                  <span className="font-mono text-[9px] font-semibold text-indigo-600">22:00 - 06:00</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickAssignFromPopover(staff, day.key, "duty24h")}
-                                  className="flex items-center justify-between rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 py-1.5 text-left text-[11px] font-bold text-teal-800 hover:bg-teal-100 transition shadow-2xs cursor-pointer"
-                                >
-                                  <span>🛡️ 24h Shift</span>
-                                  <span className="font-mono text-[9px] font-semibold text-teal-600">08:00 - 08:00</span>
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))
-              )}
-            </tbody>
-
-            {/* Bottom Summary Row: {t("manager.shift_roster_summary", "Tóm tắt ca trực")} */}
-            <tfoot>
-              <tr className="border-t-2 border-[#eaecf0] bg-[#f8f9fc] text-xs">
-                <td className="w-[280px] min-w-[280px] p-3.5 align-middle border-r border-[#eaecf0]">
-                  <div className="font-black uppercase tracking-wider text-[#0b1c30]">
-                    {t("manager.shift_roster_summary", "Tóm tắt ca trực")}
-                  </div>
-                  <div className="mt-0.5 text-[10px] font-medium text-[#475467]">
-                    {t("manager.shift_coverage", "Phân bổ nhân sự & khối lượng việc")}
-                  </div>
-                </td>
-
-                {weekDays.map((day) => {
-                  const summary = dailySummary[day.key] || {
-                    morning: "0 Staff",
-                    afternoon: "0 Staff",
-                    night: "0 Staff",
-                    isShortage: false,
-                  };
-
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {SLOTS.map((slot) => (
+              <tr key={slot.key}>
+                <th scope="row" className="border-b border-r border-[#e3e0d8] bg-[#f7f5ef] px-3 py-3 text-left align-top">
+                  <span className="block text-[13px] font-bold text-[#1c1b19]">{slot.label}</span>
+                  <span className="block text-[11px] text-[#4e493f]">
+                    {slot.start} – {slot.end}
+                  </span>
+                </th>
+                {week.map((d) => {
+                  const items = cells.get(`${d.key}|${slot.key}`) || [];
                   return (
-                    <td
-                      key={day.key}
-                      className={`min-w-[175px] p-2.5 align-middle border-r border-[#eaecf0] text-center ${
-                        day.isToday ? "bg-[#f0f4ff]/50" : ""
-                      }`}
-                    >
-                      <div className="flex flex-col items-center gap-1">
-                        <div className="text-[11px] font-bold text-[#027a48]">
-                          Morning: {summary.morning}
-                        </div>
-                        <div className="text-[11px] font-bold text-[#b54708]">
-                          Afternoon: {summary.afternoon}
-                        </div>
-                        <div
-                          className={`text-[11px] font-black ${
-                            summary.isShortage ? "text-[#d92d20]" : "text-[#3538cd]"
-                          }`}
-                        >
-                          Night: {summary.night}
-                        </div>
+                    <td key={d.key} className={`relative h-[110px] border-b border-r border-[#e3e0d8] p-1.5 align-top last:border-r-0 ${d.isToday ? "bg-[#fbf6ee]" : ""}`}>
+                      <div className="flex flex-col gap-1">
+                        {items.map((it) => {
+                          const tag = tagOfShiftName(it.shiftName);
+                          return (
+                            <div key={`${it.shiftId}-${it.employeeId}`} title={it.shiftName} className={`group rounded-md border px-2 py-1 ${tag?.cls || "border-[#d6d1c6] bg-[#f7f5ef] text-[#3d3a35]"}`}>
+                              <div className="flex items-start gap-1">
+                                <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold">{it.employeeName || it.employeeCode}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => remove(it)}
+                                  aria-label={`Bỏ việc của ${it.employeeName || "nhân viên"}`}
+                                  className="opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                              <span className="block text-[10.5px] opacity-80">
+                                {hm(it.startsAt)}–{hm(it.endsAt)}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </td>
                   );
                 })}
               </tr>
-            </tfoot>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
+        {loading && <p className="border-t border-[#e3e0d8] px-3 py-2 text-xs text-[#4e493f]">Đang tải lịch…</p>}
       </div>
 
-      {/* Modal: Manual Shift Assignment to Specific Staff */}
-      {assignModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
-          onClick={() => !assignSubmitting && setAssignModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-[#dfe7f5] bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-base font-black text-[#0b1c30]">
-                  {t("shifts.assign_specific_staff", "Giao ca cho nhân viên chỉ định")}
-                </h2>
-                <p className="mt-0.5 text-xs text-[#58657a]">
-                  Chỉ tài khoản nhân viên được chọn mới nhận ca trực và thông báo.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={assignSubmitting}
-                onClick={() => setAssignModalOpen(false)}
-                className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleManualAssignSubmit} className="mt-4 space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
-                  Nhân viên nhận ca *
-                </label>
-                <select
-                  required
-                  value={assignForm.employeeId}
-                  onChange={(e) => setAssignForm((prev) => ({ ...prev, employeeId: e.target.value }))}
-                  className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
-                >
-                  <option value="">-- Chọn nhân viên --</option>
-                  {staffList.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.name} ({st.email || st.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
-                    Ngày trực *
-                  </label>
-                  <select
-                    required
-                    value={assignForm.dayKey}
-                    onChange={(e) => setAssignForm((prev) => ({ ...prev, dayKey: e.target.value }))}
-                    className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
-                  >
-                    {weekDays.map((day) => (
-                      <option key={day.key} value={day.key}>
-                        {day.dayName} ({day.dateFormatted})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
-                    Ca trực *
-                  </label>
-                  <select
-                    required
-                    value={assignForm.presetType}
-                    onChange={(e) => setAssignForm((prev) => ({ ...prev, presetType: e.target.value }))}
-                    className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
-                  >
-                    {SHIFT_PRESETS.map((preset) => (
-                      <option key={preset.type} value={preset.type}>
-                        {preset.name} ({preset.time})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
-                  Vai trò trong ca
-                </label>
-                <select
-                  value={assignForm.dutyRole}
-                  onChange={(e) => setAssignForm((prev) => ({ ...prev, dutyRole: e.target.value }))}
-                  className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
-                >
-                  {DUTY_ROLES.map((role) => (
-                    <option key={role.value} value={role.value}>
-                      {role.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={assignSubmitting}
-                  onClick={() => setAssignModalOpen(false)}
-                  className="rounded-xl border border-[#dfe7f5] bg-white px-4 py-2 text-xs font-bold text-[#58657a] hover:bg-slate-50 transition"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={assignSubmitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition disabled:opacity-50"
-                >
-                  {assignSubmitting ? "Đang giao ca..." : "Xác nhận giao ca"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {assignFor && (
+        <AssignModal week={week} initial={assignFor} staff={staff} units={units} onClose={closeAssign} onSubmit={assign} />
       )}
+
     </div>
   );
 }
-
-export default ManagerShifts;

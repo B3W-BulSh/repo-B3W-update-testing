@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
   ArrowRightLeft,
-  BellRing,
   CalendarClock,
   ChevronRight,
   Download,
   FileWarning,
   Package,
+  Search,
   ReceiptText,
   RefreshCw,
   Snowflake,
@@ -28,20 +28,20 @@ import managerExpiringContractsService from "../api/managerExpiringContractsServ
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
-import { FacilityBarActions } from "../components/FacilitySwitcher";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 import BUSINESS_CONFIG from "../config/businessConfig";
 import { buildManagerDashboardDemo, isManagerDemoOn, setManagerDemo } from "../data/DataDemo";
-import { ScrollArea, StaffTodayCard, TodayTasksCard } from "../components/ManagerTodayWork";
+import { StaffTodayCard, TodayTasksCard } from "../components/ManagerTodayWork";
 import {
   OccupancyDetail,
   RevenueBars,
   RevenueDetail,
   StatsModal,
   TypeFillBars,
-  useInViewOnce,
 } from "../components/ManagerDashboardCharts";
+import { useSmoothTabSwitch } from "../components/SmoothTabs";
+import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
 
 /**
  * Trang Tổng quan cơ sở cho Facility Manager (giao diện theo Home Core).
@@ -156,12 +156,12 @@ function KpiCard({ icon: Icon, label, value, valueClass = "", to, children }) {
   return (
     <Link to={to} className={`${card} group relative block p-4 transition hover:border-[#9a9389]`}>
       <ChevronRight size={18} className="absolute right-3 top-3.5 text-[#9a9389] transition group-hover:translate-x-0.5" aria-hidden="true" />
-      <div className="flex items-center gap-1.5 pr-5 text-xs font-bold uppercase tracking-wide text-[#4e493f] dark:text-zinc-400">
+      <div className="flex items-center gap-1.5 pr-5 text-[11px] font-bold uppercase tracking-wide text-[#3d3a35] dark:text-zinc-400">
         <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
         {label}
       </div>
-      <div className={`mt-2 text-[28px] font-bold leading-tight tracking-tight text-[#282828] dark:text-zinc-100 ${valueClass}`}>{value}</div>
-      <div className="mt-1.5 text-xs text-[#655e54] dark:text-zinc-400">{children}</div>
+      <div className={`mt-1.5 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100 ${valueClass}`}>{value}</div>
+      <div className="mt-1 text-xs text-[#4e493f] dark:text-zinc-400">{children}</div>
     </Link>
   );
 }
@@ -211,8 +211,78 @@ function readTrend(data, keys, valueKeys) {
 
 /* ---------- Trang ---------- */
 
+/* Ô/vạch đánh dấu mục đang chọn trượt mượt sang mục mới (giống menu bên trái).
+   Gắn ref vào khung chứa (position: relative); mục đang chọn mang data-active="true". */
+function useSlidingMark(activeKey) {
+  const ref = useRef(null);
+  const [box, setBox] = useState(null);
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const a = el.querySelector('[data-active="true"]');
+      setBox(a ? { left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight } : null);
+    };
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [activeKey]);
+  // Đo lại sau mỗi lần vẽ: khi nút đang chọn mới xuất hiện (ví dụ dữ liệu tải xong)
+  // thì khối màu vẫn hiện đúng chỗ, không để chữ trắng trên nền trắng
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const a = el?.querySelector('[data-active="true"]');
+    const next = a ? { left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight } : null;
+    setBox((prev) =>
+      prev === next || (prev && next && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height)
+        ? prev
+        : next
+    );
+  });
+  useEffect(() => {
+    if (!box || ready) return undefined;
+    const id = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(id);
+  }, [box, ready]);
+  const transition = ready ? "transform 0.35s cubic-bezier(0.22,1,0.36,1), width 0.35s cubic-bezier(0.22,1,0.36,1), height 0.35s cubic-bezier(0.22,1,0.36,1)" : "none";
+  return [ref, box, transition];
+}
+
+// Bỏ dấu tiếng Việt + chữ thường để tìm kiếm không phân biệt dấu ("hoang" tìm ra "Hoàng")
+const normalizeSearch = (value) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+
+// Trạng thái ô kho trong bảng "Ô kho": [nhãn, màu]
+const UNIT_STATUS = {
+  rented: ["Đang thuê", "warm"],
+  free: ["Trống", "ok"],
+  reserved: ["Giữ chỗ", "warn"],
+  maintenance: ["Bảo trì", "neutral"],
+  overdue: ["Quá hạn trả", "bad"],
+};
+
+// Nhóm cảnh báo theo trang mà nó dẫn tới (dùng cho nút lọc trong tab "Cần xử lý ngay")
+const ALERT_GROUPS = [
+  ["unit", "Ô kho", ["/manager/units"]],
+  ["approve", "Chờ duyệt", ["/manager/transfer-requests", "/manager/tickets", "/manager/refund-approvals"]],
+  ["contract", "Hợp đồng", ["/manager/expiring-contracts", "/manager/agreements", "/manager/move-outs"]],
+  ["staff", "Nhân sự", ["/manager/shifts", "/manager/users"]],
+  ["debt", "Công nợ", ["/manager/delinquent-cases"]],
+  ["ticket", "Sự cố", ["/manager/tickets"]],
+];
+const alertGroupOf = (to = "") => ALERT_GROUPS.find(([, , paths]) => paths.some((p) => to.startsWith(p)))?.[0] || "other";
+const ALERT_GROUP_LABEL = Object.fromEntries([...ALERT_GROUPS.map(([k, l]) => [k, l]), ["other", "Khác"]]);
+
 export default function ManagerDashboard() {
-  const { t, formatDate, lang } = useLanguage();
+  const { t, lang } = useLanguage();
   const isEn = lang === "en";
   const { user } = useAuth();
   // Tên hiển thị trong lời chào (theo tài khoản đang đăng nhập)
@@ -222,11 +292,47 @@ export default function ManagerDashboard() {
   const [demoTransfers, setDemoTransfers] = useState(0);
   const pendingTransferCount = demo ? demoTransfers : realPendingTransfers;
 
-  const [state, setState] = useState({ data: null, units: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
+  const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
   const [category, setCategory] = useState("all"); // all | normal | cold
+  const [panel, setPanel] = useState("alerts"); // tab đang mở trong khung chi tiết
+  const [alertGroup, setAlertGroup] = useState("all");
+  const [unitQuery, setUnitQuery] = useState(""); // ô tìm kiếm trong tab Ô kho
+  const [revAnim, setRevAnim] = useState(false); // biểu đồ doanh thu chạy lại mỗi lần mở tab
+  const keepScrollRef = useRef(null);
+  const [tabsRef, tabMark, tabMove] = useSlidingMark(panel);
+  const [chipsRef, chipMark, chipMove] = useSlidingMark(alertGroup);
+  // Đổi tab/bộ lọc mà trang không bị nhảy: nhớ vị trí cuộn lúc bấm rồi đặt lại sau khi đổi nội dung.
+  // Khung vẫn co giãn theo nội dung (nội dung ngắn thì khung ngắn lại, không chừa ô trống).
+  const holdPanel = () => {
+    keepScrollRef.current = window.scrollY;
+  };
+  useLayoutEffect(() => {
+    const y = keepScrollRef.current;
+    if (y == null) return;
+    keepScrollRef.current = null;
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const target = Math.min(y, max);
+    if (window.__goboxLenis?.scrollTo) window.__goboxLenis.scrollTo(target, { immediate: true });
+    else window.scrollTo(0, target);
+  }, [panel, alertGroup, category]);
+  // Đổi tab: không tải lại, cuộn mượt lên đầu trang và giữ chiều cao khung trong lúc cuộn (giống các trang khác)
+  const { holdRef: panelHoldRef, holdStyle: panelHoldStyle, switchTab } = useSmoothTabSwitch();
+  // Bấm vào dòng / thẻ trong khung tab để làm nổi bật; đổi tab thì bỏ chọn
+  const panelRows = useRowHighlight([panel, alertGroup, category, unitQuery]);
+  const openPanel = (key) => {
+    if (key === panel) return;
+    panelRows.clear();
+    switchTab(() => {
+      setPanel(key);
+      if (key === "revenue") {
+        setRevAnim(false);
+        requestAnimationFrame(() => requestAnimationFrame(() => setRevAnim(true)));
+      }
+    });
+  };
 
   const load = useCallback(async () => {
     if (demo) {
@@ -258,6 +364,7 @@ export default function ManagerDashboard() {
       managerService.getFacilityCheckIns
         ? managerService.getFacilityCheckIns(facilityId, { fromDate: from.toISOString(), toDate: to.toISOString() })
         : Promise.resolve([]),
+      managerService.getAgreements(facilityId, { pageSize: PAGINATION.MAX_PAGE_SIZE }),
     ]);
     if (results[0].status === "rejected") {
       setError(results[0].reason?.message || t("manager.dashboard_error", "Không tải được số liệu tổng quan."));
@@ -271,6 +378,7 @@ export default function ManagerDashboard() {
       charges: toList(settledValue(results[6], [])),
       refunds: toList(settledValue(results[7], [])),
       checkInList: toList(settledValue(results[8], [])),
+      agreements: toList(settledValue(results[9], [])),
       tasks: null,
       staff: null,
     });
@@ -287,11 +395,11 @@ export default function ManagerDashboard() {
   const toggleDemo = () => {
     const next = !demo;
     setManagerDemo(next);
-    setState({ data: null, units: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
+    setState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
     setDemo(next);
   };
 
-  const { data, units, expiring, debts, roster, charges, refunds, checkInList, tasks: demoTasks, staff: demoStaff } = state;
+  const { data, units, agreements = [], expiring, debts, roster, charges, refunds, checkInList, tasks: demoTasks, staff: demoStaff } = state;
 
   // Đồng hồ để cập nhật trạng thái "đang làm / xong" mỗi phút
   const [now, setNow] = useState(() => Date.now());
@@ -399,6 +507,53 @@ export default function ManagerDashboard() {
       .map((g) => ({ ...g, rate: g.total ? Math.round((g.occupied / g.total) * 100) : 0 }))
       .sort((a, b) => Number(a.cold) - Number(b.cold) || (a.area || 0) - (b.area || 0));
   }, [units, category, t]);
+
+  // Bảng "Ô kho": từng ô kho, kèm người thuê và ngày thuê – trả lấy từ hợp đồng của ô đó
+  const unitRows = useMemo(() => {
+    const today = startOfToday().getTime();
+    const byUnit = new Map();
+    agreements.forEach((a) => {
+      if (["terminated", "cancelled", "completed", "closed"].includes(String(a.status || "").toLowerCase())) return;
+      const key = a.storageUnitId ?? a.unitCode;
+      const prev = byUnit.get(key);
+      if (!prev || new Date(a.startDate) > new Date(prev.startDate)) byUnit.set(key, a);
+    });
+    return units
+      .filter((u) => category === "all" || (category === "cold" ? isColdUnit(u) : !isColdUnit(u)))
+      .map((u) => {
+        const a = byUnit.get(u.id) || byUnit.get(u.unitCode);
+        const ps = String(u.physicalStatus || "").toLowerCase();
+        const end = a?.endDate ? new Date(a.endDate).getTime() : null;
+        let status = ["available"].includes(ps) ? "free" : ps === "reserved" ? "reserved" : ["maintenance", "out_of_service"].includes(ps) ? "maintenance" : "rented";
+        if (a && (String(a.status).toLowerCase() === "overdue" || (end != null && end < today))) status = "overdue";
+        const area = Number(u.customAreaM2 ?? u.areaM2 ?? u.customAreaM ?? u.areaM) || null;
+        return {
+          id: u.id ?? u.unitCode,
+          cold: isColdUnit(u),
+          code: u.unitCode,
+          name: fixText(u.unitTypeName || u.categoryName) || "—",
+          size: area ? `${area} m²` : "—",
+          owner: a?.customerName || "",
+          from: a?.startDate || null,
+          to: a?.endDate || null,
+          status,
+        };
+      })
+      .sort((x, y) => String(x.code).localeCompare(String(y.code), "vi", { numeric: true }));
+  }, [units, agreements, category]);
+
+  // Tìm theo tên người thuê, mã/tên kho, trạng thái hoặc ngày thuê – trả (vd "12/2026", "15/01")
+  const visibleUnitRows = useMemo(() => {
+    const q = normalizeSearch(unitQuery);
+    if (!q) return unitRows;
+    const words = q.split(/\s+/);
+    return unitRows.filter((r) => {
+      const text = normalizeSearch(
+        [r.code, r.name, r.size, r.owner, UNIT_STATUS[r.status][0], r.from && formatShortDate(r.from), r.to && formatShortDate(r.to), r.cold ? "kho lanh" : "kho thuong"].join(" ")
+      );
+      return words.every((w) => text.includes(w));
+    });
+  }, [unitRows, unitQuery]);
 
   const expiringInfo = useMemo(() => {
     const withDays = expiring
@@ -512,7 +667,7 @@ export default function ManagerDashboard() {
         title: `${pendingApprovals.total} khoản phí chờ duyệt`,
         detail: `${pendingApprovals.charges} phụ phí · ${pendingApprovals.refunds} hoàn cọc`,
         action: "Duyệt",
-        to: pendingApprovals.charges ? "/manager/charge-proposals" : "/manager/refund-approvals",
+        to: pendingApprovals.charges ? "/manager/tickets" : "/manager/refund-approvals",
       });
     // Cảnh báo bổ sung từ backend / dữ liệu mẫu
     const ICONS = { thermometer: Thermometer, lock: Lock, wrench: Wrench, clock: Clock, file: FileText, camera: Camera, ticket: Ticket, package: Package };
@@ -522,6 +677,29 @@ export default function ManagerDashboard() {
     // Việc nghiêm trọng (đỏ) lên trước
     return list.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
   }, [data, expiringInfo, stats.urgentTickets, debtInfo, unitTypes, unassignedTasks, pendingTransferCount, pendingApprovals]);
+
+  const alertChips = useMemo(() => {
+    const counts = alerts.reduce((m, a) => {
+      const g = alertGroupOf(a.to);
+      m[g] = (m[g] || 0) + 1;
+      return m;
+    }, {});
+    return [
+      { key: "all", label: "Tất cả", count: alerts.length },
+      ...[...ALERT_GROUPS.map(([k]) => k), "other"].filter((k) => counts[k]).map((k) => ({ key: k, label: ALERT_GROUP_LABEL[k], count: counts[k] })),
+    ];
+  }, [alerts]);
+  const visibleAlerts = alertGroup === "all" ? alerts : alerts.filter((a) => alertGroupOf(a.to) === alertGroup);
+  // Các tab của khung chi tiết (số bên cạnh = số mục trong tab)
+  const panelTabs = [
+    { key: "alerts", label: isEn ? "Needs attention" : "Cần xử lý ngay", count: alerts.length },
+    { key: "tasks", label: isEn ? "Today's tasks" : "Việc hôm nay", count: todayTasks.length },
+    { key: "staff", label: isEn ? "Staff today" : "Nhân sự hôm nay", count: todayStaff.length },
+    { key: "units", label: isEn ? "Units" : "Ô kho", count: units.length },
+    { key: "expiring", label: isEn ? "Expiring" : "Sắp hết hạn", count: expiringInfo.list.length },
+    { key: "revenue", label: isEn ? "Revenue" : "Doanh thu", count: null },
+    { key: "debts", label: isEn ? "Collections" : "Công nợ", count: debtInfo.list.length },
+  ];
 
   const revenueTrend = readTrend(data, ["revenueByMonth", "monthlyRevenue", "revenueTrend"], ["revenue", "amount", "value"]);
   // Doanh thu đủ 12 tháng năm nay (T1 → T12)
@@ -546,7 +724,6 @@ export default function ManagerDashboard() {
   );
 
   // Chuyển động biểu đồ: chạy 1 lần khi cuộn tới lần đầu
-  const [chartsRef, chartsSeen] = useInViewOnce(0.3);
   // Popup "Xem chi tiết"
   const [detail, setDetail] = useState(null); // null | "revenue" | "occupancy"
   const [detailYear, setDetailYear] = useState(thisYear);
@@ -588,66 +765,52 @@ export default function ManagerDashboard() {
     URL.revokeObjectURL(url);
   };
 
-  const today = formatDate(new Date(), { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 
   return (
     <div className="-mx-4 -my-6 min-h-full bg-[#f1f0ea] px-4 py-6 lg:-mx-8 lg:-my-8 lg:px-8 lg:py-8 dark:bg-zinc-950">
-      <FacilityBarActions>
-        <button
-          type="button"
-          onClick={toggleDemo}
-          aria-pressed={demo}
-          title="Bật/tắt bộ dữ liệu mẫu để xem trước giao diện"
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-            demo ? "border-[#b54708] bg-[#fef0c7] text-[#b54708] hover:bg-[#fde3a7]" : "border-[#d2cfc6] bg-[#fffefa] text-[#282828] hover:bg-[#f1f0ea]"
-          }`}
-        >
-          <span className={`h-2 w-2 rounded-full ${demo ? "bg-[#b54708]" : "bg-[#c8c1b6]"}`} aria-hidden="true" />
-          {demo ? "Đang xem dữ liệu mẫu" : "Dữ liệu mẫu"}
-        </button>
-        {updatedAt && (
-          <span className="hidden text-xs text-[#655e54] sm:inline">
-            {t("common.updated_at", "Cập nhật lúc")} {updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading || (!demo && (facilityLoading || !facilityId))}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3 py-1.5 text-xs font-semibold text-[#282828] transition hover:bg-[#f1f0ea] disabled:opacity-50"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          {loading ? t("common.loading", "Đang tải...") : t("common.refresh", "Làm mới")}
-        </button>
-      </FacilityBarActions>
 
       {/* Tiêu đề */}
-      <div className="mb-5 flex flex-wrap items-end gap-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-0">
-          <h1 className="text-[30px] font-bold leading-tight tracking-tight text-[#282828] dark:text-zinc-100">
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100">
             {isEn ? `Welcome back, ${displayName}!` : `Chào mừng trở lại, ${displayName}!`}
           </h1>
-          <p className="mt-1.5 text-[13px] text-[#655e54] dark:text-zinc-400">
+          <p className="mt-1 text-[12.5px] text-[#4e493f] dark:text-zinc-400">
             {isEn ? "Here's what's happening at your facility today." : "Đây là tình hình hoạt động của cơ sở hôm nay."}
-            <span className="ml-1.5 text-[#9a9389]">
-              · {today}
-              {stats.totalUnits ? ` · ${stats.totalUnits} ${isEn ? "units" : "ô kho"}` : ""}
-              {todayStaff.length
-                ? isEn
-                  ? ` · ${todayStaff.length} staff · ${todayTasks.length} tasks today`
-                  : ` · ${todayStaff.length} nhân viên · ${todayTasks.length} việc hôm nay`
-                : ""}
-            </span>
           </p>
         </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleDemo}
+            aria-pressed={demo}
+            title="Bật/tắt bộ dữ liệu mẫu để xem trước giao diện"
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition ${
+              demo ? "border-[#b54708] bg-[#fef0c7] text-[#b54708] hover:bg-[#fde3a7]" : "border-[#d2cfc6] bg-[#fffefa] text-[#282828] hover:bg-[#f1f0ea]"
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${demo ? "bg-[#b54708]" : "bg-[#c8c1b6]"}`} aria-hidden="true" />
+            {demo ? "Đang xem dữ liệu mẫu" : "Dữ liệu mẫu"}
+          </button>
+          <button
+            type="button"
+            onClick={load}
+            title={updatedAt ? `${t("common.updated_at", "Cập nhật lúc")} ${updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : undefined}
+            disabled={loading || (!demo && (facilityLoading || !facilityId))}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3 py-2 text-xs font-semibold text-[#282828] transition hover:bg-[#f1f0ea] disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            {loading ? t("common.loading", "Đang tải...") : t("common.refresh", "Làm mới")}
+          </button>
         <button
           type="button"
           onClick={exportCsv}
           disabled={loading || !data}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#282828] px-3.5 py-2 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#282828] px-3.5 py-2 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f] disabled:opacity-50"
         >
           <Download size={15} /> {t("manager.export_report", "Xuất báo cáo")}
         </button>
+        </div>
       </div>
 
 
@@ -674,9 +837,9 @@ export default function ManagerDashboard() {
       {loading && !data ? (
         <div className={`${card} py-16 text-center text-xs text-[#9a9389]`}>{t("common.loading", "Đang tải dữ liệu...")}</div>
       ) : (
-        <div className="space-y-[18px]">
+        <div className="space-y-4">
           {/* 1. KPI */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <KpiCard icon={Activity} label={t("manager.occupancy_rate", "Tỷ lệ lấp đầy")} value={`${stats.occupancyRate.toFixed(1)}%`} to="/manager/units">
               {stats.lastOccupancy != null ? (
                 <>
@@ -734,49 +897,92 @@ export default function ManagerDashboard() {
             </KpiCard>
           </div>
 
-          {/* 2. Cảnh báo */}
-          <section className={`${card} p-5`} aria-labelledby="dash-alerts">
-            <SectionHeader icon={BellRing} title={<span id="dash-alerts">{t("manager.alerts", "Cần xử lý ngay")}</span>}>
-              <Pill tone={alerts.length ? "bad" : "ok"}>{alerts.length ? `${alerts.length} cảnh báo` : "Ổn định"}</Pill>
-              <span className="ml-auto hidden text-xs text-[#655e54] sm:inline">Chỉ hiện việc vượt ngưỡng hoặc trễ hạn</span>
-            </SectionHeader>
-            {alerts.length === 0 ? (
-              <EmptyNote>Không có việc nào vượt ngưỡng. Cơ sở đang vận hành ổn định.</EmptyNote>
-            ) : (
-              <ScrollArea maxHeight={300} itemLabel="cảnh báo">
-              <div className="grid gap-2.5 pr-2 md:grid-cols-2">
-                {alerts.map((a) => (
-                  <div
-                    key={a.title}
-                    data-scroll-item
-                    className={`flex items-center gap-3 rounded-md border px-3.5 py-3 ${
-                      a.tone === "bad" ? "border-[#ffccd3] bg-[#fff1f3]" : "border-[#fedf89] bg-[#fef6e0]"
+          {/* 2. Khung chi tiết theo tab: mỗi mục là một tab, bấm để đổi nội dung (vẫn trong trang Tổng quan) */}
+          <section ref={panelHoldRef} style={panelHoldStyle} className={`${card} flex flex-col`} aria-label="Chi tiết theo mục">
+            <div ref={tabsRef} role="tablist" aria-label="Các mục tổng quan" className="relative flex shrink-0 gap-6 overflow-x-auto border-b border-[#c8c1b6] bg-[#f7f5ef] px-5">
+              {tabMark && (
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[#835132]" style={{ width: tabMark.width, transform: `translateX(${tabMark.left}px)`, transition: tabMove }} />
+              )}
+              {panelTabs.map((tab) => {
+                const on = panel === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    data-active={on}
+                    onClick={() => openPanel(tab.key)}
+                    className={`flex items-center gap-1.5 whitespace-nowrap pb-3 pt-3 text-xs font-bold uppercase tracking-wide transition-colors ${
+                      on ? "text-[#835132]" : "text-[#4e493f] hover:text-[#1c1b19]"
                     }`}
                   >
-                    <a.icon size={20} className={a.tone === "bad" ? "text-[#c70036]" : "text-[#b54708]"} aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-bold text-[#282828]">{a.title}</p>
-                      {a.detail && <p className="truncate text-xs text-[#655e54]">{a.detail}</p>}
+                    {tab.label}
+                    {tab.count != null && (
+                      <span className={`min-w-[18px] rounded-full px-1.5 py-px text-[10.5px] tracking-normal transition-colors ${on ? "bg-[#835132] text-[#fffefa]" : "bg-[#ebe8e0] text-[#3d3a35]"}`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div role="tabpanel" ref={panelRows.wrapRef} onClick={panelRows.onClick} className="relative p-5">
+              <RowHighlight rect={panelRows.rect} rounded="rounded-lg" />
+              {panel === "alerts" &&
+                (alerts.length === 0 ? (
+                  <EmptyNote>Không có việc nào vượt ngưỡng. Cơ sở đang vận hành ổn định.</EmptyNote>
+                ) : (
+                  <>
+                    <div ref={chipsRef} className="relative mb-3 flex flex-wrap items-center gap-2">
+                      {chipMark && (
+                        <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#1c1b19]" style={{ width: chipMark.width, height: chipMark.height, transform: `translate(${chipMark.left}px, ${chipMark.top}px)`, transition: chipMove }} />
+                      )}
+                      {alertChips.map((chip) => (
+                        <button
+                          key={chip.key}
+                          type="button"
+                          aria-pressed={alertGroup === chip.key}
+                          data-active={alertGroup === chip.key}
+                          onClick={() => {
+                            holdPanel();
+                            setAlertGroup(chip.key);
+                          }}
+                          className={`relative rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors duration-300 ${
+                            alertGroup === chip.key ? "border-transparent text-[#fffefa]" : "border-[#c8c1b6] text-[#3d3a35] hover:border-[#835132]"
+                          }`}
+                        >
+                          {chip.label} · {chip.count}
+                        </button>
+                      ))}
                     </div>
-                    <Link to={a.to} className="shrink-0 rounded-md bg-[#282828] px-3 py-1.5 text-xs font-semibold text-[#fffefa] hover:bg-[#4e493f]">
-                      {a.action}
-                    </Link>
-                  </div>
+                    <ul className="flex flex-col gap-2">
+                      {visibleAlerts.map((a) => (
+                        <li
+                          key={a.title}
+                          data-row-id={a.title}
+                          className={`flex items-center gap-3 rounded-lg border border-l-4 px-3.5 py-2.5 ${
+                            a.tone === "bad" ? "border-[#f3b4ae] border-l-[#d92d20] bg-[#fff6f5]" : "border-[#ecd6a3] border-l-[#dc6803] bg-[#fffbf0]"
+                          }`}
+                        >
+                          <a.icon size={18} className={a.tone === "bad" ? "text-[#b42318]" : "text-[#b54708]"} aria-hidden="true" />
+                          <div className="min-w-0 flex-1">
+                            <p className={`text-[10.5px] font-bold uppercase tracking-wide ${a.tone === "bad" ? "text-[#912018]" : "text-[#93370d]"}`}>{ALERT_GROUP_LABEL[alertGroupOf(a.to)]}</p>
+                            <p className="text-[13px] font-semibold text-[#1c1b19]">{a.title}</p>
+                            {a.detail && <p className="truncate text-xs text-[#4e493f]">{a.detail}</p>}
+                          </div>
+                          <Link to={a.to} className="shrink-0 rounded-md bg-[#1c1b19] px-3 py-1.5 text-xs font-semibold text-[#fffefa] hover:bg-[#4e493f]">
+                            {a.action}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 ))}
-              </div>
-              </ScrollArea>
-            )}
-          </section>
-
-          {/* 3. Việc hôm nay (theo khung giờ) + Nhân sự (theo việc được giao) */}
-          <div className="grid gap-3.5 xl:grid-cols-3">
-            <TodayTasksCard tasks={todayTasks} staff={todayStaff} now={now} />
-            <StaffTodayCard staff={todayStaff} now={now} />
-          </div>
-
-          {/* 4. Ô kho + Hợp đồng sắp hết hạn */}
-          <div className="grid gap-3.5 xl:grid-cols-2">
-            <section className={`${card} p-5`}>
+              {panel === "tasks" && <TodayTasksCard tasks={todayTasks} staff={todayStaff} now={now} bare />}
+              {panel === "staff" && <StaffTodayCard staff={todayStaff} now={now} bare />}
+              {panel === "units" && (
+            <section>
               <SectionHeader title={t("manager.unit_status", "Tình trạng ô kho")} to="/manager/units" linkLabel="Mặt bằng & Ô kho" />
               <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
@@ -791,8 +997,8 @@ export default function ManagerDashboard() {
                   </div>
                 ))}
               </div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#655e54]">Loại kho:</span>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-[#3d3a35]">Loại kho:</span>
                 <div className="inline-flex rounded-md border border-[#deddd7] bg-[#f1f0ea] p-0.5" role="tablist">
                   {[
                     ["all", "Tất cả"],
@@ -811,62 +1017,64 @@ export default function ManagerDashboard() {
                     </button>
                   ))}
                 </div>
+                <label className="relative ml-auto w-full sm:w-80">
+                  <span className="sr-only">Tìm ô kho</span>
+                  <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5b554b]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={unitQuery}
+                    onChange={(e) => setUnitQuery(e.target.value)}
+                    placeholder="Tìm theo tên người thuê, mã kho, ngày (vd 12/2026)"
+                    className="h-8 w-full rounded-md border border-[#c8c1b6] bg-[#fffefa] pl-8 pr-3 text-xs text-[#1c1b19] placeholder:text-[#6f685e] focus:border-[#835132] focus:outline-none focus:ring-2 focus:ring-[#835132]/20"
+                  />
+                </label>
               </div>
-              {unitTypes.length === 0 ? (
-                <EmptyNote>Chưa có ô kho nào phù hợp.</EmptyNote>
+              {visibleUnitRows.length === 0 ? (
+                <EmptyNote>{unitQuery ? "Không tìm thấy ô kho nào khớp với từ khoá." : "Chưa có ô kho nào phù hợp."}</EmptyNote>
               ) : (
-                <ScrollArea maxHeight={260} itemLabel="loại kho">
+                <div className="overflow-x-auto">
                   <table className="w-full border-collapse">
                     <thead>
                       <tr>
                         <th className={th}>Loại kho</th>
-                        <th className={th}>Diện tích</th>
-                        <th className={th}>Lấp đầy</th>
-                        <th className={`${th} text-right`}>Còn trống</th>
-                        <th className={`${th} text-right`}>Giá / tháng</th>
+                        <th className={th}>Mã kho</th>
+                        <th className={th}>Kích cỡ</th>
+                        <th className={th}>Người thuê</th>
+                        <th className={th}>Trạng thái</th>
+                        <th className={th}>Ngày thuê – trả kho</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {unitTypes.map((g) => (
-                        <tr key={g.key} data-scroll-item>
+                      {visibleUnitRows.map((r) => (
+                        <tr key={r.id}>
                           <td className={td}>
-                            <Pill tone={g.cold ? "cold" : "warm"}>{g.name}</Pill>
+                            <Pill tone={r.cold ? "cold" : "warm"}>{r.cold ? "Kho lạnh" : "Kho thường"}</Pill>
                           </td>
-                          <td className={td}>{g.area ? `${g.area} m²` : "—"}</td>
+                          <td className={`${td} font-mono font-semibold`}>{r.code}</td>
+                          <td className={`${td} whitespace-nowrap`}>{r.size}</td>
+                          <td className={td}>{r.owner || <span className="text-[#6f685e]">—</span>}</td>
+                          <td className={td}>
+                            <Pill tone={UNIT_STATUS[r.status][1]}>{UNIT_STATUS[r.status][0]}</Pill>
+                          </td>
                           <td className={`${td} whitespace-nowrap`}>
-                            <span className="mr-2 inline-block h-1.5 w-14 overflow-hidden rounded-full bg-[#f1f0ea] align-middle">
-                              <span className="block h-full" style={{ width: `${g.rate}%`, background: g.cold ? "#1769aa" : "#282828" }} />
-                            </span>
-                            <span className={g.rate >= CFG.UNIT_TYPE_ALERT_RATE ? "font-bold text-[#c70036]" : ""}>{g.rate}%</span>
+                            {r.from || r.to ? `${formatShortDate(r.from)} → ${formatShortDate(r.to)}` : <span className="text-[#6f685e]">—</span>}
                           </td>
-                          <td className={`${td} text-right`}>{g.available}<span className="text-[#9a9389]">/{g.total}</span></td>
-                          <td className={`${td} whitespace-nowrap text-right font-semibold !text-[#91452f]`}>{g.price ? formatVnd(g.price) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </ScrollArea>
+                </div>
               )}
             </section>
 
-            <section className={`${card} p-5`}>
+              )}
+              {panel === "expiring" && (
+            <section>
               <SectionHeader title={t("manager.expiring", "Hợp đồng sắp hết hạn")} to="/manager/expiring-contracts" linkLabel="Hết hạn & Trả kho" />
-              <div className="mb-4 grid grid-cols-3 gap-2.5">
-                {[
-                  [`Trong ${CFG.EXPIRING_SOON_DAYS} ngày`, expiringInfo.soon.length, "text-[#b54708]"],
-                  [`Trong ${CFG.EXPIRING_WINDOW_DAYS} ngày`, expiringInfo.window.length, ""],
-                  ["Khách xin trả kho", expiringInfo.moveOut.length, "text-[#835132]"],
-                ].map(([label, n, cls]) => (
-                  <div key={label} className={`${tile} p-3 text-center`}>
-                    <div className="text-xs text-[#655e54]">{label}</div>
-                    <div className={`mt-1 text-[22px] font-bold text-[#282828] dark:text-zinc-100 ${cls}`}>{n}</div>
-                  </div>
-                ))}
-              </div>
               {expiringInfo.list.length === 0 ? (
                 <EmptyNote>Không có hợp đồng nào sắp hết hạn.</EmptyNote>
               ) : (
-                <ScrollArea maxHeight={300} itemLabel="hợp đồng">
+                <div className="overflow-x-auto">
                   <table className="w-full border-collapse">
                     <thead>
                       <tr>
@@ -900,14 +1108,13 @@ export default function ManagerDashboard() {
                       ))}
                     </tbody>
                   </table>
-                </ScrollArea>
+                </div>
               )}
             </section>
-          </div>
-
-          {/* 5. Biểu đồ: doanh thu 12 tháng + lấp đầy theo loại kho (chuyển động khi cuộn tới lần đầu) */}
-          <div ref={chartsRef} className="grid gap-3.5 lg:grid-cols-3">
-            <section className={`${card} p-5 lg:col-span-2`}>
+              )}
+              {panel === "revenue" && (
+                <div className="grid gap-5 lg:grid-cols-3">
+            <section className="lg:col-span-2">
               <SectionHeader title={`Doanh thu năm ${thisYear}`}>
                 <span className="text-[11px] text-[#9a9389]">Đơn vị: triệu ₫</span>
                 <button type="button" onClick={() => openDetail("revenue")} className="ml-auto text-xs font-semibold text-[#835132] hover:underline">
@@ -915,12 +1122,12 @@ export default function ManagerDashboard() {
                 </button>
               </SectionHeader>
               {revenueByYear?.[thisYear] ? (
-                <RevenueBars values={revenueByYear[thisYear]} animate={chartsSeen} highlight={new Date().getMonth()} />
+                <RevenueBars values={revenueByYear[thisYear]} animate={revAnim} highlight={new Date().getMonth()} />
               ) : (
                 <EmptyNote>Chưa có dữ liệu doanh thu theo tháng.</EmptyNote>
               )}
             </section>
-            <section className={`${card} p-5`}>
+            <section className="lg:border-l lg:border-[#e3e0d8] lg:pl-5">
               <SectionHeader title="Lấp đầy theo loại kho">
                 <button type="button" onClick={() => openDetail("occupancy")} className="ml-auto text-xs font-semibold text-[#835132] hover:underline">
                   Xem chi tiết →
@@ -930,16 +1137,67 @@ export default function ManagerDashboard() {
                 <EmptyNote>Chưa có ô kho.</EmptyNote>
               ) : (
                 <>
-                  <ScrollArea maxHeight={232} itemLabel="loại kho">
-                    <div className="pr-2">
-                      <TypeFillBars groups={unitTypes} animate={chartsSeen} alertRate={CFG.UNIT_TYPE_ALERT_RATE} onClick={() => openDetail("occupancy")} />
+                  <div>
+                    <div>
+                      <TypeFillBars groups={unitTypes} animate={revAnim} alertRate={CFG.UNIT_TYPE_ALERT_RATE} onClick={() => openDetail("occupancy")} />
                     </div>
-                  </ScrollArea>
+                  </div>
                   <p className="pt-3 text-[11px] text-[#9a9389]">Vạch đỏ mờ: ngưỡng cảnh báo {CFG.UNIT_TYPE_ALERT_RATE}%</p>
                 </>
               )}
             </section>
-          </div>
+                </div>
+              )}
+              {panel === "debts" && (
+          <section>
+            <SectionHeader icon={FileWarning} title={t("manager.debts", "Quá hạn & công nợ")} to="/manager/delinquent-cases" linkLabel="Công nợ quá hạn">
+              {debtInfo.grace > 0 && <Pill tone="warn">{debtInfo.grace} đang ân hạn</Pill>}
+              {debtInfo.locked > 0 && <Pill tone="bad">{debtInfo.locked} đã khoá kho</Pill>}
+            </SectionHeader>
+            {debtInfo.list.length === 0 ? (
+              <EmptyNote>Không có khách nợ quá hạn.</EmptyNote>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={th}>Khách hàng</th>
+                      <th className={th}>Hợp đồng</th>
+                      <th className={th}>Ô kho</th>
+                      <th className={th}>Quá hạn</th>
+                      <th className={`${th} text-right`}>Số tiền nợ</th>
+                      <th className={th}>Trạng thái</th>
+                      <th className={th}>Ngày liên hệ</th>
+                      <th className={th}>Hành động gần nhất</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {debtInfo.list.map((c) => {
+                      const last = (c.actions || [])[c.actions?.length - 1];
+                      const locked = (c.actions || []).some((a) => a.actionType === "credential_suspended");
+                      return (
+                        <tr key={c.id} data-scroll-item>
+                          <td className={`${td} font-bold`}>{c.customerName}</td>
+                          <td className={td}>{c.agreementNo}</td>
+                          <td className={td}>{c.unitCode}</td>
+                          <td className={td}>{c.overdueDays != null ? `${c.overdueDays} ngày` : "—"}</td>
+                          <td className={`${td} text-right font-bold text-[#c70036]`}>{formatVnd(debtInfo.amount(c))}</td>
+                          <td className={td}>
+                            {locked ? <Pill tone="bad">Đã khoá kho</Pill> : c.status === "grace" ? <Pill tone="warn">Ân hạn</Pill> : <Pill tone="neutral">Quá hạn</Pill>}
+                          </td>
+                          <td className={`${td} whitespace-nowrap`}>{last ? formatShortDate(last.createdAt || last.actionAt) : "—"}</td>
+                          <td className={`${td} text-[#4e493f]`}>{last ? DEBT_ACTION_LABEL[last.actionType] || last.actionType : "Chưa liên hệ"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+              )}
+            </div>
+          </section>
 
           <StatsModal
             open={detail === "revenue"}
@@ -964,51 +1222,6 @@ export default function ManagerDashboard() {
             <OccupancyDetail byYear={occupancyByYear} year={detailYear} alertRate={CFG.UNIT_TYPE_ALERT_RATE} />
           </StatsModal>
 
-          {/* 6. Công nợ */}
-          <section className={`${card} p-5`}>
-            <SectionHeader icon={FileWarning} title={t("manager.debts", "Quá hạn & công nợ")} to="/manager/delinquent-cases" linkLabel="Công nợ quá hạn">
-              {debtInfo.grace > 0 && <Pill tone="warn">{debtInfo.grace} đang ân hạn</Pill>}
-              {debtInfo.locked > 0 && <Pill tone="bad">{debtInfo.locked} đã khoá kho</Pill>}
-            </SectionHeader>
-            {debtInfo.list.length === 0 ? (
-              <EmptyNote>Không có khách nợ quá hạn.</EmptyNote>
-            ) : (
-              <ScrollArea maxHeight={300} itemLabel="khách nợ">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr>
-                      <th className={th}>Khách hàng</th>
-                      <th className={th}>Hợp đồng</th>
-                      <th className={th}>Ô kho</th>
-                      <th className={th}>Quá hạn</th>
-                      <th className={`${th} text-right`}>Số tiền nợ</th>
-                      <th className={th}>Trạng thái</th>
-                      <th className={`${th} text-right`}>Liên hệ gần nhất</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {debtInfo.list.map((c) => {
-                      const last = (c.actions || [])[c.actions?.length - 1];
-                      const locked = (c.actions || []).some((a) => a.actionType === "credential_suspended");
-                      return (
-                        <tr key={c.id} data-scroll-item>
-                          <td className={`${td} font-bold`}>{c.customerName}</td>
-                          <td className={td}>{c.agreementNo}</td>
-                          <td className={td}>{c.unitCode}</td>
-                          <td className={td}>{c.overdueDays != null ? `${c.overdueDays} ngày` : "—"}</td>
-                          <td className={`${td} text-right font-bold text-[#c70036]`}>{formatVnd(debtInfo.amount(c))}</td>
-                          <td className={td}>
-                            {locked ? <Pill tone="bad">Đã khoá kho</Pill> : c.status === "grace" ? <Pill tone="warn">Ân hạn</Pill> : <Pill tone="neutral">Quá hạn</Pill>}
-                          </td>
-                          <td className={`${td} text-right text-[#655e54]`}>{last ? `${formatShortDate(last.createdAt || last.actionAt)} · ${DEBT_ACTION_LABEL[last.actionType] || last.actionType}` : "Chưa liên hệ"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </ScrollArea>
-            )}
-          </section>
         </div>
       )}
     </div>

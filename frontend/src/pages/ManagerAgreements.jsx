@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { TableSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
 import { Link } from "react-router-dom";
-import { X, ExternalLink, Clock, FileText, ShieldAlert } from "lucide-react";
+import { X, ExternalLink, Clock, FileText, ShieldAlert, Phone } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { formatStatusToEnglish, formatVnd } from "../lib/utils";
@@ -83,6 +83,8 @@ function ManagerAgreements() {
     if (!facilityLoading && !facilityId) { setLoading(false); } else if (facilityId) { load(); }
   }, [facilityId, status, facilityLoading]);
 
+  // Khung "Xem nhanh" đã bỏ nút mở trên bảng (dùng trang Chi tiết); giữ hàm để dùng lại khi cần
+  // eslint-disable-next-line no-unused-vars
   async function openDetail(id) {
     setDetailId(id);
     setDetail(null);
@@ -133,29 +135,30 @@ function ManagerAgreements() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-3 w-[15%]">Agreement #</th>
-                <th className="px-4 py-3 w-[18%]">{t("common.customer", "Khách hàng")}</th>
-                <th className="px-4 py-3 w-[10%]">{t("common.unit", "Ô kho")}</th>
-                <th className="px-4 py-3 w-[18%]">Term</th>
-                <th className="px-4 py-3 w-[13%] text-right">Rent / Mo</th>
-                <th className="px-4 py-3 w-[13%] text-right">Balance</th>
-                <th className="px-4 py-3 w-[8%] text-center">Status</th>
-                <th className="px-4 py-3 w-[12%] text-right">Actions</th>
+                <th className="px-4 py-3">Mã hợp đồng</th>
+                <th className="px-4 py-3">{t("common.customer", "Khách hàng")}</th>
+                <th className="px-4 py-3">Số điện thoại</th>
+                <th className="px-4 py-3">{t("common.unit", "Ô kho")}</th>
+                <th className="px-4 py-3">Thời hạn thuê</th>
+                <th className="px-4 py-3 text-right">Giá / tháng</th>
+                <th className="px-4 py-3 text-right">Công nợ</th>
+                <th className="px-4 py-3 text-center">Trạng thái</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="p-0">
+                    <td colSpan={9} className="p-0">
                       <TableSkeleton rows={5} columns={8} />
                     </td>
                   </tr>
                 ) : agreements.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-4">
+                    <td colSpan={9} className="p-4">
                       <EmptyState
                         icon="description"
                         title="Không có hợp đồng nào"
@@ -168,6 +171,12 @@ function ManagerAgreements() {
                   <tr key={agreement.id} className="text-slate-700 transition hover:bg-slate-50/60">
                     <td className="px-4 py-3 font-semibold text-slate-900">{agreement.agreementNo}</td>
                     <td className="px-4 py-3">{agreement.customerName}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone size={12} className="opacity-60" />
+                        {agreement.customerPhone || "—"}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-mono font-medium text-slate-700">{agreement.unitCode || "—"}</td>
                     <td className="px-4 py-3 text-slate-500">{formatDate(agreement.startDate)} → {formatDate(agreement.endDate)}</td>
                     <td className="px-4 py-3 text-right font-medium">{formatVnd(agreement.monthlyRent)}</td>
@@ -181,13 +190,6 @@ function ManagerAgreements() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openDetail(agreement.id)}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                        >
-                          Quick View
-                        </button>
                         <Link
                           to={`/manager/agreements/${agreement.id}`}
                           className="rounded-md bg-blue-50 border border-blue-200 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"

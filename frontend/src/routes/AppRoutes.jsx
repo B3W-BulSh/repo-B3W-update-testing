@@ -67,6 +67,8 @@ const AdminCrudPage = lazy(() => import("../pages/AdminCrudPage"));
 const AdminAuditLog = lazy(() => import("../pages/AdminAuditLog"));
 const ManagerPricing = lazy(() => import("../pages/ManagerPricing"));
 
+const MANAGEMENT_PATH = /^\/(manager|admin|ops)(\/|$)/;
+
 function RouteSuspenseFallback() {
   const { t } = useLanguage();
   return (
@@ -139,7 +141,8 @@ function AppRoutes() {
     {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
-        <Routes location={location} key={location.pathname}>
+        {/* Trang quản trị (manager/admin/ops) dùng chung key để sidebar + topbar không bị dựng lại khi đổi trang */}
+        <Routes location={location} key={MANAGEMENT_PATH.test(location.pathname) ? "management-shell" : location.pathname}>
           {/* Default route opens Home page directly for guest exploration */}
           <Route path="/" element={<RoleLanding />} />
           <Route path="/access-denied" element={<AccessDenied />} />

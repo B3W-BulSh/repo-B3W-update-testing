@@ -254,6 +254,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
             <div
               ref={menuRef}
               role="listbox"
+              data-lenis-prevent
               tabIndex={-1}
               style={portalStyle ?? undefined}
               onKeyDown={(e) => {

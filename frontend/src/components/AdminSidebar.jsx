@@ -1,7 +1,43 @@
 import BrandLogo from "./BrandLogo";
 import { useLanguage } from "../context/LanguageContext";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+
+/* Ô nền của mục đang chọn: nằm dưới các mục, trượt mượt tới mục mới khi đổi trang. */
+function NavIndicator({ activeId, watch }) {
+  const ref = useRef(null);
+  const [box, setBox] = useState(null);
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const nav = ref.current?.parentElement;
+    if (!nav) return undefined;
+    const update = () => {
+      const a = nav.querySelector('a[aria-current="page"]');
+      if (!a) { setBox(null); return; }
+      const n = nav.getBoundingClientRect();
+      const r = a.getBoundingClientRect();
+      setBox({ top: r.top - n.top + nav.scrollTop, left: r.left - n.left, width: r.width, height: r.height });
+    };
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(nav);
+    return () => ro?.disconnect();
+  }, [activeId, watch]);
+  // Lần đầu hiện ở đúng chỗ, không trượt; từ lần đổi trang sau mới có chuyển động
+  useEffect(() => {
+    if (!box || ready) return undefined;
+    const id = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(id);
+  }, [box, ready]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className={`gb-nav-indicator pointer-events-none absolute left-0 top-0 z-0 !m-0 rounded-md bg-zinc-800 ${ready ? "gb-nav-indicator--animate" : ""}`}
+      style={box ? { width: box.width, height: box.height, transform: `translate(${box.left}px, ${box.top}px)` } : { opacity: 0 }}
+    />
+  );
+}
 
 export default function AdminSidebar({
  navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath,
@@ -67,7 +103,7 @@ export default function AdminSidebar({
       )}
 
       {/* Navigation list: flex-1 min-h-0 overflow-y-auto ensures it never overlaps footer */}
-      <nav aria-label="Management Navigation" className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
+      <nav aria-label="Management Navigation" className="relative flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
         {navGroups.map((group) => {
           const groupOpen = !collapsible || narrow || !closedGroups.includes(group.id);
           return (
@@ -101,13 +137,13 @@ export default function AdminSidebar({
                     aria-current={isActive ? "page" : undefined}
                     aria-label={narrow ? item.label : undefined}
                     title={narrow ? item.label : undefined}
-                    className={`relative flex items-center rounded-md py-2 text-sm transition-colors ${narrow ? "justify-center px-2" : "justify-between px-3"} ${
+                    className={`relative z-[1] flex items-center rounded-md py-2 text-sm transition-colors ${narrow ? "justify-center px-2" : "justify-between px-3"} ${
                       isActive
-                        ? "bg-zinc-800 ring-1 ring-zinc-700/60 text-white font-semibold"
+                        ? "text-white font-semibold"
                         : "text-slate-300 font-medium hover:bg-zinc-900 hover:text-white"
                     }`}
                   >
-                    <span className="admin-task-label">{item.icon && <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>}{!narrow && <span>{item.label}</span>}</span>
+                    <span className="admin-task-label flex min-w-0 items-center gap-3">{item.icon && <span className="material-symbols-outlined shrink-0 text-[20px] leading-none" style={{ fontVariationSettings: "'wght' 300" }} aria-hidden="true">{item.icon}</span>}{!narrow && <span className="truncate">{item.label}</span>}</span>
                     {narrow && item.badge != null && item.badge > 0 && (
                       <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
                     )}
@@ -124,6 +160,8 @@ export default function AdminSidebar({
           </div>
           );
         })}
+        {/* Đặt cuối nav để không làm lệch khoảng cách space-y giữa các nhóm */}
+        <NavIndicator activeId={activeId} watch={`${closedGroups.join(",")}|${narrow}`} />
       </nav>
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">

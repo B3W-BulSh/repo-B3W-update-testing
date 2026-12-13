@@ -1,6 +1,7 @@
 import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof, resolveRefundDisplay } from "../domain/usecases/refundPayout";
 import { useLanguage } from "../context/LanguageContext";
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Building2,
@@ -188,8 +189,9 @@ export default function ProcessRefundPayoutModal({
     }
   };
 
-  return (
-    <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+  // Gắn vào <body> để khung luôn nằm giữa màn hình (khung trang có transform làm lệch "fixed")
+  return createPortal(
+    <div data-lenis-prevent className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-2xl transition-all">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -446,6 +448,7 @@ export default function ProcessRefundPayoutModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
