@@ -11,6 +11,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -851,7 +852,7 @@ public partial class FacilityStaffService : IFacilityStaffService
     public async Task<IReadOnlyList<OverdueAgreementDto>> GetOverdueAgreementsAsync(long employeeUserId, long? facilityId = null, CancellationToken cancellationToken = default)
     {
         var targetFacilityId = await EnsureStrictFacilityAccessAsync(employeeUserId, facilityId, cancellationToken);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
         var query = _dbContext.RentalAgreements
             .AsNoTracking()
             .Include(a => a.Customer)

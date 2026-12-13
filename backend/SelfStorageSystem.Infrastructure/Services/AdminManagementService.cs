@@ -8,6 +8,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -353,7 +354,7 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
             {
                 EmployeeCode = employeeCode,
                 FullName = request.FullName.Trim(),
-                HireDate = request.HireDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
+                HireDate = request.HireDate ?? BusinessDate.Today(),
                 EmploymentStatus = EmploymentStatusConstants.Active,
                 CreatedAt = now,
                 UpdatedAt = now
@@ -553,7 +554,7 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
                 UserId = user.Id,
                 EmployeeCode = employeeCode,
                 FullName = user.CustomerProfile?.FullName ?? user.Email,
-                HireDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                HireDate = BusinessDate.Today(),
                 EmploymentStatus = EmploymentStatusConstants.Active,
                 CreatedAt = now,
                 UpdatedAt = now

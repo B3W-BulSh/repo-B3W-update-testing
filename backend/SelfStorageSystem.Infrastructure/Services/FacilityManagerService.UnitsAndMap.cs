@@ -1043,7 +1043,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var now = DateTimeOffset.UtcNow;
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
 
 
 
