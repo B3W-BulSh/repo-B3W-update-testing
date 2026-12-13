@@ -11,11 +11,13 @@ export const POLICY_TYPE_LABELS = {
 };
 
 // Must match PolicyVersionHelper.AppliedPolicyTypes in the backend.
-export const APPLIED_POLICY_TYPES = ["overdue", "rental_terms"];
+export const APPLIED_POLICY_TYPES = ["overdue", "rental_terms", "renewal"];
 
 export const DEFAULT_POLICY_CONTENT = {
   overdue: '{"grace_days":3,"default_after_days":30}',
   rental_terms: '{"minimum_months":1,"billing_cycle":"monthly"}',
+  // #153: lead time 1-14 days, renewal length 1-12 months (min <= max).
+  renewal: '{"invoice_days_before_expiry":7,"min_months":1,"max_months":12}',
 };
 
 const STATE_LABELS = {

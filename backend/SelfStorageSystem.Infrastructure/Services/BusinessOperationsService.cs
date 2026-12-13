@@ -719,6 +719,16 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                 if (gVal.HasValue && dVal.HasValue && gVal.Value > dVal.Value)
                     throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
+            else if (policyType == "renewal")
+            {
+                // #153: lead time 1-14 days (monthly installments stop 15 days before the end date), months 1-12, min <= max.
+                ReadPolicyInt(root, "invoice_days_before_expiry",
+                    RentalPolicyConstants.MinRenewalInvoiceDaysBefore, RentalPolicyConstants.MaxRenewalInvoiceDaysBefore);
+                var minMonths = ReadPolicyInt(root, "min_months", RentalPolicyConstants.MinRenewalMonths, RentalPolicyConstants.MaxRenewalMonths);
+                var maxMonths = ReadPolicyInt(root, "max_months", RentalPolicyConstants.MinRenewalMonths, RentalPolicyConstants.MaxRenewalMonths);
+                if ((minMonths ?? RentalPolicyConstants.MinRenewalMonths) > (maxMonths ?? RentalPolicyConstants.MaxRenewalMonths))
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+            }
             else if (policyType == "deposit")
             {
                 if (root.TryGetProperty("deposit_months", out var dep))
@@ -742,6 +752,15 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         {
             throw AppException.FromError(OperationsErrors.InvalidRequest);
         }
+    }
+
+    // A present key must be an integer within [min, max]; a missing key is allowed (the reader uses its default).
+    private static int? ReadPolicyInt(JsonElement root, string name, int min, int max)
+    {
+        if (!root.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) || number < min || number > max)
+            throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+        return number;
     }
 
     private static OperationsPolicyVersionDto MapPolicy(PolicyVersion p, DateOnly today) => new()

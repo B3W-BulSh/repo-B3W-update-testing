@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 
 export default function RentalRenewal({ unit, onClose }) {
   const navigate = useNavigate();
-  const { t, formatCurrency, formatDate, translateStatus } = useLanguage();
+  const { t, lang, formatCurrency, formatDate, translateStatus } = useLanguage();
   const dialog = useRef(null);
   const lock = useRef(false);
   const [months, setMonths] = useState(1);
@@ -48,7 +49,10 @@ export default function RentalRenewal({ unit, onClose }) {
       setResult(data);
       setTimeLeft(15 * 60);
     } catch (err) {
-      setError(err.status === 404 ? t("common.no_data", "Not found") : err.message || t("common.error", "Failed to renew"));
+      // #153: e.g. "Số tháng gia hạn phải từ 1 đến 6 tháng." when the BOM renewal policy narrows the range.
+      setError(err.status === 404
+        ? t("common.no_data", "Not found")
+        : apiErrorText(err, lang, err.message || t("common.error", "Failed to renew")));
     } finally {
       lock.current = false;
       setBusy(false);

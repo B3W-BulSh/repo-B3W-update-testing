@@ -41,7 +41,7 @@ test("only scheduled versions of applied types can be activated; only expired on
 });
 
 test("every applied type has default content that is a JSON object", () => {
-  assert.deepEqual(APPLIED_POLICY_TYPES, ["overdue", "rental_terms"]);
+  assert.deepEqual(APPLIED_POLICY_TYPES, ["overdue", "rental_terms", "renewal"]);
   for (const type of APPLIED_POLICY_TYPES) {
     const parsed = JSON.parse(DEFAULT_POLICY_CONTENT[type]);
     assert.equal(typeof parsed, "object");
