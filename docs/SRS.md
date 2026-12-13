@@ -253,7 +253,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-1-09 | The system shall generate a VietQR code with the exact amount and a unique transfer reference for the invoice. |
 | FR-1-10 | When the payment webhook confirms the full amount, the system shall mark the invoice `paid`, the reservation `confirmed`, and create the rental agreement in status `scheduled`. The webhook shall be idempotent: a repeated notification must not create a second payment (BR-FIN-05). |
 | FR-1-11 | If the hold expires before payment, the system shall automatically set the reservation to `expired`, release the unit and void the invoice. |
-| FR-1-12 | The customer shall be able to cancel a reservation. The refund follows the cancellation policy (BR-RSV-05). |
+| FR-1-12 | The customer shall be able to cancel a reservation. The refund follows the cancellation policy (BR-RSV-05). The customer sees the refund amount before confirming. A paid reservation can be cancelled up to and including the start date; after that it is a no-show (FR-2-11). |
 | FR-1-13 | The customer shall see a list of their reservations with status, unit, dates and invoice. |
 
 **Main scenario**
@@ -372,7 +372,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-4-04 | A price change shall apply only to new reservations and to the next renewal. Reservations and agreements that exist keep the amounts already invoiced. | ✅ Reservations store price snapshots (`MonthlyRateSnapshot`, `DepositSnapshot`, `BookingFeeSnapshot`) |
 | FR-4-05 | Rental policies shall be **versioned** per facility. Exactly one version is active per facility. A change publishes a new version and never overwrites an old one. The BOM can make an older version active again. An agreement keeps the version that was active when it was signed. The BOM can see the version history. | ◐ Policy versions are read by the lifecycle job (`StorageLifecycleService.cs`, `LoadOverduePolicyAsync`). No BOM endpoint to create or activate versions was found |
 | FR-4-06 | Each policy value shall have an allowed range that the system checks on save (for example: deposit 1–3 months of rent, late fee per day 0–50 % of daily rent, grace days, days before access suspension, days before liquidation). | ○ Ranges to be confirmed by the team |
-| FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one fixed rule for the whole system. The BOM and FM do not change them per facility. | ○ The rule values are still open (see PR #111 review) |
+| FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one fixed rule for the whole system. The BOM and FM do not change them per facility. | ◐ Values decided on 13/12/2026 (#152, see BR-RSV-05). The BOM edits them through the system-wide `cancellation` policy version |
 | FR-4-08 | The BOM shall manage the fee catalog: booking fee, late fee, damage fee, lost key fee, cleaning fee and others. Each fee is flat, percentage or per day. | ✅ `pricing/fees` |
 | FR-4-09 | The BOM shall create vouchers: code 3–30 characters; fixed amount or percentage of rent with a maximum amount; minimum rental months; facility and unit type it applies to (empty = all); validity dates; total uses and uses per customer. A voucher that does not apply to the selected unit type is rejected with a clear message. | ◐ `promotions` endpoints exist. Unit type restriction and limits not verified |
 | FR-4-10 | Revenue shall be counted on the date the money was received, from successful payments only. Reports show four separate figures: rental revenue (rent, plus deposit kept as a fee), fee income (late fee, damage fee), refunded amount, and deposit currently held. A deposit is not revenue until it is kept. A fee deducted from a deposit counts as fee income, but not as new cash received. | ○ Calculation of `/admin/revenue` not verified against this rule |
@@ -483,7 +483,7 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-RSV-02 | Rental period per reservation. | **1–12 months** | policy |
 | BR-RSV-03 | A unit cannot have two active allocations (reservation hold, rental, transfer) with overlapping dates. | — | fixed |
 | BR-RSV-04 | Access credentials (PIN, gate QR) are issued only after the check-in handover is confirmed. | — | fixed |
-| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date; booking fee is non-refundable. | to be set by BOM | policy |
+| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date. The deposit is refunded in full. The rent (with its VAT) is refunded by notice tier. The booking fee (with its VAT) is not refunded. | **≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %** | policy |
 | BR-FIN-01 | Deposit = monthly rent × deposit months, unless the facility price sets a specific deposit. First invoice = first period rent + deposit + booking fee − discount + tax. | **1 month** | policy |
 | BR-FIN-02 | Deposit refund at move-out = deposit − unpaid rent − approved charges. Negative result → invoice for the difference. Refund is paid only after manager approval. | — | fixed |
 | BR-FIN-03 | Facility monthly rent must lie inside the price range set by the BOM for that unit type. | — | fixed |
@@ -730,7 +730,7 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 |---|---|---|---|
 | Actors | 5 actors | 🟡 | **Business Operations Manager role is missing**: it was merged into Facility Manager (`RoleConstants.BusinessOperationsManager` is marked obsolete), and its functions are split between FM and Admin. Must be restored as a separate role with all-facility scope. |
 | Common | Account functions | 🟡 | Register + OTP, login, Google Sign-In, profile and change password exist. **Forgot/reset password (FR-C-04) is missing**: no API endpoint, and the "Forgot password?" button on the login page does nothing. |
-| Flow 1 | Reservation | ✅ | Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund policy (BR-RSV-05) not defined. |
+| Flow 1 | Reservation | ✅ | Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
 | Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. Slots are not used (D9). **The expected arrival time (FR-2-01) is missing**: `Reservation.StartDate` is a date only; the unused `Appointment` entity (`StartsAt`) could hold it. The check-in task with a due time at desk closing (FR-2-02, FR-5-10) is missing. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Fee catalog, price ranges, promotions and an admin dashboard with one CSV export (built in the frontend) exist. **Rental policies are not editable** (`PolicyVersion` is only seeded); late fee is locked at 150 % (other values are rejected); no export by unit type/status, no Excel. No check found for the "at most 3 conditions" limit on promotions (BR-FIN-04). |
@@ -746,7 +746,7 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 Decisions the team must confirm with the teacher:
 
 1. **Business Operations Manager vs. System Administrator:** confirm that pricing/fee/policy management belongs to BOM and not to Admin. Current code: facility rates and the fee catalog can be changed only by Admin; promotions and pricing config by FM and Admin; the FM can only view rates and fees.
-2. **Cancellation policy (BR-RSV-05):** refund percentages by notice time, and whether the deposit is refunded on cancellation.
+2. **Cancellation policy (BR-RSV-05):** decided on 13/12/2026 (#152). ≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %. The deposit is always refunded. The booking fee is never refunded. No-show (FR-2-11) is still open.
 3. **Liquidation threshold (BR-REN-04):** confirm the 30-day default used by the code, and the required notices before goods can be disposed of.
 4. **Transfers:** whether changing facility, upgrade and downgrade are all allowed, and who approves each case (ROADMAP §0).
 5. **Compensation for customers' goods:** whether it is in scope (currently not), and the liability cap.

@@ -57,6 +57,20 @@ public sealed class ReservationsV1Controller(ICustomerReservationService reserva
         return Ok(ApiResponse<ReservationDetailDto>.Ok(detail, "Retrieved reservation details successfully."));
     }
 
+    /// <summary>#152: refund the customer would get if they cancelled now (deposit + tiered rent; booking fee kept).</summary>
+    [HttpGet("{reservationId:long}/cancellation-preview")]
+    [ProducesResponseType(typeof(ApiResponse<CancellationPreviewDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCancellationPreview(long reservationId, CancellationToken ct)
+    {
+        if (!TryGetCustomerId(out var customerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify customer identity from token.", "Auth.UserTokenInvalid"));
+
+        var preview = await reservationService.GetCancellationPreviewAsync(customerId, reservationId, ct);
+        return Ok(ApiResponse<CancellationPreviewDto>.Ok(preview, "Cancellation preview retrieved."));
+    }
+
     [HttpPost("{reservationId:long}/cancel")]
     [ProducesResponseType(typeof(ApiResponse<CancelReservationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]

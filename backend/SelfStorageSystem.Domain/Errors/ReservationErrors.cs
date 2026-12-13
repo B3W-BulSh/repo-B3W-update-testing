@@ -51,6 +51,10 @@ public static class ReservationErrors
     public static readonly Error NoAvailableUnits =
         Error.Conflict("Reservation.NoAvailableUnits", "No available storage units of this type currently exist at the selected facility.");
 
+    // #152: from the day after the start date a paid reservation is a no-show case, handled by the facility.
+    public static readonly Error CancelAfterStartDate =
+        Error.Conflict("Reservation.CancelAfterStartDate", "Đã qua ngày nhận kho nên không huỷ được trên ứng dụng. Vui lòng liên hệ cơ sở.");
+
     public static readonly Error CannotCancelNonPending =
         Error.Conflict("Reservation.CannotCancelNonPending", "Only pending unpaid reservations can be cancelled.");
 

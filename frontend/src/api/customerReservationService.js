@@ -5,6 +5,7 @@ export const customerReservationService = {
   getMyReservations: (status) => reservationApi.getMyReservations(status ? { status } : {}),
   getReservationDetail: (id) => reservationApi.getReservationDetail(id),
   cancelReservation: (id, reason) => reservationApi.cancelReservation(id, reason),
+  getCancellationPreview: (id) => reservationApi.getCancellationPreview(id),
 };
 
 export default customerReservationService;

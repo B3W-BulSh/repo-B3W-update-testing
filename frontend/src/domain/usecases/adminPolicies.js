@@ -11,11 +11,13 @@ export const POLICY_TYPE_LABELS = {
 };
 
 // Must match PolicyVersionHelper.AppliedPolicyTypes in the backend.
-export const APPLIED_POLICY_TYPES = ["overdue", "rental_terms"];
+export const APPLIED_POLICY_TYPES = ["overdue", "rental_terms", "cancellation"];
 
 export const DEFAULT_POLICY_CONTENT = {
   overdue: '{"grace_days":3,"default_after_days":30}',
   rental_terms: '{"minimum_months":1,"billing_cycle":"monthly"}',
+  // #152: >= full days before the move-in date 100 % of rent, >= partial days the percent, otherwise 0 %; deposit always refunded.
+  cancellation: '{"full_refund_min_days":3,"partial_refund_min_days":1,"partial_refund_percent":50}',
 };
 
 const STATE_LABELS = {

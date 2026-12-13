@@ -17,6 +17,12 @@ const reservationApi = {
     return unwrapRequired(res, "Unable to load reservation details.");
   },
 
+  // #152: what cancelling now would refund (deposit + tiered rent; booking fee kept).
+  async getCancellationPreview(reservationId) {
+    const res = await apiClient.get(`/v1/reservations/${enc(reservationId)}/cancellation-preview`);
+    return unwrapRequired(res, "Unable to load the cancellation preview.");
+  },
+
   async cancelReservation(reservationId, reason) {
     const res = await apiClient.post(`/v1/reservations/${enc(reservationId)}/cancel`, { reason });
     return unwrap(res, "Unable to cancel the reservation.") ?? true;
