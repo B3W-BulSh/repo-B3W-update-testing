@@ -1,3 +1,4 @@
+import CoverageReceipt from "../components/CoverageReceipt";
 import { GoodsSummary } from "../components/BookingGoods";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -134,6 +135,7 @@ export default function CustomerReservationDetail() {
               ))}
             </dl>
             <GoodsSummary categories={detail.goodsCategories} description={detail.goodsDescription} />
+              <CoverageReceipt id={id}/>
             {detail.checkInInstructions && (
               <section>
                 <h2 className="font-bold">{t("access.keypad_instructions", "Check-in instructions")}</h2>

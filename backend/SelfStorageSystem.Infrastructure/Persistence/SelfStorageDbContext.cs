@@ -126,9 +126,13 @@ public partial class SelfStorageDbContext : DbContext
         }
     }
 
+    public DbSet<BookingTerms> BookingTerms => Set<BookingTerms>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("core");
+        modelBuilder.Entity<BookingTerms>().HasOne(t => t.Reservation).WithOne()
+            .HasForeignKey<BookingTerms>(t => t.ReservationId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SelfStorageDbContext).Assembly);
 
         modelBuilder.HasSequence("agreement_no_seq", "core").StartsAt(1001L);

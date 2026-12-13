@@ -7,6 +7,10 @@ public class CreateReservationRequest
     [Required(ErrorMessage = "Facility ID (facilityId) is required.")]
     public long FacilityId { get; set; }
 
+    public string? InsurancePlan { get; set; }
+    public decimal? DeclaredValue { get; set; }
+    public List<byte[]> EvidenceImages { get; set; } = new();
+
     public List<string> GoodsCategories { get; set; } = new();
 
     [MaxLength(1000)]

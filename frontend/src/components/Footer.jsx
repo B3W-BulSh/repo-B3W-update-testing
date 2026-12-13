@@ -78,7 +78,7 @@ function Footer() {
       items: isCustomer ? [
         [label("Thuê ô kho", "Rent a unit"), "/storage"],
         [label("Kho của tôi", "My units"), "/customer/my-units"],
-        [label("Thanh toán & hóa đơn", "Payments & invoices"), "/customer/billing"],
+        [label("Thanh toán & trả kho", "Payments & returns"), "/customer/billing"],
       ] : dashboard === "/staff/dashboard" ? [
         [label("Tổng quan", "Dashboard"), dashboard],
         [label("Lịch trực", "Shifts"), "/staff/shifts"],

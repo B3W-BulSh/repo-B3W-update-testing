@@ -64,7 +64,18 @@ export class BookingPage {
 
   // Start date = check-in date (D9). Today is always selectable and always in the visible month.
   async chooseMoveInToday() {
+    await this.page.locator(".date-trigger").click();
     await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
+    await this.page.locator("#stored-value").fill("3000000");
+    const png = await this.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d").fillText("Test receipt 3000000", 10, 20);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await this.page.locator(".proof-file").setInputFiles({
+      name: "receipt.png", mimeType: "image/png", buffer: Buffer.from(png, "base64")
+    });
+    await expect(this.page.locator(".proof-strip img")).toHaveCount(1);
   }
 
   // Details -> quote. Returns the first-payment amount shown in the quote, e.g. "250.000 đ".

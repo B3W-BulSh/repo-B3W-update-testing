@@ -38,6 +38,16 @@ public sealed class PaymentsV1Controller(ICustomerPaymentService paymentService)
         return Ok(ApiResponse<PaymentStatusDto>.Ok(status, "Payment status retrieved successfully."));
     }
 
+    [HttpGet("api/v1/payments/my-overview")]
+    public async Task<ActionResult<ApiResponse<BillingOverview>>> GetOverview(CancellationToken ct)
+    {
+        if (!TryGetCustomerId(out var customerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify customer identity from token.", "Auth.UserTokenInvalid"));
+
+        var overview = await paymentService.GetBillingOverviewAsync(customerId, ct);
+        return Ok(ApiResponse<BillingOverview>.Ok(overview, "Billing overview retrieved."));
+    }
+
     [HttpGet("api/v1/payments/my-history")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<PaymentHistoryDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyPaymentHistory(

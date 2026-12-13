@@ -97,7 +97,9 @@ public static class CancellationRefundPolicy
 
             var invoiceDeposit = lines.Where(l => l.LineType == InvoiceLineTypeConstants.Deposit).Sum(l => l.LineAmount ?? 0m);
             var invoiceFee = lines.Where(l => l.LineType == InvoiceLineTypeConstants.BookingFee).Sum(l => l.LineAmount ?? 0m);
-            var invoiceRent = lines.Where(l => l.LineType != InvoiceLineTypeConstants.Deposit && l.LineType != InvoiceLineTypeConstants.BookingFee)
+            // The header already includes every negative discount line.
+            var invoiceRent = lines.Where(l => l.LineType != InvoiceLineTypeConstants.Deposit
+                    && l.LineType != InvoiceLineTypeConstants.Discount && l.LineType != InvoiceLineTypeConstants.BookingFee)
                 .Sum(l => l.LineAmount ?? 0m);
 
             var netRent = Math.Max(0m, invoiceRent - invoice.DiscountAmount);

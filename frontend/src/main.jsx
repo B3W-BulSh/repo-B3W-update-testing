@@ -9,7 +9,7 @@ import './styles/public-vietnamese-font.css'
 import './styles/system-font.css'
 import App from './App.jsx'
 
-// GoBox currently ships light mode only, including browsers with a saved dark preference.
+// The shared shell starts light. PortalVisualTheme scopes customer colors to customer routes.
 document.documentElement.classList.remove('dark');
 document.documentElement.style.colorScheme = 'light';
 try { localStorage.removeItem('theme'); } catch { /* Storage may be disabled. */ }

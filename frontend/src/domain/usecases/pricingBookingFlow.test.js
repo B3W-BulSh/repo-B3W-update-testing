@@ -124,3 +124,9 @@ test("classifyPaymentOutcome relies on backend status and separates succeeded, r
   assert.equal(classifyPaymentOutcome({ paymentStatus: "pending" }, 0), "expired");
   assert.equal(classifyPaymentOutcome({ paymentStatus: "pending" }, 120), "pending");
 });
+
+test("booking accepts only 1, 3, 6 and 12 months", async () => {
+  const {parseDurationMonths,PRICING_DURATION_OPTIONS} = await import("./pricingBookingFlow.js");
+  assert.deepEqual(PRICING_DURATION_OPTIONS.map(o=>[o.months,o.percent]),[[1,0],[3,5],[6,10],[12,15]]);
+  for (const n of [2,4,5,7,8,9,10,11]) assert.equal(parseDurationMonths(n),"");
+});

@@ -1,0 +1,92 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using SelfStorageSystem.Infrastructure.Services;
+using Microsoft.Extensions.DependencyInjection;
+using SelfStorageSystem.Infrastructure.Persistence;
+using SelfStorageSystem.Contracts.Staff;
+namespace SelfStorageSystem.Tests;
+
+[Trait("Category", "LiveSql")]
+public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixture>
+{
+    private readonly SqlServerCleanInstallFixture fixture;
+    public BookingTermsLiveSqlTests(SqlServerCleanInstallFixture fixture) => this.fixture = fixture;
+    [Fact]
+    public async Task DiscountAndInsurance_AreBilledOncePerPeriodAndProofIsPrivate()
+    {
+        await using var app = new SqlServerWebFactory(fixture.ConnectionString);
+        using (var scope = app.Services.CreateScope())
+            await DbSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>());
+        async Task<JsonElement> Read(HttpResponseMessage response) {
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {body}");
+            return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
+        }
+        var userIds = new Dictionary<string,long>();
+        async Task<HttpClient> Login(string email) {
+            var c = app.CreateClient();
+            var data = await Read(await c.PostAsJsonAsync("/api/v1/auth/login", new {email, password="Pass@123"}));
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", data.GetProperty("accessToken").GetString());
+            userIds[email] = data.GetProperty("user").GetProperty("id").GetInt64();
+            return c;
+        }
+        using var customer = await Login("customer.one@example.test");
+        using var staff = await Login("staff.hcm@example.test");
+        using var manager = await Login("manager.hcm@example.test");
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(1);
+        const string jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAADAAMDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJVAA//Z";
+        var request = new { facilityId=1, unitTypeId=1, startDate=date, durationMonths=3,
+            insurancePlan="ADVANCED", declaredValue=300000000, evidenceImages=new[]{jpeg},
+            goodsCategories=new[]{"furniture"}, idempotencyKey=Guid.NewGuid().ToString() };
+        const string url = "/api/v1/reservations";
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await customer.PostAsJsonAsync(url, request with { evidenceImages = Array.Empty<string>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await customer.PostAsJsonAsync(url, request with { durationMonths=2 })).StatusCode);
+        var quote = await Read(await customer.PostAsJsonAsync("/api/v1/pricing/quote",request));
+        Assert.Equal(150000m, quote.GetProperty("insuranceAmount").GetDecimal());
+        Assert.Equal(5, quote.GetProperty("termDiscountPercent").GetInt32());
+        var reservation = await Read(await customer.PostAsJsonAsync(url,request));
+        var id = reservation.GetProperty("reservationId").GetInt64();
+        var coverageUrl = $"{url}/{id}/coverage";
+        Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(coverageUrl)).StatusCode);
+        var coverage = await Read(await customer.GetAsync(coverageUrl));
+        Assert.Equal(200000000m, coverage.GetProperty("coverageCap").GetDecimal());
+        Assert.Equal(jpeg, coverage.GetProperty("images")[0].GetString());
+        Assert.Equal(quote.GetProperty("firstPaymentAmount").GetDecimal(),reservation.GetProperty("firstPaymentAmount").GetDecimal());
+        using var webhook = new HttpRequestMessage(HttpMethod.Post,"/api/v1/webhooks/sepay") {
+            Content=JsonContent.Create(new {id=99935036,gateway="MBBank",transferType="in",transferAmount=reservation.GetProperty("firstPaymentAmount").GetDecimal(),content=$"DH{reservation.GetProperty("invoiceId").GetInt64()}",referenceCode="TERMS-AUDIT"})
+        };
+        webhook.Headers.Authorization=new AuthenticationHeaderValue("Apikey",app.SePayApiKey);
+        var payment = await Read(await customer.SendAsync(webhook));
+        Assert.Equal("confirmed_full",payment.GetProperty("action").GetString());
+        // #136: since PR #69 (#56) a Staff lookup only returns reservations the FM assigned to that staff member.
+        var staffId=userIds["staff.hcm@example.test"];
+        var assigned=await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{id}/assign-staff",new {staffUserId=staffId,note="LiveSql: assign before lookup"}));
+        Assert.Equal(staffId,assigned.GetProperty("assignedStaffId").GetInt64());
+        Assert.Equal(HttpStatusCode.OK,(await staff.GetAsync(coverageUrl)).StatusCode);
+        var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
+            ReservationId=id,
+            IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},
+            Inspection=new CheckInInspectionInput {OverallCondition="good",Items=[new CheckInInspectionItemInput {ItemName="Door Lock",Condition="good"}]}
+        }));
+        var agreement=confirmed.GetProperty("agreementId").GetInt64();
+        using var cycle = app.Services.CreateScope();
+        var db = cycle.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var clock = new BillingClock(DateTimeOffset.UtcNow.AddMonths(1));
+        var worker = new StorageLifecycleService(db,clock:clock);
+        await worker.RunCycleAsync();
+        await worker.RunCycleAsync();
+        var monthly = db.Invoices.Single(i=>i.AgreementId==agreement && i.InvoiceNo.StartsWith("INV-MTH-"));
+        Assert.Equal(quote.GetProperty("monthlyDiscount").GetDecimal(),monthly.DiscountAmount);
+        Assert.Equal(quote.GetProperty("totalContractAmount").GetDecimal(),
+            reservation.GetProperty("firstPaymentAmount").GetDecimal()+monthly.TotalAmount*2);
+    }
+
+    private sealed class BillingClock(DateTimeOffset time) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => time;
+    }
+}

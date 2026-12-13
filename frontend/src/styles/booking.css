@@ -196,10 +196,10 @@
 .booking-page .booking-goods .goods-dropdown{z-index:45;background:#fffefa;border-color:#c8c1b6}
 .booking-page .booking-goods .goods-dropdown-down{top:calc(100% + 6px);bottom:auto;box-shadow:0 12px 28px rgba(40,40,40,.12)}
 .booking-page .booking-goods .goods-dropdown-up{top:auto;bottom:calc(100% + 6px);box-shadow:0 -12px 28px rgba(40,40,40,.12)}
-.booking-col-left .booking-goods .goods-trigger{background:#fffefa;border-color:#c8c1b6;border-radius:6px}
-.booking-col-left .booking-goods .goods-done{color:#282828;font-weight:600}
-.booking-col-left .booking-goods .goods-options label.is-selected{background:#f1f0ea;border-color:#282828}
-.booking-col-left .booking-goods .goods-options input{accent-color:#282828}
+.booking-stack .booking-goods .goods-trigger{background:#fffefa;border-color:#c8c1b6;border-radius:6px}
+.booking-stack .booking-goods .goods-done{color:#282828;font-weight:600}
+.booking-stack .booking-goods .goods-options label.is-selected{background:#f1f0ea;border-color:#282828}
+.booking-stack .booking-goods .goods-options input{accent-color:#282828}
 .booking-page .booking-duration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .booking-page .booking-duration button{min-height:44px;padding:10px 10px;border:1px solid #d5cfc4;border-radius:6px;background:#fdfcf7;color:#282828;font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap;transition:border-color 160ms ease,background-color 160ms ease,color 160ms ease}
 .booking-page .booking-duration button:last-child:nth-child(5){grid-column:span 2}
@@ -244,7 +244,9 @@
 .booking-pickup-unavailable p{margin:0 0 12px}
 .booking-pickup-actions{display:flex;flex-wrap:wrap;gap:8px}
 
-.booking-avail-ok{margin-top:10px;padding:10px 12px;border:1px solid #cde4d2;border-radius:5px;background:#edf6ee;color:#225c38;font-size:13px;font-weight:600}
+.booking-avail-ok,.booking-avail-loading{margin:10px 0 0;padding:10px 12px;border:1px solid var(--ct-line);border-radius:5px;font-size:13px;font-weight:600}
+.booking-avail-ok{border-color:#cde4d2;background:#edf6ee;color:#225c38}
+.booking-avail-loading{background:var(--ct-soft);color:var(--ct-muted)}
 .booking-avail-full{margin-top:10px;padding:12px;border:1px solid #f0b7b2;border-radius:5px;background:#fff4f3;color:#b3261e;font-size:13px;display:grid;gap:10px}
 .booking-avail-full p{margin:0;font-weight:500}
 

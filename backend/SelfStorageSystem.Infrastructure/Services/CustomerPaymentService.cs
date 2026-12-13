@@ -575,6 +575,66 @@ public class CustomerPaymentService : ICustomerPaymentService
         return history.OrderByDescending(h => h.CreatedAt).ToList();
     }
 
+    public async Task<BillingOverview> GetBillingOverviewAsync(long customerId, CancellationToken ct = default)
+    {
+        var history = await GetMyPaymentHistoryAsync(customerId, ct);
+        var unpaid = await GetMyUnpaidInvoicesAsync(customerId, ct);
+        var invoices = await _dbContext.Invoices.AsNoTracking()
+            .Where(i => i.CustomerId == customerId)
+            .Select(i => new { i.Id, i.BillingPeriod, AgreementNo = i.Agreement == null ? null : i.Agreement.AgreementNo })
+            .ToDictionaryAsync(i => i.Id, ct);
+
+        // A renewal exists before its first checkout. Once invoiced, use the real
+        // payment(s) and the invoice balance, never a second synthetic receipt.
+        var renewals = history.Where(p => p.RenewalId.HasValue)
+            .ToDictionary(p => $"{PaymentConstants.RenewalInvoicePrefix}{p.RenewalId}");
+        var linked = new HashSet<long>();
+        foreach (var renewal in renewals.Values)
+            renewal.HoldUntil = renewal.CreatedAt.AddMinutes(_rentalSettings.RenewalHoldMinutes);
+        history.RemoveAll(p => p.Provider == "system_deposit_reconciliation");
+        foreach (var p in history.Where(p => p.PaymentId > 0))
+        {
+            if (!invoices.TryGetValue(p.InvoiceId, out var invoice)) continue;
+            p.AgreementNo = invoice.AgreementNo;
+            if (!renewals.TryGetValue(invoice.BillingPeriod ?? "", out var renewal)) continue;
+            linked.Add(renewal.RenewalId!.Value);
+            p.HoldUntil = renewal.HoldUntil;
+        }
+        unpaid.RemoveAll(i =>
+        {
+            if (!invoices.TryGetValue(i.InvoiceId, out var invoice) ||
+                !renewals.TryGetValue(invoice.BillingPeriod ?? "", out var renewal)) return false;
+            linked.Add(renewal.RenewalId!.Value);
+            i.HoldUntil = renewal.HoldUntil;
+            return renewal.Status != PaymentConstants.StatusPending;
+        });
+        history.RemoveAll(p => p.RenewalId is long id && linked.Contains(id));
+
+        var refunds = await _dbContext.Refunds.AsNoTracking()
+            .Where(r => r.Payment.CustomerId == customerId && r.Amount > 0 &&
+                (r.Agreement == null || r.Agreement.CustomerId == customerId))
+            .Select(r => new BillingRefund(r.Id, r.Payment.TargetInvoice.InvoiceNo,
+                r.Agreement == null ? null : r.Agreement.AgreementNo, r.Amount,
+                r.Status, r.Provider, r.CreatedAt, r.RefundedAt)).ToListAsync(ct);
+        var lines = await _dbContext.InvoiceLines.AsNoTracking()
+            .Where(l => l.Invoice.CustomerId == customerId).OrderBy(l => l.Id)
+            .Select(l => new BillingLine(l.InvoiceId, l.Description, l.LineAmount ?? l.UnitPrice * l.Quantity))
+            .ToListAsync(ct);
+        var deductions = await _dbContext.MoveOutRequests.AsNoTracking()
+            .Where(m => m.Agreement.CustomerId == customerId &&
+                (m.DamageDeductionAmount > 0 || m.OverdueDeductionAmount > 0))
+            .Select(m => new BillingDeduction(m.Id, m.Agreement.AgreementNo, m.DamageDeductionAmount,
+                m.OverdueDeductionAmount, m.FinalizedAt ?? m.UpdatedAt)).ToListAsync(ct);
+
+        var paid = history.Where(p => !p.RequiresReconciliation && p.PaymentId > 0 &&
+            p.Status is PaymentConstants.StatusSucceeded or PaymentConstants.StatusRefunded
+                or PaymentConstants.StatusPartiallyRefunded).Sum(p => p.Amount);
+        var pending = refunds.Where(r => r.Status is "pending" or "requested" or "approved"
+            or "pending_counter_payout" or "pending_manager_payout").Sum(r => r.Amount);
+        var refunded = refunds.Where(r => r.Status is "completed" or "succeeded").Sum(r => r.Amount);
+        return new BillingOverview(paid, pending, refunded, history, unpaid, refunds, lines, deductions);
+    }
+
     public async Task<PagedResult<PaymentHistoryDto>> GetMyPaymentHistoryPagedAsync(
         long customerId,
         int page = 1,

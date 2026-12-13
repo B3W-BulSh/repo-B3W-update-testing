@@ -2,20 +2,17 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
-import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, Package, Snowflake, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, Package, Search, Snowflake, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../hooks/useAuth";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { groupCatalogOffers } from "../domain/usecases/catalogBooking";
 import {
   DEFAULT_PRICING_FILTERS,
-  PRICING_DURATION_OPTIONS,
   buildBookingSelectionPath,
   countActivePricingFilters,
   addressSearchKey,
   cityTag,
-  facilityAddressLabel,
-  getAppliedFilterTags,
   parsePricingFiltersFromParams,
   writePricingFiltersToParams,
 } from "../domain/usecases/pricingBookingFlow";
@@ -279,6 +276,64 @@ function StorageDetailDialog({
   );
 }
 
+function addressOf(facility) {
+  return [cityTag(facility.city), facility.address || facility.addressLine].filter(Boolean).join(" · ") || facility.name;
+}
+
+// Both inputs edit the same facility ID. Only the text being typed is local.
+function FacilityFilter({ field, facilities, selected, isVi, onSelect }) {
+  const byName = field === "name";
+  const [query, setQuery] = useState("");
+  const label = byName ? (isVi ? "Tên kho" : "Storage name") : (isVi ? "Địa chỉ kho" : "Storage address");
+  const all = byName ? (isVi ? "Tất cả kho" : "All locations") : (isVi ? "Tất cả địa chỉ" : "All addresses");
+  const options = useMemo(() => {
+    const keyword = addressSearchKey(query);
+    const items = facilities
+      .filter(f => addressSearchKey(byName ? f.name : [addressOf(f), f.city].join(" ")).includes(keyword))
+      .map(f => ({ value: String(f.id), label: byName ? f.name : addressOf(f), detail: byName ? addressOf(f) : f.name }));
+    if (!keyword) items.unshift({ value: "all", label: all });
+    return createListCollection({ items });
+  }, [facilities, query, byName, all]);
+
+  const selectedLabel = selected ? (byName ? selected.name : addressOf(selected)) : "";
+  return (
+    <Combobox.Root className="pricing-filter-field pricing-address" collection={options}
+      openOnClick inputBehavior="autohighlight" value={[selected ? String(selected.id) : "all"]}
+      inputValue={query || selectedLabel}
+      onInputValueChange={({ inputValue, reason }) => {
+        if (reason !== "input-change") return;
+        setQuery(inputValue);
+        if (!inputValue && selected) onSelect("all");
+      }}
+      onOpenChange={({ open }) => { if (!open) setQuery(""); }}
+      onValueChange={({ value }) => {
+        setQuery("");
+        onSelect(value[0] || "all");
+      }}
+    >
+      <Combobox.Label>{label}</Combobox.Label>
+      <Combobox.Control className="pricing-address-control" data-active={Boolean(selected) && !query}>
+        <Combobox.Input placeholder={byName ? (isVi ? "Tìm theo tên kho" : "Search by name") : all}
+          autoComplete="off" onFocus={event => event.target.select()} />
+        <Combobox.Trigger aria-label={byName ? (isVi ? "Tìm kho" : "Find a location") : (isVi ? "Mở danh sách địa chỉ" : "Show addresses")}>
+          {byName ? <Search size={16} /> : <ChevronDown size={16} />}
+        </Combobox.Trigger>
+      </Combobox.Control>
+      <Combobox.Positioner>
+        <Combobox.Content className="pricing-address-list">
+          {options.items.map(item => (
+            <Combobox.Item key={item.value} item={item}>
+              <Combobox.ItemText>{item.label}</Combobox.ItemText>
+              {item.detail && <small>{item.detail}</small>}
+            </Combobox.Item>
+          ))}
+          <Combobox.Empty>{isVi ? "Không tìm thấy kho phù hợp" : "No matching locations"}</Combobox.Empty>
+        </Combobox.Content>
+      </Combobox.Positioner>
+    </Combobox.Root>
+  );
+}
+
 export default function StorageCatalog() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isVi = lang === "vi";
@@ -288,16 +343,16 @@ export default function StorageCatalog() {
 
   const { filters: appliedFilters, mode: storageMode } = useMemo(
     () => {
-      // Old catalog links can include a start date. Only booking chooses dates now.
+      // Dates and rental terms are chosen during booking, even for legacy catalog links.
       const params = new URLSearchParams(searchParams);
       params.delete("startDate");
+      params.delete("months");
       return parsePricingFiltersFromParams(params);
     },
     [searchParams]
   );
 
   const [filterOpen, setFilterOpen] = useState(false);
-  const [addressQuery, setAddressQuery] = useState("");
   const [detailState, setDetailState] = useState(null); // { typeId, focusLocations }
   const [roleNotice, setRoleNotice] = useState("");
   const filterPanelId = useId();
@@ -317,31 +372,20 @@ export default function StorageCatalog() {
     durationMonths: appliedFilters.durationMonths,
   });
 
-  const addressOptions = useMemo(() => {
-    const query = addressSearchKey(addressQuery);
-    const items = facilities
-      .filter(f => addressSearchKey([facilityAddressLabel(f), f.city].join(" ")).includes(query))
-      .map(f => ({ value: String(f.id), label: facilityAddressLabel(f) }));
-    if (!query) items.unshift({ value: "all", label: isVi ? "Tất cả địa chỉ" : "All addresses" });
-    return createListCollection({ items });
-  }, [facilities, addressQuery, isVi]);
-
   function commitFilters(patch) {
     // BrowserRouter updates the URL before a pending render finishes.
     // Merge rapid changes against the latest selection, not the last render.
     const params = new URLSearchParams(window.location.search);
     const { filters, mode } = parsePricingFiltersFromParams(params);
-    const next = { ...filters, ...patch, startDate: "" };
+    const next = { ...filters, ...patch, startDate: "", durationMonths: "" };
     setSearchParams(writePricingFiltersToParams(params, next, patch.mode ?? mode), { replace: true });
   }
 
   const toggleFilterPanel = () => {
-    setAddressQuery("");
     setFilterOpen(open => !open);
   };
 
   const handleClearAllAppliedFilters = () => {
-    setAddressQuery("");
     commitFilters({ ...DEFAULT_PRICING_FILTERS, mode: "all" });
   };
   const closeDetail = useCallback(() => {
@@ -405,14 +449,6 @@ export default function StorageCatalog() {
   }, [modeOffers, appliedFilters.onlyAvailable]);
 
   const activeFilterCount = countActivePricingFilters(appliedFilters) + Number(storageMode !== "all");
-  const appliedTags = useMemo(
-    () => [
-      ...(storageMode === "all" ? [] : [{ key: "mode", removePatch: { mode: "all" }, label: storageMode === "frozen" ? (isVi ? "Kho lạnh" : "Frozen storage") : (isVi ? "Kho thường" : "Standard storage") }]),
-      ...getAppliedFilterTags(appliedFilters, facilities, lang),
-    ],
-    [appliedFilters, facilities, lang, storageMode, isVi]
-  );
-
   const detailOffers = useMemo(() => {
     if (!detailState) return [];
     return offers.filter((o) => String(o.type.id) === String(detailState.typeId));
@@ -472,68 +508,24 @@ export default function StorageCatalog() {
           >
             <div className="pricing-filter-form">
               <div className="pricing-filter-grid">
-                <Combobox.Root className="pricing-filter-field pricing-address"
-                  collection={addressOptions} openOnClick inputBehavior="autohighlight"
-                  value={[appliedFilters.facilityId]}
-                  inputValue={addressQuery || (selectedSingleFacility ? facilityAddressLabel(selectedSingleFacility) : "")}
-                  onInputValueChange={({ inputValue, reason }) => {
-                    if (reason === "input-change") {
-                      setAddressQuery(inputValue);
-                      if (!inputValue) commitFilters({ facilityId: "all" });
-                    }
-                  }}
-                  onOpenChange={({ open }) => { if (!open) setAddressQuery(""); }}
-                  onValueChange={({ value }) => {
-                    setAddressQuery("");
-                    commitFilters({ facilityId: value[0] || "all" });
-                  }}
-                >
-                  <Combobox.Label>{isVi ? "Địa chỉ kho" : "Storage address"}</Combobox.Label>
-                  <Combobox.Control className="pricing-address-control">
-                    <Combobox.Input placeholder={isVi ? "Tất cả địa chỉ" : "All addresses"}
-                      onFocus={event => event.target.select()} />
-                    <Combobox.Trigger aria-label={isVi ? "Mở danh sách địa chỉ" : "Show addresses"}>
-                      <ChevronDown size={16} />
-                    </Combobox.Trigger>
-                  </Combobox.Control>
-                  <Combobox.Positioner>
-                    <Combobox.Content className="pricing-address-list">
-                      {addressOptions.items.map(item => (
-                        <Combobox.Item key={item.value} item={item}>
-                          <Combobox.ItemText>{item.label}</Combobox.ItemText>
-                        </Combobox.Item>
-                      ))}
-                      <Combobox.Empty>{isVi ? "Không tìm thấy địa chỉ" : "No matching addresses"}</Combobox.Empty>
-                    </Combobox.Content>
-                  </Combobox.Positioner>
-                </Combobox.Root>
-
-                <div className="pricing-filter-field">
-                  <label htmlFor={`${fieldPrefix}-mode`}>{isVi ? "Loại kho" : "Storage type"}</label>
-                  <select id={`${fieldPrefix}-mode`} value={storageMode}
-                    onChange={event => commitFilters({ mode: event.target.value })}>
-                    <option value="all">{isVi ? "Tất cả" : "All"}</option>
-                    <option value="frozen">{isVi ? "Kho lạnh" : "Frozen storage"}</option>
-                    <option value="standard">{isVi ? "Kho thường" : "Standard storage"}</option>
-                  </select>
+                <div className="pricing-facility-fields">
+                  {["address", "name"].map(field => (
+                    <FacilityFilter key={field} field={field} facilities={facilities} selected={selectedSingleFacility}
+                      isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
+                  ))}
                 </div>
 
                 <div className="pricing-filter-field">
-                  <label htmlFor={`${fieldPrefix}-duration`}>
-                    {isVi ? "Thời hạn thuê" : "Rental term"}
-                  </label>
-                  <select
-                    id={`${fieldPrefix}-duration`}
-                    value={appliedFilters.durationMonths}
-                    onChange={e => commitFilters({ durationMonths: e.target.value })}
-                  >
-                    <option value="">{isVi ? "Chưa chọn thời hạn" : "Any term"}</option>
-                    {PRICING_DURATION_OPTIONS.map((opt) => (
-                      <option key={opt.months} value={String(opt.months)}>
-                        {isVi ? opt.vi : opt.en}
-                      </option>
-                    ))}
-                  </select>
+                  <label htmlFor={`${fieldPrefix}-mode`}>{isVi ? "Loại kho" : "Storage type"}</label>
+                  <div className="pricing-mode-control" data-mode={storageMode}>
+                    {storageMode === "frozen" && <Snowflake size={18} aria-hidden="true" />}
+                    <select id={`${fieldPrefix}-mode`} value={storageMode} data-active={storageMode !== "all"}
+                      onChange={event => commitFilters({ mode: event.target.value })}>
+                      <option value="all">{isVi ? "Tất cả" : "All"}</option>
+                      <option value="frozen">{isVi ? "Kho lạnh" : "Frozen storage"}</option>
+                      <option value="standard">{isVi ? "Kho thường" : "Standard storage"}</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="pricing-filter-check-wrap">
@@ -547,32 +539,13 @@ export default function StorageCatalog() {
                     <span>{tx("Chỉ hiện kho còn trống")}</span>
                   </label>
                 </div>
-              </div>
 
-              <div className="pricing-filter-actions">
                 <button type="button" className="pricing-btn-secondary pricing-reset" onClick={handleClearAllAppliedFilters}>
                   {isVi ? "Đặt lại" : "Reset"}
                 </button>
               </div>
             </div>
           </section>
-        )}
-
-        {appliedTags.length > 0 && (
-          <div className="pricing-active-tags" aria-label={isVi ? "Điều kiện đang áp dụng" : "Active filters"}>
-            {appliedTags.map((tag) => (
-              <span key={tag.key} className="pricing-filter-tag">
-                <span>{tag.label}</span>
-                <button
-                  type="button"
-                  onClick={() => commitFilters(tag.removePatch)}
-                  aria-label={isVi ? `Xóa bộ lọc ${tag.label}` : `Remove filter ${tag.label}`}
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </span>
-            ))}
-          </div>
         )}
 
         {roleNotice && !detailState && (
@@ -616,12 +589,16 @@ export default function StorageCatalog() {
             {cards.length > 0 ? (
               <ul className={`pricing-grid${availabilityLoading ? " is-refreshing" : ""}`}>
                 {cards.map((offer) => {
+                  const frozen = isFrozen(offer.type);
                   const bookable = offer.count > 0 && offer.fromRate != null;
                   const showFromPrefix = appliedFilters.facilityId === "all";
                   return (
                     <li key={offer.key} className="pricing-card">
                       <div className="pricing-card-image">
-                        {isFrozen(offer.type) && <span className="pricing-cold-label"><Snowflake size={15} aria-hidden="true" />{isVi ? "Kho đông lạnh" : "Frozen storage"}</span>}
+                        <span className={frozen ? "pricing-cold-label" : "pricing-standard-label"}>
+                          {frozen ? <Snowflake size={15} aria-hidden="true" /> : <Package size={15} aria-hidden="true" />}
+                          {frozen ? (isVi ? "Kho đông lạnh" : "Frozen storage") : (isVi ? "Kho thường" : "Standard storage")}
+                        </span>
                         <PricingPhoto type={offer.type} />
                       </div>
                       <div className="pricing-card-copy">

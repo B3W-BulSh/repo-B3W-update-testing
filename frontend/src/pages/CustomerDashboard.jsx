@@ -24,7 +24,7 @@ export default function CustomerDashboard() {
   const loading = rentals == null && !error;
   const billing = useBilling();
   const { current, expiring } = summarizeRentals(previewEmpty ? [] : rentals || []);
-  const due = billing.filteredInvoices.filter(i => i.status === "upcoming").reduce((sum, i) => sum + (Number(i.rawAmount) || 0), 0);
+  const due = billing.due;
   const hasUnits = current.length > 0;
   const ready = previewEmpty || (!loading && !error);
   return <div className="customer-portal warehouse-page night-dashboard">

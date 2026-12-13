@@ -44,11 +44,10 @@ export default function CustomerStorageDetail() {
     submitBooking,
   } = useStorageDetail();
 
-  // 12-month options with 100% synchronized VIE / ENG (no hardcoded "1 tháng")
+  // Match the booking term choices.
   const DURATION_OPTIONS = useMemo(
     () =>
-      Array.from({ length: 12 }, (_, idx) => {
-        const m = idx + 1;
+      [1,3,6,12].map(m => {
         return {
           months: m,
           label: isVi ? `${m} tháng` : `${m} ${m === 1 ? "month" : "months"}`,
@@ -424,6 +423,10 @@ export default function CustomerStorageDetail() {
                   </div>
                 )}
 
+                {pricing.termDiscountAmount > 0 && <div className="flex justify-between">
+                  <span>{label("Ưu đãi kỳ thuê","Term savings")} ({pricing.termDiscountPercent}%)</span>
+                  <span>−{formatCurrency(pricing.termDiscountAmount)}</span>
+                </div>}
                 {pricing.discountAmount > 0 && (
                   <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
                     <span>{label(`Ưu đãi (${pricing.appliedPromotionCode}):`, `Discount (${pricing.appliedPromotionCode}):`)}</span>

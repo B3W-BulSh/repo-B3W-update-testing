@@ -12,8 +12,9 @@ import {
   Phone,
   RefreshCw,
   Snowflake,
-  Truck,
-  User,
+  UserRound,
+  Headset,
+  X,
 } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../context/AuthContext";
@@ -40,7 +41,7 @@ import BookingStepper from "../components/BookingStepper";
 import BookingBackdrop from "../components/BookingBackdrop";
 import ZaloLogo from "../components/ZaloLogo";
 import Header from "../components/Header";
-import { Calendar } from "../components/ui/Calendar";
+import { BookingDate, BookingProtection } from "../components/BookingProtection";
 import { SUPPORT_CONTACT } from "../data/helpTopics";
 import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
 import catalogApi from "../services/api/catalogApi";
@@ -53,6 +54,7 @@ import {
   todayInTimeZone,
 } from "../constants/sepayConfig";
 import "../styles/booking.css";
+import "../styles/booking-stack.css";
 
 function Panel({ title, icon: Icon, children, className = "" }) {
   return (
@@ -65,6 +67,32 @@ function Panel({ title, icon: Icon, children, className = "" }) {
       )}
       {children}
     </section>
+  );
+}
+
+function BookingSupport({ isEn }) {
+  const id = useId();
+  const label = isEn ? "GoBox support" : "Hỗ trợ GoBox";
+  return (
+    <>
+      <button type="button" className="booking-help-trigger" popoverTarget={id} aria-label={label} title={label}>
+        <Headset size={24} aria-hidden="true" />
+      </button>
+      <aside id={id} popover="auto" className="booking-help-menu" aria-label={label}>
+        <div className="booking-help-title">
+          <strong>{label}</strong>
+          <button type="button" popoverTarget={id} popoverTargetAction="hide" aria-label={isEn ? "Close" : "Đóng"}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <a href={SUPPORT_CONTACT.zalo} target="_blank" rel="noreferrer">
+          <ZaloLogo size={24} /> {isEn ? "Chat via Zalo" : "Nhắn tin qua Zalo"}
+        </a>
+        <a href={`tel:${SUPPORT_CONTACT.phone}`}>
+          <Phone size={19} aria-hidden="true" /> {SUPPORT_CONTACT.phoneDisplay}
+        </a>
+      </aside>
+    </>
   );
 }
 
@@ -122,7 +150,7 @@ export default function CustomerStorageBooking() {
     const savedDate = saved?.startDate ? parseIsoDateToLocal(saved.startDate) : undefined;
     const urlMonths = selection?.durationMonths ? Number(selection.durationMonths) : null;
     const savedMonths = saved?.durationMonths ? Number(saved.durationMonths) : null;
-    const durationMonths = urlMonths || savedMonths || 1;
+    const durationMonths = urlMonths || (PRICING_DURATION_OPTIONS.some(o => o.months === savedMonths) ? savedMonths : 1);
     return {
       deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : "dropoff",
       pickupAddress: saved?.pickupAddress || "",
@@ -132,12 +160,19 @@ export default function CustomerStorageBooking() {
       goodsCategories: Array.isArray(saved?.goodsCategories) ? saved.goodsCategories : [],
       goodsDescription: typeof saved?.goodsDescription === "string" ? saved.goodsDescription : "",
       promoCode: typeof saved?.promoCode === "string" ? saved.promoCode : "",
+      insurancePlan: "BASIC",
+      declaredValue: "",
       paymentTiming: "now",
       paymentMethod: "qr",
     };
   }, [user?.id, selection?.startDate, selection?.durationMonths]);
 
+  const [proofs, setProofs] = useState([]);
+  const [compressing, setCompressing] = useState(false);
   const [draft, setDraft] = useState(initialDraft);
+  const [goodsConfirmed, setGoodsConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const confirmed = goodsConfirmed && termsAccepted;
   const [dependencyNotice, setDependencyNotice] = useState("");
 
   // Live availability check on Details step (by date + duration)
@@ -257,7 +292,7 @@ export default function CustomerStorageBooking() {
 
   // Check date/duration availability while on Details step
   useEffect(() => {
-    if (!selection || !facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
+    if (!facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
       setDateAvailability({ status: "idle", count: null, error: "" });
       return undefined;
     }
@@ -279,7 +314,7 @@ export default function CustomerStorageBooking() {
       .then((units) => {
         if (!active || seq !== dateAvailSeqRef.current) return;
         const count = Array.isArray(units) ? units.length : 0;
-        setDateAvailability({ status: count > 0 ? "available" : "full", count, error: "" });
+        setDateAvailability({ status: count > 0 ? "available" : "full", count, rate: units?.[0]?.monthlyRate, error: "" });
       })
       .catch((err) => {
         if (!active || seq !== dateAvailSeqRef.current) return;
@@ -291,25 +326,26 @@ export default function CustomerStorageBooking() {
       });
 
     return () => { active = false; };
-  }, [selection, facility, selectedCatalogType, startDateIso, draft.date, draft.durationMonths, draft.deliveryMethod, today, lang, isEn]);
+  }, [facility, selectedCatalogType, startDateIso, draft.date, draft.durationMonths, draft.deliveryMethod, today, lang, isEn]);
 
   const goodsError = getGoodsError(draft.goodsCategories, draft.goodsDescription, lang, storageMode);
   const hasValidDate = Boolean(draft.date && draft.date >= today);
   const datePeriodFull = dateAvailability.status === "full";
+  const protectedGoods = draft.declaredValue > 0 && proofs.length > 0 && !compressing;
   const validDetails =
     draft.deliveryMethod === "dropoff" &&
     Boolean(facility && selectedCatalogType && selectedOffer) &&
     !goodsError &&
     hasValidDate &&
-    draft.durationMonths >= 1 &&
-    draft.durationMonths <= 12 &&
+    protectedGoods && confirmed &&
+    PRICING_DURATION_OPTIONS.some(o => o.months === draft.durationMonths) &&
     !datePeriodFull &&
     dateAvailability.status !== "loading";
 
   // Guard: if user opens ?step=quote directly without valid details (after catalog loads), send back to step=details
   useEffect(() => {
     if (catalogLoading || catalogError || !selection || !facility || !selectedCatalogType) return;
-    if (isQuoteStep && (draft.deliveryMethod !== "dropoff" || goodsError || !hasValidDate)) {
+    if (isQuoteStep && (draft.deliveryMethod !== "dropoff" || goodsError || !hasValidDate || !protectedGoods || !confirmed)) {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -319,7 +355,7 @@ export default function CustomerStorageBooking() {
         { replace: true }
       );
     }
-  }, [catalogLoading, catalogError, selection, facility, selectedCatalogType, isQuoteStep, draft.deliveryMethod, goodsError, hasValidDate, setParams]);
+  }, [catalogLoading, catalogError, selection, facility, selectedCatalogType, isQuoteStep, draft.deliveryMethod, goodsError, hasValidDate, protectedGoods, confirmed, setParams]);
 
   // Focus heading on step transitions
   useEffect(() => {
@@ -332,6 +368,7 @@ export default function CustomerStorageBooking() {
     selectedCatalogType?.id,
     startDateIso,
     draft.durationMonths,
+    draft.insurancePlan,
     pricingRetry,
   ]);
 
@@ -341,6 +378,7 @@ export default function CustomerStorageBooking() {
     selectedCatalogType?.id,
     startDateIso,
     draft.durationMonths,
+    draft.insurancePlan, draft.declaredValue, proofs.map(p => p.fingerprint),
     appliedCode || "",
     draft.goodsCategories,
     draft.goodsDescription.trim(),
@@ -386,6 +424,7 @@ export default function CustomerStorageBooking() {
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
+          insurancePlan: draft.insurancePlan,
         };
         const code = readScopedStorage(BOOKING_DRAFT_STORAGE_KEY, ownerUserId)?.promoCode;
         if (!code) return catalogApi.getPricingQuote(request).then(data => ({ data }));
@@ -423,7 +462,7 @@ export default function CustomerStorageBooking() {
       });
 
     return () => { active = false; };
-  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId]);
+  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId, draft.insurancePlan]);
 
   // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
   if (!selection) {
@@ -440,6 +479,7 @@ export default function CustomerStorageBooking() {
       unitTypeId: Number(selectedCatalogType.id),
       startDate: startDateIso,
       durationMonths: Number(draft.durationMonths),
+      insurancePlan: draft.insurancePlan,
       promotionCode: code || undefined,
     });
     if (seq !== quoteSeqRef.current) return;
@@ -562,6 +602,9 @@ export default function CustomerStorageBooking() {
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
+          insurancePlan: draft.insurancePlan,
+          declaredValue: Number(draft.declaredValue),
+          evidenceImages: proofs.map(p => p.src.split(",")[1]),
           promotionCode: appliedCode || undefined,
           idempotencyKey: pending.idempotencyKey,
           expectedFirstPaymentAmount: liveQuote.firstPaymentAmount,
@@ -657,7 +700,7 @@ export default function CustomerStorageBooking() {
         const invalidTarget =
           formRef.current?.querySelector(":invalid, [aria-invalid='true']") ||
           (goodsError ? formRef.current?.querySelector(".goods-trigger") : null) ||
-          (!draft.date ? formRef.current?.querySelector(".booking-calendar button:not(:disabled)") : null);
+          (!draft.date ? formRef.current?.querySelector(".start-picker .rdp-day_button:enabled") : null);
         if (invalidTarget) {
           invalidTarget.scrollIntoView({ behavior: "smooth", block: "nearest" });
           invalidTarget.focus?.({ preventScroll: true });
@@ -675,7 +718,7 @@ export default function CustomerStorageBooking() {
   const invalidSelection = !catalogLoading && !catalogError && (!facility || !selectedCatalogType || !selectedOffer);
 
   return (
-    <div className="booking-page booking-top-controls">
+    <div className="booking-page booking-top-controls booking-storage">
       <BookingBackdrop variant="booking" />
       <Header active="rent" />
       <BookingStepper
@@ -743,312 +786,224 @@ export default function CustomerStorageBooking() {
             <form ref={formRef} id="booking-form" onSubmit={handleSubmit} noValidate>
               {!isQuoteStep && (
                 <>
-                  <section className="booking-selected-summary" aria-label={isEn ? "Selected storage" : "Kho đã chọn"}>
-                    <div className="booking-selected-meta">
-                      <div className="booking-selected-badges">
-                        <span className={`booking-mode-pill ${storageMode === "frozen" ? "is-frozen" : "is-standard"}`}>
-                          {storageMode === "frozen" ? <Snowflake size={14} aria-hidden="true" /> : <Package size={14} aria-hidden="true" />}
-                          {storageMode === "frozen" ? tx("Kho đông lạnh") : tx("Kho thường")}
-                        </span>
-                        <span className="booking-size-pill">
-                          {selectedSize?.name} · {num(selectedCatalogType.areaM2)} m²
-                        </span>
+                  <div className="booking-details booking-stack">
+                    {dependencyNotice && (
+                      <div role="status" className="booking-dependency-notice">
+                        <AlertTriangle size={18} aria-hidden="true" />
+                        <span>{dependencyNotice}</span>
                       </div>
-                      <h2 className="booking-selected-facility">
-                        <MapPin size={17} aria-hidden="true" />
-                        {facility.name}
-                      </h2>
-                      <p className="booking-selected-address">
-                        {[facility.address, facility.city].filter(Boolean).join(", ")}
-                        {facility.openingTime ? ` · ${facility.openingTime.slice(0, 5)} - ${(facility.closingTime || "").slice(0, 5)}` : ""}
-                      </p>
-                      <p className="booking-selected-dims">
-                        <Box size={15} aria-hidden="true" />
-                        {selectedSize?.dimensions} · {num(selectedCatalogType.volumeM3)} m³
-                      </p>
-                    </div>
-                    <button type="button" className="booking-change-selection" onClick={handleChangeSelection}>
-                      {isEn ? "Change selection" : "Đổi lựa chọn"}
-                    </button>
-                  </section>
-
-                  {dependencyNotice && (
-                    <div role="status" className="booking-dependency-notice">
-                      <AlertTriangle size={18} aria-hidden="true" />
-                      <span>{dependencyNotice}</span>
-                    </div>
-                  )}
-
-                  <div className="booking-details">
-                    <div className="booking-col-left">
-                      <Panel title={isEn ? "Contact information" : "Thông tin liên hệ"} icon={User}>
-                        <div className="booking-contact-fields">
-                          <div className="booking-field">
-                            <label htmlFor={`${fieldIdPrefix}-name`}>{isEn ? "Full name" : "Họ và tên"}</label>
-                            <input id={`${fieldIdPrefix}-name`} type="text" readOnly value={user?.fullName || ""} />
-                          </div>
-                          <div className="booking-two">
-                            <div className="booking-field">
-                              <label htmlFor={`${fieldIdPrefix}-email`}>Email</label>
-                              <input id={`${fieldIdPrefix}-email`} type="email" readOnly value={user?.email || ""} />
-                            </div>
-                            <div className="booking-field">
-                              <label htmlFor={`${fieldIdPrefix}-phone`}>{isEn ? "Phone number" : "Số điện thoại"}</label>
-                              <input
-                                id={`${fieldIdPrefix}-phone`}
-                                type="tel"
-                                readOnly
-                                value={user?.phoneNumber || (isEn ? "Not updated" : "Chưa cập nhật")}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        <p className="booking-hint booking-profile-note">
-                          {isEn
-                            ? "Bookings are linked directly to your signed-in customer account profile. Per-order contact overrides are not stored separately."
-                            : "Đơn đặt kho gắn trực tiếp với hồ sơ tài khoản khách hàng đang đăng nhập (chưa lưu thông tin liên hệ riêng theo từng đơn)."}{" "}
-                          <Link to="/account/profile" className="booking-inline-link">
-                            {isEn ? "Update account profile" : "Cập nhật hồ sơ"}
-                          </Link>
+                    )}
+                    <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
+                      <BookingDate en={isEn} date={draft.date} today={today} onChange={date => patch({ date })}/>
+                      {facility.openingTime && facility.closingTime && <p className="booking-hint">
+                        {isEn ? "Check-in" : "Giờ nhận kho"} · {facility.openingTime.slice(0,5)} – {facility.closingTime.slice(0,5)}
+                      </p>}
+                      {dateAvailability.status === "loading" && (
+                        <p role="status" className="booking-avail-loading">
+                          {isEn ? "Checking unit availability for selected dates…" : "Đang kiểm tra chỗ trống cho ngày đã chọn…"}
                         </p>
-                      </Panel>
+                      )}
+                      {dateAvailability.status === "available" && (
+                        <p role="status" className="booking-avail-ok">
+                          {isEn
+                            ? `${dateAvailability.count} unit(s) available for the selected period.`
+                            : `Còn ${dateAvailability.count} ô trống cho khoảng thời gian đã chọn.`}
+                        </p>
+                      )}
+                      {dateAvailability.status === "full" && (
+                        <div role="alert" className="booking-avail-full">
+                          <p>
+                            {isEn
+                              ? "No units are available for this start date and duration. Choose different dates or switch units."
+                              : "Hết chỗ cho ngày bắt đầu và thời hạn này. Vui lòng đổi ngày thuê hoặc chọn kho khác."}
+                          </p>
+                          <button type="button" className="booking-secondary-btn" onClick={handleChangeSelection}>
+                            {isEn ? "Change selection" : "Đổi lựa chọn"}
+                          </button>
+                        </div>
+                      )}
+                      {dateAvailability.status === "error" && (
+                        <p role="alert" className="quote-error">{dateAvailability.error}</p>
+                      )}
+                    </Panel>
 
-                      <Panel title={isEn ? "Delivery method" : "Cách gửi đồ"} icon={Truck}>
-                        <fieldset className="booking-delivery-group">
-                          <legend className="sr-only">{isEn ? "Choose delivery method" : "Chọn cách gửi đồ"}</legend>
-                          <label className={`booking-delivery-option${draft.deliveryMethod === "dropoff" ? " is-selected" : ""}`}>
-                            <input
-                              type="radio"
-                              name="deliveryMethod"
-                              value="dropoff"
-                              checked={draft.deliveryMethod === "dropoff"}
-                              onChange={() => patch({ deliveryMethod: "dropoff" })}
-                            />
-                            <span>
-                              <strong>{isEn ? "I will drop off items at the facility" : "Tôi mang đồ đến kho"}</strong>
-                              <small>
-                                {isEn
-                                  ? "Bring your items during opening hours, complete handover and access your unit with your personal PIN."
-                                  : "Tự mang đồ đến cơ sở trong giờ mở cửa, nhận bàn giao và ra vào kho bằng mã PIN cá nhân."}
-                              </small>
+                    <Panel title={isEn ? "Storage unit details" : "Thông tin khoang kho"} icon={Box}>
+                      <div className="booking-selected-summary">
+                        <div className="booking-selected-meta">
+                          <div className="booking-selected-badges">
+                            <span className={`booking-mode-pill ${storageMode === "frozen" ? "is-frozen" : "is-standard"}`}>
+                              {storageMode === "frozen" ? <Snowflake size={14} aria-hidden="true" /> : <Package size={14} aria-hidden="true" />}
+                              {storageMode === "frozen" ? tx("Kho đông lạnh") : tx("Kho thường")}
                             </span>
-                          </label>
-
-                          <label className={`booking-delivery-option${draft.deliveryMethod === "pickup" ? " is-selected" : ""}`}>
-                            <input
-                              type="radio"
-                              name="deliveryMethod"
-                              value="pickup"
-                              checked={draft.deliveryMethod === "pickup"}
-                              onChange={() => patch({ deliveryMethod: "pickup" })}
-                            />
-                            <span>
-                              <strong>{isEn ? "GoBox home pickup" : "GoBox đến lấy tận nhà"}</strong>
-                              <small>
-                                {isEn
-                                  ? "Requires pickup scheduling and transport fee confirmation before booking."
-                                  : "Cần xác nhận khu vực phục vụ, lịch lấy hàng và phí vận chuyển trước khi đặt."}
-                              </small>
+                            <span className="booking-size-pill">
+                              {selectedSize?.name} · {num(selectedCatalogType.areaM2)} m²
                             </span>
+                          </div>
+                          <h3 className="booking-selected-facility">
+                            <MapPin size={17} aria-hidden="true" />
+                            {facility.name}
+                          </h3>
+                          <p className="booking-selected-address">
+                            {[facility.address, facility.city].filter(Boolean).join(", ")}
+                            {facility.openingTime ? ` · ${facility.openingTime.slice(0, 5)} - ${(facility.closingTime || "").slice(0, 5)}` : ""}
+                          </p>
+                          <p className="booking-selected-dims">
+                            <Box size={15} aria-hidden="true" />
+                            {selectedSize?.dimensions} · {num(selectedCatalogType.volumeM3)} m³
+                          </p>
+                          <strong className="unit-base-rate">
+                            {isEn ? "Monthly rate" : "Đơn giá tháng"} · {localizedMoney(dateAvailability.rate ?? selectedOffer.fromRate)}
+                          </strong>
+                        </div>
+                        <button type="button" className="booking-change-selection" onClick={handleChangeSelection}>
+                          {isEn ? "Change selection" : "Đổi lựa chọn"}
+                        </button>
+                      </div>
+                    </Panel>
+
+                    <Panel title={isEn ? "Rental term & protection" : "Thời hạn thuê & bảo hiểm"} icon={Clock}>
+                      <BookingProtection draft={draft} patch={patch} en={isEn} rate={dateAvailability.rate ?? selectedOffer.fromRate}
+                        proofs={proofs} setProofs={setProofs} busy={compressing} setBusy={setCompressing}/>
+                    </Panel>
+
+                    <BookingGoods
+                      categories={draft.goodsCategories}
+                      description={draft.goodsDescription}
+                      storageMode={storageMode}
+                      onChange={patch}
+                    />
+
+                    <Panel title={isEn ? "Customer information" : "Thông tin khách hàng"} icon={UserRound} className="booking-customer">
+                      <dl className="booking-profile-grid">
+                        {[
+                          [isEn ? "Full name" : "Họ và tên", user?.fullName],
+                          [isEn ? "Phone number" : "Số điện thoại", user?.phoneNumber],
+                          [isEn ? "ID / Passport" : "CCCD / Hộ chiếu", user?.identityNumber?.replace(/.(?=.{4})/g, "•")],
+                          ["Email", user?.email],
+                          [isEn ? "Address" : "Địa chỉ", user?.address],
+                        ].map(([label, value]) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value || (isEn ? "Not provided" : "Chưa cập nhật")}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <Link className="booking-inline-link" to="/account/profile">
+                        {isEn ? "Update profile" : "Cập nhật hồ sơ"} →
+                      </Link>
+                      <fieldset className="booking-delivery-group">
+                        <legend>{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
+                        {[
+                          ["dropoff", isEn ? "Self drop-off" : "Tự mang đến kho"],
+                          ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà"],
+                        ].map(([method, label]) => (
+                          <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}`}>
+                            <input type="radio" name="deliveryMethod" value={method}
+                              checked={draft.deliveryMethod === method} onChange={() => patch({ deliveryMethod: method })} />
+                            {label}
                           </label>
-                        </fieldset>
+                        ))}
+                      </fieldset>
 
-                        {draft.deliveryMethod === "pickup" && (
-                          <div className="booking-pickup-panel">
-                            <div className="booking-field">
-                              <label htmlFor={`${fieldIdPrefix}-pickup-address`}>
-                                {isEn ? "Pickup address" : "Địa chỉ lấy hàng"}
-                              </label>
-                              <textarea
-                                id={`${fieldIdPrefix}-pickup-address`}
-                                rows={2}
-                                maxLength={400}
-                                placeholder={isEn ? "House number, street, ward, district, city" : "Số nhà, tên đường, phường/xã, quận/huyện, thành phố"}
-                                value={draft.pickupAddress}
-                                onChange={(e) => patch({ pickupAddress: e.target.value })}
-                              />
-                            </div>
+                      {draft.deliveryMethod === "pickup" && (
+                        <div className="booking-pickup-panel">
+                          <div className="booking-field">
+                            <label htmlFor={`${fieldIdPrefix}-pickup-address`}>
+                              {isEn ? "Pickup address" : "Địa chỉ lấy hàng"}
+                            </label>
+                            <textarea
+                              id={`${fieldIdPrefix}-pickup-address`}
+                              rows={2}
+                              maxLength={400}
+                              placeholder={isEn ? "House number, street, ward, district, city" : "Số nhà, tên đường, phường/xã, quận/huyện, thành phố"}
+                              value={draft.pickupAddress}
+                              onChange={(e) => patch({ pickupAddress: e.target.value })}
+                            />
+                          </div>
 
-                            <div className="booking-field">
-                              <label htmlFor={`${fieldIdPrefix}-pickup-note`}>
-                                {isEn ? "Pickup notes & preferred time" : "Ghi chú lấy hàng & khung giờ dự kiến"}
-                              </label>
-                              <textarea
-                                id={`${fieldIdPrefix}-pickup-note`}
-                                rows={2}
-                                maxLength={400}
-                                placeholder={isEn ? "Floor/elevator access, bulky items, preferred pickup date/time" : "Tầng/thang máy, đồ cồng kềnh, ngày giờ muốn lấy hàng"}
-                                value={draft.pickupNote}
-                                onChange={(e) => patch({ pickupNote: e.target.value })}
-                              />
-                            </div>
+                          <div className="booking-field">
+                            <label htmlFor={`${fieldIdPrefix}-pickup-note`}>
+                              {isEn ? "Pickup notes & preferred time" : "Ghi chú lấy hàng & khung giờ dự kiến"}
+                            </label>
+                            <textarea
+                              id={`${fieldIdPrefix}-pickup-note`}
+                              rows={2}
+                              maxLength={400}
+                              placeholder={isEn ? "Floor/elevator access, bulky items, preferred pickup date/time" : "Tầng/thang máy, đồ cồng kềnh, ngày giờ muốn lấy hàng"}
+                              value={draft.pickupNote}
+                              onChange={(e) => patch({ pickupNote: e.target.value })}
+                            />
+                          </div>
 
-                            <div role="status" className="booking-pickup-unavailable">
-                              <AlertTriangle size={18} aria-hidden="true" />
-                              <div>
-                                <strong>
-                                  {isEn
-                                    ? "Online booking for home pickup is not available yet"
-                                    : "Lấy hàng tận nhà chưa hỗ trợ thanh toán trực tuyến"}
-                                </strong>
-                                <p>
-                                  {isEn
-                                    ? "Backend transport pricing, service zone validation and pickup dispatch are not yet connected. GoBox will not charge a placeholder fee or convert this into drop-off."
-                                    : "Hệ thống chưa có bảng phí vận chuyển, kiểm tra phạm vi phục vụ và lịch điều phối lấy hàng. GoBox không mặc định phí 0 đ và không tự chuyển sang giao tại kho."}
-                                </p>
-                                <div className="booking-pickup-actions">
-                                  <button
-                                    type="button"
-                                    className="booking-primary-btn"
-                                    onClick={() =>
-                                      navigate("/contact", {
-                                        state: {
-                                          topic: "pickup_consultation",
-                                          facilityId: facility.id,
-                                          facilityName: facility.name,
-                                          unitTypeName: selectedSize?.name,
-                                          pickupAddress: draft.pickupAddress,
-                                          pickupNote: draft.pickupNote,
-                                          startDate: startDateIso,
-                                          durationMonths: draft.durationMonths,
-                                        },
-                                      })
-                                    }
-                                  >
-                                    {isEn ? "Request pickup consultation" : "Yêu cầu tư vấn lấy hàng"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="booking-secondary-btn"
-                                    onClick={() => patch({ deliveryMethod: "dropoff" })}
-                                  >
-                                    {isEn ? "Switch to drop-off at facility" : "Chuyển sang mang đồ đến kho"}
-                                  </button>
-                                </div>
+                          <div role="status" className="booking-pickup-unavailable">
+                            <AlertTriangle size={18} aria-hidden="true" />
+                            <div>
+                              <strong>
+                                {isEn
+                                  ? "Online booking for home pickup is not available yet"
+                                  : "Lấy hàng tận nhà chưa hỗ trợ thanh toán trực tuyến"}
+                              </strong>
+                              <p>
+                                {isEn
+                                  ? "Backend transport pricing, service zone validation and pickup dispatch are not yet connected. GoBox will not charge a placeholder fee or convert this into drop-off."
+                                  : "Hệ thống chưa có bảng phí vận chuyển, kiểm tra phạm vi phục vụ và lịch điều phối lấy hàng. GoBox không mặc định phí 0 đ và không tự chuyển sang giao tại kho."}
+                              </p>
+                              <div className="booking-pickup-actions">
+                                <button
+                                  type="button"
+                                  className="booking-primary-btn"
+                                  onClick={() =>
+                                    navigate("/contact", {
+                                      state: {
+                                        topic: "pickup_consultation",
+                                        facilityId: facility.id,
+                                        facilityName: facility.name,
+                                        unitTypeName: selectedSize?.name,
+                                        pickupAddress: draft.pickupAddress,
+                                        pickupNote: draft.pickupNote,
+                                        startDate: startDateIso,
+                                        durationMonths: draft.durationMonths,
+                                      },
+                                    })
+                                  }
+                                >
+                                  {isEn ? "Request pickup consultation" : "Yêu cầu tư vấn lấy hàng"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="booking-secondary-btn"
+                                  onClick={() => patch({ deliveryMethod: "dropoff" })}
+                                >
+                                  {isEn ? "Switch to drop-off at facility" : "Chuyển sang mang đồ đến kho"}
+                                </button>
                               </div>
                             </div>
                           </div>
-                        )}
-                      </Panel>
-
-                      <BookingGoods
-                        categories={draft.goodsCategories}
-                        description={draft.goodsDescription}
-                        storageMode={storageMode}
-                        onChange={patch}
-                      />
-                    </div>
-
-                    <div className="booking-col-right">
-                      <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
-                        <Calendar
-                          mode="single"
-                          required
-                          selected={draft.date}
-                          onSelect={(date) => patch({ date })}
-                          disabled={{ before: today }}
-                          startMonth={today}
-                          today={today}
-                        />
-
-                        <p className="booking-hint">
-                          {isEn
-                            ? "Your start date is your check-in date. Please arrive during facility opening hours."
-                            : "Ngày bắt đầu thuê là ngày nhận kho. Vui lòng đến trong giờ mở cửa của cơ sở."}
-                        </p>
-                        {facility.openingTime && facility.closingTime && (
-                          <p className="booking-hint">
-                            {tx("Giờ mở cửa")}: {facility.openingTime.slice(0, 5)} - {facility.closingTime.slice(0, 5)}
-                          </p>
-                        )}
-                        {!hasValidDate && (
-                          <p className="booking-hint">
-                            {isEn ? "Please select a start date on the calendar." : "Vui lòng chọn ngày bắt đầu thuê trên lịch."}
-                          </p>
-                        )}
-
-                        {dateAvailability.status === "loading" && (
-                          <p role="status" className="booking-hint">
-                            {isEn ? "Checking unit availability for selected dates…" : "Đang kiểm tra chỗ trống cho ngày đã chọn…"}
-                          </p>
-                        )}
-                        {dateAvailability.status === "available" && (
-                          <p role="status" className="booking-avail-ok">
-                            {isEn
-                              ? `${dateAvailability.count} unit(s) available for the selected period.`
-                              : `Còn ${dateAvailability.count} ô trống cho khoảng thời gian đã chọn.`}
-                          </p>
-                        )}
-                        {dateAvailability.status === "full" && (
-                          <div role="alert" className="booking-avail-full">
-                            <p>
-                              {isEn
-                                ? "No units are available for this start date and duration. Choose different dates or switch units."
-                                : "Hết chỗ cho ngày bắt đầu và thời hạn này. Vui lòng đổi ngày thuê hoặc chọn kho khác."}
-                            </p>
-                            <button type="button" className="booking-secondary-btn" onClick={handleChangeSelection}>
-                              {isEn ? "Change selection" : "Đổi lựa chọn"}
-                            </button>
-                          </div>
-                        )}
-                        {dateAvailability.status === "error" && (
-                          <p role="alert" className="quote-error">{dateAvailability.error}</p>
-                        )}
-                      </Panel>
-
-                      <Panel title={isEn ? "Rental duration" : "Thời hạn thuê"} icon={Clock}>
-                        <div className="booking-duration" role="group" aria-label={isEn ? "Rental duration" : "Thời hạn thuê"}>
-                          {PRICING_DURATION_OPTIONS.map((opt) => (
-                            <button
-                              type="button"
-                              key={opt.months}
-                              className={draft.durationMonths === opt.months ? "active" : ""}
-                              aria-pressed={draft.durationMonths === opt.months}
-                              onClick={() => patch({ durationMonths: opt.months })}
-                            >
-                              {isEn ? opt.en : opt.vi}
-                            </button>
-                          ))}
                         </div>
-                      </Panel>
-
-                      <section className="booking-contact" aria-label={isEn ? "Support contact" : "Hỗ trợ liên hệ"}>
-                        <p>
-                          {isEn
-                            ? "Need help planning your storage? Contact GoBox."
-                            : "Cần hỗ trợ thêm về lịch gửi đồ? Liên hệ GoBox."}
-                        </p>
-                        <div className="booking-contact-actions">
-                          <a
-                            href={SUPPORT_CONTACT.zalo}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="booking-contact-btn booking-contact-zalo"
-                            aria-label={isEn ? "Chat with GoBox on Zalo" : "Chat với GoBox qua Zalo"}
-                            title={isEn ? "Chat with GoBox on Zalo" : "Chat với GoBox qua Zalo"}
-                          >
-                            <ZaloLogo size={26} />
-                          </a>
-                          <a
-                            href={`tel:${SUPPORT_CONTACT.phone}`}
-                            className="booking-contact-btn booking-contact-phone"
-                            aria-label={
-                              isEn
-                                ? `Call GoBox at ${SUPPORT_CONTACT.phoneDisplay}`
-                                : `Gọi GoBox qua số ${SUPPORT_CONTACT.phoneDisplay}`
-                            }
-                            title={
-                              isEn
-                                ? `Call GoBox: ${SUPPORT_CONTACT.phoneDisplay}`
-                                : `Gọi GoBox: ${SUPPORT_CONTACT.phoneDisplay}`
-                            }
-                          >
-                            <Phone size={16} strokeWidth={2} aria-hidden="true" />
-                            <span>{SUPPORT_CONTACT.phoneDisplay}</span>
-                          </a>
-                        </div>
-                      </section>
-                    </div>
+                      )}
+                      <div className="booking-consents">
+                        <label>
+                          <input type="checkbox" required checked={goodsConfirmed} onChange={e => setGoodsConfirmed(e.target.checked)} />
+                          <span>{isEn ? "I will not store " : "Tôi cam kết không lưu trữ "}
+                            <strong>{isEn ? "flammable or explosive materials, contraband, toxic chemicals or prohibited goods" : "chất dễ cháy nổ, hàng lậu, hóa chất độc hại hoặc hàng cấm"}</strong>
+                            {isEn ? " under applicable law and GoBox rules." : " theo quy định của pháp luật và nội quy GoBox."}
+                          </span>
+                        </label>
+                        <label>
+                          <input type="checkbox" required checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
+                          <span>{isEn ? "I have read and agree to the GoBox rental and goods handling terms." : "Tôi đã đọc và đồng ý với điều khoản thuê kho và xử lý tài sản của GoBox."}</span>
+                        </label>
+                        <details>
+                          <summary>{isEn ? "View rental and goods handling terms" : "Xem điều khoản thuê kho và xử lý tài sản"}</summary>
+                          <ul>
+                            <li>{isEn ? "Review your facility, start date, rental period, rent, deposit and fees before payment. Payment confirms your reservation." : "Kiểm tra cơ sở, ngày nhận kho, kỳ thuê, tiền thuê, tiền cọc và các khoản phí trước khi thanh toán. Thanh toán thành công xác nhận việc giữ chỗ."}</li>
+                            <li>{isEn ? "Declare the contents and value accurately. Bring your ID and proof of value for verification at handover." : "Khai báo đúng loại hàng và giá trị hàng gửi. Khi nhận kho, mang giấy tờ tùy thân và chứng từ giá trị hàng để nhân viên đối chiếu."}</li>
+                            <li>{isEn ? "The protection fee is collected for the full term with the first invoice. The estimated compensation limit is the lower of the declared value and the plan limit." : "Phí bảo hiểm cả kỳ được thu cùng hóa đơn đầu tiên. Trần bồi thường dự kiến không vượt quá giá trị đã khai báo và hạn mức gói đã chọn."}</li>
+                            <li>{isEn ? "Remove your belongings when returning the unit. Handling of remaining goods is subject to your rental agreement." : "Khi trả kho, khách hàng thu dọn tài sản và bàn giao kho. Việc xử lý tài sản còn lại thực hiện theo hợp đồng thuê."}</li>
+                          </ul>
+                        </details>
+                      </div>
+                    </Panel>
                   </div>
                 </>
               )}
@@ -1180,8 +1135,7 @@ export default function CustomerStorageBooking() {
           </div>
         )}
       </main>
-
-
+      {!isQuoteStep && !invalidSelection && !catalogLoading && !catalogError && <BookingSupport isEn={isEn} />}
     </div>
   );
 }

@@ -13,6 +13,7 @@ namespace SelfStorageSystem.Controllers;
 public sealed class ReservationsV1Controller(ICustomerReservationService reservationService) : ControllerBase
 {
     [HttpPost]
+    [RequestSizeLimit(5_000_000)]
     [ProducesResponseType(typeof(ApiResponse<CreateReservationResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]

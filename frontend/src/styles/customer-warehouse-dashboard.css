@@ -226,30 +226,6 @@ html body:has(.night-dashboard) header.g5-header.gobox-customer-header {
   inset: 0 0 auto;
   transition: background-color .2s ease, border-color .2s ease;
 }
-html body:has(.night-dashboard) header.g5-header.gobox-customer-header:not(:hover,:has(:focus-visible,[aria-expanded="true"])) {
-  --customer-nav-line: #ffdc96;
-  background: linear-gradient(#031124bd, #06172e59) !important;
-  border-color: #ffffff24;
-  box-shadow: none;
-  backdrop-filter: blur(5px);
-
-  &.is-scrolled { background: #051224ed !important; }
-  & .gobox-brand-logo { filter: brightness(0) invert(1); }
-  & nav a, & button[aria-expanded] > span { color: #eff5ff !important; }
-  & nav a[aria-current="page"] {
-    color: #ffe0a3 !important;
-    background: transparent !important;
-    box-shadow: inset 0 -2px #ffdc96;
-  }
-  & .gobox-language-trigger { background: #ffffff0a !important; border-color: #ffffff50; }
-}
-html body:has(.night-dashboard) header.g5-header.gobox-customer-header:is(:hover,:has(:focus-visible,[aria-expanded="true"])) {
-  background: #fffefa !important;
-  & .gobox-brand-logo { filter: brightness(0); }
-  & nav a { color: #282828 !important; }
-  & nav a[aria-current="page"] { box-shadow: inset 0 -2px #282828; }
-}
-
 .night-dashboard:where(.customer-profile, .customer-returns, .customer-vouchers) {
   min-height: 100dvh;
   isolation: isolate;
@@ -263,4 +239,45 @@ html body:has(.night-dashboard) header.g5-header.gobox-customer-header:is(:hover
   z-index: -1;
   background: linear-gradient(90deg, #04122480, transparent),
     url(../assets/customer/night-depot.webp) center / cover no-repeat;
+}
+
+/* The shutter and the yard share their own background geometry in both exposures. */
+.depot-yard::before, .depot-shutter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url(../assets/customer/day-depot.png);
+  background-size: inherit;
+  background-position: inherit;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .depot-yard::before, .depot-shutter::before { transition: opacity .65s ease-in-out; }
+  .unit-home .storage-card, .unit-home .warehouse-notice { transition: color .25s, background-color .35s, border-color .35s; }
+}
+html[data-customer-theme="light"] body {
+  & .depot-yard::before, & .depot-shutter::before { opacity: 1; }
+  & .depot-stars, & .depot-light { visibility: hidden; }
+  & .night-dashboard .unit-home {
+    background: #eaf5ff;
+    color: #102a44;
+    & .unit-home-welcome h1, & .storage-extra p { color: #102a44; }
+    & .depot-greeting { color: #284964; }
+    & .weight-wave [data-glyph] { color: color-mix(in srgb, #102a44, #12578e var(--wave, 0%)); }
+    & .storage-card, & .warehouse-notice, & .avatar-picker {
+      background: #ffffffeb;
+      color: #102a44;
+      border-color: #1d45642b;
+      box-shadow: 0 6px 22px #12395910;
+    }
+    & .storage-title strong, & .warehouse-notice strong, & .voucher-manage { color: #12578e; }
+    & .storage-links a { background: #143858; color: white; }
+    & .storage-links a:first-child:not(:only-child) { border-color: #6486a4; color: #143858; background: white; }
+    & .storage-links a:hover { background: #1769aa; color: white; }
+    & .storage-card :focus-visible { outline-color: #1769aa; }
+    & .depot-cta { background: #fffefaed; color: #143858; }
+    & .depot-cta svg { color: inherit; }
+    & .depot-door:is(:hover,:focus-visible) .depot-cta { background: #d8eeff; }
+  }
 }

@@ -49,6 +49,7 @@ public class CustomerReservationService : ICustomerReservationService
         CancellationToken cancellationToken = default)
     {
         // Validate before any hold, invoice or cleanup side effects.
+        BookingPolicy.Validate(request);
         var goodsCategories = BookingGoodsRules.Validate(request.GoodsCategories, request.GoodsDescription);
         var goodsDescription = string.IsNullOrWhiteSpace(request.GoodsDescription) ? null : request.GoodsDescription.Trim();
 
@@ -123,6 +124,7 @@ public class CustomerReservationService : ICustomerReservationService
                     UnitTypeId = request.UnitTypeId,
                     StartDate = request.StartDate,
                     DurationMonths = request.DurationMonths,
+                    InsurancePlan = request.InsurancePlan,
                     PromotionCode = request.PromotionCode
                 },
                 customerId,
@@ -152,7 +154,7 @@ public class CustomerReservationService : ICustomerReservationService
                 MonthlyRateSnapshot = quote.BaseMonthlyRate,
                 DepositSnapshot = quote.DepositAmount,
                 BookingFeeSnapshot = quote.BookingFee,
-                DiscountSnapshot = quote.DiscountAmount,
+                DiscountSnapshot = quote.DiscountAmount + quote.MonthlyDiscount,
                 QuotedTotal = quote.TotalContractAmount,
                 HoldUntil = holdUntil,
                 Status = ReservationStatusConstants.Pending,
@@ -162,6 +164,16 @@ public class CustomerReservationService : ICustomerReservationService
 
             _dbContext.Reservations.Add(reservation);
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var plan = BookingPolicy.Plan(request.InsurancePlan);
+            _dbContext.BookingTerms.Add(new BookingTerms
+            {
+                ReservationId = reservation.Id, Months = request.DurationMonths,
+                RentDiscountPercent = quote.TermDiscountPercent, VatPercent = quote.VatRatePercent,
+                PlanCode = request.InsurancePlan, DeclaredValue = request.DeclaredValue,
+                CoverageCap = request.DeclaredValue is decimal value ? Math.Min(plan.Limit, value) : null,
+                Premium = quote.InsuranceAmount, EvidenceJson = JsonSerializer.Serialize(request.EvidenceImages)
+            });
 
             _dbContext.UnitAllocations.Add(new UnitAllocation
             {
@@ -213,8 +225,8 @@ public class CustomerReservationService : ICustomerReservationService
                 IssueDate = today,
                 DueDate = today,
                 Currency = PaymentConstants.CurrencyVnd,
-                SubtotalAmount = quote.BaseMonthlyRate + quote.DepositAmount + quote.BookingFee,
-                DiscountAmount = quote.DiscountAmount,
+                SubtotalAmount = quote.BaseMonthlyRate + quote.DepositAmount + quote.BookingFee + quote.InsuranceAmount,
+                DiscountAmount = quote.DiscountAmount + quote.MonthlyDiscount,
                 TaxAmount = quote.TaxAmount,
                 TotalAmount = quote.FirstPaymentAmount,
                 PaidAmount = 0,
@@ -271,6 +283,20 @@ public class CustomerReservationService : ICustomerReservationService
                 });
             }
 
+            if (quote.MonthlyDiscount > 0)
+                lineItems.Add(new InvoiceLine
+                {
+                    InvoiceId = invoice.Id, LineType = InvoiceLineTypeConstants.Discount,
+                    Description = $"Ưu đãi {request.DurationMonths} tháng (−{quote.TermDiscountPercent}%) · tháng đầu",
+                    Quantity = 1, UnitPrice = -quote.MonthlyDiscount, LineAmount = -quote.MonthlyDiscount, Metadata = "{}"
+                });
+            if (quote.InsuranceAmount > 0)
+                lineItems.Add(new InvoiceLine
+                {
+                    InvoiceId = invoice.Id, LineType = InvoiceLineTypeConstants.Service,
+                    Description = $"Bảo hiểm hàng hóa · {plan.Label} · {request.DurationMonths} tháng",
+                    Quantity = request.DurationMonths, UnitPrice = plan.MonthlyFee, LineAmount = quote.InsuranceAmount, Metadata = "{}"
+                });
             if (quote.DiscountAmount > 0 && quote.AppliedPromotionCode != null)
             {
                 lineItems.Add(new InvoiceLine
@@ -321,7 +347,7 @@ public class CustomerReservationService : ICustomerReservationService
                 MonthlyRate = quote.BaseMonthlyRate,
                 SecurityDeposit = quote.DepositAmount,
                 BookingFee = quote.BookingFee,
-                DiscountAmount = quote.DiscountAmount,
+                DiscountAmount = quote.DiscountAmount + quote.MonthlyDiscount,
                 TaxAmount = quote.TaxAmount,
                 QuotedTotal = quote.TotalContractAmount,
                 UnitId = selectedUnit.Id,

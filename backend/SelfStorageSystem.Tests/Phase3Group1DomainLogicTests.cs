@@ -41,9 +41,9 @@ public class Phase3Group1DomainLogicTests
         Task<PricingQuoteDto> Quote(string code) => engine.CalculateQuoteAsync(new PricingQuoteRequest
             { FacilityId = 1, UnitTypeId = 1, StartDate = today.AddDays(2), DurationMonths = 3, PromotionCode = code });
         var result = await Quote("CHAOMUNG");
-        Assert.Equal(25000m, result.DiscountAmount);
-        Assert.Equal(225000m, result.FirstPaymentAmount);
-        Assert.Equal(425000m, result.TotalContractAmount);
+        Assert.Equal(24500m, result.DiscountAmount);
+        Assert.Equal(220500m, result.FirstPaymentAmount);
+        Assert.Equal(410500m, result.TotalContractAmount);
         Assert.Equal(10000m, (await Quote("NORMAL")).DiscountAmount);
         await Assert.ThrowsAsync<AppValidationException>(() => Quote("CHIENTHANG"));
     }
@@ -124,7 +124,7 @@ public class Phase3Group1DomainLogicTests
             FacilityId = 1,
             UnitTypeId = 1,
             StartDate = today.AddDays(1),
-            DurationMonths = 2,
+            DurationMonths = 1,
             PromotionCode = "MIN3M"
         }));
 
@@ -138,9 +138,9 @@ public class Phase3Group1DomainLogicTests
             PromotionCode = "MIN3M"
         });
         Assert.Equal(300_000m, quote.DiscountAmount);
-        // First payment: (1,000,000 - 300,000) + 1,000,000 deposit + 50,000 fee + 75,000 tax = 1,825,000
-        Assert.Equal(75_000m, quote.TaxAmount);
-        Assert.Equal(1_825_000m, quote.FirstPaymentAmount);
+        // First rent after term savings and voucher is 650k, plus 50k booking, 70k VAT and 1M deposit.
+        Assert.Equal(70_000m, quote.TaxAmount);
+        Assert.Equal(1_770_000m, quote.FirstPaymentAmount);
     }
 
     [Fact]

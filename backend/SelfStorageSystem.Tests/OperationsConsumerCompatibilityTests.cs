@@ -122,12 +122,13 @@ public class OperationsConsumerCompatibilityTests
         request.PromotionCode = promotion.Code;
         var reservation = await CreateReservationService(db).CreateReservationAsync(10, request);
 
-        Assert.Equal(100000m, reservation.DiscountAmount);
+        Assert.Equal(150000m, reservation.DiscountAmount);
         var redemption = await db.PromotionRedemptions.SingleAsync();
+        Assert.Equal(100000m, redemption.DiscountAmount);
         Assert.Equal(promotion.Id, redemption.PromotionId);
         Assert.Equal(reservation.ReservationId, redemption.ReservationId);
         Assert.Equal(PromotionRedemptionStatusConstants.Reserved, redemption.Status);
-        Assert.Equal(100000m, (await db.Reservations.SingleAsync()).DiscountSnapshot);
+        Assert.Equal(150000m, (await db.Reservations.SingleAsync()).DiscountSnapshot);
     }
 
     [Fact]

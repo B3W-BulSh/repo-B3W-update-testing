@@ -1,0 +1,342 @@
+/* Customer-only palette, including dialogs portaled to body. */
+html[data-customer-theme] {
+  --ct-bg: #f1f6fb;
+  --ct-panel: #fff;
+  --ct-soft: #e5f0fa;
+  --ct-line: #c8d8e7;
+  --ct-text: #122d47;
+  --ct-muted: #49627a;
+  --ct-accent: #12578e;
+  --ct-button: #143c60;
+  --ct-on-button: white;
+  --ct-bar: #edf6fff2;
+  --ct-glass: #e6f3ff99;
+  --ct-depot: linear-gradient(100deg, #e9f5ffdc, #eff8ff75), url(../assets/customer/day-depot.png);
+  --ct-logo: brightness(0) saturate(100%) invert(15%) sepia(26%) saturate(1309%) hue-rotate(169deg);
+}
+html[data-customer-theme="dark"] {
+  color-scheme: dark !important;
+  --ct-bg: #071628;
+  --ct-panel: #11263e;
+  --ct-soft: #1b3652;
+  --ct-line: #36526f;
+  --ct-text: #f2f7ff;
+  --ct-muted: #bfd0e3;
+  --ct-accent: #ffe0a3;
+  --ct-button: #ffdc96;
+  --ct-on-button: #0b233a;
+  --ct-bar: #071a30f5;
+  --ct-glass: #04152b80;
+  --ct-depot: linear-gradient(90deg, #04122480, transparent), url(../assets/customer/night-depot.webp);
+  --ct-logo: brightness(0) invert(1);
+}
+html[data-customer-theme][data-gobox-portal="customer"] {
+  --g5-bg: var(--ct-bg);
+  --g5-surface: var(--ct-panel);
+  --g5-ink: var(--ct-text);
+  --g5-muted: var(--ct-muted);
+  --g5-line: var(--ct-line);
+  --color-ds-ink: var(--ct-text);
+  --color-ds-muted: var(--ct-muted);
+  --color-ds-hairline: var(--ct-line);
+  --color-ds-line: var(--ct-line);
+  --color-ds-sunken: var(--ct-bg);
+  --color-ds-list: var(--ct-soft);
+  & body { background: var(--ct-bg); color: var(--ct-text); }
+  & :is(header.gobox-customer-header, header.help-bar) {
+    --customer-nav-line: var(--ct-accent);
+    background: var(--ct-bar) !important;
+    border-color: var(--ct-line);
+    box-shadow: 0 2px 12px #071d3610;
+    backdrop-filter: blur(18px);
+    color: var(--ct-text);
+    & .gobox-brand-logo { filter: var(--ct-logo); }
+    & nav a, & button[aria-haspopup="menu"] > span { color: var(--ct-text) !important; }
+    & nav a[aria-current="page"], & nav a:hover { color: var(--ct-accent) !important; }
+    & nav a:hover { background: var(--ct-soft) !important; }
+    & nav a[aria-current="page"] { font-weight: 700; box-shadow: none !important; }
+    & .customer-nav-underline { background: var(--ct-accent); }
+    & :is(.dashboard-theme, .gobox-language-trigger) {
+      width: 42px; height: 40px; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--ct-panel) 78%, transparent) !important;
+      color: var(--ct-accent); border: 1px solid var(--ct-line);
+      border-radius: 8px; cursor: pointer;
+    }
+    & :is(.dashboard-theme,.gobox-language-trigger):hover {
+      background: var(--ct-soft) !important; border-color: var(--ct-accent);
+    }
+    & :is(.gobox-language-options,[role="menu"]) {
+      background: var(--ct-panel); border-color: var(--ct-line); color: var(--ct-text);
+      & :is(button,a) { color: var(--ct-text); }
+      & :is(button,a):hover, & button[aria-pressed="true"] { background: var(--ct-soft); }
+    }
+  }
+  /* Keep the same fixed scene behind the sticky navigation and the scrollable list. */
+  & body:has(.gobox-pricing-page, .rental-page) {
+    isolation: isolate;
+    &::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--ct-depot) center / cover no-repeat;
+    }
+  }
+  & :is(.gobox-pricing-page, .gobox-pricing-page main.pricing-main, .rental-page) {
+    background: transparent !important;
+    color: var(--ct-text) !important;
+  }
+  & body:has(.night-dashboard, .gobox-pricing-page, .rental-page) header.gobox-customer-header:not(.is-scrolled) {
+    background: var(--ct-glass) !important;
+    backdrop-filter: blur(6px);
+    border-color: color-mix(in srgb, var(--ct-text) 16%, transparent);
+  }
+  & .help-hero > div > :first-child { color: white; }
+  & :focus-visible { outline-color: var(--ct-accent); }
+  & .customer-portal {
+    --cp-bg: var(--ct-bg); --cp-ink: var(--ct-text); --cp-muted: var(--ct-muted);
+    --cp-surface: var(--ct-panel); --cp-line: var(--ct-line); --cp-link: var(--ct-accent);
+    --cp-raised: var(--ct-soft); --cp-soft: var(--ct-soft);
+  }
+  & .booking-page {
+    --bk-ink: var(--ct-text); --bk-muted: var(--ct-muted); --bk-line: var(--ct-line);
+    --bk-card: var(--ct-panel); --bk-blue: var(--ct-accent);
+    background: var(--ct-bg);
+  }
+  & .booking-stepper-sticky { background: var(--ct-bg); }
+  & :is(.booking-bottom .booking-next, .booking-page .active, .booking-calendar .rdp-selected .rdp-day_button,
+    .booking-page .quote-promo button, .booking-step-actions > button[type=submit]) {
+    color: var(--ct-on-button) !important; background: var(--ct-button) !important;
+  }
+}
+/* Invert only the navigation palette. The page keeps its selected theme. */
+html[data-customer-theme="dark"] {
+  --nav-hover-bg: #fffefa;
+  --nav-hover-text: #152e46;
+  --nav-hover-accent: #12578e;
+  --nav-hover-soft: #e5f0fa;
+  --nav-hover-line: #c8d8e7;
+  --nav-hover-logo: brightness(0);
+}
+html[data-customer-theme="light"] {
+  --nav-hover-bg: #071a30;
+  --nav-hover-text: #eff5ff;
+  --nav-hover-accent: #ffdc96;
+  --nav-hover-soft: #1b3652;
+  --nav-hover-line: #41607f;
+  --nav-hover-logo: brightness(0) invert(1);
+}
+html[data-customer-theme][data-gobox-portal="customer"] body
+  :is(header.gobox-customer-header,header.help-bar):is(:hover,:has(:focus-visible,[aria-expanded="true"])) {
+  --ct-bar: var(--nav-hover-bg);
+  --ct-glass: var(--nav-hover-bg);
+  --ct-panel: var(--nav-hover-bg);
+  --ct-text: var(--nav-hover-text);
+  --ct-accent: var(--nav-hover-accent);
+  --ct-soft: var(--nav-hover-soft);
+  --ct-line: var(--nav-hover-line);
+  --ct-logo: var(--nav-hover-logo);
+  --color-ds-ink: var(--nav-hover-text);
+  --color-ds-muted: var(--nav-hover-text);
+  --color-ds-hairline: var(--nav-hover-line);
+  & .help-action { background: var(--nav-hover-text); color: var(--nav-hover-bg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-customer-theme] body :is(header.gobox-customer-header,header.help-bar) {
+    transition: background-color .22s ease, border-color .22s ease;
+    & :is(nav a,.gobox-brand-logo,.dashboard-theme,.gobox-language-trigger,.customer-nav-underline) {
+      transition: color .2s, background-color .2s, border-color .2s, filter .2s;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-theme svg { transition: transform .3s; }
+  .dashboard-theme:hover svg { transform: rotate(25deg); }
+}
+@media (max-width: 480px) {
+  html[data-customer-theme] header.gobox-customer-header .gobox-brand-logo { width: min(30vw, 112px); height: auto; }
+  html[data-customer-theme] header.help-bar .help-action { padding-inline: 5px; font-size: 12px; }
+  html[data-customer-theme] header.help-bar nav { gap: 3px; }
+}
+@media (max-width: 360px) {
+  html[data-customer-theme] header.help-bar > div { padding-inline: 4px; }
+  html[data-customer-theme] header.help-bar .gobox-brand-logo { width: 60px; }
+}
+
+/* Light equivalents of the warehouse pages that originally used fixed night colors. */
+html[data-customer-theme="light"][data-gobox-portal] {
+  & .night-dashboard:is(.customer-profile,.customer-returns,.customer-vouchers)::before {
+    background: var(--ct-depot) center / cover no-repeat;
+  }
+  & :is(.customer-profile main, .customer-returns .return-content, .voucher-wallet) {
+    color: var(--ct-text);
+    --color-slate-100: #eef5fc; --color-slate-200: #d5e3ee; --color-slate-300: #c5d6e6;
+    --color-slate-400: #577088; --color-slate-500: #49627a; --color-slate-600: #39536b;
+    --color-slate-700: #243f5a; --color-slate-800: #182f47; --color-slate-900: #102a44;
+    --color-amber-900: #783b09; --color-amber-800: #83420d; --color-amber-700: #904509;
+    --color-rose-600: #ae2e24; --cp-soft: #edf5fc; --cp-line: var(--ct-line); --cp-ink: #ae2e24;
+    & h1 { color: var(--ct-text) !important; }
+    & :is(input,select,textarea), & :is(button,a).bg-white {
+      color-scheme: light; background: white; color: var(--ct-text); border-color: var(--ct-line);
+      &::placeholder { color: var(--ct-muted); }
+      &:disabled { background: #edf4fa; color: var(--ct-muted); }
+    }
+    & button.bg-zinc-900, & .refund-bank button { background: var(--ct-button) !important; color: white !important; }
+    & :is(.text-blue-600, .refund-group h2 span, .refund-group li > strong, a) { color: var(--ct-accent); }
+    & :is(.refund-group li, .refund-bank form) { border-color: var(--ct-line); }
+    & .refund-group p, & > p { color: var(--ct-muted); }
+    & :is([class*="bg-amber-50"],[class*="bg-blue-50"]) {
+      background: #eef6ff; border-color: #b9d2e6;
+      & :is(p,span,.text-amber-950,.text-amber-600,.text-blue-900) { color: #244766; }
+    }
+    & .text-red-600, & button.bg-white.text-rose-600 { color: #ae2e24; }
+  }
+  & .customer-profile main > .rounded-2xl, & .customer-returns .return-content > :is(section,article,details,p), & .voucher-wallet {
+    background: #fffffff5; border-color: var(--ct-line); box-shadow: 0 12px 40px #12395a18;
+  }
+}
+
+html[data-customer-theme="dark"][data-gobox-portal] {
+  --color-ds-primary-active: #9bd3ff;
+  --color-ds-primary-soft: #1a3652;
+  --color-ds-navy: #184065;
+  --color-ds-primary: #27619a;
+  --color-ds-primary-hover: #20527e;
+  & main h1, & .customer-stat strong, & .text-ds-primary { color: var(--ct-text); }
+  & :is(.bg-white,.bg-white\/70,.bg-white\/98,.bg-zinc-50\/80,.bg-white\/80,.bg-white\/85,.bg-white\/90,.bg-white\/95,.bg-slate-50,.bg-zinc-50,.bg-stone-50,
+    .bg-\[\#f8faff\],.bg-\[\#f5f7fd\],.bg-\[\#f0f3f8\],.bg-\[\#f5f9ff\]) { background-color: var(--ct-panel); }
+  & :is(thead,.bg-ds-sunken,.bg-ds-list,.bg-stone-100,.bg-slate-100,.bg-zinc-100,.bg-gray-50,
+    .bg-\[\#eef4ff\],.bg-\[\#dfe7f5\],.bg-\[\#edf3ff\],.bg-\[\#f8f9fc\],.bg-\[\#eef2f6\],.customer-service:hover) { background-color: var(--ct-soft); }
+  & :is(.text-zinc-900,.text-zinc-800,.text-zinc-700,.text-stone-900,.text-stone-800,.text-stone-700,
+    .text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,
+    .text-\[\#0b1c30\],.text-\[\#0f172a\],.text-\[\#18181b\],.text-\[\#122033\]) { color: var(--ct-text); }
+  & :is(.text-zinc-600,.text-zinc-500,.text-stone-600,.text-stone-500,.text-stone-400,
+    .text-slate-600,.text-slate-500,.text-slate-400,.text-gray-500,.text-gray-600,
+    .text-\[\#475467\],.text-\[\#667085\],.text-\[\#3a475a\],.text-\[\#58657a\],.text-\[\#8996a9\],.text-\[\#44546F\],.text-\[\#64748b\]) { color: var(--ct-muted); }
+  & :is(.border-zinc-200,.border-slate-200,.border-stone-200,.border-stone-300,.border-slate-300,
+    .border-\[\#dfe7f5\],.border-\[\#e6ebf5\],.border-\[\#f0f3f8\]) { border-color: var(--ct-line); }
+  & :is(.hover\:bg-stone-50,.hover\:bg-slate-50,.hover\:bg-zinc-50,.hover\:bg-ds-sunken):hover {
+    background-color: var(--ct-soft); color: var(--ct-text);
+  }
+  & :is(.bg-blue-50,.bg-amber-50,.bg-rose-50,.bg-emerald-50) :is(.text-zinc-900,.text-slate-900) { color: #122d47; }
+  & :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary) {
+    background: var(--ct-button) !important; color: var(--ct-on-button) !important;
+    &:hover:not(:disabled) { background: #ffebc1 !important; }
+  }
+  & :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
+    color: var(--ct-text); background-color: #0a1c30; border-color: var(--ct-line);
+    &::placeholder { color: #aabed4; }
+  }
+  & :is(input,select,textarea) { accent-color: #84caff; }
+  & .bg-white > :is(.text-\[\#b42318\],.text-\[\#d92d20\],.text-red-600), & p.text-red-600 { color: #ffafb1; }
+  & :is(.hover\:bg-\[\#f8faff\],.hover\:bg-\[\#f0f5ff\]):hover { background: var(--ct-soft); }
+  & footer.ds-footer { background: #061222 !important; }
+  & footer.ds-footer :is(a,p,li,h2,span) { color: #dfedff !important; }
+  & .help-hero #help-search { color: #122d47; background: white; color-scheme: light; }
+  & .help-hero #help-search::placeholder { color: #49627a; }
+  & .help-center {
+    --color-ds-ink: var(--ct-text); --color-ds-muted: var(--ct-muted);
+    --color-ds-sunken: var(--ct-bg); --color-ds-line: var(--ct-line);
+    --color-ds-primary: #9bd3ff; --color-ds-hairline: var(--ct-line);
+    & .help-tile { background: var(--ct-panel); border-color: var(--ct-line); }
+    & .help-tile:hover { background: var(--ct-soft); }
+    & .help-summary { color: var(--ct-muted); }
+    & .help-tile .material-symbols-outlined, & .help-topic section:target h2 { color: var(--ct-accent); }
+    & .help-action { background: var(--ct-button); color: var(--ct-on-button); }
+  }
+
+  /* Storage catalogue and its detail dialog. */
+  & .gobox-pricing-page main :is(h1,h2,h3,p,label,legend,strong) { color: var(--ct-text) !important; }
+  & .gobox-pricing-page main :is(input,select) {
+    color: var(--ct-text) !important; background-color: var(--ct-bg) !important; border-color: var(--ct-line) !important;
+  }
+  & .pricing-filter-grid :is(.pricing-address-control[data-active="true"] input,select[data-active="true"]) {
+    background-color: #463526 !important; border-color: #e4b079 !important; color: #ffdbab !important;
+  }
+  & .pricing-filter-grid .pricing-mode-control[data-mode="frozen"] select {
+    background-color: #133e62 !important; border-color: #78c5fc !important; color: #cceaff !important;
+  }
+  & .pricing-mode-control svg, & .pricing-address-control input::placeholder { color: #b8d9f5; }
+  & .pricing-available-filter input:checked + span { color: var(--ct-accent); }
+  & :is(.pricing-card,.pricing-empty,.pricing-filter-toggle,.pricing-filter-drawer,.pricing-address-list,
+    .pricing-filter-field select option,.pricing-btn-secondary:not(.pricing-reset),.pricing-close-icon,.pricing-close-button) {
+    background: var(--ct-panel); color: var(--ct-text); border-color: var(--ct-line);
+  }
+  & dialog.gobox-pricing-dialog {
+    /* The storefront typography class also sets an important light background. */
+    color-scheme: dark;
+    background: var(--ct-panel) !important;
+    color: var(--ct-text) !important;
+    border-color: var(--ct-line);
+    & :is(.pricing-dialog-section, .pricing-location-row) { border-color: var(--ct-line); }
+    & :is(.pricing-close-button,.pricing-close-icon,.pricing-secondary-link):hover {
+      background: #304e6e; color: white;
+    }
+    & .pricing-city-tag { background: #294965; color: #e2efff; }
+  }
+  & :is(.pricing-detail-link,.pricing-secondary-link,.pricing-detail-info h2,.pricing-specs dd,
+    .pricing-locations-head h3,.pricing-location-name,.pricing-available-filter) { color: var(--ct-text); }
+  & :is(.pricing-status-line,.pricing-fit,.pricing-card h2 span,.pricing-detail-fit,.pricing-specs dt,
+    .pricing-detail-weight,.pricing-location-rate,.pricing-location-address,.pricing-period-note) { color: var(--ct-muted); }
+  & :is(.pricing-specs > div,.pricing-location-row,.pricing-address-list [data-highlighted],
+    .pricing-close-icon:hover,.pricing-detail-link:hover,.pricing-filter-toggle:hover,.pricing-filter-toggle.is-open) { background: var(--ct-soft); }
+  & .gobox-pricing-page main .pricing-rate strong, & .pricing-location-rate strong { color: var(--ct-accent) !important; }
+  & :is(.gobox-pricing-page,.gobox-pricing-dialog) .pricing-primary:not(:disabled) {
+    background: var(--ct-button) !important; color: var(--ct-on-button) !important;
+    &:hover { background: #ffebc1 !important; }
+  }
+
+  /* Unit management and storage entry. */
+  & .rental-info .text-ds-navy { color: var(--ct-text); }
+  & .rental-info button.text-\[\#AE2E24\]:not(:hover) { color: #ffb3b0; }
+  & .rental-page {
+    --yard-line: #729aca44; --yard-floor: #23405b;
+  }
+  & :is(.rental-info,.rental-step,.rental-action-dialog,.storage-entry-card,.storage-declare-dialog,
+    .storage-declare-row,.storage-declare-select-menu,.storage-declare-select-trigger,.entry-code-cell) {
+    background: var(--ct-panel); border-color: var(--ct-line); color: var(--ct-text);
+  }
+  & :is(.rental-category,.rental-location,.rental-facts dt,.rental-position > span,.rental-dialog-header p,
+    .rental-dialog-intro,.rental-pin-panel > p,.rental-access-tabs button,.storage-entry-back,.entry-code-heading,
+    .storage-entry-card p,.storage-declare-field,.storage-declare-row-title) { color: var(--ct-muted); }
+  & :is(.rental-access-tabs button[aria-selected=true],.entry-code-heading button) { color: var(--ct-accent); border-color: currentColor; }
+  & :is(.storage-entry-primary,.rental-pin-form button,.storage-declare-submit) { background: var(--ct-button); color: var(--ct-on-button); }
+
+  /* Booking, payment and receipts. Keep the QR quiet zone white. */
+  & .booking-page {
+    & :is(.booking-benefits,.booking-contact,.booking-duration button,.booking-delivery-option,.booking-step-actions > button,
+      .booking-secondary-btn,.booking-change-selection,.booking-size-placeholder,.booking-selected-summary,.booking-profile-note,.booking-pickup-panel,.quote-shipping,
+      .quote-methods,.quote-sales,.quote-badges span,.qr-card,.qr-summary-list,.qr-secondary-btn,.qr-copy-btn,.qr-dev-note,
+      .goods-trigger,.goods-dropdown,.goods-search,.goods-options,.goods-description,.goods-summary,.complete-notice:not(.email)) {
+      background: var(--ct-panel); border-color: var(--ct-line); color: var(--ct-text);
+    }
+    & :is(.is-selected,.booking-duration button:hover,.goods-options button:hover,.booking-benefits .booking-two > div,
+      .qr-copy-btn:hover,.qr-secondary-btn:hover) { background: var(--ct-soft); color: var(--ct-text); }
+    & :is(.qr-instruction,.qr-muted,.qr-summary-list dt,.booking-selected-address,.booking-step-label,.booking-field label,
+      .booking-service-details,.goods-summary-heading,.booking-location-info) { color: var(--ct-muted); }
+    & :is(.qr-amount,.qr-summary-list dd,.booking-inline-link,.booking-change-selection,.booking-step-item.is-active .booking-step-label) { color: var(--ct-accent); }
+    & :is(.booking-details .booking-panel > h2,.booking-size-pill,.booking-contact > p,.booking-goods .goods-done,
+      .booking-delivery-option strong,.booking-selected-facility,.booking-step-item.is-current .booking-step-label,
+      .qr-code-line,.goods-clear,.goods-summary-heading button) { color: var(--ct-text); }
+    & .booking-field input[readonly], & .booking-field textarea, & .booking-contact a.booking-contact-btn,
+    & .booking-goods .goods-dropdown, & .booking-duration button:hover:not(.active) {
+      background: var(--ct-soft); color: var(--ct-text); border-color: var(--ct-line);
+    }
+    & .qr-box { background: white; color-scheme: light; }
+    & .qr-primary-btn { background: var(--ct-button); color: var(--ct-on-button); }
+    & .booking-backdrop { opacity: .18; }
+  }
+}
+
+@media (max-width: 639px) {
+  html[data-customer-theme] .gobox-customer-header nav.customer-mobile-nav {
+    padding-inline: 2px;
+    gap: 0;
+    & a {
+      flex: 1 1 25%; flex-direction: column; justify-content: center;
+      padding: 5px 1px; gap: 5px; white-space: normal; text-align: center;
+      font-size: clamp(11px, 3vw, 13px); line-height: 1.2;
+    }
+  }
+}

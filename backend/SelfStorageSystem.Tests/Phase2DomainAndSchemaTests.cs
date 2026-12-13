@@ -226,8 +226,9 @@ public class Phase2DomainAndSchemaTests
         Assert.Equal("core", model.GetDefaultSchema());
 
         var entityTypes = model.GetEntityTypes().ToList();
-        // 58 original tables + 2 dynamic-pricing tables from Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql
-        Assert.Equal(60, entityTypes.Count);
+        // 58 original tables + booking_terms + 2 dynamic-pricing tables from Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql
+        Assert.Equal(61, entityTypes.Count);
+        Assert.Contains(entityTypes, et => et.GetTableName() == "booking_terms");
         Assert.Contains(entityTypes, et => et.GetTableName() == "pricing_configs" && et.GetSchema() == "core");
         Assert.Contains(entityTypes, et => et.GetTableName() == "storage_categories" && et.GetSchema() == "core");
         Assert.DoesNotContain(entityTypes, et =>

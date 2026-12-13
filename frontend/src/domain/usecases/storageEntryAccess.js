@@ -83,7 +83,7 @@ export function canFetchStoredItems(rental, isUnitUnlocked) {
 }
 
 export function activeCustomerNavKey(pathname) {
-  if (pathname === "/customer/returns") return "returns";
+  if (["/customer/returns", "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations"].some(path => pathname === path || pathname.startsWith(path + "/"))) return "billing";
   if (pathname === "/customer/dashboard") return "dashboard";
   if (pathname === "/storage" || pathname.startsWith("/storage/")) return "rent";
   if (pathname === "/customer/booking" || pathname === "/customer/qr-payment") return "rent";
