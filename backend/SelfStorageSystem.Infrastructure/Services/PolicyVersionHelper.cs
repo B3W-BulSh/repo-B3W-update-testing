@@ -15,9 +15,9 @@ public static class PolicyVersionHelper
     public const string StateScheduled = "scheduled";
     public const string StateExpired = "expired";
 
-    /// <summary>Policy types whose content the business logic reads today (#27, renewal: #153).</summary>
+    /// <summary>Policy types whose content the business logic reads today (#27, renewal: #153, deposit: #151).</summary>
     public static readonly IReadOnlySet<string> AppliedPolicyTypes =
-        new HashSet<string>(StringComparer.Ordinal) { "overdue", "rental_terms", "renewal" };
+        new HashSet<string>(StringComparer.Ordinal) { "overdue", "rental_terms", "renewal", "deposit" };
 
     // Asia/Ho_Chi_Minh is UTC+7 with no daylight saving time.
     public static DateOnly GetBusinessToday() =>

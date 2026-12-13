@@ -46,7 +46,10 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (request.Id.HasValue && existing is null)
             throw AppException.FromError(OperationsErrors.RateNotFound);
 
-        var deposit = request.DepositAmount ?? request.MonthlyRate;
+        // #151 / BR-FIN-01: without its own deposit, a rate gets monthly rent x deposit months from the
+        // deposit policy in effect on the rate's start date. Saved rates keep their amount (FR-4-04).
+        var deposit = request.DepositAmount
+            ?? request.MonthlyRate * await DepositPolicyReader.LoadMonthsAsync(db, request.ValidFrom, ct);
         var unchanged = existing is not null && existing.FacilityId == request.FacilityId &&
             existing.UnitTypeId == request.UnitTypeId && existing.MonthlyRate == request.MonthlyRate &&
             existing.DepositAmount == deposit && existing.BookingFee == request.BookingFee &&
@@ -731,11 +734,11 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             }
             else if (policyType == "deposit")
             {
-                if (root.TryGetProperty("deposit_months", out var dep))
-                {
-                    if (dep.ValueKind != JsonValueKind.Number || !dep.TryGetDecimal(out var m) || m < 1m || m > 3m)
-                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
-                }
+                // #151: whole months only, 1-3 (FR-4-06).
+                if (root.TryGetProperty("deposit_months", out var dep) &&
+                    (dep.ValueKind != JsonValueKind.Number || !dep.TryGetInt32(out var m) ||
+                     m < RentalPolicyConstants.MinDepositMonths || m > RentalPolicyConstants.MaxDepositMonths))
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
             else if (policyType is "cancellation" or "move_out")
             {
