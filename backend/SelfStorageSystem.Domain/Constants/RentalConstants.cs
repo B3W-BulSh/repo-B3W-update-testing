@@ -257,6 +257,10 @@ public static class RentalPolicyConstants
     public const int DefaultDowngradeVoucherValidityDays = 90;
     public const int DefaultRenewalHoldMinutes = 15;
     public const int DefaultCheckoutExpirySeconds = 900;
+    // #151 / BR-FIN-01, FR-4-06: deposit = monthly rent x deposit months (whole months, 1-3) unless the rate sets its own deposit.
+    public const int DefaultDepositMonths = 1;
+    public const int MinDepositMonths = 1;
+    public const int MaxDepositMonths = 3;
 }
 
 public static class RentalClaimTypes

@@ -859,7 +859,7 @@ public class BusinessOperationsServiceTests
     }
 
     [Theory]
-    [InlineData("deposit", "{\"deposit_months\":1}")]
+    // deposit is applied since #151 (see the DepositPolicy tests below).
     [InlineData("cancellation", "{\"refund_percent\":100}")]
     [InlineData("renewal", "{\"auto_invoice_days_before\":7}")]
     [InlineData("move_out", "{\"refund_percent\":100}")]
@@ -882,8 +882,8 @@ public class BusinessOperationsServiceTests
     {
         await using var db = CreateDbContext();
         var today = PolicyToday();
-        var current = Policy("deposit", "v1", today.AddDays(-10));
-        var scheduled = Policy("deposit", "v2", today.AddDays(3));
+        var current = Policy("cancellation", "v1", today.AddDays(-10));
+        var scheduled = Policy("cancellation", "v2", today.AddDays(3));
         db.PolicyVersions.AddRange(current, scheduled);
         await db.SaveChangesAsync();
 
@@ -961,7 +961,7 @@ public class BusinessOperationsServiceTests
             Policy("overdue", "expired", today.AddDays(-20), today.AddDays(-5)),
             Policy("overdue", "active", today.AddDays(-5), today.AddDays(3)),
             Policy("overdue", "scheduled", today.AddDays(3)),
-            Policy("deposit", "stored", today.AddDays(-20)));
+            Policy("cancellation", "stored", today.AddDays(-20)));
         await db.SaveChangesAsync();
 
         var list = await new BusinessOperationsService(db).GetPolicyVersionsAsync(null);
@@ -975,5 +975,99 @@ public class BusinessOperationsServiceTests
         Assert.True(byVersion["active"].IsApplied);
         Assert.False(byVersion["stored"].IsApplied);
     }
-}
 
+    // ---- #151: deposit policy (BR-FIN-01, FR-4-06) ----
+
+    private static PolicyVersion DepositPolicy(int months, DateOnly from, DateOnly? to = null) => new()
+    {
+        PolicyType = "deposit", Version = $"dep-{months}-{from:yyyyMMdd}", Content = $"{{\"deposit_months\":{months}}}",
+        ValidFrom = from, ValidTo = to, CreatedAt = DateTimeOffset.UtcNow
+    };
+
+    [Fact]
+    public async Task UpsertRate_WithoutDeposit_UsesDepositMonthsFromThePolicyInEffectOnValidFrom()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        db.PolicyVersions.Add(DepositPolicy(3, new DateOnly(2025, 12, 1)));
+        await db.SaveChangesAsync();
+
+        var rate = await new BusinessOperationsService(db).UpsertRateAsync(NewRate(), ActorId);
+
+        Assert.Equal(3_000_000m, rate.DepositAmount); // 1,000,000 x 3
+        Assert.Equal(3_000_000m, (await db.FacilityRates.SingleAsync()).DepositAmount);
+    }
+
+    [Fact]
+    public async Task UpsertRate_WithItsOwnDeposit_KeepsIt_WhateverThePolicy()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        db.PolicyVersions.Add(DepositPolicy(3, new DateOnly(2025, 12, 1)));
+        await db.SaveChangesAsync();
+        var request = NewRate();
+        request.DepositAmount = 750_000m;
+
+        var rate = await new BusinessOperationsService(db).UpsertRateAsync(request, ActorId);
+
+        Assert.Equal(750_000m, rate.DepositAmount);
+    }
+
+    [Fact]
+    public async Task UpsertRate_UsesThePolicyOfTheRateStartDate_NotAnEndedOrLaterOne()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        // NewRate() starts 2026-01-01: the 2-month version covers it; the 3-month one starts later.
+        db.PolicyVersions.AddRange(
+            DepositPolicy(1, new DateOnly(2025, 6, 1), new DateOnly(2025, 12, 1)),
+            DepositPolicy(2, new DateOnly(2025, 12, 1), new DateOnly(2026, 2, 1)),
+            DepositPolicy(3, new DateOnly(2026, 2, 1)));
+        await db.SaveChangesAsync();
+
+        var rate = await new BusinessOperationsService(db).UpsertRateAsync(NewRate(), ActorId);
+
+        Assert.Equal(2_000_000m, rate.DepositAmount);
+    }
+
+    [Theory]
+    [InlineData("{\"deposit_months\":1}")]
+    [InlineData("{\"deposit_months\":3}")]
+    [InlineData("{\"refund_after_checkout\":1,\"manager_approval\":1}")] // seed content, no deposit_months
+    public async Task CreateDepositVersion_AcceptsWholeMonthsOneToThree(string content)
+    {
+        await using var db = CreateDbContext();
+        var created = await new BusinessOperationsService(db).CreatePolicyVersionAsync(
+            new OperationsCreatePolicyVersionRequest { PolicyType = "deposit", Version = "v2", Content = content }, ActorId);
+
+        Assert.True(created.IsApplied);
+    }
+
+    [Theory]
+    [InlineData("{\"deposit_months\":0}")]
+    [InlineData("{\"deposit_months\":4}")]
+    [InlineData("{\"deposit_months\":1.5}")]
+    [InlineData("{\"deposit_months\":\"2\"}")]
+    public async Task CreateDepositVersion_RejectsOtherValues(string content)
+    {
+        await using var db = CreateDbContext();
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => new BusinessOperationsService(db).CreatePolicyVersionAsync(
+            new OperationsCreatePolicyVersionRequest { PolicyType = "deposit", Version = "v2", Content = content }, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyValueOutOfRange.Code, ErrorCode(ex));
+        Assert.Empty(await db.PolicyVersions.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("", 1)]
+    [InlineData("not json", 1)]
+    [InlineData("{}", 1)]
+    [InlineData("{\"deposit_months\":2}", 2)]
+    [InlineData("{\"deposit_months\":5}", 1)]
+    [InlineData("{\"deposit_months\":2.5}", 1)]
+    public void DepositPolicyReader_FallsBackToOneMonthForMissingOrBadValues(string? content, int expected)
+    {
+        Assert.Equal(expected, DepositPolicyReader.ParseMonths(content));
+    }
+}

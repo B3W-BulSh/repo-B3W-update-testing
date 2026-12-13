@@ -110,8 +110,10 @@ export default function AdminPoliciesPage() {
             Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.
           </p>
           <p className="mt-1 text-sm text-zinc-500" data-testid="policy-applied-note">
-            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu) và{" "}
-            <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới). Cọc, huỷ, gia hạn, trả kho chưa được nối vào nghiệp vụ nên chỉ xem, chưa tạo được phiên bản mới.
+            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu),{" "}
+            <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới) và <strong>Đặt cọc</strong> (số tháng cọc 1–3, số nguyên: khi lưu
+            giá cơ sở mà không nhập tiền cọc, cọc = tiền thuê × số tháng của phiên bản có hiệu lực vào ngày giá bắt đầu; giá đã lưu giữ
+            nguyên). Huỷ, gia hạn, trả kho chưa được nối vào nghiệp vụ nên chỉ xem, chưa tạo được phiên bản mới.
           </p>
         </div>
         <select
