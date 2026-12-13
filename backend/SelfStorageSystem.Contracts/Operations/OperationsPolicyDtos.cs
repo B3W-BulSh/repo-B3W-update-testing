@@ -13,6 +13,12 @@ public class OperationsPolicyVersionDto
     public long? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public bool IsActive { get; set; }
+
+    /// <summary>active, scheduled (starts later) or expired. ValidTo is exclusive: the version ends before that day.</summary>
+    public string State { get; set; } = null!;
+
+    /// <summary>True when the business logic reads this policy type; other types are stored for reference only.</summary>
+    public bool IsApplied { get; set; }
 }
 
 public class OperationsCreatePolicyVersionRequest
@@ -29,5 +35,7 @@ public class OperationsCreatePolicyVersionRequest
     public string Content { get; set; } = null!;
 
     public DateOnly? ValidFrom { get; set; }
+
+    /// <summary>Not supported: a version runs until the next one replaces it. Sending a value returns 422.</summary>
     public DateOnly? ValidTo { get; set; }
 }

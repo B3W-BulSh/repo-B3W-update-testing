@@ -33,4 +33,9 @@ public static class OperationsErrors
     public static readonly Error InvalidQuery = Error.Validation("Operations.InvalidQuery", "The query parameters are invalid.");
     public static readonly Error PolicyNotFound = Error.NotFound("Operations.PolicyNotFound", "The policy version was not found.");
     public static readonly Error PolicyValueOutOfRange = Error.Validation("Operations.PolicyValueOutOfRange", "One or more policy parameters are outside the allowed range.");
+    public static readonly Error PolicyTypeNotApplied = Error.Validation("Operations.PolicyTypeNotApplied", "Loại chính sách này chưa được áp dụng vào nghiệp vụ nên chưa thể tạo hoặc kích hoạt phiên bản mới.");
+    public static readonly Error PolicyValidToNotSupported = Error.Validation("Operations.PolicyValidToNotSupported", "Phiên bản chính sách có hiệu lực tới khi có phiên bản mới thay thế; không đặt ngày kết thúc.");
+    public static readonly Error PolicyVersionExpired = Error.Validation("Operations.PolicyVersionExpired", "Phiên bản này đã hết hiệu lực. Hãy tạo phiên bản mới từ nội dung của nó.");
+    public static readonly Error PolicyVersionDuplicate = Error.Conflict("Operations.PolicyVersionDuplicate", "Tên phiên bản này đã có cho loại chính sách này. Hãy đặt tên khác.");
+    public static readonly Error PolicyVersionInUse = Error.Conflict("Operations.PolicyVersionInUse", "Một phiên bản bắt đầu cùng ngày hoặc sau đó đã được gắn vào hợp đồng nên không thể thay thế. Hãy chọn ngày hiệu lực muộn hơn.");
 }

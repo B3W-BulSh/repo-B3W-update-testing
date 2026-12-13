@@ -441,7 +441,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException sql &&
-            sql.Number is 2601 or 2627 or 51003 or 51005)
+            sql.Number is 2601 or 2627 or 51003 or 51004 or 51005)
         {
             throw AppException.FromError(OperationsErrors.Conflict, ex);
         }
@@ -480,7 +480,8 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         CancellationToken cancellationToken = default)
     {
         var policyType = NormalizePolicyType(request.PolicyType);
-        var version = request.Version.Trim();
+        EnsurePolicyTypeApplied(policyType);
+        var version = (request.Version ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(version))
             throw AppException.FromError(OperationsErrors.InvalidRequest);
 
@@ -488,32 +489,23 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         var validFrom = request.ValidFrom ?? today;
         if (validFrom < today)
             throw AppException.FromError(OperationsErrors.InvalidDates);
-        if (request.ValidTo.HasValue && request.ValidTo.Value < validFrom)
-            throw AppException.FromError(OperationsErrors.InvalidDates);
+        // A version runs until the next one replaces it; an end date would leave a gap in the timeline.
+        if (request.ValidTo.HasValue)
+            throw AppException.FromError(OperationsErrors.PolicyValidToNotSupported);
 
-        var normalizedContent = ValidateAndNormalizePolicyContent(policyType, request.Content);
+        var normalizedContent = ValidateAndNormalizePolicyContent(policyType, request.Content ?? string.Empty);
 
         var duplicateVersion = await db.PolicyVersions.AnyAsync(
             p => p.PolicyType == policyType && p.Version == version,
             cancellationToken);
         if (duplicateVersion)
-            throw AppException.FromError(OperationsErrors.Conflict);
+            throw AppException.FromError(OperationsErrors.PolicyVersionDuplicate);
 
-        var overlappingVersions = await db.PolicyVersions
-            .Where(p => p.PolicyType == policyType && (p.ValidTo == null || p.ValidTo >= validFrom))
-            .ToListAsync(cancellationToken);
+        await using var transaction = db.Database.IsSqlServer()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
-        foreach (var existing in overlappingVersions)
-        {
-            if (existing.ValidFrom >= validFrom)
-            {
-                db.PolicyVersions.Remove(existing);
-            }
-            else
-            {
-                existing.ValidTo = validFrom.AddDays(-1);
-            }
-        }
+        await ClearTimelineFromAsync(policyType, validFrom, keepId: null, actorUserId, cancellationToken);
 
         var entity = new PolicyVersion
         {
@@ -521,7 +513,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             Version = version,
             Content = normalizedContent,
             ValidFrom = validFrom,
-            ValidTo = request.ValidTo,
+            ValidTo = null,
             CreatedBy = actorUserId,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -530,6 +522,9 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         await SaveWithAuditAsync(actorUserId, "PolicyVersion", $"{policyType}:{version}", null,
             new { entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo, entity.Content },
             cancellationToken);
+
+        if (transaction != null)
+            await transaction.CommitAsync(cancellationToken);
 
         return MapPolicy(entity, today);
     }
@@ -541,35 +536,107 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
     {
         var entity = await db.PolicyVersions.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw AppException.FromError(OperationsErrors.PolicyNotFound);
+        EnsurePolicyTypeApplied(entity.PolicyType);
 
         var today = GetBusinessToday();
+        // Re-opening an ended version would overlap the versions that ran after it and rewrite history.
+        if (PolicyVersionHelper.GetState(entity, today) == PolicyVersionHelper.StateExpired)
+            throw AppException.FromError(OperationsErrors.PolicyVersionExpired);
+
         var oldValues = JsonSerializer.Serialize(new { entity.ValidFrom, entity.ValidTo });
+        var from = entity.ValidFrom > today ? today : entity.ValidFrom;
 
-        var otherVersions = await db.PolicyVersions
-            .Where(p => p.PolicyType == entity.PolicyType && p.Id != entity.Id && (p.ValidTo == null || p.ValidTo >= today))
-            .ToListAsync(cancellationToken);
+        await using var transaction = db.Database.IsSqlServer()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
-        foreach (var other in otherVersions)
-        {
-            if (other.ValidFrom >= today)
-            {
-                db.PolicyVersions.Remove(other);
-            }
-            else
-            {
-                other.ValidTo = today.AddDays(-1);
-            }
-        }
+        // From today on, this version is the only one: close the current one, drop later schedules.
+        await ClearTimelineFromAsync(entity.PolicyType, today, keepId: entity.Id, actorUserId, cancellationToken);
 
-        if (entity.ValidFrom > today)
-            entity.ValidFrom = today;
+        entity.ValidFrom = from;
         entity.ValidTo = null;
 
         await SaveWithAuditAsync(actorUserId, "PolicyVersion", entity.Id.ToString(), oldValues,
             new { entity.Id, entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo },
             cancellationToken);
 
+        if (transaction != null)
+            await transaction.CommitAsync(cancellationToken);
+
         return MapPolicy(entity, today);
+    }
+
+    /// <summary>
+    /// Makes room for a version that starts on <paramref name="from"/> and runs open-ended
+    /// (valid_to is exclusive). A version that started earlier is closed at <paramref name="from"/>;
+    /// a version that starts on or after it was never applied before that day, so it is removed,
+    /// unless an agreement already uses it. Saved before the caller writes its own row, so the
+    /// overlap trigger never sees two open versions.
+    /// </summary>
+    private async Task ClearTimelineFromAsync(string policyType, DateOnly from, long? keepId,
+        long actorUserId, CancellationToken ct)
+    {
+        var overlapping = await db.PolicyVersions
+            .Where(p => p.PolicyType == policyType
+                     && (keepId == null || p.Id != keepId)
+                     && (p.ValidTo == null || p.ValidTo > from))
+            .ToListAsync(ct);
+        if (overlapping.Count == 0) return;
+
+        var replacedIds = overlapping.Where(p => p.ValidFrom >= from).Select(p => p.Id).ToList();
+        if (replacedIds.Count > 0 &&
+            await db.RentalAgreements.AnyAsync(a => replacedIds.Contains(a.PolicyVersionId), ct))
+            throw AppException.FromError(OperationsErrors.PolicyVersionInUse);
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var existing in overlapping)
+        {
+            var before = JsonSerializer.Serialize(new { existing.Id, existing.Version, existing.ValidFrom, existing.ValidTo });
+            string action;
+            if (existing.ValidFrom >= from)
+            {
+                db.PolicyVersions.Remove(existing);
+                action = AuditActionConstants.Delete;
+            }
+            else
+            {
+                existing.ValidTo = from;
+                action = AuditActionConstants.Update;
+            }
+
+            db.AuditLogs.Add(new AuditLog
+            {
+                ActorUserId = actorUserId, EntitySchema = AdminConstants.DefaultAuditSchema,
+                EntityType = "PolicyVersion", EntityId = existing.Id.ToString(), Action = action,
+                OldValues = before,
+                NewValues = action == AuditActionConstants.Delete
+                    ? null
+                    : JsonSerializer.Serialize(new { existing.Id, existing.Version, existing.ValidFrom, existing.ValidTo }),
+                OccurredAt = now
+            });
+        }
+
+        await SavePolicyTimelineAsync(ct);
+    }
+
+    private async Task SavePolicyTimelineAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && sql.Number is 547)
+        {
+            // A row being removed got an agreement after the check above.
+            throw AppException.FromError(OperationsErrors.PolicyVersionInUse, ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && sql.Number is 51004)
+        {
+            throw AppException.FromError(OperationsErrors.Conflict, ex);
+        }
+    }
+
+    private static void EnsurePolicyTypeApplied(string policyType)
+    {
+        if (!PolicyVersionHelper.AppliedPolicyTypes.Contains(policyType))
+            throw AppException.FromError(OperationsErrors.PolicyTypeNotApplied);
     }
 
     private static string NormalizePolicyType(string policyType)
@@ -646,7 +713,9 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         ValidTo = p.ValidTo,
         CreatedBy = p.CreatedBy,
         CreatedAt = p.CreatedAt,
-        IsActive = p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today)
+        IsActive = PolicyVersionHelper.IsInEffect(p, today),
+        State = PolicyVersionHelper.GetState(p, today),
+        IsApplied = PolicyVersionHelper.AppliedPolicyTypes.Contains(p.PolicyType)
     };
 
     private static async Task<PagedResult<TDto>> PageAsync<TEntity, TDto>(IQueryable<TEntity> rows,

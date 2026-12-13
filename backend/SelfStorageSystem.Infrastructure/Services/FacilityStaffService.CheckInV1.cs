@@ -468,7 +468,7 @@ public partial class FacilityStaffService
             // 3. Create or activate RentalAgreement
             if (agreement == null)
             {
-                var policyId = await PolicyVersionHelper.GetActivePolicyIdAsync(_dbContext, "rental_terms", DateOnly.FromDateTime(now.UtcDateTime), cancellationToken);
+                var policyId = await PolicyVersionHelper.GetActivePolicyIdAsync(_dbContext, "rental_terms", PolicyVersionHelper.GetBusinessToday(), cancellationToken);
 
                 var facilityCode = reservation.Facility?.Code
                     ?? await _dbContext.Facilities.AsNoTracking()

@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
 import adminPoliciesService from "../api/adminPoliciesService";
+import {
+  APPLIED_POLICY_TYPES,
+  DEFAULT_POLICY_CONTENT,
+  POLICY_TYPE_LABELS,
+  canActivatePolicy,
+  canReusePolicy,
+  policyRangeLabel,
+  policyStateLabel,
+} from "../domain/usecases/adminPolicies";
 
-const POLICY_TYPES = [
+const FILTER_TYPES = [
   { value: "", label: "Tất cả loại" },
-  { value: "rental_terms", label: "Điều khoản thuê (rental_terms)" },
-  { value: "deposit", label: "Đặt cọc (deposit)" },
-  { value: "cancellation", label: "Hủy đơn (cancellation)" },
-  { value: "renewal", label: "Gia hạn (renewal)" },
-  { value: "move_out", label: "Trả kho (move_out)" },
-  { value: "overdue", label: "Quá hạn (overdue)" },
+  ...Object.entries(POLICY_TYPE_LABELS).map(([value, label]) => ({ value, label })),
 ];
 
-const DEFAULT_CONTENT = {
-  rental_terms: '{"min_months":1,"max_months":24}',
-  deposit: '{"deposit_months":1}',
-  cancellation: '{"refund_percent":100,"cutoff_hours":24}',
-  renewal: '{"auto_invoice_days_before":7}',
-  move_out: '{"refund_percent":100}',
-  overdue: '{"grace_days":3,"default_after_days":30}',
+const STATE_BADGE = {
+  active: "bg-emerald-100 text-emerald-700",
+  scheduled: "bg-blue-100 text-blue-700",
+  expired: "bg-zinc-100 text-zinc-600",
 };
+
+const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
 export default function AdminPoliciesPage() {
   const [filterType, setFilterType] = useState("");
@@ -29,8 +32,8 @@ export default function AdminPoliciesPage() {
 
   const [policyType, setPolicyType] = useState("overdue");
   const [version, setVersion] = useState("");
-  const [validFrom, setValidFrom] = useState(() => new Date().toLocaleDateString("en-CA"));
-  const [content, setContent] = useState(DEFAULT_CONTENT.overdue);
+  const [validFrom, setValidFrom] = useState(todayLocal);
+  const [content, setContent] = useState(DEFAULT_POLICY_CONTENT.overdue);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,7 +54,7 @@ export default function AdminPoliciesPage() {
 
   const handleTypeChange = (nextType) => {
     setPolicyType(nextType);
-    setContent(DEFAULT_CONTENT[nextType] || "{}");
+    setContent(DEFAULT_POLICY_CONTENT[nextType] || "{}");
   };
 
   const handleCreate = async (e) => {
@@ -75,6 +78,10 @@ export default function AdminPoliciesPage() {
   };
 
   const handleActivate = async (id) => {
+    const ok = window.confirm(
+      "Phiên bản này sẽ áp dụng từ hôm nay. Phiên bản đang áp dụng sẽ kết thúc vào hôm qua, và các phiên bản hẹn sau sẽ bị huỷ. Tiếp tục?",
+    );
+    if (!ok) return;
     setError("");
     try {
       await adminPoliciesService.activatePolicy(id);
@@ -84,6 +91,15 @@ export default function AdminPoliciesPage() {
     }
   };
 
+  const handleReuse = (policy) => {
+    setPolicyType(policy.policyType);
+    setContent(policy.content);
+    setVersion("");
+    setValidFrom(todayLocal());
+    setError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -91,7 +107,11 @@ export default function AdminPoliciesPage() {
           <h1 className="text-2xl font-bold">Quản lý phiên bản chính sách thuê</h1>
           <p className="text-sm text-zinc-500">
             Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.
-            Lưu ý: Hiện chỉ <code className="font-mono">overdue</code> và <code className="font-mono">rental_terms</code> đang nối trực tiếp vào nghiệp vụ tự động; các loại còn lại lưu trữ để tham chiếu.
+            Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.
+          </p>
+          <p className="mt-1 text-sm text-zinc-500" data-testid="policy-applied-note">
+            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu) và{" "}
+            <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới). Cọc, huỷ, gia hạn, trả kho chưa được nối vào nghiệp vụ nên chỉ xem, chưa tạo được phiên bản mới.
           </p>
         </div>
         <select
@@ -100,7 +120,7 @@ export default function AdminPoliciesPage() {
           onChange={(e) => setFilterType(e.target.value)}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         >
-          {POLICY_TYPES.map((t) => (
+          {FILTER_TYPES.map((t) => (
             <option key={t.value} value={t.value}>{t.label}</option>
           ))}
         </select>
@@ -116,12 +136,13 @@ export default function AdminPoliciesPage() {
         <div>
           <label className="mb-1 block text-xs font-medium">Loại chính sách</label>
           <select
+            aria-label="Loại chính sách"
             value={policyType}
             onChange={(e) => handleTypeChange(e.target.value)}
             className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
           >
-            {POLICY_TYPES.filter((t) => t.value).map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+            {APPLIED_POLICY_TYPES.map((value) => (
+              <option key={value} value={value}>{POLICY_TYPE_LABELS[value]}</option>
             ))}
           </select>
         </div>
@@ -139,6 +160,8 @@ export default function AdminPoliciesPage() {
           <label className="mb-1 block text-xs font-medium">Hiệu lực từ</label>
           <input
             type="date"
+            aria-label="Hiệu lực từ"
+            min={todayLocal()}
             value={validFrom}
             onChange={(e) => setValidFrom(e.target.value)}
             className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
@@ -183,30 +206,47 @@ export default function AdminPoliciesPage() {
             ) : policies.length === 0 ? (
               <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">Chưa có phiên bản chính sách nào.</td></tr>
             ) : (
-              policies.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-4 py-3 font-medium">{p.policyType}</td>
-                  <td className="px-4 py-3">{p.version}</td>
-                  <td className="px-4 py-3 text-xs">{p.validFrom} → {p.validTo || "Hiện tại"}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{p.content}</td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${p.isActive ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-600"}`}>
-                      {p.isActive ? "Đang áp dụng" : "Lưu trữ"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {!p.isActive && (
-                      <button
-                        type="button"
-                        onClick={() => handleActivate(p.id)}
-                        className="rounded-md border border-blue-600 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
-                      >
-                        Kích hoạt
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))
+              policies.map((p) => {
+                const state = policyStateLabel(p);
+                return (
+                  <tr key={p.id} data-testid="policy-row">
+                    <td className="px-4 py-3 font-medium">{p.policyType}</td>
+                    <td className="px-4 py-3">{p.version}</td>
+                    <td className="px-4 py-3 text-xs">{policyRangeLabel(p.validFrom, p.validTo)}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{p.content}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state.tone]}`}>
+                        {state.label}
+                      </span>
+                      {!p.isApplied && (
+                        <span className="ml-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                          Chưa áp dụng vào nghiệp vụ
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {canActivatePolicy(p) && (
+                        <button
+                          type="button"
+                          onClick={() => handleActivate(p.id)}
+                          className="rounded-md border border-blue-600 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                        >
+                          Áp dụng ngay
+                        </button>
+                      )}
+                      {canReusePolicy(p) && (
+                        <button
+                          type="button"
+                          onClick={() => handleReuse(p)}
+                          className="rounded-md border border-zinc-400 px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        >
+                          Dùng lại nội dung
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

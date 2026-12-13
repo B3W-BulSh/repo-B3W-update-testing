@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using SelfStorageSystem.Contracts.Operations;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
+using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
 using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Infrastructure.Services;
@@ -611,7 +612,8 @@ public class BusinessOperationsServiceTests
 
         Assert.Equal("v2.0", created.Version);
         var reloadedOld = await db.PolicyVersions.FindAsync(oldPolicy.Id);
-        Assert.Equal(nextFrom.AddDays(-1), reloadedOld!.ValidTo);
+        // valid_to is exclusive (schema CHECK valid_to > valid_from + overlap trigger): v1 ends before nextFrom.
+        Assert.Equal(nextFrom, reloadedOld!.ValidTo);
         var reloadedAgreement = await db.RentalAgreements.FindAsync(agreement.Id);
         Assert.Equal(oldPolicy.Id, reloadedAgreement!.PolicyVersionId);
     }
@@ -636,8 +638,6 @@ public class BusinessOperationsServiceTests
     [InlineData("overdue", "{\"grace_days\":-1,\"default_after_days\":30}")]
     [InlineData("overdue", "{\"grace_days\":3,\"default_after_days\":0}")]
     [InlineData("overdue", "{\"grace_days\":10,\"default_after_days\":5}")]
-    [InlineData("deposit", "{\"deposit_months\":20}")]
-    [InlineData("cancellation", "{\"refund_percent\":150}")]
     public async Task CreatePolicyVersion_ShouldRejectValueOutOfRange(string policyType, string content)
     {
         await using var db = CreateDbContext();
@@ -702,7 +702,7 @@ public class BusinessOperationsServiceTests
         Assert.Null(activated.ValidTo);
         Assert.Equal(today, activated.ValidFrom);
         var oldReloaded = await db.PolicyVersions.FindAsync(p1.Id);
-        Assert.Equal(today.AddDays(-1), oldReloaded!.ValidTo);
+        Assert.Equal(today, oldReloaded!.ValidTo); // exclusive end: v1 covered every day up to yesterday
     }
 
     [Fact]
@@ -734,7 +734,246 @@ public class BusinessOperationsServiceTests
         await new BusinessOperationsService(db).ActivatePolicyVersionAsync(p1.Id, ActorId);
         var day = today.AddDays(5);
         var activeOnDay = (await db.PolicyVersions.ToListAsync())
-            .Count(p => p.ValidFrom <= day && (p.ValidTo == null || p.ValidTo >= day));
+            .Count(p => PolicyVersionHelper.IsInEffect(p, day));
         Assert.Equal(1, activeOnDay);
     }
+
+    // ---- #27 follow-up: exclusive valid_to, history kept, unapplied types locked ----
+
+    private static DateOnly PolicyToday() => PolicyVersionHelper.GetBusinessToday();
+
+    private static PolicyVersion Policy(string type, string version, DateOnly from, DateOnly? to = null) => new()
+    {
+        PolicyType = type,
+        Version = version,
+        Content = type == "overdue" ? "{\"grace_days\":0,\"default_after_days\":30}" : "{}",
+        ValidFrom = from,
+        ValidTo = to,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+
+    private static string ErrorCode(Exception ex) => Assert.IsAssignableFrom<IHasAppError>(ex).Error.Code;
+
+    private static OperationsCreatePolicyVersionRequest OverdueRequest(string version, DateOnly? from) => new()
+    {
+        PolicyType = "overdue",
+        Version = version,
+        Content = "{\"grace_days\":2,\"default_after_days\":30}",
+        ValidFrom = from
+    };
+
+    [Fact]
+    public async Task CreatePolicyVersion_FromTomorrow_WhenCurrentStartedToday_ClosesItAtTomorrow()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var current = Policy("overdue", "today", today);
+        db.PolicyVersions.Add(current);
+        await db.SaveChangesAsync();
+
+        await new BusinessOperationsService(db).CreatePolicyVersionAsync(OverdueRequest("tomorrow", today.AddDays(1)), ActorId);
+
+        var reloaded = await db.PolicyVersions.FindAsync(current.Id);
+        Assert.Equal(today.AddDays(1), reloaded!.ValidTo); // > valid_from, so the schema CHECK holds
+        Assert.Equal("today", (await PolicyVersionHelper.GetActivePolicyAsync(db, "overdue", today))!.Version);
+        Assert.Equal("tomorrow", (await PolicyVersionHelper.GetActivePolicyAsync(db, "overdue", today.AddDays(1)))!.Version);
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_FromToday_RemovesUnusedVersionStartingToday_AndAuditsTheDelete()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var old = Policy("overdue", "old", today.AddDays(-30), today);
+        var sameDay = Policy("overdue", "same-day", today);
+        db.PolicyVersions.AddRange(old, sameDay);
+        await db.SaveChangesAsync();
+
+        await new BusinessOperationsService(db).CreatePolicyVersionAsync(OverdueRequest("fix", today), ActorId);
+
+        var rows = await db.PolicyVersions.OrderBy(p => p.ValidFrom).ToListAsync();
+        Assert.Equal(new[] { "old", "fix" }, rows.Select(p => p.Version).ToArray());
+        Assert.Equal(today, rows[0].ValidTo); // untouched history
+        var deleteLog = await db.AuditLogs.SingleAsync(a => a.Action == AuditActionConstants.Delete);
+        Assert.Equal(sameDay.Id.ToString(), deleteLog.EntityId);
+        Assert.Contains("same-day", deleteLog.OldValues);
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_FromToday_WhenVersionStartingTodayHasAgreement_IsRejected_AndNothingChanges()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var sameDay = Policy("rental_terms", "same-day", today);
+        db.PolicyVersions.Add(sameDay);
+        await db.SaveChangesAsync();
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            AgreementNo = "AGR-POL-TODAY", FacilityId = 1, CustomerId = 1, PolicyVersionId = sameDay.Id,
+            StartDate = today, EndDate = today.AddDays(30), MonthlyRateSnapshot = 1_000_000m,
+            Status = RentalAgreementStatusConstants.Active
+        });
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<AppConflictException>(() => new BusinessOperationsService(db)
+            .CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
+            {
+                PolicyType = "rental_terms", Version = "replace", Content = "{}", ValidFrom = today
+            }, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyVersionInUse.Code, ErrorCode(ex));
+        var rows = await db.PolicyVersions.AsNoTracking().ToListAsync();
+        Assert.Single(rows);
+        Assert.Null(rows[0].ValidTo);
+        Assert.Empty(await db.AuditLogs.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_WithExistingVersionName_IsRejectedAsDuplicate()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        db.PolicyVersions.Add(Policy("overdue", "v1", today.AddDays(-3)));
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<AppConflictException>(() =>
+            new BusinessOperationsService(db).CreatePolicyVersionAsync(OverdueRequest("v1", today.AddDays(1)), ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyVersionDuplicate.Code, ErrorCode(ex));
+        Assert.Single(await db.PolicyVersions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_WithValidTo_IsRejected()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var request = OverdueRequest("bounded", today.AddDays(1));
+        request.ValidTo = today.AddDays(10);
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
+            new BusinessOperationsService(db).CreatePolicyVersionAsync(request, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyValidToNotSupported.Code, ErrorCode(ex));
+        Assert.Empty(await db.PolicyVersions.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("deposit", "{\"deposit_months\":1}")]
+    [InlineData("cancellation", "{\"refund_percent\":100}")]
+    [InlineData("renewal", "{\"auto_invoice_days_before\":7}")]
+    [InlineData("move_out", "{\"refund_percent\":100}")]
+    public async Task CreatePolicyVersion_ForTypeNotReadByBusinessLogic_IsRejected(string policyType, string content)
+    {
+        await using var db = CreateDbContext();
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => new BusinessOperationsService(db)
+            .CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
+            {
+                PolicyType = policyType, Version = "v2", Content = content
+            }, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyTypeNotApplied.Code, ErrorCode(ex));
+        Assert.Empty(await db.PolicyVersions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ActivatePolicyVersion_ForTypeNotReadByBusinessLogic_IsRejected()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var current = Policy("deposit", "v1", today.AddDays(-10));
+        var scheduled = Policy("deposit", "v2", today.AddDays(3));
+        db.PolicyVersions.AddRange(current, scheduled);
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
+            new BusinessOperationsService(db).ActivatePolicyVersionAsync(scheduled.Id, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyTypeNotApplied.Code, ErrorCode(ex));
+        Assert.Null((await db.PolicyVersions.AsNoTracking().SingleAsync(p => p.Id == current.Id)).ValidTo);
+    }
+
+    [Fact]
+    public async Task ActivatePolicyVersion_Expired_IsRejected_AndHistoryIsUnchanged()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var v1 = Policy("overdue", "v1", today.AddDays(-30), today.AddDays(-10));
+        var v2 = Policy("overdue", "v2", today.AddDays(-10));
+        db.PolicyVersions.AddRange(v1, v2);
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
+            new BusinessOperationsService(db).ActivatePolicyVersionAsync(v1.Id, ActorId));
+
+        Assert.Equal(OperationsErrors.PolicyVersionExpired.Code, ErrorCode(ex));
+        var rows = await db.PolicyVersions.AsNoTracking().OrderBy(p => p.ValidFrom).ToListAsync();
+        Assert.Equal(today.AddDays(-10), rows[0].ValidTo);
+        Assert.Null(rows[1].ValidTo);
+    }
+
+    [Fact]
+    public async Task ActivatePolicyVersion_Scheduled_DropsLaterSchedules_AndBecomesOpenEnded()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        var current = Policy("overdue", "current", today.AddDays(-10), today.AddDays(5));
+        var next = Policy("overdue", "next", today.AddDays(5), today.AddDays(9));
+        var later = Policy("overdue", "later", today.AddDays(9));
+        db.PolicyVersions.AddRange(current, next, later);
+        await db.SaveChangesAsync();
+
+        var result = await new BusinessOperationsService(db).ActivatePolicyVersionAsync(next.Id, ActorId);
+
+        Assert.Equal(today, result.ValidFrom);
+        Assert.Null(result.ValidTo);
+        Assert.Equal(PolicyVersionHelper.StateActive, result.State);
+        var rows = await db.PolicyVersions.AsNoTracking().OrderBy(p => p.ValidFrom).ToListAsync();
+        Assert.Equal(new[] { "current", "next" }, rows.Select(p => p.Version).ToArray());
+        Assert.Equal(today, rows[0].ValidTo);
+        for (var d = today.AddDays(-10); d <= today.AddDays(20); d = d.AddDays(1))
+            Assert.Equal(1, rows.Count(p => PolicyVersionHelper.IsInEffect(p, d)));
+    }
+
+    [Fact]
+    public async Task GetActivePolicy_UsesExclusiveEnd_AndNeverReturnsAFutureVersion()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        db.PolicyVersions.AddRange(
+            Policy("overdue", "ended-today", today.AddDays(-5), today),
+            Policy("overdue", "from-today", today),
+            Policy("rental_terms", "future-only", today.AddDays(2)));
+        await db.SaveChangesAsync();
+
+        Assert.Equal("ended-today", (await PolicyVersionHelper.GetActivePolicyAsync(db, "overdue", today.AddDays(-1)))!.Version);
+        Assert.Equal("from-today", (await PolicyVersionHelper.GetActivePolicyAsync(db, "overdue", today))!.Version);
+        Assert.Null(await PolicyVersionHelper.GetActivePolicyAsync(db, "rental_terms", today));
+    }
+
+    [Fact]
+    public async Task GetPolicyVersions_ReportsStateAndWhetherTheTypeIsApplied()
+    {
+        await using var db = CreateDbContext();
+        var today = PolicyToday();
+        db.PolicyVersions.AddRange(
+            Policy("overdue", "expired", today.AddDays(-20), today.AddDays(-5)),
+            Policy("overdue", "active", today.AddDays(-5), today.AddDays(3)),
+            Policy("overdue", "scheduled", today.AddDays(3)),
+            Policy("deposit", "stored", today.AddDays(-20)));
+        await db.SaveChangesAsync();
+
+        var list = await new BusinessOperationsService(db).GetPolicyVersionsAsync(null);
+        var byVersion = list.ToDictionary(p => p.Version);
+
+        Assert.Equal(PolicyVersionHelper.StateExpired, byVersion["expired"].State);
+        Assert.Equal(PolicyVersionHelper.StateActive, byVersion["active"].State);
+        Assert.True(byVersion["active"].IsActive);
+        Assert.Equal(PolicyVersionHelper.StateScheduled, byVersion["scheduled"].State);
+        Assert.False(byVersion["scheduled"].IsActive);
+        Assert.True(byVersion["active"].IsApplied);
+        Assert.False(byVersion["stored"].IsApplied);
+    }
 }
+

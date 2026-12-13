@@ -352,7 +352,7 @@ public class AdminController : ControllerBase
     [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPost("policies")]
     [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreatePolicy(
         [FromBody] OperationsCreatePolicyVersionRequest request,
@@ -369,6 +369,8 @@ public class AdminController : ControllerBase
     [HttpPut("policies/{id:long}/activate")]
     [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ActivatePolicy(
         [FromRoute] long id,
         CancellationToken cancellationToken)
