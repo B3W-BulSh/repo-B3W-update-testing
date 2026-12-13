@@ -906,5 +906,156 @@ public class CustomerReservationAndPaymentTests
         Assert.EndsWith("-0042", agreement.AgreementNo);
         Assert.DoesNotContain("AGR-HCM-", agreement.AgreementNo);
     }
+
+    [Fact]
+    public async Task ReleaseExpiredHolds_ShouldCreatePendingRefund_WhenInvoicePartiallyPaid()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+
+        var user = new User { Id = 101, Email = "partial@example.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 101, FullName = "Partial Payer", User = user };
+        var facility = new Facility { Id = 101, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "1 St", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" };
+        var unitType = new UnitType { Id = 101, Name = "Small", Code = "S", IsActive = true };
+        var reservation = new Reservation
+        {
+            Id = 501,
+            CustomerId = 101,
+            FacilityId = 101,
+            UnitTypeId = 101,
+            FacilityRateId = 1,
+            ReservationCode = "RSV-EXP-501",
+            StartDate = DateOnly.FromDateTime(now.UtcDateTime),
+            EndDate = DateOnly.FromDateTime(now.UtcDateTime.AddMonths(1)),
+            Status = ReservationStatusConstants.AwaitingDeposit,
+            HoldUntil = now.AddMinutes(-30)
+        };
+        var invoice = new Invoice
+        {
+            Id = 601,
+            CustomerId = 101,
+            ReservationId = 501,
+            InvoiceNo = "INV-EXP-601",
+            IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
+            DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+            Currency = PaymentConstants.CurrencyVnd,
+            TotalAmount = 500000m,
+            PaidAmount = 100000m,
+            Status = InvoiceStatusConstants.PartiallyPaid
+        };
+        var payment = new Payment
+        {
+            Id = 701,
+            TargetInvoiceId = 601,
+            CustomerId = 101,
+            Provider = PaymentConstants.ProviderSePay,
+            Method = "bank_transfer",
+            IdempotencyKey = "PAY-EXP-701",
+            Amount = 100000m,
+            Currency = PaymentConstants.CurrencyVnd,
+            Status = PaymentConstants.StatusSucceeded,
+            Metadata = "{}",
+            PaidAt = now.AddMinutes(-40)
+        };
+
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Facilities.Add(facility);
+        dbContext.UnitTypes.Add(unitType);
+        dbContext.Reservations.Add(reservation);
+        dbContext.Invoices.Add(invoice);
+        dbContext.Payments.Add(payment);
+        await dbContext.SaveChangesAsync();
+
+        var service = new ReservationHoldExpiryService(dbContext);
+        var released = await service.ReleaseExpiredHoldsAsync(respectGracePeriod: false);
+
+        Assert.Equal(1, released);
+        Assert.Equal(ReservationStatusConstants.Expired, reservation.Status);
+        Assert.Equal(InvoiceStatusConstants.Voided, invoice.Status);
+
+        var refunds = await dbContext.Refunds.ToListAsync();
+        var refund = Assert.Single(refunds);
+        Assert.Equal(100000m, refund.Amount);
+        Assert.Equal(RefundStatusConstants.Pending, refund.Status);
+        Assert.Equal($"REFUND-EXPIRED-{payment.Id}", refund.IdempotencyKey);
+        Assert.Equal(payment.Id, refund.PaymentId);
+    }
+
+    [Fact]
+    public async Task ReleaseExpiredHolds_RunTwice_ShouldNotDuplicateRefund()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+
+        var user = new User { Id = 102, Email = "partial2@example.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 102, FullName = "Partial Payer 2", User = user };
+        var facility = new Facility { Id = 102, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "1 St", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" };
+        var unitType = new UnitType { Id = 102, Name = "Small", Code = "S", IsActive = true };
+        var reservation = new Reservation
+        {
+            Id = 502,
+            CustomerId = 102,
+            FacilityId = 102,
+            UnitTypeId = 102,
+            FacilityRateId = 1,
+            ReservationCode = "RSV-EXP-502",
+            StartDate = DateOnly.FromDateTime(now.UtcDateTime),
+            EndDate = DateOnly.FromDateTime(now.UtcDateTime.AddMonths(1)),
+            Status = ReservationStatusConstants.AwaitingDeposit,
+            HoldUntil = now.AddMinutes(-30)
+        };
+        var invoice = new Invoice
+        {
+            Id = 602,
+            CustomerId = 102,
+            ReservationId = 502,
+            InvoiceNo = "INV-EXP-602",
+            IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
+            DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+            Currency = PaymentConstants.CurrencyVnd,
+            TotalAmount = 500000m,
+            PaidAmount = 100000m,
+            Status = InvoiceStatusConstants.PartiallyPaid
+        };
+        var payment = new Payment
+        {
+            Id = 702,
+            TargetInvoiceId = 602,
+            CustomerId = 102,
+            Provider = PaymentConstants.ProviderSePay,
+            Method = "bank_transfer",
+            IdempotencyKey = "PAY-EXP-702",
+            Amount = 100000m,
+            Currency = PaymentConstants.CurrencyVnd,
+            Status = PaymentConstants.StatusSucceeded,
+            Metadata = "{}",
+            PaidAt = now.AddMinutes(-40)
+        };
+
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Facilities.Add(facility);
+        dbContext.UnitTypes.Add(unitType);
+        dbContext.Reservations.Add(reservation);
+        dbContext.Invoices.Add(invoice);
+        dbContext.Payments.Add(payment);
+        await dbContext.SaveChangesAsync();
+
+        var service = new ReservationHoldExpiryService(dbContext);
+        await service.ReleaseExpiredHoldsAsync(respectGracePeriod: false);
+        await service.ReleaseExpiredHoldsAsync(respectGracePeriod: false);
+
+        var refunds = await dbContext.Refunds.ToListAsync();
+        Assert.Single(refunds);
+    }
+
+    [Fact]
+    public void ResolveRefundType_ExpiredPrefix_IsPaymentAdjustment()
+    {
+        var refund = new Refund { IdempotencyKey = "REFUND-EXPIRED-701" };
+        var result = FacilityManagerService.ResolveRefundType(refund);
+        Assert.Equal(FacilityManagerService.RefundTypePaymentAdjustment, result);
+    }
 }
 

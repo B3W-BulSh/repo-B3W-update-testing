@@ -343,7 +343,7 @@ public class Phase3Group1SkepticVerificationTests
     }
 
     [Fact]
-    public async Task HoldExpiry_DoesNotFlipReservedUnitWhenOtherActiveAllocationExists_AndKeepsPartialPaidInvoice()
+    public async Task HoldExpiry_DoesNotFlipReservedUnitWhenOtherActiveAllocationExists_AndRefundsPartialPaidInvoice()
     {
         await using var db = CreateInMemoryDb();
         var now = DateTimeOffset.UtcNow;
@@ -357,13 +357,18 @@ public class Phase3Group1SkepticVerificationTests
             new UnitAllocation { Id = 1, ReservationId = 1, StorageUnitId = 10, AllocationKind = AllocationKindConstants.ReservationHold, AllocationStartDate = today, AllocationEndDate = today.AddMonths(1), Status = AllocationStatusConstants.Active },
             new UnitAllocation { Id = 2, ReservationId = 2, StorageUnitId = 10, AllocationKind = AllocationKindConstants.ReservationHold, AllocationStartDate = today.AddMonths(2), AllocationEndDate = today.AddMonths(3), Status = AllocationStatusConstants.Active });
         db.Invoices.Add(new Invoice { Id = 1, CustomerId = 1, ReservationId = 1, InvoiceNo = "INV-PART", IssueDate = today, DueDate = today, Currency = "VND", TotalAmount = 1_000_000m, PaidAmount = 400_000m, Status = InvoiceStatusConstants.PartiallyPaid });
+        db.Payments.Add(new Payment { Id = 1, TargetInvoiceId = 1, CustomerId = 1, Provider = PaymentConstants.ProviderSePay, Method = "bank_transfer", IdempotencyKey = "PAY-PART", Amount = 400_000m, Currency = "VND", Status = PaymentConstants.StatusSucceeded, Metadata = "{}", PaidAt = now.AddMinutes(-20) });
         await db.SaveChangesAsync();
 
         var svc = new ReservationHoldExpiryService(db, Options.Create(new ReservationSettings()));
         var released = await svc.ReleaseExpiredHoldsAsync(respectGracePeriod: true);
         Assert.Equal(1, released);
         Assert.Equal(StorageUnitStatusConstants.Reserved, (await db.StorageUnits.FindAsync(10L))!.PhysicalStatus);
-        Assert.Equal(InvoiceStatusConstants.PartiallyPaid, (await db.Invoices.FindAsync(1L))!.Status);
+        // #24: the expired hold no longer keeps the partly paid invoice open; the paid amount is refunded.
+        Assert.Equal(InvoiceStatusConstants.Voided, (await db.Invoices.FindAsync(1L))!.Status);
+        var refund = Assert.Single(await db.Refunds.ToListAsync());
+        Assert.Equal(400_000m, refund.Amount);
+        Assert.Equal(1L, refund.RequestedBy);
     }
 
     [Fact]

@@ -4,7 +4,9 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.Settings;
+using SelfStorageSystem.Contracts.Customer;
 using SelfStorageSystem.Contracts.Customer.Rentals;
+using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
@@ -1693,5 +1695,54 @@ public class CustomerRentalServiceTests
         Assert.Equal(0m, preview.EarlyTerminationFee);
         Assert.Equal(unpaid, preview.UnpaidDebt);
         Assert.Equal(expectedNet, preview.EstimatedNetRefund);
+    }
+
+    // #24 + #134: the refund created when a partly paid hold expires has no agreement. The customer must see it
+    // and send bank details, and the manager of the reservation's facility must see it and pay it out.
+    [Fact]
+    public async Task ExpiredHoldRefund_IsListedForManagerAndCustomer_AndCanBePaidOut()
+    {
+        using var db = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        db.Users.Add(new User { Id = 801, Email = "expired.hold@example.test", PasswordHash = "h", Status = "active" });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 801, FullName = "Expired Hold Customer" });
+        db.Facilities.AddRange(
+            new Facility { Id = 801, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "1", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" },
+            new Facility { Id = 802, Code = "HN-CG", Name = "Cau Giay", AddressLine = "2", City = "HN", Timezone = "Asia/Ho_Chi_Minh", Status = "active" });
+        db.UnitTypes.Add(new UnitType { Id = 801, Name = "S", Code = "S", IsActive = true });
+        db.Reservations.Add(new Reservation { Id = 801, CustomerId = 801, FacilityId = 801, UnitTypeId = 801, FacilityRateId = 1, ReservationCode = "RSV-EXP-801", StartDate = today, EndDate = today.AddMonths(1), Status = ReservationStatusConstants.AwaitingDeposit, HoldUntil = now.AddMinutes(-30) });
+        db.Invoices.Add(new Invoice { Id = 801, CustomerId = 801, ReservationId = 801, InvoiceNo = "INV-EXP-801", IssueDate = today, DueDate = today, Currency = "VND", TotalAmount = 5000m, PaidAmount = 2000m, Status = InvoiceStatusConstants.PartiallyPaid });
+        db.Payments.Add(new Payment { Id = 801, TargetInvoiceId = 801, CustomerId = 801, Provider = PaymentConstants.ProviderSePay, Method = "bank_transfer", IdempotencyKey = "PAY-EXP-801", Amount = 2000m, Currency = "VND", Status = PaymentConstants.StatusSucceeded, Metadata = "{}", PaidAt = now.AddMinutes(-40) });
+        await db.SaveChangesAsync();
+
+        await new ReservationHoldExpiryService(db).ReleaseExpiredHoldsAsync(respectGracePeriod: false);
+        var refund = Assert.Single(await db.Refunds.ToListAsync());
+        Assert.Null(refund.AgreementId);
+        Assert.Equal(801L, refund.RequestedBy);
+
+        var manager = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var listed = Assert.Single((await manager.GetFacilityRefundsAsync(801, null, 1, 50, 1, true)).Items);
+        Assert.Equal(refund.Id, listed.RefundId);
+        Assert.Equal("Expired Hold Customer", listed.CustomerName);
+        Assert.Equal("Thu Duc", listed.FacilityName);
+        Assert.Single(await manager.GetRefundApprovalsAsync(801, 1, true));
+        Assert.Empty((await manager.GetFacilityRefundsAsync(802, null, 1, 50, 1, true)).Items);
+
+        var rentals = CreateService(db);
+        var pending = Assert.Single(await rentals.GetPendingBankInfoRefundsAsync(801, default, true));
+        Assert.Equal(refund.Id, pending.RefundId);
+        await rentals.SubmitRefundBankInfoAsync(801, refund.Id, new CustomerSubmitRefundBankInfoRequest
+        {
+            BankName = "Test Bank",
+            BankAccountNumber = "0000111122",
+            BankAccountHolder = "EXPIRED HOLD CUSTOMER"
+        });
+
+        var result = await manager.ProcessRefundPayoutAsync(refund.Id, new ManagerProcessRefundPayoutRequest { TransactionReference = "FT-TEST-801" }, 1, true);
+        Assert.NotNull(result);
+        var paid = await db.Refunds.FindAsync(refund.Id);
+        Assert.Equal(RefundStatusConstants.Completed, paid!.Status);
+        Assert.Contains(db.Notifications, n => n.UserId == 801 && n.TemplateCode == "REFUND_PAYOUT_COMPLETED");
     }
 }

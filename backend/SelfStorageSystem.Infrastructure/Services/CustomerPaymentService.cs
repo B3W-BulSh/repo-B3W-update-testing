@@ -1160,6 +1160,8 @@ public class CustomerPaymentService : ICustomerPaymentService
                     {
                         PaymentId = payment.Id,
                         AgreementId = null,
+                        // #134: a refund without an agreement is found by its customer through RequestedBy.
+                        RequestedBy = payment.CustomerId,
                         Amount = payment.Amount,
                         Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
                         Provider = PaymentConstants.ProviderSePay,

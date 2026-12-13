@@ -1614,7 +1614,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 .ThenInclude(ra => ra!.DecidedByNavigation)
 
-            .Where(r => r.Agreement != null && r.Agreement.FacilityId == targetFacilityId);
+            .Where(RefundAtFacility(targetFacilityId));
 
 
 
@@ -1646,11 +1646,15 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+        var reservationInfo = await LoadReservationInfoForRefundsAsync(refunds, cancellationToken);
+
         var items = refunds.Select(r =>
 
         {
 
             var agreement = r.Agreement;
+
+            var noAgreementInfo = reservationInfo.GetValueOrDefault(r.PaymentId);
 
             var deposit = agreement?.DepositSnapshot ?? 0m;
 
@@ -1724,15 +1728,15 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 FacilityId = agreement?.FacilityId ?? targetFacilityId,
 
-                FacilityName = agreement?.Facility?.Name ?? string.Empty,
+                FacilityName = agreement?.Facility?.Name ?? noAgreementInfo?.FacilityName ?? string.Empty,
 
                 CustomerId = agreement?.CustomerId ?? r.RequestedBy ?? 0,
 
-                CustomerName = agreement?.Customer?.FullName ?? string.Empty,
+                CustomerName = agreement?.Customer?.FullName ?? noAgreementInfo?.CustomerName ?? string.Empty,
 
-                CustomerPhone = agreement?.Customer?.User?.PhoneNumber ?? string.Empty,
+                CustomerPhone = agreement?.Customer?.User?.PhoneNumber ?? noAgreementInfo?.CustomerPhone ?? string.Empty,
 
-                CustomerEmail = agreement?.Customer?.User?.Email ?? string.Empty,
+                CustomerEmail = agreement?.Customer?.User?.Email ?? noAgreementInfo?.CustomerEmail ?? string.Empty,
 
                 DepositAmount = deposit,
 
@@ -1814,21 +1818,25 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             .FirstOrDefaultAsync(r => r.Id == refundId, cancellationToken);
 
-
-
         if (refund == null)
 
             throw AppException.FromError(ManagerErrors.RefundNotFound);
 
+        // #134: a refund without an agreement (REFUND-LATE, REFUND-EXPIRED) belongs to the facility of its reservation.
 
+        var refundReservation = refund.Agreement == null
 
-        if (refund.Agreement == null)
+            ? (await LoadReservationInfoForRefundsAsync(new[] { refund }, cancellationToken)).GetValueOrDefault(refund.PaymentId)
+
+            : null;
+
+        var refundFacilityId = refund.Agreement?.FacilityId ?? refundReservation?.FacilityId;
+
+        if (refundFacilityId == null)
 
             throw AppException.FromError(ManagerErrors.AgreementNotFound);
 
-
-
-        await ValidateFacilityAccessAsync(refund.Agreement.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+        await ValidateFacilityAccessAsync(refundFacilityId.Value, currentUserId, isSystemAdmin, cancellationToken);
 
 
 
@@ -1942,37 +1950,47 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var isDepositSettlement = ResolveRefundType(refund) == RefundTypeDepositSettlement;
 
-        if (isDepositSettlement)
+        if (refund.Agreement != null)
 
         {
 
-            refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
+            if (isDepositSettlement)
+
+            {
+
+                refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
+
+            }
+
+            refund.Agreement.DepositBalance = 0m;
+
+            refund.Agreement.UpdatedAt = now;
+
+            if (isDepositSettlement && refund.Agreement.MoveOutRequest != null)
+
+            {
+
+                refund.Agreement.MoveOutRequest.Status = MoveOutStatusConstants.Completed;
+
+                refund.Agreement.MoveOutRequest.FinalizedAt = now;
+
+                refund.Agreement.MoveOutRequest.UpdatedAt = now;
+
+            }
 
         }
-
-        refund.Agreement.DepositBalance = 0m;
-
-        refund.Agreement.UpdatedAt = now;
-
-
-
-        if (isDepositSettlement && refund.Agreement.MoveOutRequest != null)
-
-        {
-
-            refund.Agreement.MoveOutRequest.Status = MoveOutStatusConstants.Completed;
-
-            refund.Agreement.MoveOutRequest.FinalizedAt = now;
-
-            refund.Agreement.MoveOutRequest.UpdatedAt = now;
-
-        }
-
-
 
         // Notify Customer
 
-        var customerUserId = refund.Agreement.Customer?.UserId;
+        var customerUserId = refund.Agreement?.Customer?.UserId ?? refund.RequestedBy ?? refundReservation?.CustomerId;
+
+        var caseLabel = refund.Agreement != null
+
+            ? $"HĐ #{refund.Agreement.AgreementNo}"
+
+            : $"Đơn {refundReservation?.ReservationCode}";
+
+        var facilityName = refund.Agreement?.Facility?.Name ?? refundReservation?.FacilityName;
 
         if (customerUserId.HasValue)
 
@@ -1992,18 +2010,18 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 TemplateCode = "REFUND_PAYOUT_COMPLETED",
 
-                Subject = $"[{(isDepositSettlement ? "Hoàn cọc" : "Hoàn tiền")} thành công #{refund.Id}] HĐ #{refund.Agreement.AgreementNo}",
+                Subject = $"[{(isDepositSettlement ? "Hoàn cọc" : "Hoàn tiền")} thành công #{refund.Id}] {caseLabel}",
                 DeduplicationKey = $"refund-payout-{refund.Id}-{now.ToUnixTimeSeconds()}",
 
                 Payload = System.Text.Json.JsonSerializer.Serialize(new
                 {
                     refundId = refund.Id,
                     agreementId = refund.AgreementId,
-                    agreementNo = refund.Agreement.AgreementNo,
+                    agreementNo = refund.Agreement?.AgreementNo,
                     amount = refund.Amount,
                     transactionReference = txRef,
                     payoutMethod = "bank_transfer",
-                    message = $"Quản lý cơ sở {refund.Agreement.Facility?.Name} đã chuyển khoản hoàn tất số tiền {(isDepositSettlement ? "cọc" : "hoàn")} {refund.Amount:N0} VND vào {bankTarget}. Mã giao dịch: {txRef}."
+                    message = $"Quản lý cơ sở {facilityName} đã chuyển khoản hoàn tất số tiền {(isDepositSettlement ? "cọc" : "hoàn")} {refund.Amount:N0} VND vào {bankTarget}. Mã giao dịch: {txRef}."
                 }),
                 Status = "pending",
                 ScheduledAt = now,
@@ -2027,7 +2045,9 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             ProcessedAt = now,
 
-            Message = "Đã xác nhận hoàn tất chuyển khoản tiền cọc cho khách hàng."
+            Message = refund.AgreementId != null
+                ? "Đã xác nhận hoàn tất chuyển khoản tiền cọc cho khách hàng."
+                : "Đã xác nhận hoàn tất chuyển khoản hoàn tiền cho khách hàng."
 
         };
 
