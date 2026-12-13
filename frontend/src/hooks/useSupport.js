@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
+import { isEndedAgreementStatus } from "../domain/usecases/storageEntryAccess";
 import rentalService from "../api/customerRentalService";
 import { SUPPORT_CATEGORIES } from "../data/supportCategories";
 
@@ -6,16 +8,16 @@ import supportService from "../api/customerSupportService";
 import { useAuth } from "./useAuth";
 
 function toTicketView(ticket) {
-  const status = (ticket.status || ticket.displayStatus || "pending").toLowerCase().replace(/[ _-]/g, "");
+  const status = (ticket.status || "open").toLowerCase();
+  const group = ["open", "pending_manager_review", "pending"].includes(status) ? "pending"
+    : ["resolved", "closed", "cancelled"].includes(status) ? "finished" : "processing";
   return {
     id: ticket.id,
     ticketNo: ticket.ticketNo || String(ticket.id),
-    status: ["open", "new", "pendingreview"].includes(status) ? "pending" : status === "inprogress" ? "assigned" : status,
-    statusLabel: ticket.displayStatus || ticket.status || "Pending",
+    status,
+    group,
     title: ticket.subject,
-    unit: ticket.facilityName,
-    time: "Reported: " + new Date(ticket.createdAt).toLocaleString("en-US"),
-    footer: "Priority: " + (ticket.priority || "Normal"),
+    createdAt: ticket.createdAt,
   };
 }
 
@@ -24,7 +26,7 @@ export function useSupport() {
   const { user } = useAuth();
   const [activeRentals, setActiveRentals] = useState([]);
   const [rentalsLoading, setRentalsLoading] = useState(true);
-  const [facilityNameState, setFacilityNameState] = useState("");
+  const { lang, t } = useLanguage();
 
   const [tickets, setTickets] = useState([]);
   const [ticketsLoading, setTicketsLoading] = useState(true);
@@ -59,11 +61,9 @@ export function useSupport() {
       .then((data) => {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
-        const activeList = list.filter((r) => (r.status || "").toLowerCase() !== "ended");
+        const activeList = list.filter((r) => !isEndedAgreementStatus(r.status) && r.agreementId != null && !r.isReservationFallback);
         setActiveRentals(activeList);
-        if (activeList.length > 0 && activeList[0].facilityName) {
-          setFacilityNameState(activeList[0].facilityName);
-        }
+
       })
       .catch((err) => {
         if (active) setSubmitError(err.message || "Unable to load your rentals.");
@@ -77,27 +77,6 @@ export function useSupport() {
     };
   }, [user]);
 
-  // Map real rental data into Support view models (English)
-  const units = useMemo(() => {
-    return activeRentals.map((r) => ({
-      id: String(r.agreementId),
-      facilityId: r.facilityId,
-      unitCode: r.unitCode,
-      facilityName: r.facilityName || "",
-      status: "active",
-      statusLabel: "Active",
-      contractDate: `#${r.agreementNo || "AGR-2026"}`,
-      contractLeft: r.endDate ? `Until ${new Date(r.endDate).toLocaleDateString("en-US")}` : "Active",
-    }));
-  }, [activeRentals]);
-
-  const unitTabs = useMemo(() => [
-    { id: "all", label: `All (${units.length})` },
-    { id: "active", label: `Active (${units.length})` },
-    { id: "renew", label: "Renewal (0)" },
-  ], [units]);
-
-  const [activeUnitTab, setActiveUnitTab] = useState("all");
   const [activeTicketTab, setActiveTicketTab] = useState("all");
   const [priority, setPriority] = useState("normal");
   const [allowMasterKey, setAllowMasterKey] = useState(false);
@@ -107,55 +86,41 @@ export function useSupport() {
   const [attachments, setAttachments] = useState([]);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  // Set default selected unit when units load
   useEffect(() => {
-    if (units.length > 0 && !selectedUnitCode) {
-      setSelectedUnitCode(units[0].id);
+    if (activeRentals.length && !selectedUnitCode) {
+      setSelectedUnitCode(String(activeRentals[0].agreementId));
     }
-  }, [units, selectedUnitCode]);
+  }, [activeRentals, selectedUnitCode]);
 
-  const ticketTabs = useMemo(() => {
-    const pendingCount = tickets.filter((t) => t.status === "pending").length;
-    const assignedCount = tickets.filter((t) => t.status === "assigned").length;
-    const resolvedCount = tickets.filter((t) => t.status === "resolved" || t.status === "closed").length;
-    return [
-      { id: "all", label: `All (${tickets.length})` },
-      { id: "pending", label: `Pending (${pendingCount})` },
-      { id: "assigned", label: `Assigned (${assignedCount})` },
-      { id: "resolved", label: `Resolved (${resolvedCount})` },
-    ];
-  }, [tickets]);
+  const ticketTabs = useMemo(() => [
+    { id: "all", label: lang === "vi" ? "Tất cả" : "All" },
+    { id: "pending", label: lang === "vi" ? "Chờ xử lý" : "Pending" },
+    { id: "processing", label: lang === "vi" ? "Đang xử lý" : "In progress" },
+    { id: "finished", label: lang === "vi" ? "Đã kết thúc" : "Finished" },
+  ].map(tab => ({
+    ...tab,
+    count: tab.id === "all" ? tickets.length : tickets.filter(ticket => ticket.group === tab.id).length,
+  })), [tickets, lang]);
 
-  const filteredUnits = useMemo(() => {
-    if (activeUnitTab === "all") return units;
-    return units.filter((u) => u.status === activeUnitTab);
-  }, [units, activeUnitTab]);
-
-  const filteredTickets = useMemo(() => {
-    if (activeTicketTab === "all") return tickets;
-    if (activeTicketTab === "resolved") return tickets.filter((t) => t.status === "resolved" || t.status === "closed");
-    return tickets.filter((t) => t.status === activeTicketTab);
-  }, [tickets, activeTicketTab]);
-
-  const primaryRental = activeRentals[0] || null;
-  const facilityName = facilityNameState || primaryRental?.facilityName || "Thu Duc Self Storage";
+  const filteredTickets = activeTicketTab === "all"
+    ? tickets : tickets.filter(ticket => ticket.group === activeTicketTab);
+  const rental = activeRentals.find(r => String(r.agreementId) === selectedUnitCode);
 
   const addTicket = async () => {
     if (submitLock.current) return;
     setSubmitSuccess(false);
     setSubmitError("");
-    const rental = activeRentals.find((r) => String(r.agreementId) === selectedUnitCode);
     if (!rental?.facilityId) {
-      setSubmitError("Please select an active rental before submitting a request.");
+      setSubmitError(lang === "vi" ? "Vui lòng chọn ô kho còn hợp đồng." : "Please select an active rental before submitting a request.");
       return;
     }
     if (!description.trim()) {
-      setSubmitError("Please describe the issue.");
+      setSubmitError(lang === "vi" ? "Vui lòng mô tả vấn đề." : "Please describe the issue.");
       return;
     }
     const selectedCategory = SUPPORT_CATEGORIES.find((item) => item.value === category);
     if (!selectedCategory) {
-      setSubmitError("Please select a valid issue category.");
+      setSubmitError(lang === "vi" ? "Vui lòng chọn loại vấn đề." : "Please select a valid issue category.");
       return;
     }
     submitLock.current = true;
@@ -167,7 +132,7 @@ export function useSupport() {
         storageUnitId: rental.storageUnitId,
         category,
         priority: priority === "urgent" ? "urgent" : "normal",
-        subject: selectedCategory.label + " on unit #" + rental.unitCode,
+        subject: t("support.cat_" + category, selectedCategory.label) + " · " + rental.unitCode,
         description: description.trim() + (allowMasterKey ? "\n\nCustomer allows master key access while away." : ""),
         attachments: attachments.map((file) => ({
           fileName: file.fileName || file.originalName,
@@ -182,6 +147,7 @@ export function useSupport() {
       setDescription("");
       setAttachments([]);
       setAllowMasterKey(false);
+      setPriority("normal");
     } catch (error) {
       setSubmitError(error.message || "Unable to submit the request. Please try again.");
     } finally {
@@ -191,19 +157,16 @@ export function useSupport() {
   };
 
   return {
-    unitTabs,
     ticketTabs,
-    activeUnitTab,
-    setActiveUnitTab,
     activeTicketTab,
     setActiveTicketTab,
     priority,
     setPriority,
     allowMasterKey,
     setAllowMasterKey,
-    filteredUnits,
     filteredTickets,
-    facilityName,
+    facilityName: rental?.facilityName,
+    hasSelectedRental: Boolean(rental?.facilityId),
     activeRentals,
     rentalsLoading,
     selectedUnitCode,

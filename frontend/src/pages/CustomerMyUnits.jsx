@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { Snowflake } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRentalPreview } from "../hooks/useRentalPreview";
 import { useAuth } from "../hooks/useAuth";
@@ -338,7 +339,20 @@ export default function CustomerMyUnits() {
                             {activeGalleryUnit.statusLabel}{activeGalleryUnit.status === "upcoming" && ` · ${text("Nhận kho", "Move-in")} ${formatDate(rental.startDate)}`}
                           </span>
                         </div>
-                        <p className="rental-category"><span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}><span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>{text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}</span>{rental.areaM2 != null && <span>{rental.areaM2} m²</span>}</p>
+                        <p className="rental-category">
+                          <span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}>
+                            <span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>
+                            {text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}
+                            {cold && (
+                              <span className="rental-snow" aria-hidden="true">
+                                {[9, 7, 10, 8, 10, 7].map((size, index) => (
+                                  <Snowflake key={index} size={size} />
+                                ))}
+                              </span>
+                            )}
+                          </span>
+                          {rental.areaM2 != null && <span>{rental.areaM2} m²</span>}
+                        </p>
                         <dl className="rental-facts">
                           <div><dt>{text("Thuê đến", "Rental ends")}</dt><dd>{rental.endDate ? formatDate(rental.endDate) : "—"}</dd></div>
                           <div><dt>{text("Giá thuê / tháng", "Monthly rent")}</dt><dd>{rental.monthlyRate != null ? formatCurrency(rental.monthlyRate) : "—"}</dd></div>

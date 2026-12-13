@@ -93,6 +93,7 @@ export default function BookingQuote({
   facility,
   size,
   quote,
+  initialVoucherError = "",
   onChangePromotion,
 }) {
   const { tx, lang, money: localizedMoney } = useCustomerText();
@@ -100,7 +101,7 @@ export default function BookingQuote({
   const editHandler = onEditGoods || onEditDetails;
   const [entry, setEntry] = useState("");
   const [checking, setChecking] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialVoucherError);
   const applied = quote.appliedPromotionCode;
   async function updateCode(code) {
     if (checking) return;
@@ -248,6 +249,10 @@ export default function BookingQuote({
             </label>
           </div>
 
+          {applied && <p className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+            <span>{applied} · −{localizedMoney(quote.discount)}</span>
+            <strong>{isEn ? "Due now" : "Cần thanh toán"} · {localizedMoney(quote.firstPayment)}</strong>
+          </p>}
           <div className="quote-checkin-reminder" role="note">
             <ShieldCheck size={18} aria-hidden="true" />
             <p>

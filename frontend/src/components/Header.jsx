@@ -337,6 +337,11 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">warehouse</span>
                           {t("nav.my_units", "My Units")}
                         </Link>
+                        <Link to="/customer/vouchers" onClick={() => setMenuOpen(false)} role="menuitem"
+                          className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800">
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
+                          {lang === "vi" ? "Voucher của tôi" : "My vouchers"}
+                        </Link>
                         <Link
                           to="/customer/billing"
                           onClick={() => setMenuOpen(false)}

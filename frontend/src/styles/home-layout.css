@@ -1,6 +1,6 @@
 html body .g5-home .gobox-banner-copy :is(h1,h2) {
   font-size: clamp(36px,5vw,80px);
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   line-height: 1.15;
   letter-spacing: -.032em !important;
   text-wrap: balance;
@@ -14,7 +14,7 @@ html .g5-home main.gobox-home-content {
 
   & :is(#storage-ideas-title,#gobox-feedback-title,.gobox-suggestions h2) {
     font-size: var(--heading-size);
-    font-weight: 500 !important;
+    font-weight: 700 !important;
     letter-spacing: -.035em !important;
     line-height: 1.15;
     color: #242320 !important;
@@ -25,6 +25,7 @@ html .g5-home main.gobox-home-content {
   & #storage-ideas-title { text-align: left; }
   & .g5-storage-ideas-heading { padding-inline: var(--gutter); margin-bottom: clamp(28px,3.5vw,48px); }
   & .g5-storage-item h3 { padding-bottom: 0; font-weight: 500 !important; }
+  & .gobox-about-keywords span { font-weight: 700; }
   & .home-audience { background: transparent; padding: var(--photo-space) var(--gutter); }
   & .gobox-feedback { min-height: 0; background: transparent; padding: 0 var(--gutter); }
   & .gobox-feedback-card { background: transparent; border: 0; gap: clamp(36px,6vw,108px); min-height: 0; }

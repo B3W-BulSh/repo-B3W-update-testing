@@ -78,6 +78,7 @@
 @media (prefers-reduced-motion: reduce) {
   .home-audience *, .home-audience *::before { transition: none !important; }
 }
+html .public-font-trial main .audience-content h2 { font-weight: 700 !important; }
 html .public-font-trial main .audience-content :is(h2,p) {
   color: white !important;
   text-shadow: 0 1px 5px #0009;

@@ -250,13 +250,13 @@ html body:has(.night-dashboard) header.g5-header.gobox-customer-header:is(:hover
   & nav a[aria-current="page"] { box-shadow: inset 0 -2px #282828; }
 }
 
-.night-dashboard:where(.customer-profile, .customer-returns) {
+.night-dashboard:where(.customer-profile, .customer-returns, .customer-vouchers) {
   min-height: 100dvh;
   isolation: isolate;
   background: #051224;
   padding: calc(var(--gobox-header-height, 76px) + 22px) 4vw 48px;
 }
-.night-dashboard:is(.customer-profile, .customer-returns)::before {
+.night-dashboard:is(.customer-profile, .customer-returns, .customer-vouchers)::before {
   content: "";
   position: fixed;
   inset: 0;

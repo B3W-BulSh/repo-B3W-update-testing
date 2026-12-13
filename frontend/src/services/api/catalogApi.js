@@ -2,6 +2,9 @@ import apiClient from "../../api/apiClient";
 import { enc, toList, unwrap, unwrapRequired } from "./apiResponse";
 
 const catalogApi = {
+  async getMyVouchers() {
+    return unwrapRequired(await apiClient.get("/v1/customer/vouchers"), "Unable to load vouchers.");
+  },
   async getFacilities(params = {}) {
     const res = await apiClient.get("/v1/facilities", { params: { pageSize: 100, ...params } });
     return toList(unwrap(res, "Unable to load facilities."));

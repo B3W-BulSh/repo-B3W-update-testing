@@ -7,6 +7,9 @@ import { useCustomerText } from "../hooks/useCustomerText";
 import { UNIT_TYPE_PHOTOS } from "../constants/unitTypePhotos";
 import warehouse from "../assets/about/warehouse-warm.webp";
 import courtyard from "../assets/customer/warehouse-courtyard.png";
+import voucherPhoto from "../assets/audience/explore.webp";
+import VoucherList from "./VoucherList";
+import { useVouchers } from "../hooks/useVouchers";
 
 function ExpandCard({ id, label, count, image, active, toggle, children }) {
   const reduced = useReducedMotion();
@@ -40,6 +43,7 @@ export default function StorageCards({ units, previewEmpty }) {
   const en = lang === "en";
   const { caseCount, refundError, refresh } = useCustomerActivity();
   const [active, setActive] = useState(null);
+  const wallet = useVouchers();
   const photo = UNIT_TYPE_PHOTOS[units[0]?.unitTypeCode];
   const count = previewEmpty ? 0 : caseCount;
   const unitCount = en ? `${units.length} ${units.length === 1 ? "unit" : "units"}` : `${units.length} kho`;
@@ -67,6 +71,14 @@ export default function StorageCards({ units, previewEmpty }) {
           : count === 0 ? <p>{en ? "No open cases." : "Bạn không có vấn đề nào cần xử lý."}</p>
           : <p>{en ? `You have ${count} open cases.` : `Bạn có ${count} vấn đề cần xử lý.`}</p>}
         <div className="storage-links"><Link to="/customer/returns">{en ? "Refunds and returns" : "Hoàn cọc và trả kho"}<ArrowRight size={15} /></Link></div>
+      </ExpandCard>
+      <ExpandCard id="vouchers" label={en ? "My vouchers" : "Voucher của tôi"}
+        count={wallet.items ? wallet.available.length : wallet.failed ? "!" : "…"}
+        image={voucherPhoto} active={active} toggle={setActive}>
+        <VoucherList wallet={wallet} compact />
+        <Link className="voucher-manage" to="/customer/vouchers">
+          {en ? "Manage my vouchers" : "Quản lý voucher của tôi"} <ArrowRight size={15} />
+        </Link>
       </ExpandCard>
     </div>
   );

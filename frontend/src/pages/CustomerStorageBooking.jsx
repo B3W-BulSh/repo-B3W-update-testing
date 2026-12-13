@@ -150,6 +150,7 @@ export default function CustomerStorageBooking() {
   const [pricingError, setPricingError] = useState("");
   const [pricingRetry, setPricingRetry] = useState(0);
   const quoteSeqRef = useRef(0);
+  const ownerUserId = user?.id;
 
   // Price-change alert state (when backend returns 409 Reservation.QuoteChanged)
   const [priceChangedNotice, setPriceChangedNotice] = useState(null); // { previousAmount, currentAmount }
@@ -380,16 +381,25 @@ export default function CustomerStorageBooking() {
               : "Không còn ô kho trống cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác."
           );
         }
-        return catalogApi.getPricingQuote({
+        const request = {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
-        });
+        };
+        const code = readScopedStorage(BOOKING_DRAFT_STORAGE_KEY, ownerUserId)?.promoCode;
+        if (!code) return catalogApi.getPricingQuote(request).then(data => ({ data }));
+        return catalogApi.getPricingQuote({ ...request, promotionCode: code })
+          .then(data => ({ data }))
+          .catch(async err => {
+            if ((err?.raw?.errorCode ?? err?.errorCode) !== "Catalog.InvalidVoucher") throw err;
+            // An expired or unavailable voucher must never block the normal quote.
+            return { data: await catalogApi.getPricingQuote(request), voucherError: apiErrorText(err, lang) };
+          });
       })
-      .then((data) => {
+      .then(({ data, voucherError }) => {
         if (!active || seq !== quoteSeqRef.current) return;
-        setLivePricing({ key: pricingKey, data });
+        setLivePricing({ key: pricingKey, data, voucherError });
         setPriceChangedNotice((prev) =>
           prev && prev.previousAmount != null
             ? { previousAmount: prev.previousAmount, currentAmount: data.firstPaymentAmount }
@@ -413,7 +423,7 @@ export default function CustomerStorageBooking() {
       });
 
     return () => { active = false; };
-  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn]);
+  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId]);
 
   // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
   if (!selection) {
@@ -434,6 +444,7 @@ export default function CustomerStorageBooking() {
     });
     if (seq !== quoteSeqRef.current) return;
     if (code && !data.appliedPromotionCode) throw new Error("Promotion was not applied");
+    patch({ promoCode: data.appliedPromotionCode || "" });
     setLivePricing((current) => current?.key === pricingKey ? { key: pricingKey, data } : current);
     setPriceChangedNotice(null);
     setSubmitError("");
@@ -1159,6 +1170,7 @@ export default function CustomerStorageBooking() {
                       facility={facility}
                       size={selectedSize}
                       quote={quote}
+                      initialVoucherError={livePricing.voucherError}
                       onChangePromotion={changePromotion}
                     />
                   )}
