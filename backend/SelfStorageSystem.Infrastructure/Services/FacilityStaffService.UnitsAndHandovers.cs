@@ -1062,7 +1062,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 }
                 var targetRate = await _dbContext.FacilityRates
                     .AsNoTracking()
-                    .Where(r => r.FacilityId == transfer.RequestedFacilityId && r.UnitTypeId == transfer.RequestedUnitTypeId && r.ValidFrom <= DateOnly.FromDateTime(DateTime.UtcNow) && (r.ValidTo == null || r.ValidTo >= DateOnly.FromDateTime(DateTime.UtcNow)))
+                    .Where(r => r.FacilityId == transfer.RequestedFacilityId && r.UnitTypeId == transfer.RequestedUnitTypeId)
+                    .Where(EffectivePeriod.FacilityRateOn(DateOnly.FromDateTime(DateTime.UtcNow)))
                     .OrderByDescending(r => r.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (targetRate != null)

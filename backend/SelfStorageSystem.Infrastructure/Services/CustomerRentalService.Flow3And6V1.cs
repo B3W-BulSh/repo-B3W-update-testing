@@ -579,9 +579,8 @@ public partial class CustomerRentalService
         {
             var activeRate = await _dbContext.FacilityRates
                 .Where(fr => fr.FacilityId == agreement.FacilityId &&
-                             fr.UnitTypeId == unitTypeId &&
-                             fr.ValidFrom <= today &&
-                             (fr.ValidTo == null || fr.ValidTo >= today))
+                             fr.UnitTypeId == unitTypeId)
+                .Where(EffectivePeriod.FacilityRateOn(today))
                 .OrderByDescending(fr => fr.ValidFrom)
                 .ThenByDescending(fr => fr.Id)
                 .Select(fr => fr.MonthlyRate)
