@@ -10,6 +10,7 @@ import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
+import FacilityRatesPanel from "../components/FacilityRatesPanel";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 
@@ -317,10 +318,7 @@ export default function ManagerPricing() {
   const [feeFormData, setFeeFormData] = useState(initialFeeForm);
   const [savingFee, setSavingFee] = useState(false);
 
-  // TAB 2: RATES
-  const [rates, setRates] = useState([]);
-  const [editedRates, setEditedRates] = useState({});
-  const [dirtyIds, setDirtyIds] = useState(new Set());
+  // TAB 2: RATES -> FacilityRatesPanel (#157) loads and saves facility rates itself.
 
   // TAB 3: PROMOTIONS
   const [promotions, setPromotions] = useState([]);
@@ -376,17 +374,9 @@ export default function ManagerPricing() {
     let active = true;
     async function fetchRatesAndPromos() {
       try {
-        const [ratesRes, promosRes] = await Promise.all([
-          facilityId
-            ? managerService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE })
-            : Promise.resolve({ items: [] }),
-          managerService.getPromotions({ pageSize: PAGINATION.BATCH_PAGE_SIZE }),
-        ]);
+        const promosRes = await managerService.getPromotions({ pageSize: PAGINATION.BATCH_PAGE_SIZE });
 
         if (active) {
-          setRates(ratesRes?.items ?? (Array.isArray(ratesRes) ? ratesRes : []));
-          setEditedRates({});
-          setDirtyIds(new Set());
           setPromotions(promosRes?.items ?? (Array.isArray(promosRes) ? promosRes : []));
         }
       } catch (err) {
@@ -519,54 +509,6 @@ export default function ManagerPricing() {
     }
   };
 
-  // Rates handlers
-  const handleRateChange = (id, field, value) => {
-    if (!canEditPricing) return;
-    const num = Number(value) || 0;
-    setEditedRates((prev) => ({
-      ...prev,
-      [id]: {
-        ...(prev[id] || {}),
-        [field]: num,
-      },
-    }));
-    setDirtyIds((prev) => new Set(prev).add(id));
-  };
-
-  const handleSaveRates = async () => {
-    if (!canEditPricing) {
-      setError("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa biểu giá.");
-      return;
-    }
-    if (dirtyIds.size === 0) return;
-    setSaving(true);
-    setError("");
-
-    try {
-      const updates = Array.from(dirtyIds).map((id) => {
-        const original = rates.find((r) => r.id === id);
-        const edited = editedRates[id] || {};
-        return {
-          id,
-          unitTypeId: original?.unitTypeId,
-          monthlyRate: edited.monthlyRate ?? original?.monthlyRate,
-          depositAmount: edited.depositAmount ?? original?.depositAmount,
-        };
-      });
-
-      await managerService.updatePricingRates(facilityId, { rates: updates });
-      setNotice(`Updated ${updates.length} rate configurations successfully.`);
-      setDirtyIds(new Set());
-      setEditedRates({});
-      loadRatesAndPromos();
-      setTimeout(() => setNotice(""), 4000);
-    } catch (err) {
-      setError(err?.message || "Failed to save rate updates.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   // Promotions handlers
   const handleTogglePromo = async (promoId, currentActive) => {
     try {
@@ -621,6 +563,9 @@ export default function ManagerPricing() {
 
   return (
     <div className="space-y-4">
+      {/* #157: facility rates used by booking quotes (BOM/Admin set a new price from a date). */}
+      <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
+
       {/* Dynamic Pricing Config: Price per m² + Storage Category Surcharges */}
       <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
