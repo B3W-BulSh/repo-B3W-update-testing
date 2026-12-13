@@ -208,7 +208,9 @@ public class Phase3Group1DomainLogicTests
 
         Assert.True(webhookRes.Processed);
         Assert.Equal("late_payment_flagged", webhookRes.Action);
-        Assert.Single(await db.Refunds.ToListAsync());
+        var lateRefund = Assert.Single(await db.Refunds.ToListAsync());
+        // #134: without an agreement the customer finds the refund through RequestedBy.
+        Assert.Equal(rsv.CustomerId, lateRefund.RequestedBy);
         Assert.Equal(ReservationStatusConstants.Expired, (await db.Reservations.FindAsync(50L))!.Status);
     }
 }

@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SelfStorageSystem.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SelfStorageSystem.Application\SelfStorageSystem.Application.csproj" />
     <ProjectReference Include="..\SelfStorageSystem.Contracts\SelfStorageSystem.Contracts.csproj" />
     <ProjectReference Include="..\SelfStorageSystem.Domain\SelfStorageSystem.Domain.csproj" />

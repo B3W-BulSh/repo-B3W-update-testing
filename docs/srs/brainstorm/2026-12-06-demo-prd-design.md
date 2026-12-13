@@ -42,7 +42,7 @@ Why now: the next demo is on 08/12/2026. The lecturer reviews the running app, t
 | D7 | **The system assigns the unit at booking; the FM can change it** (not required to confirm). The existing unit lock and overlap check stay (`CustomerReservationService.cs:641`). The customer does not choose the unit; the unit code and photo are sent in the confirmation email. | User (changed: first "FM confirms in a queue", then "FM may change") |
 | D8 | **Stored goods:** at booking the customer selects at least one goods category from the 8 existing categories (`StoredItemCategoryConstants`); "other" needs a description; the description is checked for prohibited items. Staff sees the categories before the customer comes, to take care of the customer. After check-in the customer still declares items one by one, as the code does today. Work after the demo: issue #36. | User (changed twice; final on 06/12) |
 | D9 | **No appointment slots.** The rental start date is the check-in date. The customer comes during the facility's opening hours. FR-2-01 and FR-2-02 (slots tied to staff shifts) are removed. | Agent proposal; user did not object |
-| D10 | **Terms:** facility (cơ sở kho), unit type (loại kho), storage unit (ô kho); check-in (nhận kho), move-out (trả kho), access (ra vào kho), shift check-in (chấm công ca). | Agent proposal; user did not object |
+| D10 | **Terms:** facility (cơ sở kho), unit type (loại kho), storage unit (ô kho); check-in (nhận kho), move-out (trả kho), access (ra vào kho), task board (bảng việc). Shift check-in removed (SRS FR-5-16). | Agent proposal; user did not object |
 | D11 | The SRS rewrite uses `docs/SRS.md` v1.2 as its base, in Markdown first; the team converts it to Word later. | User |
 | D13 | **Simplified check-in:** after payment the system emails a confirmation (payment, unit information, unit photo, PIN). The customer does not confirm the email. **No check-in QR.** The FM gives the check-in task to a staff member; staff sees the customers assigned to them to prepare and take care of them. On the start date the customer shows the email; staff checks the CCCD and confirms the handover; the unit becomes "occupied". | User |
 | D15 | **No unit photo at handover for now.** Planned for a later release: photos are the evidence of the unit condition at the start, for damage charges at move-out. | User |
@@ -95,7 +95,7 @@ Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc của Flo
 | **5. Quản lý cơ sở và nhân viên** | Xem `docs/SRS.md` mục 4.5 (viết lại 12/12) | FM, Staff | — | — | Cột Code trong SRS | — |
 
 **Vai trò:** Khách thuê · Staff (nhân viên cơ sở) · FM (quản lý cơ sở) · BOM (quản lý vận hành, toàn hệ thống) · Admin (người dùng, vai trò, gán cơ sở, lịch sử đăng nhập, audit log).
-**Thuật ngữ:** cơ sở kho · loại kho · ô kho · nhận kho (check-in) · trả kho (move-out) · ra vào kho · chấm công ca.
+**Thuật ngữ:** cơ sở kho · loại kho · ô kho · nhận kho (check-in) · trả kho (move-out) · ra vào kho · bảng việc (không có ca trực, SRS FR-5-16).
 
 ### 5.1 Flow 1 — Storage Unit Reservation
 
@@ -179,7 +179,7 @@ Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc của Flo
 | BR-OPS-01 appointment slots | **removed** (D9) |
 | Check-in QR code and gate QR | **removed** (D13, D16) |
 
-**Screens:** Staff `/staff-dashboard` (assigned customers, filter by day), `/staff/handover/:id` (1 CCCD, 2 confirm); FM unit change in `/manager-agreements/:id`, task assignment in `/manager-shifts`; Customer: confirmation email, `/my-units/:id` (agreement, PIN).
+**Screens:** Staff `/staff-dashboard` (assigned customers, filter by day), `/staff/handover/:id` (1 CCCD, 2 confirm); FM unit change in `/manager-agreements/:id`, task assignment on the task board (today `/manager-shifts`, to be replaced, SRS FR-5-16); Customer: confirmation email, `/my-units/:id` (agreement, PIN).
 
 **Code status**
 - Done: lookup by reservation code / phone / name, CCCD verification, handover, PIN issue at handover, email service (`IEmailService.SendEmailAsync`; payment emails in `CustomerPaymentService.cs:1591`), unit photo field.

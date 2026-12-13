@@ -363,10 +363,11 @@ public partial class FacilityManagerService : IFacilityManagerService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.MoveOutRequest)
             .Include(r => r.RefundApproval)
-            .Where(r => r.Agreement != null && r.Agreement.FacilityId == facilityId)
+            .Where(RefundAtFacility(facilityId))
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
 
+        var reservationInfo = await LoadReservationInfoForRefundsAsync(refunds, cancellationToken);
         var result = refunds.Select(r =>
         {
             var refundType = ResolveRefundType(r);
@@ -425,9 +426,9 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 AgreementNo = r.Agreement?.AgreementNo,
 
-                CustomerId = r.Agreement?.CustomerId ?? 0,
+                CustomerId = r.Agreement?.CustomerId ?? r.RequestedBy ?? reservationInfo.GetValueOrDefault(r.PaymentId)?.CustomerId ?? 0,
 
-                CustomerName = r.Agreement?.Customer.FullName ?? string.Empty,
+                CustomerName = r.Agreement?.Customer.FullName ?? reservationInfo.GetValueOrDefault(r.PaymentId)?.CustomerName ?? string.Empty,
 
                 Amount = r.Amount,
 
@@ -487,10 +488,54 @@ public partial class FacilityManagerService : IFacilityManagerService
             return RefundTypeCancellation;
 
         if (key.StartsWith("REFUND-LATE-", StringComparison.OrdinalIgnoreCase)
-            || key.StartsWith("REFUND-OVERPAY-", StringComparison.OrdinalIgnoreCase))
+            || key.StartsWith("REFUND-OVERPAY-", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("REFUND-EXPIRED-", StringComparison.OrdinalIgnoreCase))
             return RefundTypePaymentAdjustment;
 
         return RefundTypeDepositSettlement;
+    }
+
+    /// <summary>
+    /// Issue #134: a refund belongs to a facility through its agreement or, when it has no agreement
+    /// (REFUND-LATE, REFUND-EXPIRED), through the reservation of the invoice its payment paid.
+    /// </summary>
+    // A subquery, not the r.Payment navigation: a required navigation in a predicate becomes an inner join,
+    // which would also drop agreement refunds whose payment row is missing.
+    internal System.Linq.Expressions.Expression<Func<Refund, bool>> RefundAtFacility(long facilityId) =>
+        r => (r.AgreementId != null && r.Agreement!.FacilityId == facilityId)
+             || (r.AgreementId == null
+                 && _dbContext.Payments.Any(p => p.Id == r.PaymentId
+                     && p.TargetInvoice.Reservation != null
+                     && p.TargetInvoice.Reservation.FacilityId == facilityId));
+
+    /// <summary>Customer and facility of a refund that has no agreement, read through its payment's reservation (#134).</summary>
+    internal sealed record RefundReservationInfo(
+        long CustomerId, string? CustomerName, string? CustomerPhone, string? CustomerEmail,
+        long? FacilityId, string? FacilityName, string? ReservationCode);
+
+    internal async Task<Dictionary<long, RefundReservationInfo>> LoadReservationInfoForRefundsAsync(
+        IEnumerable<Refund> refunds, CancellationToken cancellationToken)
+    {
+        var paymentIds = refunds.Where(r => r.AgreementId == null).Select(r => r.PaymentId).Distinct().ToList();
+        if (paymentIds.Count == 0)
+            return new Dictionary<long, RefundReservationInfo>();
+
+        return await _dbContext.Payments
+            .AsNoTracking()
+            .Where(p => paymentIds.Contains(p.Id))
+            .Select(p => new
+            {
+                p.Id,
+                Info = new RefundReservationInfo(
+                    p.CustomerId,
+                    p.Customer.FullName,
+                    p.Customer.User.PhoneNumber,
+                    p.Customer.User.Email,
+                    p.TargetInvoice.Reservation != null ? p.TargetInvoice.Reservation.FacilityId : (long?)null,
+                    p.TargetInvoice.Reservation != null ? p.TargetInvoice.Reservation.Facility.Name : null,
+                    p.TargetInvoice.Reservation != null ? p.TargetInvoice.Reservation.ReservationCode : null)
+            })
+            .ToDictionaryAsync(x => x.Id, x => x.Info, cancellationToken);
     }
 
     public async Task<ManagerRefundDecisionDto> DecideRefundApprovalAsync(
