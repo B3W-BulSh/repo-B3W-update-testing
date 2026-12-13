@@ -88,7 +88,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         var units = await query.OrderBy(u => u.UnitCode).ToListAsync(cancellationToken);
 
         // Fetch applicable facility rates
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
         var rates = await _dbContext.FacilityRates
             .AsNoTracking()
             .Where(fr => fr.FacilityId == targetFacilityId && fr.ValidFrom <= today && (!fr.ValidTo.HasValue || fr.ValidTo.Value > today))
@@ -160,7 +160,7 @@ public partial class FacilityStaffService : IFacilityStaffService
 
         await EnsureStrictFacilityAccessAsync(employeeUserId, unit.FacilityId, cancellationToken);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
         var rate = await _dbContext.FacilityRates
             .AsNoTracking()
             .Where(fr => fr.FacilityId == unit.FacilityId && fr.UnitTypeId == unit.UnitTypeId && fr.ValidFrom <= today && (!fr.ValidTo.HasValue || fr.ValidTo.Value > today))
@@ -1020,7 +1020,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             {
                 oldAlloc.Status = AllocationStatusConstants.Released;
                 oldAlloc.EndedAt = now;
-                var todayAlloc = DateOnly.FromDateTime(DateTime.UtcNow);
+                var todayAlloc = BusinessDate.Today();
                 if (todayAlloc > oldAlloc.AllocationStartDate)
                 {
                     oldAlloc.AllocationEndDate = todayAlloc;
@@ -1062,7 +1062,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 }
                 var targetRate = await _dbContext.FacilityRates
                     .AsNoTracking()
-                    .Where(r => r.FacilityId == transfer.RequestedFacilityId && r.UnitTypeId == transfer.RequestedUnitTypeId && r.ValidFrom <= DateOnly.FromDateTime(DateTime.UtcNow) && (r.ValidTo == null || r.ValidTo >= DateOnly.FromDateTime(DateTime.UtcNow)))
+                    .Where(r => r.FacilityId == transfer.RequestedFacilityId && r.UnitTypeId == transfer.RequestedUnitTypeId)
+                    .Where(EffectivePeriod.FacilityRateOn(BusinessDate.Today()))
                     .OrderByDescending(r => r.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (targetRate != null)
@@ -1080,7 +1081,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 toUnit.PhysicalStatus = StorageUnitStatusConstants.Occupied;
                 toUnit.UpdatedAt = now;
 
-                var allocStart = DateOnly.FromDateTime(DateTime.UtcNow);
+                var allocStart = BusinessDate.Today();
                 if (allocStart < transfer.Agreement.StartDate)
                 {
                     allocStart = transfer.Agreement.StartDate;
@@ -1169,7 +1170,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 moveOut.Agreement.Status = RentalAgreementStatusConstants.Terminated;
             }
             moveOut.Agreement.CheckedOutAt = now;
-            moveOut.Agreement.ActualEndDate = DateOnly.FromDateTime(DateTime.UtcNow);
+            moveOut.Agreement.ActualEndDate = BusinessDate.Today();
 
             var allocations = await _dbContext.UnitAllocations
                 .Include(a => a.StorageUnit)
@@ -1180,7 +1181,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             {
                 a.Status = AllocationStatusConstants.Released;
                 a.EndedAt = now;
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = BusinessDate.Today();
                 if (today > a.AllocationStartDate)
                 {
                     a.AllocationEndDate = today;

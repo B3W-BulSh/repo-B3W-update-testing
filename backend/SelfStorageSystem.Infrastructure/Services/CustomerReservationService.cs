@@ -509,37 +509,125 @@ public class CustomerReservationService : ICustomerReservationService
         return true;
     }
 
-    public async Task<CancelReservationResponse> CancelReservationWithResultAsync(
+    public async Task<CancellationPreviewDto> GetCancellationPreviewAsync(
         long customerId,
         long reservationId,
-        string? reason = null,
         CancellationToken cancellationToken = default)
+    {
+        var reservation = await LoadReservationForCancelAsync(reservationId, customerId, cancellationToken);
+        var today = PolicyVersionHelper.GetBusinessToday();
+        var blocked = await GetCancelBlockerAsync(reservation, today, cancellationToken);
+        var (breakdown, _) = await ComputeCancellationRefundAsync(reservation, today, cancellationToken);
+        return new CancellationPreviewDto
+        {
+            ReservationId = reservation.Id,
+            CanCancel = blocked is null,
+            BlockedReason = blocked?.Description,
+            IsPaid = reservation.Status == ReservationStatusConstants.Confirmed,
+            DaysBeforeStart = breakdown.DaysBeforeStart,
+            RentRefundPercent = breakdown.RentRefundPercent,
+            DepositRefund = breakdown.DepositRefund,
+            RentPaid = breakdown.RentPaid,
+            RentRefund = breakdown.RentRefund,
+            NonRefundable = breakdown.NonRefundable,
+            RefundTotal = breakdown.RefundTotal
+        };
+    }
+
+    private async Task<Reservation> LoadReservationForCancelAsync(long reservationId, long customerId, CancellationToken ct)
     {
         var reservation = await _dbContext.Reservations
             .Include(r => r.UnitAllocation)
                 .ThenInclude(ua => ua!.StorageUnit)
             .Include(r => r.Invoices)
                 .ThenInclude(i => i.Payments)
+            .Include(r => r.Invoices)
+                .ThenInclude(i => i.InvoiceLines)
             .Include(r => r.PromotionRedemptions)
-            .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
+            .FirstOrDefaultAsync(r => r.Id == reservationId, ct)
             ?? throw AppException.FromError(ReservationErrors.NotFound);
 
         if (reservation.CustomerId != customerId)
             throw AppException.FromError(ReservationErrors.UnauthorizedCancel);
+        return reservation;
+    }
 
+    /// <summary>Why the reservation cannot be cancelled now, or null.</summary>
+    private async Task<SelfStorageSystem.Domain.Common.Error?> GetCancelBlockerAsync(Reservation reservation, DateOnly today, CancellationToken ct)
+    {
         if (reservation.Status != ReservationStatusConstants.Pending &&
             reservation.Status != ReservationStatusConstants.AwaitingDeposit &&
             reservation.Status != ReservationStatusConstants.Confirmed)
-        {
-            throw AppException.FromError(ReservationErrors.CannotCancelNonPending);
-        }
+            return ReservationErrors.CannotCancelNonPending;
 
         if (await _dbContext.RentalAgreements.AnyAsync(a =>
                 a.ReservationId == reservation.Id &&
-                (a.Status != RentalAgreementStatusConstants.Draft || a.CheckedInAt != null), cancellationToken))
-        {
-            throw AppException.FromError(ReservationErrors.CannotCancelNonPending);
-        }
+                (a.Status != RentalAgreementStatusConstants.Draft || a.CheckedInAt != null), ct))
+            return ReservationErrors.CannotCancelNonPending;
+
+        // #152: a paid reservation can be cancelled up to and including its start date; later it is a no-show.
+        if (reservation.Status == ReservationStatusConstants.Confirmed && today > reservation.StartDate)
+            return ReservationErrors.CancelAfterStartDate;
+
+        return null;
+    }
+
+    /// <summary>
+    /// #152 / BR-RSV-05: a paid (confirmed) reservation refunds the deposit in full plus the tier percentage of
+    /// the rent; the booking fee is kept. A reservation that is not confirmed yet refunds whatever was paid
+    /// (nothing was provided, as for an expired hold, #24). Returns the breakdown and, per settled payment, the
+    /// amount still refundable.
+    /// </summary>
+    private async Task<(CancellationRefundBreakdown Breakdown, List<(Payment Payment, decimal Remaining)> Refundable)>
+        ComputeCancellationRefundAsync(Reservation reservation, DateOnly today, CancellationToken ct)
+    {
+        var settledPayments = reservation.Invoices
+            .SelectMany(i => i.Payments)
+            .Where(p => p.Status is PaymentConstants.StatusSucceeded or PaymentConstants.StatusPartiallyRefunded)
+            .OrderBy(p => p.Id)
+            .ToList();
+        var settledPaymentIds = settledPayments.Select(p => p.Id).ToList();
+        var existingRefundsByPayment = settledPaymentIds.Count == 0
+            ? new Dictionary<long, decimal>()
+            : await _dbContext.Refunds
+                .AsNoTracking()
+                .Where(r => settledPaymentIds.Contains(r.PaymentId) &&
+                            r.Status != "failed" &&
+                            r.Status != RefundStatusConstants.Rejected)
+                .GroupBy(r => r.PaymentId)
+                .Select(g => new { PaymentId = g.Key, Total = g.Sum(x => x.Amount) })
+                .ToDictionaryAsync(x => x.PaymentId, x => x.Total, ct);
+
+        var refundable = settledPayments
+            .Select(p => (Payment: p, Remaining: p.Amount - existingRefundsByPayment.GetValueOrDefault(p.Id, 0m)))
+            .Where(x => x.Remaining > 0m)
+            .ToList();
+        var cap = refundable.Sum(x => x.Remaining);
+        var daysBeforeStart = reservation.StartDate.DayNumber - today.DayNumber;
+
+        if (reservation.Status != ReservationStatusConstants.Confirmed)
+            return (new CancellationRefundBreakdown(daysBeforeStart, 100, 0m, cap, cap, 0m, cap), refundable);
+
+        var policy = await CancellationRefundPolicy.LoadAsync(_dbContext, today, ct);
+        var paidInvoices = reservation.Invoices
+            .Where(i => i.Payments.Any(p => p.Status is PaymentConstants.StatusSucceeded or PaymentConstants.StatusPartiallyRefunded));
+        return (CancellationRefundPolicy.Compute(paidInvoices, daysBeforeStart, policy, cap), refundable);
+    }
+
+    public async Task<CancelReservationResponse> CancelReservationWithResultAsync(
+        long customerId,
+        long reservationId,
+        string? reason = null,
+        CancellationToken cancellationToken = default)
+    {
+        var reservation = await LoadReservationForCancelAsync(reservationId, customerId, cancellationToken);
+        var today = PolicyVersionHelper.GetBusinessToday();
+        var blocked = await GetCancelBlockerAsync(reservation, today, cancellationToken);
+        if (blocked is not null)
+            throw AppException.FromError(blocked);
+        // Computed before the invoices below are voided, from what was actually paid.
+        var (breakdown, refundable) = await ComputeCancellationRefundAsync(reservation, today, cancellationToken);
+        var wasPaid = reservation.Status == ReservationStatusConstants.Confirmed;
 
         var now = DateTimeOffset.UtcNow;
         reservation.Status = ReservationStatusConstants.Cancelled;
@@ -610,39 +698,41 @@ public class CustomerReservationService : ICustomerReservationService
             ag.UpdatedAt = now;
         }
 
-        var settledPayments = reservation.Invoices
-            .SelectMany(i => i.Payments)
-            .Where(p => p.Status is PaymentConstants.StatusSucceeded or PaymentConstants.StatusPartiallyRefunded)
-            .ToList();
-
-        var settledPaymentIds = settledPayments.Select(p => p.Id).ToList();
-        var existingRefundsByPayment = settledPaymentIds.Count == 0
-            ? new Dictionary<long, decimal>()
-            : await _dbContext.Refunds
-                .AsNoTracking()
-                .Where(r => settledPaymentIds.Contains(r.PaymentId) &&
-                            r.Status != "failed" &&
-                            r.Status != RefundStatusConstants.Rejected)
-                .GroupBy(r => r.PaymentId)
-                .Select(g => new { PaymentId = g.Key, Total = g.Sum(x => x.Amount) })
-                .ToDictionaryAsync(x => x.PaymentId, x => x.Total, cancellationToken);
-
-        foreach (var payment in settledPayments)
+        // #152: the PIN issued at payment must not stay usable for a cancelled agreement.
+        var agreementIds = agreements.Select(a => a.Id).ToList();
+        if (agreementIds.Count > 0)
         {
-            var alreadyRefunded = existingRefundsByPayment.GetValueOrDefault(payment.Id, 0m);
-            var remainingRefundable = payment.Amount - alreadyRefunded;
-            if (remainingRefundable <= 0m)
-                continue;
+            var credentials = await _dbContext.AccessCredentials
+                .Where(c => agreementIds.Contains(c.AgreementId) &&
+                            (c.Status == CredentialStatusConstants.Pending || c.Status == CredentialStatusConstants.Active))
+                .ToListAsync(cancellationToken);
+            foreach (var credential in credentials)
+            {
+                credential.Status = CredentialStatusConstants.Revoked;
+                credential.RevokedAt = now;
+            }
+        }
 
+        // Spread the refund over the settled payments, oldest first, never above what each one can still refund.
+        var left = breakdown.RefundTotal;
+        var refundReason = wasPaid
+            ? $"Customer cancelled {breakdown.DaysBeforeStart} day(s) before the start date: deposit {breakdown.DepositRefund:N0} + {breakdown.RentRefundPercent}% of rent {breakdown.RentPaid:N0}; booking fee not refunded (BR-RSV-05)."
+            : "Refund due to customer cancelling an unconfirmed reservation.";
+        foreach (var (payment, remaining) in refundable)
+        {
+            if (left <= 0m) break;
+            var amount = Math.Min(remaining, left);
+            left -= amount;
             _dbContext.Refunds.Add(new Refund
             {
                 PaymentId = payment.Id,
                 AgreementId = agreements.FirstOrDefault()?.Id,
-                Amount = remainingRefundable,
+                RequestedBy = customerId,
+                Amount = amount,
                 Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
                 Provider = payment.Provider ?? "Internal",
                 IdempotencyKey = $"REFUND-CANCEL-RSV-{reservation.Id}-{payment.Id}",
-                Reason = "Refund due to customer cancelling confirmed reservation before check-in",
+                Reason = refundReason,
                 Status = RefundStatusConstants.Pending,
                 CreatedAt = now,
                 UpdatedAt = now
@@ -652,7 +742,8 @@ public class CustomerReservationService : ICustomerReservationService
         await _dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation(ReservationLogMessages.CancelledByCustomer, reservation.ReservationCode, customerId);
 
-        return new CancelReservationResponse(reservation.Id, reservation.Status, now);
+        return new CancelReservationResponse(reservation.Id, reservation.Status, now,
+            breakdown.RefundTotal, breakdown.RentRefundPercent);
     }
 
     private async Task<StorageUnit> AcquireStorageUnitAsync(CreateReservationRequest request, DateOnly endDate, CancellationToken ct)

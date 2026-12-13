@@ -12,6 +12,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -473,7 +474,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
 
         var now = DateTimeOffset.UtcNow;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
         var newAllocStartDate = today < agreement.StartDate ? agreement.StartDate : today;
         var newAllocEndDate = agreement.EndDate;
         if (newAllocEndDate <= newAllocStartDate)
@@ -701,7 +702,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             : null);
 
         var now = DateTimeOffset.UtcNow;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
 
         IDbContextTransaction? transaction = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -1023,7 +1024,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var nowSync = DateTimeOffset.UtcNow;
 
-        var todaySync = DateOnly.FromDateTime(DateTime.UtcNow);
+        var todaySync = BusinessDate.Today();
 
 
 
@@ -1083,11 +1084,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 var earliestDueDate = unpaid.OrderBy(i => i.DueDate).Select(i => (DateOnly?)i.DueDate).FirstOrDefault() ?? agr.EndDate;
 
-                var policy = await _dbContext.PolicyVersions
-                    .AsNoTracking()
-                    .Where(p => p.PolicyType == "overdue")
-                    .OrderByDescending(p => p.ValidFrom)
-                    .FirstOrDefaultAsync(cancellationToken);
+                var policy = await PolicyVersionHelper.GetActivePolicyAsync(_dbContext, "overdue", PolicyVersionHelper.GetBusinessToday(), cancellationToken);
                 int policyGraceDays = 0;
                 if (!string.IsNullOrWhiteSpace(policy?.Content))
                 {

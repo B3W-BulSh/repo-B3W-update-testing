@@ -15,6 +15,7 @@ public static class OperationsErrors
     public static readonly Error FeePeriodOverlaps = Error.Conflict("Operations.FeePeriodOverlaps", "A fee rule already exists for this scope, code and overlapping effective period.");
     public static readonly Error RateOverlap = Error.Conflict("Operations.RateOverlap", "A rate already exists for this facility, unit type and overlapping effective period.");
     public static readonly Error FeeOverlap = Error.Conflict("Operations.FeeOverlap", "A fee rule already exists for this scope, code and overlapping effective period.");
+    public static readonly Error RateReplaceInvalid = Error.Validation("Operations.RateReplaceInvalid", "Giá mới phải bắt đầu từ hôm nay trở đi và không đặt ngày kết thúc; nó áp dụng tới khi có giá khác thay thế.");
     public static readonly Error RateInUse = Error.Conflict("Operations.RateInUse", "A rate referenced by a reservation cannot be changed; create a new rate period instead.");
     public static readonly Error PriceOutsideRange = Error.Validation("Operations.PriceOutsideRange", "The monthly rate must fall within an effective price range for this unit type.");
     public static readonly Error DuplicatePromotionCode = Error.Conflict("Operations.DuplicatePromotionCode", "A promotion with this code already exists.");
@@ -31,4 +32,11 @@ public static class OperationsErrors
     public static readonly Error InvalidPromotionRule = Error.Validation("Operations.InvalidPromotionRule", "Promotion rules support one facility eq, unit_type eq and minimum_months gte rule each, with positive integer values.");
     public static readonly Error InvalidFacility = Error.Validation("Operations.InvalidFacility", "The facility details, coordinates, hours, status or time zone are invalid.");
     public static readonly Error InvalidQuery = Error.Validation("Operations.InvalidQuery", "The query parameters are invalid.");
+    public static readonly Error PolicyNotFound = Error.NotFound("Operations.PolicyNotFound", "The policy version was not found.");
+    public static readonly Error PolicyValueOutOfRange = Error.Validation("Operations.PolicyValueOutOfRange", "One or more policy parameters are outside the allowed range.");
+    public static readonly Error PolicyTypeNotApplied = Error.Validation("Operations.PolicyTypeNotApplied", "Loại chính sách này chưa được áp dụng vào nghiệp vụ nên chưa thể tạo hoặc kích hoạt phiên bản mới.");
+    public static readonly Error PolicyValidToNotSupported = Error.Validation("Operations.PolicyValidToNotSupported", "Phiên bản chính sách có hiệu lực tới khi có phiên bản mới thay thế; không đặt ngày kết thúc.");
+    public static readonly Error PolicyVersionExpired = Error.Validation("Operations.PolicyVersionExpired", "Phiên bản này đã hết hiệu lực. Hãy tạo phiên bản mới từ nội dung của nó.");
+    public static readonly Error PolicyVersionDuplicate = Error.Conflict("Operations.PolicyVersionDuplicate", "Tên phiên bản này đã có cho loại chính sách này. Hãy đặt tên khác.");
+    public static readonly Error PolicyVersionInUse = Error.Conflict("Operations.PolicyVersionInUse", "Một phiên bản bắt đầu cùng ngày hoặc sau đó đã được gắn vào hợp đồng nên không thể thay thế. Hãy chọn ngày hiệu lực muộn hơn.");
 }
