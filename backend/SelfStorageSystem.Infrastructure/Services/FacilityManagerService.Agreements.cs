@@ -1083,11 +1083,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 var earliestDueDate = unpaid.OrderBy(i => i.DueDate).Select(i => (DateOnly?)i.DueDate).FirstOrDefault() ?? agr.EndDate;
 
-                var policy = await _dbContext.PolicyVersions
-                    .AsNoTracking()
-                    .Where(p => p.PolicyType == "overdue")
-                    .OrderByDescending(p => p.ValidFrom)
-                    .FirstOrDefaultAsync(cancellationToken);
+                var policy = await PolicyVersionHelper.GetActivePolicyAsync(_dbContext, "overdue", PolicyVersionHelper.GetBusinessToday(), cancellationToken);
                 int policyGraceDays = 0;
                 if (!string.IsNullOrWhiteSpace(policy?.Content))
                 {

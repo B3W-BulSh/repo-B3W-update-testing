@@ -16,4 +16,7 @@ public interface IBusinessOperationsService
     Task<OperationsFacilityDto> CreateFacilityAsync(OperationsCreateFacilityRequest request, long actorUserId, CancellationToken cancellationToken = default);
     Task<OperationsFacilityDto> UpdateFacilityAsync(OperationsUpdateFacilityRequest request, long actorUserId, CancellationToken cancellationToken = default);
     Task<PagedResult<OperationsFacilityDto>> GetFacilitiesAsync(OperationsFacilityQueryParameters query, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<OperationsPolicyVersionDto>> GetPolicyVersionsAsync(string? policyType, CancellationToken cancellationToken = default);
+    Task<OperationsPolicyVersionDto> CreatePolicyVersionAsync(OperationsCreatePolicyVersionRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<OperationsPolicyVersionDto> ActivatePolicyVersionAsync(long id, long actorUserId, CancellationToken cancellationToken = default);
 }

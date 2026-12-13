@@ -621,11 +621,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
     private async Task<(int GraceDays, int DefaultAfterDays)> LoadOverduePolicyAsync(CancellationToken cancellationToken)
     {
-        var policy = await _db.PolicyVersions
-            .AsNoTracking()
-            .Where(p => p.PolicyType == PolicyType.Overdue.ToDbValue())
-            .OrderByDescending(p => p.ValidFrom)
-            .FirstOrDefaultAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone(null, _rentalSettings.DefaultTimezone)).DateTime);
+        var policy = await PolicyVersionHelper.GetActivePolicyAsync(_db, PolicyType.Overdue.ToDbValue(), today, cancellationToken);
 
         int graceDays = 0;
         int defaultAfterDays = 30;

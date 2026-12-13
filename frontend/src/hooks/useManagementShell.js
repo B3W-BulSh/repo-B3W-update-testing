@@ -60,6 +60,7 @@ export function useManagementShell() {
     items: [
       { id: "admin-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/admin/facilities" },
       { id: "admin-pricing", label: t("nav.pricing", "Pricing Table"), icon: "payments", to: "/admin/pricing" },
+      { id: "admin-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/admin/policies" },
       { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin/users" },
       { id: "admin-audit-log", label: t("nav.audit_logs", "Audit & Login Logs"), icon: "history", to: "/admin/audit-log" },
     ],
@@ -84,6 +85,7 @@ export function useManagementShell() {
     items: [
       { id: "ops-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/ops/facilities" },
       { id: "ops-pricing", label: t("nav.pricing", "Pricing & Fee Rules"), icon: "payments", to: "/ops/pricing" },
+      { id: "ops-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/ops/policies" },
     ],
   };
 

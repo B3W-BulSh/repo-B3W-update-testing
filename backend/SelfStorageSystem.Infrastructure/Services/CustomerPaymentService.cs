@@ -1330,19 +1330,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
                 if (createdAgreement == null)
                 {
-                    var policyVersionId = await _dbContext.PolicyVersions
-                        .Where(p => p.PolicyType == "rental_terms")
-                        .OrderByDescending(p => p.ValidFrom)
-                        .Select(p => p.Id)
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (policyVersionId <= 0)
-                    {
-                        policyVersionId = await _dbContext.PolicyVersions
-                            .OrderByDescending(p => p.ValidFrom)
-                            .Select(p => p.Id)
-                            .FirstOrDefaultAsync(cancellationToken);
-                    }
-                    if (policyVersionId <= 0) policyVersionId = 1;
+                    var policyVersionId = await PolicyVersionHelper.GetActivePolicyIdAsync(_dbContext, "rental_terms", PolicyVersionHelper.GetBusinessToday(), cancellationToken);
 
                     var facilityCode = reservation.Facility?.Code
                         ?? await _dbContext.Facilities.AsNoTracking()

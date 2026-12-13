@@ -65,6 +65,7 @@ const AdminUsers = lazy(() => import("../pages/AdminUsers"));
 const AdminUserDetail = lazy(() => import("../pages/AdminUserDetail"));
 const AdminCrudPage = lazy(() => import("../pages/AdminCrudPage"));
 const AdminAuditLog = lazy(() => import("../pages/AdminAuditLog"));
+const AdminPoliciesPage = lazy(() => import("../pages/AdminPoliciesPage"));
 const ManagerPricing = lazy(() => import("../pages/ManagerPricing"));
 
 function RouteSuspenseFallback() {
@@ -233,6 +234,7 @@ function AppRoutes() {
               <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/pricing" element={<ManagerPricing />} />
+              <Route path="/ops/policies" element={<AdminPoliciesPage />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}
@@ -247,6 +249,7 @@ function AppRoutes() {
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />
               <Route path="/admin/audit-log" element={<AdminAuditLog />} />
               <Route path="/admin/pricing" element={<ManagerPricing />} />
+              <Route path="/admin/policies" element={<AdminPoliciesPage />} />
             </Route>
           </Route>
 
