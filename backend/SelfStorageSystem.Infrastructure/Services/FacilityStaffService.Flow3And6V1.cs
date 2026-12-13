@@ -453,8 +453,8 @@ public partial class FacilityStaffService
                         AgreementId = agreement.Id,
                         CustomerId = agreement.CustomerId,
                         BillingPeriod = $"DEP-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
-                        IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
-                        DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+                        IssueDate = BusinessDate.FromInstant(now),
+                        DueDate = BusinessDate.FromInstant(now),
                         Currency = PaymentConstants.CurrencyVnd,
                         SubtotalAmount = deposit,
                         TaxAmount = 0m,
@@ -542,8 +542,8 @@ public partial class FacilityStaffService
                     AgreementId = agreement.Id,
                     CustomerId = agreement.CustomerId,
                     BillingPeriod = $"PEN-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
-                    IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
-                    DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+                    IssueDate = BusinessDate.FromInstant(now),
+                    DueDate = BusinessDate.FromInstant(now),
                     Currency = PaymentConstants.CurrencyVnd,
                     SubtotalAmount = extraPenalty,
                     TaxAmount = 0m,
@@ -612,7 +612,7 @@ public partial class FacilityStaffService
             {
                 activeAlloc.Status = AllocationStatusConstants.Released;
                 activeAlloc.EndedAt = now;
-                var todayLocal = DateOnly.FromDateTime(now.UtcDateTime);
+                var todayLocal = BusinessDate.FromInstant(now);
                 if (todayLocal > activeAlloc.AllocationStartDate)
                     activeAlloc.AllocationEndDate = todayLocal;
                 else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
@@ -643,7 +643,7 @@ public partial class FacilityStaffService
             {
                 agreement.Status = RentalAgreementStatusConstants.Terminated;
             }
-            agreement.ActualEndDate ??= DateOnly.FromDateTime(now.UtcDateTime);
+            agreement.ActualEndDate ??= BusinessDate.FromInstant(now);
             agreement.CheckedOutAt ??= now;
             agreement.UpdatedAt = now;
 

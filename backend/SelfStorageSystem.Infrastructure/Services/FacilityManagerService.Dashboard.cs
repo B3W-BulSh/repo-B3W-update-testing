@@ -12,6 +12,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -282,7 +283,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             UserId = user.Id,
             EmployeeCode = $"{AdminConstants.DefaultEmployeeCodePrefix}{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % AdminConstants.AutoEmployeeCodeModulo:D6}",
             FullName = user.Email,
-            HireDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            HireDate = BusinessDate.Today(),
             EmploymentStatus = EmploymentStatusConstants.Active,
             CreatedAt = now,
             UpdatedAt = now
