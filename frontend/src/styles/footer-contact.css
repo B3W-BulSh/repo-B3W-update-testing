@@ -17,7 +17,7 @@
   --ink: #191916;
   --surface: #faf9f5;
 }
-footer.ds-footer .footer-contact-bar > :is(a, button) {
+footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a, button) {
   position: relative;
   display: grid;
   place-items: center;
@@ -39,7 +39,7 @@ footer.ds-footer .footer-contact-bar > :is(a, button) {
   clip-path: inset(100% 0 0);
   transition: clip-path .2s ease-in-out;
 }
-footer.ds-footer .footer-contact-bar > :is(a,button) svg {
+footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a,button) svg {
   position: relative;
   width: 49%;
   height: 49%;
@@ -66,7 +66,7 @@ footer.ds-footer .footer-contact-bar > :is(a,button) svg {
 }
 .footer-contact-bar > :first-child::after { left: 0; }
 .footer-contact-bar > :last-child::after { right: 0; }
-footer.ds-footer .footer-contact-bar > :is(a,button):is(:hover, :focus-visible, [aria-expanded=true]) {
+footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a,button):is(:hover, :focus-visible, [aria-expanded=true]) {
   &::before { clip-path: inset(0); }
   & svg { color: var(--surface); }
   &::after { opacity: 1; visibility: visible; transform: translateY(0); }
@@ -76,5 +76,5 @@ footer.ds-footer .footer-contact-bar > :is(a,button):is(:hover, :focus-visible, 
 }
 @media (prefers-reduced-motion: reduce) {
   .footer-contact-bar > *::before, .footer-contact-bar > *::after,
-  footer.ds-footer .footer-contact-bar > :is(a,button) svg { transition: none; }
+  footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a,button) svg { transition: none; }
 }

@@ -46,22 +46,28 @@ html body .gobox-auth-dialog .bg-ds-hairline { background: #deddd7; }
 .gobox-auth-page-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 .gobox-auth-page-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  background: #282828;
+  color: #fffefa;
   font-size: 14px;
-  font-weight: 500;
-  color: #655e54;
+  font-weight: 650;
+  white-space: nowrap;
   text-decoration: none;
-  padding: 8px 10px;
-  transition: color 160ms;
+  transition: background 160ms;
 }
-.gobox-auth-page-back:hover {
-  color: #282828;
-}
+.gobox-auth-page-back:hover { background: #46443f; }
+.gobox-auth-page-back :is(svg,span) { color: #fffefa !important; }
+.gobox-auth-page-header .gobox-language-trigger svg,
+.gobox-auth-page-header .gobox-language-options svg { border-radius: 2px; }
 .gobox-auth-page-back:focus-visible {
   outline: 2px solid #9b442c;
   outline-offset: 2px;
@@ -90,16 +96,31 @@ html body .gobox-auth-dialog--standalone {
   font-size: 13px;
   color: #655e54;
 }
-.gobox-auth-page-footer a {
+.gobox-auth-page-footer .footer-contact-bar {
+  margin: 0;
+  gap: 8px;
+}
+footer.gobox-auth-page-footer .footer-contact-bar > :is(a, button) {
+  width: 44px;
+}
+.gobox-auth-page-footer > a {
   color: #655e54;
   text-decoration: none;
 }
-.gobox-auth-page-footer a:hover {
+.gobox-auth-page-footer > a:hover {
   color: #282828;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 @media (max-width: 520px) {
-  .gobox-auth-page-header { padding: 14px 16px; }
+  .gobox-auth-page-header { padding: 14px 16px; gap: 8px; }
+  .gobox-auth-page-brand .gobox-brand-logo { width: 118px; height: auto; }
+  .gobox-auth-page-back { padding-inline: 10px; }
+  .gobox-auth-page-footer { padding-inline: 12px; gap: 14px; }
+  .gobox-auth-page-footer .footer-contact { width: 100%; display: grid; justify-items: center; }
+}
+@media (max-width: 360px) {
+  .gobox-auth-page-back { width: 40px; }
+  .gobox-auth-page-back span { display: none; }
   .gobox-auth-page-main { padding: 24px 12px 36px; }
 }

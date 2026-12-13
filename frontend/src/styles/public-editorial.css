@@ -146,12 +146,12 @@ html body .public-font-trial main [role="search"] input::placeholder { color: #5
 /* Public header utilities align with the viewport edge, not the content column. */
 .gobox-public-header > div:first-child { max-width: none; width: 100%; padding-inline: 24px; }
 .gobox-language-menu { position: relative; flex-shrink: 0; }
-html body .gobox-public-header .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 8px; background: #fdfcf7 !important; cursor: pointer; }
+html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 8px; background: #fdfcf7 !important; cursor: pointer; }
 .gobox-language-options { position: absolute; z-index: 500; top: 100%; right: 0; min-width: 180px; padding: 8px; border: 1px solid #deddd7; border-radius: 8px; background: #fdfcf7; box-shadow: 0 8px 24px #28282818; }
-html body .gobox-public-header .gobox-language-options button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 4px; background: transparent !important; color: #282828 !important; cursor: pointer; font-size: 14px; white-space: nowrap; }
+html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-options button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 4px; background: transparent !important; color: #282828 !important; cursor: pointer; font-size: 14px; white-space: nowrap; }
 .gobox-language-options button span:last-child { margin-left: auto; }
-html body .gobox-public-header .gobox-language-options button:hover,
-html body .gobox-public-header .gobox-language-options button[aria-pressed="true"] { background: #eeede6 !important; }
+html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-options button:hover,
+html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-options button[aria-pressed="true"] { background: #eeede6 !important; }
 .gobox-language-menu button:focus-visible { outline: 2px solid #282828; outline-offset: 2px; }
 @media(max-width:640px) { .gobox-public-header > div:first-child { padding-inline: 12px; justify-content: space-between; } }
 

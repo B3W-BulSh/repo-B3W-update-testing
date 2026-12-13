@@ -13,12 +13,12 @@ import { SUPPORT_EMAIL, SUPPORT_HOTLINE } from "../constants/brand";
 const SUPPORT_PHONE = SUPPORT_HOTLINE.replace(/\s/g, "");
 const FACEBOOK_URL = "https://www.facebook.com/zaris.01/";
 
-function FooterContact({ label }) {
+export function FooterContact({ label, compact = false }) {
   const [showHours, setShowHours] = useState(false);
   const hours = label("07:00 – 21:00 mỗi ngày", "07:00 – 21:00 daily");
   return (
     <div className="footer-contact">
-      <h2 className="text-[12px] font-semibold uppercase tracking-wide">{label("Liên hệ", "Contact")}</h2>
+      <h2 className={compact ? "sr-only" : "text-[12px] font-semibold uppercase tracking-wide"}>{label("Liên hệ", "Contact")}</h2>
       <div className="footer-contact-bar">
         <a href={`tel:${SUPPORT_PHONE}`} aria-label={label("Gọi ", "Call ") + SUPPORT_HOTLINE} data-tip={SUPPORT_HOTLINE}>
           <Phone aria-hidden="true" />

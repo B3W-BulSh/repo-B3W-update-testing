@@ -25,6 +25,12 @@ Hai script chạy thủ công trên cơ sở dữ liệu local. Không đưa và
 - Đồng bộ tiêu đề lớn ở độ đậm 700, cập nhật tiêu đề danh mục đồ lưu trữ bằng tiếng Việt và tiếng Anh.
 - Bổ sung logo Trường Đại học FPT dưới GoBox. Thêm biểu tượng gọi điện, email, Facebook và giờ hỗ trợ, có hiệu ứng khi trỏ chuột hoặc dùng bàn phím. Liên kết Facebook trỏ tới tài khoản zaris.01 theo yêu cầu.
 
+## Đăng nhập và đăng ký
+
+- Dùng chung cách trình bày menu ngôn ngữ với Home. Tách mỗi ngôn ngữ thành một dòng có cờ và dấu chọn. Nút về Home có biểu tượng ngôi nhà và tên truy cập cho màn hình hẹp.
+- Dùng chung bốn biểu tượng liên hệ và hiệu ứng của footer, giữ đường dẫn Bảng giá và Trung tâm trợ giúp. Không thay đổi xác thực hay OTP.
+- Kiểm tra đổi ngôn ngữ và độ rộng trang tại 320, 375 và 1280 px.
+
 ## Điểm cần kiểm tra khi review
 
 - Thử tài khoản chưa dùng mã với kho S. Đối chiếu 5.000 đồng trước giảm và 4.500 đồng sau giảm trên báo giá và QR. Thử gỡ mã và kiểm tra không thể áp dụng CHIENTHANG. Chưa xác minh chuyển tiền thật.

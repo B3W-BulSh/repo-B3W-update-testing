@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { House } from "lucide-react";
+import { FooterContact } from "../components/Footer";
 import BrandLogo from "../components/BrandLogo";
 import FlagLanguageSwitcher from "../components/FlagLanguageSwitcher";
 import AuthModal from "../components/auth/AuthModal";
@@ -60,8 +61,8 @@ export default function PortalAuthPage() {
           <BrandLogo />
         </a>
         <div className="gobox-auth-page-actions">
-          <a href={siteUrl("/home")} className="gobox-auth-page-back">
-            <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+          <a href={siteUrl("/home")} className="gobox-auth-page-back" aria-label={L("Về trang chủ", "Back to home")}>
+            <House size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>{L("Trang chủ", "Home")}</span>
           </a>
           <FlagLanguageSwitcher />
@@ -84,6 +85,7 @@ export default function PortalAuthPage() {
         <span>© 2026 GoBox</span>
         <a href={siteUrl("/storage")}>{L("Bảng giá", "Pricing")}</a>
         <Link to="/help">{L("Trung tâm trợ giúp", "Help center")}</Link>
+        <FooterContact label={L} compact />
       </footer>
     </div>
   );
