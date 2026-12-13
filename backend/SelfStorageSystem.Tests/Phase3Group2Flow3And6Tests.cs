@@ -694,17 +694,29 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         Assert.NotNull(mem.IssuedMemberPin);
         Assert.Equal(HttpStatusCode.OK, (await cust.DeleteAsync($"/api/v1/rentals/{agrId}/authorized-members/{mem.Id}")).StatusCode);
 
-        var unlockResp = await cust.PostAsJsonAsync($"/api/v1/rentals/{agrId}/unlock", new UnlockStorageUnitRequest { Pin = checkedIn.IssuedPin });
-        if (unlockResp.StatusCode == HttpStatusCode.Conflict)
+        // If facility operating hours block access when the test runs late at night (UTC+7), open them for this SQL check.
+        async Task<HttpResponseMessage> WithinOperatingHours(Func<Task<HttpResponseMessage>> send)
         {
-            // If facility operating hours prevent unlock at late night UTC+7 test execution, open operating hours temporarily for SQL unlock verification
+            var response = await send();
+            if (response.StatusCode != HttpStatusCode.Conflict) return response;
             using var openScope = factory.Services.CreateScope();
             var dbOpen = openScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
             await dbOpen.Facilities.Where(f => f.Id == 1).ExecuteUpdateAsync(s => s
                 .SetProperty(f => f.OpeningTime, (TimeOnly?)null)
                 .SetProperty(f => f.ClosingTime, (TimeOnly?)null));
-            unlockResp = await cust.PostAsJsonAsync($"/api/v1/rentals/{agrId}/unlock", new UnlockStorageUnitRequest { Pin = checkedIn.IssuedPin });
+            return await send();
         }
+
+        // #136: since #57 the PIN is issued at payment and handover only activates it. Staff never sees it
+        // (IssuedPin stays empty); the customer reads it from the portal, as in the real flow.
+        Assert.True(string.IsNullOrEmpty(checkedIn.IssuedPin));
+        var credResp = await WithinOperatingHours(() => cust.GetAsync($"/api/v1/rentals/{agrId}/access-credentials"));
+        Assert.Equal(HttpStatusCode.OK, credResp.StatusCode);
+        var credentials = (await credResp.Content.ReadFromJsonAsync<ApiResponse<AccessCredentialDto>>(JsonOpts))!.Data!;
+        Assert.Matches("^[0-9]{6}$", credentials.KeypadPin!);
+
+        var unlockResp = await WithinOperatingHours(() =>
+            cust.PostAsJsonAsync($"/api/v1/rentals/{agrId}/unlock", new UnlockStorageUnitRequest { Pin = credentials.KeypadPin }));
         Assert.Equal(HttpStatusCode.OK, unlockResp.StatusCode);
 
         var staffEventsResp = await staff.GetAsync("/api/v1/staff/access-events?facilityId=1");

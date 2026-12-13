@@ -34,10 +34,12 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {body}");
             return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
         }
+        var userIds = new Dictionary<string,long>();
         async Task<HttpClient> Login(string email) {
             var c = app.CreateClient();
             var data = await Read(await c.PostAsJsonAsync("/api/v1/auth/login", new {email, password="Pass@123"}));
             c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", data.GetProperty("accessToken").GetString());
+            userIds[email] = data.GetProperty("user").GetProperty("id").GetInt64();
             return c;
         }
         using var customer = await Login("customer.one@example.test");
@@ -72,6 +74,10 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         webhook.Headers.Authorization=new AuthenticationHeaderValue("Apikey",original.SePayApiKey);
         var payment = await Read(await customer.SendAsync(webhook));
         Assert.Equal("confirmed_full",payment.GetProperty("action").GetString());
+        // #136: since PR #69 (#56) a Staff lookup only returns reservations the FM assigned to that staff member.
+        var staffId=userIds["staff.hcm@example.test"];
+        var assigned=await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{id}/assign-staff",new {staffUserId=staffId,note="LiveSql: assign before lookup"}));
+        Assert.Equal(staffId,assigned.GetProperty("assignedStaffId").GetInt64());
         var lookup=await Read(await staff.GetAsync("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed"));
         var rows=lookup.ValueKind==JsonValueKind.Array?lookup:lookup.GetProperty("items");
         Goods(rows.EnumerateArray().Single(x=>x.GetProperty("reservationId").GetInt64()==id));
@@ -83,7 +89,8 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         }));
         var agreement=confirmed.GetProperty("agreementId").GetInt64();
         Goods(await Read(await manager.GetAsync($"/api/manager/agreements/{agreement}")));
-        Assert.Contains(messages,html=>html.Contains("Declared goods:") && html.Contains("furniture") && html.Contains("other") && html.Contains("Burgundy sofa &amp; Drugstore display shelf &lt;test&gt;"));
+        // #136: PR #69 translated the payment e-mail; the declared goods line is now "Loại hàng đã khai báo: {categories} ({description})".
+        Assert.Contains(messages,html=>html.Contains("Loại hàng đã khai báo:") && html.Contains("furniture, other") && html.Contains("(Burgundy sofa &amp; Drugstore display shelf &lt;test&gt;;"));
         long validItem = 0;
         foreach(var name in new[]{"Thực phẩm bổ sung","quả sung","hàng cam","guns","drugs","weapons","Burgundy sofa","Drugstore display shelf","Ma túy","Ma tuý","ma tuy","MA TUY","ma tu\u0301y"}) {
             var response=await customer.PostAsJsonAsync($"/api/v1/rentals/{agreement}/items",new {items=new[]{new {itemName=name,category="furniture",quantity=1}}});
