@@ -427,6 +427,32 @@ public class ManagerController : ControllerBase
     // ==========================================
 
     /// <summary>
+    /// #62: danh sách đơn đặt kho của cơ sở, mọi trạng thái (kể cả đơn đang chờ thanh toán).
+    /// </summary>
+    [HttpGet("facilities/{facilityId:long}/reservations")]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerReservationSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetReservations(
+        [FromRoute] long facilityId,
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromQuery] DateOnly? startFrom,
+        [FromQuery] DateOnly? startTo,
+        [FromQuery] int pageNumber = AdminConstants.DefaultPageNumber,
+        [FromQuery] int pageSize = AdminConstants.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        var result = await _managerService.GetFacilityReservationsAsync(
+            facilityId, status, search, startFrom, startTo, pageNumber, pageSize, userId, isSystemAdmin, cancellationToken);
+
+        return Ok(ApiResponse<PagedResult<ManagerReservationSummaryDto>>.Ok(result, "Retrieved reservations successfully."));
+    }
+
+    /// <summary>
     /// Giám sát toàn bộ hợp đồng tại cơ sở phụ trách.
     /// </summary>
     [HttpGet("facilities/{facilityId:long}/agreements")]

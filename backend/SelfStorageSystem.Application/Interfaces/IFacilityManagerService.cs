@@ -168,6 +168,19 @@ public interface IFacilityManagerService
     // 4. Giám Sát Hợp Đồng & Xử Lý Quá Hạn Kéo Dài
     // ==========================================
 
+    /// <summary>#62: every reservation of the facility (all statuses, including those that wait for payment).</summary>
+    Task<PagedResult<ManagerReservationSummaryDto>> GetFacilityReservationsAsync(
+        long facilityId,
+        string? status,
+        string? search,
+        DateOnly? startFrom,
+        DateOnly? startTo,
+        int pageNumber,
+        int pageSize,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<PagedResult<ManagerAgreementSummaryDto>> GetAgreementsAsync(
         long facilityId,
         string? status,

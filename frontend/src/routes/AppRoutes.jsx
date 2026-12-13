@@ -53,6 +53,7 @@ const ManagerShifts = lazy(() => import("../pages/ManagerShifts"));
 const ManagerChargeProposals = lazy(() => import("../pages/ManagerChargeProposals"));
 const ManagerRefundApprovals = lazy(() => import("../pages/ManagerRefundApprovals"));
 const ManagerAgreements = lazy(() => import("../pages/ManagerAgreements"));
+const ManagerReservations = lazy(() => import("../pages/ManagerReservations"));
 const ManagerAgreementDetailPage = lazy(() => import("../pages/ManagerAgreementDetailPage"));
 const ManagerDelinquentCases = lazy(() => import("../pages/ManagerDelinquentCases"));
 const ManagerFacilityUsersPage = lazy(() => import("../pages/ManagerFacilityUsersPage"));
@@ -65,6 +66,7 @@ const AdminUsers = lazy(() => import("../pages/AdminUsers"));
 const AdminUserDetail = lazy(() => import("../pages/AdminUserDetail"));
 const AdminCrudPage = lazy(() => import("../pages/AdminCrudPage"));
 const AdminAuditLog = lazy(() => import("../pages/AdminAuditLog"));
+const AdminPoliciesPage = lazy(() => import("../pages/AdminPoliciesPage"));
 const ManagerPricing = lazy(() => import("../pages/ManagerPricing"));
 
 function RouteSuspenseFallback() {
@@ -218,6 +220,7 @@ function AppRoutes() {
               <Route path="/manager/expiring-contracts" element={<ManagerExpiringContractsPage />} />
               <Route path="/manager/charge-proposals" element={<ManagerChargeProposals />} />
               <Route path="/manager/refund-approvals" element={<ManagerRefundApprovals />} />
+              <Route path="/manager/reservations" element={<ManagerReservations />} />
               <Route path="/manager/agreements" element={<ManagerAgreements />} />
               <Route path="/manager/agreements/:id" element={<ManagerAgreementDetailPage />} />
               <Route path="/manager/delinquent-cases" element={<ManagerDelinquentCases />} />
@@ -233,6 +236,7 @@ function AppRoutes() {
               <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/pricing" element={<ManagerPricing />} />
+              <Route path="/ops/policies" element={<AdminPoliciesPage />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}
@@ -247,6 +251,7 @@ function AppRoutes() {
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />
               <Route path="/admin/audit-log" element={<AdminAuditLog />} />
               <Route path="/admin/pricing" element={<ManagerPricing />} />
+              <Route path="/admin/policies" element={<AdminPoliciesPage />} />
             </Route>
           </Route>
 

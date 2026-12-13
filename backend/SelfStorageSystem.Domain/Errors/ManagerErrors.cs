@@ -71,6 +71,12 @@ public static class ManagerErrors
     public static readonly Error InvalidTaskType =
         Error.Validation("Manager.InvalidTaskType", "Invalid task type specified.");
 
+    public static readonly Error InvalidReservationStatusFilter =
+        Error.Validation("Manager.InvalidReservationStatusFilter", "Trạng thái đơn đặt kho không hợp lệ.");
+
+    public static readonly Error InvalidReservationDateRange =
+        Error.Validation("Manager.InvalidReservationDateRange", "Ngày bắt đầu lọc phải trước hoặc bằng ngày kết thúc lọc.");
+
     public static readonly Error ChargeProposalNotFound =
         Error.NotFound("Manager.ChargeProposalNotFound", "Ticket charge proposal was not found.");
 
