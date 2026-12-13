@@ -23,6 +23,7 @@ export function HomeHero({ label }) {
   const [slide, setSlide] = useState(0);
   const [progressRun, setProgressRun] = useState(0);
   const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const slides = [
     [personalStorage, label("Nhà rộng hơn. Đồ vẫn còn", "More room at home. Keep what matters"), "/storage", label("Xem bảng giá", "View pricing")],
@@ -43,7 +44,13 @@ export function HomeHero({ label }) {
           <img src={photo} alt="" fetchPriority={index === 0 ? "high" : "auto"} />
           <div className="gobox-banner-copy">
             {index === 0 ? <h1>{title}</h1> : <h2>{title}</h2>}
-            <Link to={destination} className="gobox-banner-cta">{action}</Link>
+            <Link to={destination} className="gobox-banner-cta"
+              onPointerEnter={event => { if (event.pointerType !== "touch") setHovered(true); }}
+              onPointerLeave={() => setHovered(false)}>
+              <span className="banner-label-window">
+                <span className="banner-label-stack">{action}<span aria-hidden="true">{action}</span></span>
+              </span>
+            </Link>
           </div>
         </div>
       ))}
@@ -53,7 +60,7 @@ export function HomeHero({ label }) {
             onClick={() => { setSlide(index); setProgressRun((run) => run + 1); }}>
             <span className="gobox-banner-progress" aria-hidden="true">
               {slide === index && <span key={`${slide}-${progressRun}`} className="gobox-banner-progress-fill"
-                style={{ animationPlayState: focused || reducedMotion ? "paused" : "running" }}
+                style={{ animationPlayState: focused || hovered || reducedMotion ? "paused" : "running" }}
                 onAnimationEnd={() => {
                   if (!focused && !reducedMotion) setSlide((current) => (current + 1) % slides.length);
                 }} />}

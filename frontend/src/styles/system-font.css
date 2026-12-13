@@ -1,9 +1,31 @@
-/* Home Core typography for both languages: the operating system's own UI font.
-   SF Pro on Apple devices, Segoe UI on Windows, Roboto on Android. No font files are shipped:
-   SF Pro and other commercial fonts may not be embedded in a public web app.
-   Design authority: docs/design/HOME_CORE.md. */
+@import "./manrope.css";
+
 :root {
-  --gobox-system-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gobox-native-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gobox-system-font: var(--gobox-native-font);
+}
+
+html[data-customer-type] {
+  --gobox-system-font: Manrope, var(--gobox-native-font);
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
+}
+
+/* Preserve the original metrics inside the booking computer and printed slip. */
+html[data-customer-type] :is(.pc-station, .slip-printer) {
+  --gobox-system-font: var(--gobox-native-font);
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+}
+html[data-customer-type] .g5-header nav a { font-weight: 500; }
+html[data-customer-type] body .gobox-public-header.g5-header nav a {
+  font-size: 16px;
+  font-weight: 500;
+}
+html[data-customer-type] body .g5-header nav a[aria-current="page"] { font-weight: 600; }
+html[data-customer-type] :is(.gobox-auth-dialog, .customer-profile) label { font-weight: 600; }
+html[data-customer-type] :is(.entry-code-cell, .refund-group, .refund-bank, .customer-portal table, .warehouse-notice) {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Explicit family only: existing sizes, weights and layout stay intact.

@@ -57,8 +57,46 @@ body:has(.public-font-trial) footer.ds-footer .grid > div:first-child > p { disp
 .gobox-banner-slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 15%,rgba(0,0,0,.15) 45%,rgba(0,0,0,.58)); }
 .gobox-banner-copy { position: absolute; z-index: 1; bottom: 90px; width: 100%; padding-inline: 24px; text-align: center; color: #fff; }
 .public-font-trial .gobox-banner-copy :is(h1,h2) { font-size: clamp(36px,5vw,68px); font-weight: 700; line-height: 1.2; margin: 0 0 28px; color: #fff; }
-.gobox-banner-cta { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: 12px 32px; background: #fdfcf7; color: #282828; border: 1px solid #fdfcf7; transition: background 180ms; }
-.gobox-banner-cta:hover { background: #e8e6dd; }
+.gobox-banner-slide:not(.is-active) .gobox-banner-cta { visibility: hidden; }
+/* Framer Fluid Button: rising fill, rolling label and a single pulse. */
+.gobox-banner-cta {
+  --fluid-time: 500ms cubic-bezier(.4, 0, 0, 1);
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  vertical-align: middle;
+  min-height: 48px;
+  padding: 12px 32px;
+  overflow: hidden;
+  border: 1px solid #fdfcf7;
+  background: #fdfcf7;
+  color: #282828;
+}
+.gobox-banner-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10%;
+  background: #282828;
+  transform: translateY(100%);
+  border-radius: 50%;
+  transition: transform var(--fluid-time), border-radius var(--fluid-time);
+}
+.banner-label-window { position: relative; overflow: hidden; }
+.banner-label-stack { display: block; transition: transform var(--fluid-time); }
+.banner-label-stack > span { position: absolute; inset: 100% 0 auto; color: #fdfcf7; }
+.gobox-banner-cta:is(:hover, :focus-visible, :active) {
+  animation: banner-fluid-pulse var(--fluid-time);
+  &::before { transform: translateY(0); border-radius: 0; }
+  & .banner-label-stack { transform: translateY(-100%); }
+}
+@keyframes banner-fluid-pulse {
+  0%, 100% { transform: scale(1); }
+  65% { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gobox-banner-cta { --fluid-time: 0s linear; }
+}
+.gobox-banner-cta:focus-visible { outline: 2px solid white; outline-offset: 4px; }
 .gobox-banner-controls { position: absolute; z-index: 2; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 .gobox-banner-controls button { display: grid; place-items: center; width: 48px; height: 32px; background: transparent; border: 0; cursor: pointer; }
 .gobox-banner-progress { display: block; height: 2px; width: 100%; overflow: hidden; background: #ffffff40; }
