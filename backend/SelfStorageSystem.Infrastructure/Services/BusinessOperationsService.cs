@@ -61,6 +61,12 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             return MapRate(existing);
         }
 
+        // #157: a new version replaces the current one from ValidFrom, never in the past and open-ended.
+        var replaceCurrent = request.ReplaceCurrentRate && existing is null;
+        if (replaceCurrent && (request.Id.HasValue || request.ValidTo.HasValue ||
+                               request.ValidFrom < PolicyVersionHelper.GetBusinessToday()))
+            throw AppException.FromError(OperationsErrors.RateReplaceInvalid);
+
         if (existing is not null && await db.Reservations.AnyAsync(r => r.FacilityRateId == existing.Id, ct))
         {
             // Historical snapshots stay immutable, but an operator can close a version
@@ -76,6 +82,12 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             p.ValidFrom <= request.ValidFrom && (p.ValidTo == null || p.ValidTo > request.ValidFrom) &&
             p.MinMonthlyRate <= request.MonthlyRate && p.MaxMonthlyRate >= request.MonthlyRate, ct))
             throw AppException.FromError(OperationsErrors.PriceOutsideRange);
+
+        await using var replaceTransaction = replaceCurrent && db.Database.IsSqlServer() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+        if (replaceCurrent)
+            await CloseCurrentRatesAtAsync(request.FacilityId, request.UnitTypeId, request.ValidFrom, actorUserId, ct);
 
         var id = existing?.Id ?? 0;
         // Effective periods use [ValidFrom, ValidTo), matching the SQL triggers.
@@ -98,7 +110,36 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (existing is null) db.FacilityRates.Add(rate);
         await SaveWithAuditAsync(actorUserId, nameof(FacilityRate), existing?.Id.ToString() ??
             $"{rate.FacilityId}:{rate.UnitTypeId}:{rate.ValidFrom:yyyy-MM-dd}", old, MapRate(rate), ct);
+        if (replaceTransaction != null)
+            await replaceTransaction.CommitAsync(ct);
         return MapRate(rate);
+    }
+
+    /// <summary>
+    /// #157: ends every rate of this facility and unit type that is still in effect on <paramref name="from"/>
+    /// (valid_to is exclusive, so it ends at <paramref name="from"/>). A rate that starts on or after
+    /// <paramref name="from"/> is not touched: the call is rejected with RateOverlap before anything changes. A rate used by a reservation
+    /// that starts on or after <paramref name="from"/> cannot be shortened (RateInUse). Saved before the new
+    /// row is inserted so the no-overlap trigger never sees two open rates.
+    /// </summary>
+    private async Task CloseCurrentRatesAtAsync(long facilityId, long unitTypeId, DateOnly from, long actorUserId, CancellationToken ct)
+    {
+        // Check first, so nothing is closed when the new version would overlap a scheduled one anyway.
+        if (await db.FacilityRates.AnyAsync(r => r.FacilityId == facilityId && r.UnitTypeId == unitTypeId && r.ValidFrom >= from, ct))
+            throw AppException.FromError(OperationsErrors.RateOverlap);
+
+        var current = await db.FacilityRates
+            .Where(r => r.FacilityId == facilityId && r.UnitTypeId == unitTypeId &&
+                        r.ValidFrom < from && (r.ValidTo == null || r.ValidTo > from))
+            .ToListAsync(ct);
+        foreach (var rate in current)
+        {
+            if (await db.Reservations.AnyAsync(r => r.FacilityRateId == rate.Id && r.StartDate >= from, ct))
+                throw AppException.FromError(OperationsErrors.RateInUse);
+            var before = JsonSerializer.Serialize(MapRate(rate));
+            rate.ValidTo = from;
+            await SaveWithAuditAsync(actorUserId, nameof(FacilityRate), rate.Id.ToString(), before, MapRate(rate), ct);
+        }
     }
 
     public async Task<IReadOnlyList<OperationsRateDto>> BulkUpsertRatesAsync(
@@ -681,6 +722,16 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                 if (gVal.HasValue && dVal.HasValue && gVal.Value > dVal.Value)
                     throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
+            else if (policyType == "renewal")
+            {
+                // #153: lead time 1-14 days (monthly installments stop 15 days before the end date), months 1-12, min <= max.
+                ReadPolicyInt(root, "invoice_days_before_expiry",
+                    RentalPolicyConstants.MinRenewalInvoiceDaysBefore, RentalPolicyConstants.MaxRenewalInvoiceDaysBefore);
+                var minMonths = ReadPolicyInt(root, "min_months", RentalPolicyConstants.MinRenewalMonths, RentalPolicyConstants.MaxRenewalMonths);
+                var maxMonths = ReadPolicyInt(root, "max_months", RentalPolicyConstants.MinRenewalMonths, RentalPolicyConstants.MaxRenewalMonths);
+                if ((minMonths ?? RentalPolicyConstants.MinRenewalMonths) > (maxMonths ?? RentalPolicyConstants.MaxRenewalMonths))
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+            }
             else if (policyType == "deposit")
             {
                 // #151: whole months only, 1-3 (FR-4-06).
@@ -704,6 +755,15 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         {
             throw AppException.FromError(OperationsErrors.InvalidRequest);
         }
+    }
+
+    // A present key must be an integer within [min, max]; a missing key is allowed (the reader uses its default).
+    private static int? ReadPolicyInt(JsonElement root, string name, int min, int max)
+    {
+        if (!root.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) || number < min || number > max)
+            throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+        return number;
     }
 
     private static OperationsPolicyVersionDto MapPolicy(PolicyVersion p, DateOnly today) => new()

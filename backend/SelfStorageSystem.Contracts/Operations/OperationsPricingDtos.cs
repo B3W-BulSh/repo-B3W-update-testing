@@ -44,6 +44,13 @@ public class OperationsUpsertRateRequest : IValidatableObject
     public DateOnly ValidFrom { get; set; }
     public DateOnly? ValidTo { get; set; }
 
+    /// <summary>
+    /// #157: when creating a new rate version, close the rate currently in effect for the same facility and unit
+    /// type at <see cref="ValidFrom"/> instead of returning RateOverlap. ValidFrom must be today or later and
+    /// ValidTo must be empty. Omitted (false) keeps the previous behaviour.
+    /// </summary>
+    public bool ReplaceCurrentRate { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (ValidFrom == default)

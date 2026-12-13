@@ -52,6 +52,10 @@ public static class RentalErrors
     public static readonly Error InvalidRenewalMonths =
         Error.Validation("Rental.InvalidRenewalMonths", "Renewal months must be between 1 and 12.");
 
+    // #153: the allowed range comes from the active renewal policy version.
+    public static Error InvalidRenewalMonthsRange(int min, int max) =>
+        Error.Validation(InvalidRenewalMonths.Code, $"Renewal months must be between {min} and {max}.");
+
     public static readonly Error RenewalAlreadyPending =
         Error.Conflict("Rental.RenewalAlreadyPending", "A renewal request is already pending for this rental agreement.");
 

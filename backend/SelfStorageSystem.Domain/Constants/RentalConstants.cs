@@ -248,6 +248,11 @@ public static class RentalPolicyConstants
     public const int DefaultEstimatedPinSyncSeconds = 60;
     public const int MinRenewalMonths = 1;
     public const int MaxRenewalMonths = 12;
+    // #153: days before the end date (and before each monthly anniversary) when the renewal / monthly invoice is generated.
+    public const int DefaultRenewalInvoiceDaysBefore = 7;
+    public const int MinRenewalInvoiceDaysBefore = 1;
+    // Monthly installments stop 15 days before the end date, so a longer lead time would overlap the renewal invoice.
+    public const int MaxRenewalInvoiceDaysBefore = 14;
     public const int DefaultTransferUnpaidHoldMinutes = 15;
     public const int DefaultTransferExpiryCheckIntervalMinutes = 15;
     public const decimal DefaultTransferOverduePenaltyRate = 0.5m;

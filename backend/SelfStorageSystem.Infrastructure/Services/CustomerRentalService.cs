@@ -2190,7 +2190,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = BusinessDate.FromInstant(now);
 
         if (request.MoveOutDate < today || request.MoveOutDate > request.MoveInDate ||
 

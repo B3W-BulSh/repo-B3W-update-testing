@@ -662,7 +662,7 @@ public class ManagerController : ControllerBase
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         if (!isSystemAdmin)
-            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản trị viên hệ thống (System Administrator) mới có quyền chỉnh sửa biểu giá."));
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa biểu giá."));
 
         if (facilityId.HasValue)
         {
@@ -692,7 +692,7 @@ public class ManagerController : ControllerBase
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         if (!isSystemAdmin)
-            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản trị viên hệ thống (System Administrator) mới có quyền chỉnh sửa biểu giá hàng loạt."));
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa biểu giá hàng loạt."));
 
         if (facilityId.HasValue && facilityId.Value > 0)
         {
