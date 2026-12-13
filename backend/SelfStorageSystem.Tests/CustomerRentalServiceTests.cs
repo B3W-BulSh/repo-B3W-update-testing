@@ -11,6 +11,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Infrastructure.Services;
 using Xunit;
@@ -519,7 +520,11 @@ public class CustomerRentalServiceTests
         using var dbContext = CreateInMemoryDbContext();
         long customerId = 1001;
 
-        // Facility open only during impossible time range (e.g. 03:00 to 03:01 AM)
+        // #114: the facility opens 2 hours after the current facility time and closes 1 hour later,
+        // so the test runs outside business hours at any time of day. TimeOnly.Add wraps past midnight,
+        // and the service handles a window that crosses midnight (opening > closing).
+        var facilityNow = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone("Asia/Ho_Chi_Minh")).DateTime);
         var facility = new Facility
         {
             Id = 1,
@@ -528,8 +533,8 @@ public class CustomerRentalServiceTests
             AddressLine = "123 Storage Road",
             City = "Ho Chi Minh City",
             Timezone = "Asia/Ho_Chi_Minh",
-            OpeningTime = new TimeOnly(3, 0),
-            ClosingTime = new TimeOnly(3, 1),
+            OpeningTime = facilityNow.Add(TimeSpan.FromHours(2)),
+            ClosingTime = facilityNow.Add(TimeSpan.FromHours(3)),
             Status = "active"
         };
         var agreement = new RentalAgreement
