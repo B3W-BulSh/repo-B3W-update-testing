@@ -740,7 +740,25 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                      m < RentalPolicyConstants.MinDepositMonths || m > RentalPolicyConstants.MaxDepositMonths))
                     throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
-            else if (policyType is "cancellation" or "move_out")
+            else if (policyType == "cancellation")
+            {
+                // #152 / BR-RSV-05: full_refund_min_days 1-60, partial_refund_min_days 1..full, partial_refund_percent 0-100.
+                int? full = null, partial = null;
+                foreach (var (name, max) in new[] { ("full_refund_min_days", CancellationRefundPolicy.MaxNoticeDays),
+                                                    ("partial_refund_min_days", CancellationRefundPolicy.MaxNoticeDays),
+                                                    ("partial_refund_percent", 100) })
+                {
+                    if (!root.TryGetProperty(name, out var el)) continue;
+                    var min = name == "partial_refund_percent" ? 0 : 1;
+                    if (el.ValueKind != JsonValueKind.Number || !el.TryGetInt32(out var v) || v < min || v > max)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    if (name == "full_refund_min_days") full = v;
+                    if (name == "partial_refund_min_days") partial = v;
+                }
+                if ((partial ?? CancellationRefundPolicy.DefaultPartialRefundMinDays) > (full ?? CancellationRefundPolicy.DefaultFullRefundMinDays))
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+            }
+            else if (policyType is "move_out")
             {
                 if (root.TryGetProperty("refund_percent", out var pct))
                 {

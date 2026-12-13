@@ -859,9 +859,7 @@ public class BusinessOperationsServiceTests
     }
 
     [Theory]
-    // deposit is applied since #151 (see the DepositPolicy tests below).
-    [InlineData("cancellation", "{\"refund_percent\":100}")]
-    // renewal is applied since #153 (see RenewalPolicyTests).
+    // deposit (#151), renewal (#153) and cancellation (#152) are applied; move_out stays locked (#154).
     [InlineData("move_out", "{\"refund_percent\":100}")]
     public async Task CreatePolicyVersion_ForTypeNotReadByBusinessLogic_IsRejected(string policyType, string content)
     {
@@ -882,8 +880,9 @@ public class BusinessOperationsServiceTests
     {
         await using var db = CreateDbContext();
         var today = PolicyToday();
-        var current = Policy("cancellation", "v1", today.AddDays(-10));
-        var scheduled = Policy("cancellation", "v2", today.AddDays(3));
+        // move_out stays locked (BR-FIN-02 is a fixed rule, #154).
+        var current = Policy("move_out", "v1", today.AddDays(-10));
+        var scheduled = Policy("move_out", "v2", today.AddDays(3));
         db.PolicyVersions.AddRange(current, scheduled);
         await db.SaveChangesAsync();
 
@@ -961,7 +960,7 @@ public class BusinessOperationsServiceTests
             Policy("overdue", "expired", today.AddDays(-20), today.AddDays(-5)),
             Policy("overdue", "active", today.AddDays(-5), today.AddDays(3)),
             Policy("overdue", "scheduled", today.AddDays(3)),
-            Policy("cancellation", "stored", today.AddDays(-20)));
+            Policy("move_out", "stored", today.AddDays(-20)));
         await db.SaveChangesAsync();
 
         var list = await new BusinessOperationsService(db).GetPolicyVersionsAsync(null);

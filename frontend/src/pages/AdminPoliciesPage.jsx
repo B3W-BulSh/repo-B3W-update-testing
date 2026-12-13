@@ -110,7 +110,7 @@ export default function AdminPoliciesPage() {
             Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.
           </p>
           <p className="mt-1 text-sm text-zinc-500" data-testid="policy-applied-note">
-            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu), <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới), <strong>Gia hạn</strong> (số ngày trước hạn tạo hoá đơn gia hạn và hoá đơn tháng: 1–14; số tháng gia hạn tối thiểu/tối đa: 1–12) và <strong>Đặt cọc</strong> (số tháng cọc 1–3, số nguyên: khi lưu giá cơ sở mà không nhập tiền cọc, cọc = tiền thuê × số tháng của phiên bản có hiệu lực vào ngày giá bắt đầu; giá đã lưu giữ nguyên). Huỷ, trả kho chưa được nối vào nghiệp vụ nên chỉ xem,
+            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu), <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới), <strong>Gia hạn</strong> (số ngày trước hạn tạo hoá đơn gia hạn và hoá đơn tháng: 1–14; số tháng gia hạn tối thiểu/tối đa: 1–12), <strong>Đặt cọc</strong> (số tháng cọc 1–3, số nguyên: khi lưu giá cơ sở mà không nhập tiền cọc, cọc = tiền thuê × số tháng của phiên bản có hiệu lực vào ngày giá bắt đầu; giá đã lưu giữ nguyên) và <strong>Huỷ đơn</strong> (khách huỷ đơn đã thanh toán trước ngày nhận kho: báo trước từ full_refund_min_days ngày hoàn 100% tiền thuê, từ partial_refund_min_days ngày hoàn partial_refund_percent%, đúng ngày nhận kho 0%; cọc luôn hoàn đủ, phí đặt chỗ không hoàn). Trả kho chưa được nối vào nghiệp vụ nên chỉ xem,
             chưa tạo được phiên bản mới.
           </p>
         </div>

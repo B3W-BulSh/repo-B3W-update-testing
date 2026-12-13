@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import reservationService from "../api/customerReservationService";
 import { useLanguage } from "../context/LanguageContext";
+import { cancellationConfirmText } from "../domain/usecases/cancellationPreview";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -39,7 +40,7 @@ function parseTypeAndSize(unitTypeName) {
 
 export default function CustomerReservationDetail() {
   const { id } = useParams();
-  const { t, translateStatus, formatDate, formatCurrency } = useLanguage();
+  const { t, lang, translateStatus, formatDate, formatCurrency } = useLanguage();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -61,14 +62,16 @@ export default function CustomerReservationDetail() {
   }, [detail?.checkInQrToken]);
 
   const handleCancelReservation = async () => {
-    const isPaid = detail.status?.toLowerCase() === "confirmed";
-    const msg = isPaid
-      ? t("reservation.confirm_cancel_refund", "Bạn có chắc muốn hủy đơn đặt chỗ này? Yêu cầu hoàn tiền sẽ được tự động gửi đến Quản lý cơ sở xử lý.")
-      : t("reservation.confirm_cancel", "Bạn có chắc muốn hủy đơn đặt chỗ này?");
-    if (!window.confirm(msg)) return;
-
     setCancelling(true);
     try {
+      // #152: show what will be refunded (BR-RSV-05) before the customer confirms.
+      const preview = await reservationService.getCancellationPreview(detail.id);
+      const { blocked, confirm } = cancellationConfirmText(preview, formatCurrency, lang);
+      if (blocked) {
+        alert(blocked);
+        return;
+      }
+      if (!window.confirm(confirm)) return;
       await reservationService.cancelReservation(detail.id, "Khách hàng hủy trên trang chi tiết đặt chỗ");
       setAttempt((n) => n + 1);
     } catch (err) {

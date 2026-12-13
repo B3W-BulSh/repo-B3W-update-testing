@@ -53,4 +53,10 @@ public interface ICustomerReservationService
         long reservationId,
         string? reason = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>#152: what cancelling the reservation now would refund (BR-RSV-05), without changing anything.</summary>
+    Task<CancellationPreviewDto> GetCancellationPreviewAsync(
+        long customerId,
+        long reservationId,
+        CancellationToken cancellationToken = default);
 }

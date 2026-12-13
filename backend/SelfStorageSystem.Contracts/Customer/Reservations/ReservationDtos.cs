@@ -23,7 +23,28 @@ public class CreateReservationResponse
     public string UnitTypeName { get; set; } = string.Empty;
 }
 
-public sealed record CancelReservationResponse(long ReservationId, string Status, DateTimeOffset CancelledAt);
+/// <summary>#152: RefundAmount / RefundPercent are what the cancellation created (0 when nothing was paid).</summary>
+public sealed record CancelReservationResponse(
+    long ReservationId, string Status, DateTimeOffset CancelledAt, decimal RefundAmount = 0m, int RentRefundPercent = 0);
+
+/// <summary>
+/// #152 / BR-RSV-05: what cancelling now would refund. Deposit in full + RentRefundPercent of the rent (with its VAT);
+/// the booking fee (with its VAT) is not refunded. CanCancel is false with BlockedReason when it cannot be cancelled.
+/// </summary>
+public sealed class CancellationPreviewDto
+{
+    public long ReservationId { get; set; }
+    public bool CanCancel { get; set; }
+    public string? BlockedReason { get; set; }
+    public bool IsPaid { get; set; }
+    public int DaysBeforeStart { get; set; }
+    public int RentRefundPercent { get; set; }
+    public decimal DepositRefund { get; set; }
+    public decimal RentPaid { get; set; }
+    public decimal RentRefund { get; set; }
+    public decimal NonRefundable { get; set; }
+    public decimal RefundTotal { get; set; }
+}
 
 public class ReservationSummaryDto
 {
