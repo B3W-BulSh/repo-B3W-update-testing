@@ -1,4 +1,4 @@
--- Demo catalog seed (E-69). LOCAL / DEMO MACHINE ONLY. Synthetic data.
+﻿-- Demo catalog seed (E-69). LOCAL / DEMO MACHINE ONLY. Synthetic data.
 -- Adds missing corporate price ranges, published rates and at least 2 listed units for every facility x unit type pair,
 -- plus one valid and one expired promotion for the demo. Safe to re-run: existing rows are kept.
 -- Contracts, overdue and expiring rentals are NOT seeded here (BE 1 task in docs/plans/PLAN TILL 8-12.md).
