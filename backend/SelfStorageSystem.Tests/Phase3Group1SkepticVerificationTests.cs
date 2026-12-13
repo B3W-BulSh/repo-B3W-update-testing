@@ -800,6 +800,17 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             new ManagerEmergencyCancelRefundRequest { Reason = "Duplicate cancel call" });
         Assert.Equal(HttpStatusCode.Conflict, secondMgrCancel.StatusCode);
     }
+}
+
+// #40: E-68 has its own class, so xUnit gives it its own SqlServerCleanInstallFixture (its own temp database).
+// In the same class it reserved unit 1 before Flow 1-2 ran, and Flow 1-2 then got 409 for unit 1.
+[Trait("Category", "LiveSql")]
+public class Phase3Group1SqlServerAutoSelectUnitTests : IClassFixture<SqlServerCleanInstallFixture>
+{
+    private readonly SqlServerCleanInstallFixture _fixture;
+    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+
+    public Phase3Group1SqlServerAutoSelectUnitTests(SqlServerCleanInstallFixture fixture) => _fixture = fixture;
 
     [Fact]
     public async Task LiveSqlServer_CreateReservationWithoutStorageUnitId_AutoSelectsUnitAndHandlesConcurrency()
