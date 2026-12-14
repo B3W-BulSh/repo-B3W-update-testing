@@ -85,6 +85,32 @@ public class CancellationRefundPolicyTests
         Assert.Equal(1_935_000m, result.RefundTotal + result.NonRefundable);
     }
 
+    // #172: production stores the voucher as invoice.DiscountAmount AND a negative "discount" line
+    // (CustomerReservationService). The discount must be subtracted from the rent only once.
+    [Theory]
+    [InlineData(5, 3_500)] // >= 3 days: deposit 2,000 + 100 % of (rent 2,000 - discount 500)
+    [InlineData(2, 2_750)] // 1-2 days: deposit 2,000 + 50 % of 1,500
+    [InlineData(0, 2_000)] // start date: deposit only
+    public void Compute_WithVoucherDiscountLine_SubtractsTheDiscountOnce(int daysBefore, decimal expected)
+    {
+        // Demo prices: rent 2,000 + deposit 2,000 + booking fee 1,000, voucher -500, no VAT; paid 4,500.
+        var invoice = new Invoice
+        {
+            Id = 7, InvoiceNo = "INV-172", Status = InvoiceStatusConstants.Paid, DiscountAmount = 500m, TaxAmount = 0m,
+            SubtotalAmount = 5_000m, TotalAmount = 4_500m, PaidAmount = 4_500m, Currency = "VND"
+        };
+        invoice.InvoiceLines.Add(new InvoiceLine { LineType = InvoiceLineTypeConstants.Rent, Description = "Rent", Quantity = 1, UnitPrice = 2_000m, LineAmount = 2_000m, Metadata = "{}" });
+        invoice.InvoiceLines.Add(new InvoiceLine { LineType = InvoiceLineTypeConstants.Deposit, Description = "Deposit", Quantity = 1, UnitPrice = 2_000m, LineAmount = 2_000m, Metadata = "{}" });
+        invoice.InvoiceLines.Add(new InvoiceLine { LineType = InvoiceLineTypeConstants.BookingFee, Description = "Booking fee", Quantity = 1, UnitPrice = 1_000m, LineAmount = 1_000m, Metadata = "{}" });
+        invoice.InvoiceLines.Add(new InvoiceLine { LineType = InvoiceLineTypeConstants.Discount, Description = "Voucher", Quantity = 1, UnitPrice = -500m, LineAmount = -500m, Metadata = "{}" });
+
+        var result = CancellationRefundPolicy.Compute(new[] { invoice }, daysBefore, CancellationRefundPolicy.Defaults, 4_500m);
+
+        Assert.Equal(1_500m, result.RentPaid);
+        Assert.Equal(expected, result.RefundTotal);
+        Assert.Equal(4_500m, result.RefundTotal + result.NonRefundable); // refunded + kept = paid
+    }
+
     [Fact]
     public void Compute_NeverRefundsMoreThanIsStillRefundable()
     {
