@@ -1416,50 +1416,43 @@ public partial class FacilityStaffService : IFacilityStaffService
         StaffConfirmRefundPaymentRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!string.Equals(request.PaymentMethod?.Trim(), RefundPayoutMethodConstants.Cash, StringComparison.OrdinalIgnoreCase))
+            throw AppException.FromError(StaffErrors.RefundInvalidPayoutMethod);
+
+        var payout = await ProcessCounterCashPayoutAsync(
+            employeeUserId,
+            request.RefundId,
+            new StaffCounterCashPayoutRequest
+            {
+                ProofImageUrl = request.ReceiptPhotoUrl,
+                ReceiptReference = $"CASH-{request.RefundId}",
+                Note = request.Note
+            },
+            cancellationToken);
+
         var refund = await _dbContext.Refunds
+            .AsNoTracking()
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Customer)
                     .ThenInclude(c => c.User)
-            .FirstOrDefaultAsync(r => r.Id == request.RefundId, cancellationToken);
-
-        if (refund == null)
-        {
-            refund = await _dbContext.Refunds
-                .Include(r => r.Agreement)
-                    .ThenInclude(a => a!.Customer)
-                        .ThenInclude(c => c.User)
-                .OrderByDescending(r => r.Id)
-                .FirstOrDefaultAsync(r => (r.Agreement != null && r.Agreement.MoveOutRequest != null && r.Agreement.MoveOutRequest.Id == request.RefundId) || r.AgreementId == request.RefundId, cancellationToken);
-        }
-
-        if (refund == null)
-            throw AppException.FromError(StaffErrors.RefundNotFound);
-
-        var now = DateTimeOffset.UtcNow;
-        refund.Status = "completed";
-        refund.RefundedAt = now;
-        refund.Provider = request.PaymentMethod;
-        refund.Reason += $" | [Đã thanh toán bởi NV #{employeeUserId}] Phương thức: {request.PaymentMethod}, Số tiền: {request.AmountPaid:N0} đ. Ghi chú: {request.Note}. Minh chứng bill: {request.ReceiptPhotoUrl}";
-        refund.UpdatedAt = now;
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            .FirstOrDefaultAsync(r => r.Id == payout.RefundId, cancellationToken);
 
         return new StaffRefundQueueItemDto
         {
-            RefundId = refund.Id,
-            AgreementId = refund.AgreementId,
-            AgreementNo = refund.Agreement?.AgreementNo,
-            CustomerId = refund.Agreement?.CustomerId ?? 0,
-            CustomerName = refund.Agreement?.Customer?.FullName ?? string.Empty,
-            CustomerPhone = refund.Agreement?.Customer?.User?.PhoneNumber ?? string.Empty,
-            Amount = refund.Amount,
-            Currency = refund.Currency,
-            Status = refund.Status,
-            Provider = refund.Provider,
-            Reason = refund.Reason ?? string.Empty,
-            ReceiptPhotoUrl = request.ReceiptPhotoUrl,
-            CreatedAt = refund.CreatedAt,
-            RefundedAt = refund.RefundedAt
+            RefundId = payout.RefundId,
+            AgreementId = payout.AgreementId,
+            AgreementNo = refund?.Agreement?.AgreementNo,
+            CustomerId = refund?.Agreement?.CustomerId ?? 0,
+            CustomerName = refund?.Agreement?.Customer?.FullName ?? string.Empty,
+            CustomerPhone = refund?.Agreement?.Customer?.User?.PhoneNumber ?? string.Empty,
+            Amount = payout.Amount,
+            Currency = refund?.Currency ?? PaymentConstants.CurrencyVnd,
+            Status = payout.Status,
+            Provider = payout.PayoutMethod,
+            Reason = refund?.Reason ?? string.Empty,
+            ReceiptPhotoUrl = payout.ProofImageUrl,
+            CreatedAt = refund?.CreatedAt ?? payout.ProcessedAt,
+            RefundedAt = payout.ProcessedAt
         };
     }
 
@@ -1510,8 +1503,29 @@ public partial class FacilityStaffService : IFacilityStaffService
             throw AppException.FromError(StaffErrors.RefundAlreadyCompleted);
 
         // Chặn không cho Staff chi tiền mặt nếu khách đã đăng ký chuyển khoản ngân hàng (do Manager phụ trách)
-        if (refund.Status == RefundStatusConstants.PendingManagerPayout)
+        if (refund.Status == RefundStatusConstants.PendingManagerPayout ||
+            string.Equals(refund.Provider, RefundPayoutMethodConstants.BankTransfer, StringComparison.OrdinalIgnoreCase))
             throw AppException.FromError(StaffErrors.RefundAlreadyInBankTransferFlow);
+
+        if (!string.Equals(refund.Provider, RefundPayoutMethodConstants.Cash, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(refund.Provider, "pending_choice", StringComparison.OrdinalIgnoreCase))
+            throw AppException.FromError(StaffErrors.RefundInvalidPayoutMethod);
+
+        // FR-3-14 / BR-FIN-02: chỉ cho phép chi tiền mặt sau khi FM đã phê duyệt
+        if (refund.RefundApproval == null ||
+            !string.Equals(refund.RefundApproval.Decision, ApprovalDecisionConstants.Approved, StringComparison.OrdinalIgnoreCase) ||
+            (refund.Status != RefundStatusConstants.Approved && refund.Status != RefundStatusConstants.PendingCounterPayout))
+            throw AppException.FromError(StaffErrors.RefundNotApproved);
+
+        var receiptRef = request.ReceiptReference?.Trim();
+        if (string.IsNullOrWhiteSpace(receiptRef) || receiptRef.Length > 100)
+            throw AppException.FromError(StaffErrors.RefundReceiptReferenceRequired);
+
+        var proofImg = request.ProofImageUrl?.Trim();
+        if (!string.IsNullOrEmpty(proofImg) &&
+            (!Uri.TryCreate(proofImg, UriKind.Absolute, out var proofUri) ||
+             (proofUri.Scheme != Uri.UriSchemeHttps && proofUri.Scheme != Uri.UriSchemeHttp)))
+            throw AppException.FromError(StaffErrors.RefundProofInvalid);
 
         var now = DateTimeOffset.UtcNow;
         await using var tx = _dbContext.Database.CurrentTransaction == null
@@ -1520,37 +1534,16 @@ public partial class FacilityStaffService : IFacilityStaffService
 
         refund.Status = RefundStatusConstants.Completed;
         refund.Provider = RefundPayoutMethodConstants.Cash;
-        refund.ProviderRefundId = $"CASH-{refund.Id}-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        refund.ProviderRefundId = receiptRef;
         refund.RefundedAt = now;
         refund.UpdatedAt = now;
 
-        var approvalReason = System.Text.Json.JsonSerializer.Serialize(new
-        {
-            payoutMethod = RefundPayoutMethodConstants.Cash,
-            receiptReference = request.ReceiptReference?.Trim(),
-            proofImageUrl = request.ProofImageUrl?.Trim(),
-            note = request.Note?.Trim()
-        });
-
-        if (refund.RefundApproval == null)
-        {
-            refund.RefundApproval = new RefundApproval
-            {
-                RefundId = refund.Id,
-                Decision = "completed",
-                DecidedBy = employeeUserId,
-                Reason = approvalReason,
-                DecidedAt = now
-            };
-            _dbContext.RefundApprovals.Add(refund.RefundApproval);
-        }
-        else
-        {
-            refund.RefundApproval.Decision = "completed";
-            refund.RefundApproval.DecidedBy = employeeUserId;
-            refund.RefundApproval.Reason = approvalReason;
-            refund.RefundApproval.DecidedAt = now;
-        }
+        var payoutNote = string.IsNullOrWhiteSpace(request.Note) ? string.Empty : $" | {request.Note.Trim()}";
+        var payoutSummary = $"[Cash#{employeeUserId}:{receiptRef}]{payoutNote}";
+        var combinedReason = string.IsNullOrWhiteSpace(refund.Reason)
+            ? payoutSummary
+            : $"{refund.Reason} | {payoutSummary}";
+        refund.Reason = combinedReason.Length <= 255 ? combinedReason : combinedReason[..255];
 
         // Complete Agreement & MoveOutRequest
         refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
@@ -1578,8 +1571,8 @@ public partial class FacilityStaffService : IFacilityStaffService
             Amount = refund.Amount,
             Status = refund.Status,
             PayoutMethod = refund.Provider,
-            ProofImageUrl = request.ProofImageUrl,
-            ReceiptReference = request.ReceiptReference?.Trim(),
+            ProofImageUrl = proofImg,
+            ReceiptReference = receiptRef,
             ProcessedByUserId = employeeUserId,
             ProcessedAt = now,
             Message = "Đã chi trả tiền mặt tại quầy và tất toán hợp đồng thành công."

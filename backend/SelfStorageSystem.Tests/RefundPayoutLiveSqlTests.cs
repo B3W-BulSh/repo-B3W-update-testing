@@ -30,7 +30,39 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             s.RemoveAll<IEmailService>(); s.AddSingleton(mail.Object);
         }));
         using (var scope = app.Services.CreateScope())
-            await DbSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>());
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            await DbSeeder.SeedAsync(db);
+            if (!await db.Users.AnyAsync(u => u.Email == "wrong.staff.hn@example.test"))
+            {
+                var hcmStaff = await db.Users.AsNoTracking().FirstAsync(u => u.Email == "staff.hcm@example.test");
+                var staffRole = await db.Roles.AsNoTracking().FirstAsync(r => r.Code == SelfStorageSystem.Domain.Constants.RoleConstants.FacilityStaff);
+                var nowSeed = DateTimeOffset.UtcNow;
+                var fac2Id = await db.Facilities.Where(f => f.Id != 1).Select(f => f.Id).FirstOrDefaultAsync();
+                if (fac2Id == 0)
+                {
+                    var fac2 = new Facility { Code = "HN-CG-TEST", Name = "Cau Giay Test", AddressLine = "HN", City = "Hanoi", Timezone = "Asia/Ho_Chi_Minh", Status = "active", CreatedAt = nowSeed, UpdatedAt = nowSeed };
+                    db.Facilities.Add(fac2);
+                    await db.SaveChangesAsync();
+                    fac2Id = fac2.Id;
+                }
+                var wrongUser = new User
+                {
+                    Email = "wrong.staff.hn@example.test",
+                    PhoneNumber = "0999888777",
+                    PasswordHash = hcmStaff.PasswordHash,
+                    Status = "active",
+                    CreatedAt = nowSeed,
+                    UpdatedAt = nowSeed
+                };
+                db.Users.Add(wrongUser);
+                await db.SaveChangesAsync();
+                db.EmployeeProfiles.Add(new EmployeeProfile { UserId = wrongUser.Id, EmployeeCode = "EMP-HN-177", FullName = "Wrong Facility Staff", EmploymentStatus = "active", CreatedAt = nowSeed, UpdatedAt = nowSeed });
+                db.UserRoles.Add(new UserRole { UserId = wrongUser.Id, RoleId = staffRole.Id, GrantedAt = nowSeed });
+                db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { EmployeeId = wrongUser.Id, FacilityId = fac2Id, AssignmentRole = SelfStorageSystem.Domain.Constants.StaffAssignmentRoles.FacilityStaff, StartsAt = nowSeed.AddDays(-1) });
+                await db.SaveChangesAsync();
+            }
+        }
         async Task<JsonElement> Read(HttpResponseMessage response) {
             var body = await response.Content.ReadAsStringAsync();
             Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {body}");
@@ -147,5 +179,183 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             Assert.Single(await db.Notifications.Where(x=>x.TemplateCode=="REFUND_PAYOUT_COMPLETED").ToListAsync());
         }
         Assert.Equal(HttpStatusCode.Conflict,(await manager.PostAsJsonAsync(endpoint,new {transactionReference="SQL-TX-58"})).StatusCode);
+    }
+
+    [Fact]
+    public async Task CounterCashPayout_RequiresManagerApproval_PreservesApprovalAudit_AndCommitsRealSqlConstraints()
+    {
+        var mail = new Mock<IEmailService>();
+        mail.Setup(x => x.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        await using var original = new SqlServerWebFactory(fixture.ConnectionString);
+        await using var app = original.WithWebHostBuilder(b => b.ConfigureTestServices(s => {
+            s.RemoveAll<IEmailService>(); s.AddSingleton(mail.Object);
+        }));
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            await DbSeeder.SeedAsync(db);
+            if (!await db.Users.AnyAsync(u => u.Email == "wrong.staff.hn@example.test"))
+            {
+                var hcmStaff = await db.Users.AsNoTracking().FirstAsync(u => u.Email == "staff.hcm@example.test");
+                var staffRole = await db.Roles.AsNoTracking().FirstAsync(r => r.Code == SelfStorageSystem.Domain.Constants.RoleConstants.FacilityStaff);
+                var nowSeed = DateTimeOffset.UtcNow;
+                var fac2Id = await db.Facilities.Where(f => f.Id != 1).Select(f => f.Id).FirstOrDefaultAsync();
+                if (fac2Id == 0)
+                {
+                    var fac2 = new Facility { Code = "HN-CG-TEST", Name = "Cau Giay Test", AddressLine = "HN", City = "Hanoi", Timezone = "Asia/Ho_Chi_Minh", Status = "active", CreatedAt = nowSeed, UpdatedAt = nowSeed };
+                    db.Facilities.Add(fac2);
+                    await db.SaveChangesAsync();
+                    fac2Id = fac2.Id;
+                }
+                var wrongUser = new User
+                {
+                    Email = "wrong.staff.hn@example.test",
+                    PhoneNumber = "0999888777",
+                    PasswordHash = hcmStaff.PasswordHash,
+                    Status = "active",
+                    CreatedAt = nowSeed,
+                    UpdatedAt = nowSeed
+                };
+                db.Users.Add(wrongUser);
+                await db.SaveChangesAsync();
+                db.EmployeeProfiles.Add(new EmployeeProfile { UserId = wrongUser.Id, EmployeeCode = "EMP-HN-177", FullName = "Wrong Facility Staff", EmploymentStatus = "active", CreatedAt = nowSeed, UpdatedAt = nowSeed });
+                db.UserRoles.Add(new UserRole { UserId = wrongUser.Id, RoleId = staffRole.Id, GrantedAt = nowSeed });
+                db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { EmployeeId = wrongUser.Id, FacilityId = fac2Id, AssignmentRole = SelfStorageSystem.Domain.Constants.StaffAssignmentRoles.FacilityStaff, StartsAt = nowSeed.AddDays(-1) });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        async Task<JsonElement> Read(HttpResponseMessage response) {
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {body}");
+            return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
+        }
+        var userIds = new Dictionary<string, long>();
+        async Task<HttpClient> Login(string email) {
+            var c = app.CreateClient();
+            var data = await Read(await c.PostAsJsonAsync("/api/v1/auth/login", new { email, password = "Pass@123" }));
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", data.GetProperty("accessToken").GetString());
+            userIds[email] = data.GetProperty("user").GetProperty("id").GetInt64();
+            return c;
+        }
+
+        using var customer = await Login("customer.one@example.test");
+        using var staff = await Login("staff.hcm@example.test");
+        using var wrongStaff = await Login("wrong.staff.hn@example.test");
+        using var manager = await Login("manager.hcm@example.test");
+
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(1);
+        var reservation = await Read(await customer.PostAsJsonAsync("/api/v1/reservations", new {
+            facilityId = 1, unitTypeId = 1, startDate = date, durationMonths = 1,
+            goodsCategories = new[] { "furniture" }, goodsDescription = "Sofa", idempotencyKey = Guid.NewGuid().ToString()
+        }));
+        var resId = reservation.GetProperty("reservationId").GetInt64();
+        using var webhook = new HttpRequestMessage(HttpMethod.Post, "/api/v1/webhooks/sepay") {
+            Content = JsonContent.Create(new {
+                id = 99935177, gateway = "MBBank", transferType = "in",
+                transferAmount = reservation.GetProperty("firstPaymentAmount").GetDecimal(),
+                content = $"DH{reservation.GetProperty("invoiceId").GetInt64()}", referenceCode = "CASH-177"
+            })
+        };
+        webhook.Headers.Authorization = new AuthenticationHeaderValue("Apikey", original.SePayApiKey);
+        var payment = await Read(await customer.SendAsync(webhook));
+
+        var staffId = userIds["staff.hcm@example.test"];
+        await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{resId}/assign-staff", new { staffUserId = staffId }));
+        var confirmed = await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest {
+            ReservationId = resId,
+            IdentityVerification = new IdentityVerificationInput {
+                Method = "government_id",
+                DocumentNumber = await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),
+                FullNameMatched = true
+            },
+            Inspection = new CheckInInspectionInput {
+                OverallCondition = "good",
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }]
+            }
+        }));
+        var agreementId = confirmed.GetProperty("agreementId").GetInt64();
+
+        long refundId;
+        using (var scope = app.Services.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var rental = await db.RentalAgreements.SingleAsync(x => x.Id == agreementId);
+            rental.Status = "checkout_pending";
+            db.MoveOutRequests.Add(new MoveOutRequest {
+                AgreementId = agreementId, RequestedBy = userIds["customer.one@example.test"],
+                RequestedMoveOutDate = date, Status = "settlement_pending", Reason = "Counter cash SQL test"
+            });
+            var refund = new Refund {
+                AgreementId = agreementId, PaymentId = payment.GetProperty("paymentId").GetInt64(),
+                Amount = 100000, Currency = "VND", Reason = "Counter cash SQL test", Provider = "cash",
+                IdempotencyKey = Guid.NewGuid().ToString(), Status = "pending"
+            };
+            db.Refunds.Add(refund);
+            await db.SaveChangesAsync();
+            refundId = refund.Id;
+        }
+
+        var endpoint = $"/api/v1/staff/refunds/{refundId}/counter-cash-payout";
+
+        // 1. Unapproved pending refund -> 409 Conflict, DB unchanged
+        Assert.Equal(HttpStatusCode.Conflict, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = "RCPT-177" })).StatusCode);
+
+        // 2. Wrong facility staff -> 403 Forbidden
+        Assert.Equal(HttpStatusCode.Forbidden, (await wrongStaff.PostAsJsonAsync(endpoint, new { receiptReference = "RCPT-177" })).StatusCode);
+
+        // 3. FM approves refund -> records RefundApproval (approved, decidedBy=manager)
+        var approveResp = await manager.PutAsJsonAsync($"/api/manager/refund-approvals/{refundId}/decide", new {
+            decision = "approved", reason = "FM approved cash payout"
+        });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
+        DateTimeOffset expectedDecidedAt;
+        long expectedDecidedBy;
+        using (var scope = app.Services.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var approval = await db.RefundApprovals.SingleAsync(x => x.RefundId == refundId);
+            Assert.Equal("approved", approval.Decision);
+            expectedDecidedAt = approval.DecidedAt;
+            expectedDecidedBy = approval.DecidedBy;
+        }
+
+        // 4. Missing receiptReference -> 422 UnprocessableEntity, DB unchanged
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = " " })).StatusCode);
+
+        // 5. Invalid proofImageUrl -> 422 UnprocessableEntity, DB unchanged
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new {
+            receiptReference = "RCPT-177", proofImageUrl = "local://invalid"
+        })).StatusCode);
+
+        // 6. Valid counter cash payout -> 200 OK, commits on real SQL Server without violating CHECK(decision IN ('approved','rejected'))
+        var done = await Read(await staff.PostAsJsonAsync(endpoint, new {
+            receiptReference = " RCPT-SQL-177 ",
+            proofImageUrl = "https://example.test/cash177.png",
+            note = "Cash paid at counter"
+        }));
+        Assert.Equal("completed", done.GetProperty("status").GetString());
+        Assert.Equal("cash", done.GetProperty("payoutMethod").GetString());
+        Assert.Equal("RCPT-SQL-177", done.GetProperty("receiptReference").GetString());
+
+        using (var scope = app.Services.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var refund = await db.Refunds.Include(x => x.RefundApproval).SingleAsync(x => x.Id == refundId);
+            Assert.Equal("completed", refund.Status);
+            Assert.Equal("cash", refund.Provider);
+            Assert.Equal("RCPT-SQL-177", refund.ProviderRefundId);
+            Assert.NotNull(refund.RefundApproval);
+            Assert.Equal("approved", refund.RefundApproval!.Decision);
+            Assert.Equal(expectedDecidedBy, refund.RefundApproval.DecidedBy);
+            Assert.Equal(expectedDecidedAt, refund.RefundApproval.DecidedAt);
+
+            var rental = await db.RentalAgreements.SingleAsync(x => x.Id == agreementId);
+            Assert.Equal("completed", rental.Status);
+            Assert.Equal(0m, rental.DepositBalance);
+            Assert.Equal("completed", (await db.MoveOutRequests.SingleAsync(x => x.AgreementId == agreementId)).Status);
+        }
+
+        // 7. Repeat payout -> 409 Conflict
+        Assert.Equal(HttpStatusCode.Conflict, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = "RCPT-SQL-177-DUP" })).StatusCode);
     }
 }

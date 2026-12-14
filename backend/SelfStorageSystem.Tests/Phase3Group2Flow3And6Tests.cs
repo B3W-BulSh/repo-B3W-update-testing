@@ -293,6 +293,24 @@ public class Phase3Group2Flow3And6HttpTests
         Assert.NotNull(inspected.RefundId);
         Assert.Equal(StorageUnitStatusConstants.Cleaning, inspected.UnitStatus);
 
+        // #177: staff cannot pay out cash at counter before FM approves the refund
+        var unapprovedPayout = await staff1.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
+        {
+            receiptReference = "RCPT-CASH-001",
+            notes = "Paid cash at counter"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, unapprovedPayout.StatusCode);
+
+        var mgr1Token = await LoginAsync(authClient, "mgr1@test.local");
+        var mgr1 = factory.CreateClient();
+        mgr1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgr1Token);
+        var approveResp = await mgr1.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
+        {
+            decision = "approved",
+            reason = "Approved for counter cash payout"
+        });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
         var payoutResp = await staff1.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
         {
             receiptReference = "RCPT-CASH-001",

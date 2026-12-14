@@ -99,6 +99,18 @@ public static class StaffErrors
     public static readonly Error RefundAlreadyCompleted =
         Error.Conflict("Staff.RefundAlreadyCompleted", "Khoản hoàn cọc này đã được hoàn tất trước đó.");
 
+    public static readonly Error RefundNotApproved =
+        Error.Conflict("Staff.RefundNotApproved", "Khoản hoàn cọc này chưa được Quản lý cơ sở phê duyệt hoặc đã bị từ chối.");
+
+    public static readonly Error RefundInvalidPayoutMethod =
+        Error.Conflict("Staff.RefundInvalidPayoutMethod", "Phương thức hoàn tiền của khoản hoàn này không hợp lệ để chi tiền mặt tại quầy.");
+
+    public static readonly Error RefundReceiptReferenceRequired =
+        Error.Validation("Staff.RefundReceiptReferenceRequired", "Mã tham chiếu biên nhận chi tiền mặt là bắt buộc và tối đa 100 ký tự.");
+
+    public static readonly Error RefundProofInvalid =
+        Error.Validation("Staff.RefundProofInvalid", "Đường dẫn ảnh minh chứng phải là URL http/https hợp lệ.");
+
     public static readonly Error RefundAmountInvalid =
         Error.Validation("Staff.RefundAmountInvalid", "Số tiền hoàn cọc phải lớn hơn 0.");
 
