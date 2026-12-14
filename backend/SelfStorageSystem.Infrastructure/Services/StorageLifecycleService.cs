@@ -412,6 +412,10 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     });
                     await _db.SaveChangesAsync(cancellationToken);
 
+                    // #164: draft -> overdue is rejected by trg_invoice_status_transition (SQL 51053); go through open.
+                    ovdInv.Status = InvoiceStatusConstants.Open;
+                    ovdInv.UpdatedAt = DateTimeOffset.UtcNow;
+                    await _db.SaveChangesAsync(cancellationToken);
                     ovdInv.Status = InvoiceStatusConstants.Overdue;
                     ovdInv.UpdatedAt = DateTimeOffset.UtcNow;
                     await _db.SaveChangesAsync(cancellationToken);
