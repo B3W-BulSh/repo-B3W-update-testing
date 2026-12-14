@@ -486,9 +486,10 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
         var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
         var migrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql"));
 
-        // Same order as scripts/setup-local.ps1: CleanInstall (creates the DB), then the migration (runs inside the temp DB).
+        // Keep legacy test inputs independent of the team demo catalog.
         await ExecuteSqlFileAsync(cleanInstallPath, MasterConnectionString);
         await ExecuteSqlFileAsync(migrationPath, ConnectionString);
+        await ExecuteSqlFileAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "LegacyCatalogFixture.sql"), ConnectionString);
 
         // Set real BCrypt password hashes on seeded demo users 1..4 & add 1 extra UnitType 1 unit (A-103) + VAT rule so full Flow 1+2 runs cleanly
         var pwHash = BCrypt.Net.BCrypt.HashPassword("Pass@123");

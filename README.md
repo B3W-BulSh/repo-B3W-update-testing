@@ -28,11 +28,14 @@ Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tai
 ## Yêu cầu
 
 - Windows, Git, .NET SDK 8, SQL Server 2019+ đang chạy (cho phép tài khoản Windows hiện tại kết nối và tạo database).
+- Công cụ `sqlcmd` (ODBC) trên PATH.
 - Node.js 22.12+ cùng `npm`.
 
 ## Backend
 
 Chạy các lệnh dưới đây từ thư mục gốc repo.
+
+**[SQL demo chuẩn GoBox](database/README.md)** gồm 2 cơ sở, 6 loại kho, 24 ô cho thuê và 24 vị trí. Máy đang có tên hoặc số ô cũ cần làm theo mục đặt lại trong hướng dẫn. Pull code không thay dữ liệu SQL Server. Không dùng `--seed` cho bộ này.
 
 Máy chưa có database `SelfStoragePRN222`:
 

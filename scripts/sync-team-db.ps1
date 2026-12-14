@@ -3,11 +3,11 @@
   Bring a local GoBox SQL Server database to the same structure and demo data as the team (dev branch).
 
 .DESCRIPTION
-  Runs the scripts in database/ in a fixed order with sqlcmd. Every script after CleanInstall is
-  idempotent, so the same command updates an existing database or finishes a fresh one.
+  Runs the scripts in database/ in a fixed order with sqlcmd. Incremental sync refuses legacy
+  inventory. Use reset-team-demo.ps1 to replace stale local demo databases.
   Each file is read as UTF-8 and passed to sqlcmd as UTF-8 (-f 65001), which avoids the
   broken Vietnamese names of #79. The database name in a script is replaced by -DatabaseName.
-  Stops at the first failing script (sqlcmd -b); a failing script rolls back its own transaction.
+  Stops at the first failing script (sqlcmd -b). Completed scripts remain committed.
 
   LOCAL / DEMO ONLY. Never run against staging or production: it inserts synthetic test accounts,
   demo prices (5,000 VND first payment for STD-S) and demo vouchers.
@@ -47,6 +47,7 @@ function Invoke-SqlScript([string]$File, [switch]$NoDatabase) {
 }
 
 $exists = (& sqlcmd -S $SqlServer -E -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'").Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect SQL Server.' }
 if ($Fresh) {
     if ($exists -ne '0') { throw "$DatabaseName already exists. Run without -Fresh to update it, or rename/drop it yourself first." }
     Invoke-SqlScript 'SelfStoragePRN222_SQLServer_CleanInstall.sql' -NoDatabase
@@ -57,6 +58,26 @@ if ($Fresh) {
     Write-Host "==> Backup $DatabaseName (COPY_ONLY) to the instance default backup folder"
     & sqlcmd -S $SqlServer -E -b -Q "DECLARE @p nvarchar(400) = CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400)) + N'\${DatabaseName}_before_sync_$stamp.bak'; BACKUP DATABASE [$DatabaseName] TO DISK = @p WITH COPY_ONLY, INIT, CHECKSUM; SELECT @p AS backup_file;"
     if ($LASTEXITCODE -ne 0) { throw 'Backup failed. Nothing was changed.' }
+}
+
+if (-not $Fresh) {
+    # Do not partially overlay a different demo dataset (or reset account passwords there).
+    & sqlcmd -S $SqlServer -E -d $DatabaseName -b -Q @"
+IF (SELECT COUNT(*) FROM core.facilities)<>2
+ OR (SELECT COUNT(*) FROM core.facilities WHERE code IN ('HCM-TD','HN-CG'))<>2
+ OR NOT EXISTS (SELECT 1 FROM core.users WHERE email='customer.one@example.test')
+ OR EXISTS (
+    SELECT 1 FROM core.storage_units u
+    JOIN core.facilities f ON f.id=u.facility_id JOIN core.unit_types t ON t.id=u.unit_type_id
+    WHERE f.code NOT IN ('HCM-TD','HN-CG') OR t.code NOT IN ('STD-S','STD-M','STD-L','FRZ-S','FRZ-M','FRZ-L')
+       OR (u.unit_code NOT IN (CONCAT('V2-',f.code,'-',t.code,'-1'),CONCAT('V2-',f.code,'-',t.code,'-2'))
+           AND u.unit_code NOT LIKE CONCAT(CASE f.code WHEN 'HCM-TD' THEN 'Gobox1-' ELSE 'Gobox2-' END,
+             CASE WHEN t.code LIKE 'FRZ-%' THEN 'COLD-' ELSE '' END,
+             CASE RIGHT(t.code,1) WHEN 'S' THEN 'A' WHEN 'M' THEN 'B' ELSE 'C' END,'[12]'))
+) OR (SELECT COUNT(*) FROM core.storage_units)>24
+    THROW 51000, 'Foreign or legacy units found. Use reset-team-demo.ps1 to replace local demo data.', 1;
+"@
+    if ($LASTEXITCODE -ne 0) { throw 'Preflight failed. Database unchanged.' }
 }
 
 # Structure (idempotent migrations), in dependency order.
@@ -76,12 +97,13 @@ if ($Fresh) {
     'Local_Test_Accounts.sql',
     'Local_Storage_Model_V2_Seed.sql',
     'Local_Demo_Pricing.sql',
-    'Local_Customer_Vouchers.sql'
+    'Local_Customer_Vouchers.sql',
+    'Verify_Core_Demo.sql'
 ) | ForEach-Object { Invoke-SqlScript $_ }
 
 Write-Host ''
-Write-Host "Done. $DatabaseName matches the team structure and demo data."
-& sqlcmd -S $SqlServer -E -d $DatabaseName -W -Q @"
+
+& sqlcmd -S $SqlServer -E -d $DatabaseName -b -W -Q @"
 SET NOCOUNT ON;
 DECLARE @today date = CONVERT(date, SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
 SELECT f.code AS facility, t.code AS unit_type, r.monthly_rate, r.deposit_amount, r.booking_fee,
@@ -91,3 +113,5 @@ WHERE t.is_bookable = 1 AND r.valid_from <= @today AND (r.valid_to IS NULL OR r.
 ORDER BY f.code, t.code;
 SELECT COUNT(*) AS test_accounts FROM core.users WHERE email LIKE N'%@example.test';
 "@
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read final pricing report.' }
+Write-Host "Verified $DatabaseName against the team demo catalog."

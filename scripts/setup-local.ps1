@@ -13,27 +13,7 @@ $connectionString['Integrated Security'] = $true
 $connectionString['TrustServerCertificate'] = $true
 $connectionString['MultipleActiveResultSets'] = $true
 if ($InitializeDatabase) {
-    $master = New-Object System.Data.SqlClient.SqlConnectionStringBuilder($connectionString.ConnectionString)
-    $master['Initial Catalog'] = 'master'
-    $connection = New-Object System.Data.SqlClient.SqlConnection($master.ConnectionString)
-    try {
-        $connection.Open()
-        $command = $connection.CreateCommand()
-        $command.CommandText = 'SELECT COUNT(*) FROM sys.databases WHERE name = @databaseName'
-        [void]$command.Parameters.AddWithValue('@databaseName', $DatabaseName)
-        if ([int]$command.ExecuteScalar() -ne 0) { throw "$DatabaseName already exists. No database was changed. Run without -InitializeDatabase to keep it." }
-        $command.Parameters.Clear()
-        foreach ($file in @('SelfStoragePRN222_SQLServer_CleanInstall.sql', 'Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql', 'Local_Test_Accounts.sql')) {
-            $sql = (Get-Content (Join-Path $repo "database/$file") -Raw).Replace('SelfStoragePRN222', $DatabaseName)
-            foreach ($batch in [regex]::Split($sql, '(?im)^\s*GO\s*(?:--[^\r\n]*)?$')) {
-                if (-not [string]::IsNullOrWhiteSpace($batch)) {
-                    $command.CommandText = $batch
-                    $command.CommandTimeout = 120
-                    [void]$command.ExecuteNonQuery()
-                }
-            }
-        }
-    } finally { $connection.Dispose() }
+    & (Join-Path $PSScriptRoot 'sync-team-db.ps1') -SqlServer $SqlServer -DatabaseName $DatabaseName -Fresh
 }
 $configPath = Join-Path $repo 'backend/SelfStorageSystem/appsettings.json'
 if (-not (Test-Path $configPath)) {
