@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
-import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, MapPin, Package, Search, Snowflake, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, MapPin, Package, Snowflake, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../hooks/useAuth";
 import { useModalDialog } from "../hooks/useModalDialog";
@@ -281,21 +281,20 @@ function addressOf(facility) {
 }
 
 // Both inputs edit the same facility ID. Only the text being typed is local.
-function FacilityFilter({ field, facilities, selected, isVi, onSelect }) {
-  const byName = field === "name";
+function AddressFilter({ facilities, selected, isVi, onSelect }) {
   const [query, setQuery] = useState("");
-  const label = byName ? (isVi ? "Tên kho" : "Storage name") : (isVi ? "Địa chỉ kho" : "Storage address");
-  const all = byName ? (isVi ? "Tất cả kho" : "All locations") : (isVi ? "Tất cả địa chỉ" : "All addresses");
+  const label = isVi ? "Địa chỉ kho" : "Storage address";
+  const all = isVi ? "Tất cả địa chỉ" : "All addresses";
   const options = useMemo(() => {
     const keyword = addressSearchKey(query);
     const items = facilities
-      .filter(f => addressSearchKey(byName ? f.name : [addressOf(f), f.city].join(" ")).includes(keyword))
-      .map(f => ({ value: String(f.id), label: byName ? f.name : addressOf(f), detail: byName ? addressOf(f) : f.name }));
+      .filter(f => addressSearchKey([addressOf(f), f.city].join(" ")).includes(keyword))
+      .map(f => ({ value: String(f.id), label: addressOf(f), detail: f.name }));
     if (!keyword) items.unshift({ value: "all", label: all });
     return createListCollection({ items });
-  }, [facilities, query, byName, all]);
+  }, [facilities, query, all]);
 
-  const selectedLabel = selected ? (byName ? selected.name : addressOf(selected)) : "";
+  const selectedLabel = selected ? addressOf(selected) : "";
   return (
     <Combobox.Root className="pricing-filter-field pricing-address" collection={options}
       openOnClick inputBehavior="autohighlight" value={[selected ? String(selected.id) : "all"]}
@@ -313,10 +312,10 @@ function FacilityFilter({ field, facilities, selected, isVi, onSelect }) {
     >
       <Combobox.Label>{label}</Combobox.Label>
       <Combobox.Control className="pricing-address-control" data-active={Boolean(selected) && !query}>
-        <Combobox.Input placeholder={byName ? (isVi ? "Tìm theo tên kho" : "Search by name") : all}
+        <Combobox.Input placeholder={all}
           autoComplete="off" onFocus={event => event.target.select()} />
-        <Combobox.Trigger aria-label={byName ? (isVi ? "Tìm kho" : "Find a location") : (isVi ? "Mở danh sách địa chỉ" : "Show addresses")}>
-          {byName ? <Search size={16} /> : <ChevronDown size={16} />}
+        <Combobox.Trigger aria-label={isVi ? "Mở danh sách địa chỉ" : "Show addresses"}>
+          <ChevronDown size={16} />
         </Combobox.Trigger>
       </Combobox.Control>
       <Combobox.Positioner>
@@ -513,7 +512,7 @@ export default function StorageCatalog() {
             <div className="pricing-filter-form">
               <div className="pricing-filter-grid">
                 <div className="pricing-facility-fields">
-                  <FacilityFilter field="address" facilities={facilities} selected={selectedSingleFacility}
+                  <AddressFilter facilities={facilities} selected={selectedSingleFacility}
                     isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
 
                   <div className="pricing-filter-field pricing-size-filter">

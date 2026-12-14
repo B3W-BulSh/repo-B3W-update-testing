@@ -200,7 +200,7 @@ P0 nên xong trước buổi demo chuyển khoản thật (xem `docs/qa/real-pay
 
 ### Task 9 🔒: Dữ liệu kho V2 (#48)
 
-**Files** (theo hướng sửa trong issue): Create `database/Migration_Storage_Model_V2_Sizing.sql`; Modify `database/Migration_Storage_Model_V2.sql`, `database/Local_Storage_Model_V2_Seed.sql`, `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` (2 CHECK cho `unit_types.size_code`, `unit_types.storage_mode` và 6 loại kho V2), `frontend/src/data/storageCatalog.js:25` (`SIZE_GROUPS`).
+**Files** (theo hướng sửa trong issue): Create `database/Migration_Storage_Model_V2_Sizing.sql`; Modify `database/Migration_Storage_Model_V2.sql`, `database/Local_Storage_Model_V2_Seed.sql`, `database/GoBox_SQLServer_CleanInstall.sql` (2 CHECK cho `unit_types.size_code`, `unit_types.storage_mode` và 6 loại kho V2), `frontend/src/data/storageCatalog.js:25` (`SIZE_GROUPS`).
 
 **Phụ thuộc:** làm sau Task 5 (cùng file seed). Giá V2 mới phải nằm trong `price_ranges` và không phá giá demo 5.000 đ (`docs/qa/real-payment-demo.md` mục 3.1).
 

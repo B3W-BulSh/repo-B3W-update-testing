@@ -24,26 +24,6 @@ export const PRICING_DURATION_OPTIONS = Object.freeze([
 export const BOOKING_DRAFT_STORAGE_KEY = "gobox:booking-draft-v2";
 export const PENDING_BOOKING_STORAGE_KEY = "gobox:pending-booking-reservation-v1";
 export const PENDING_SELECTION_STORAGE_KEY = "gobox:pending-booking-selection-v1";
-export const DEFAULT_ARRIVAL_TIME = "09:00";
-
-// FR-2-01: expected arrival time within desk hours (opening hour .. 1 hour before closing).
-export function buildArrivalTimeOptions(openingTime = "07:00", closingTime = "21:00") {
-  const parseHour = (raw, fallback) => {
-    const m = /^(\d{1,2}):(\d{2})/.exec(String(raw || "").trim());
-    if (!m) return fallback;
-    const h = Number(m[1]);
-    return Number.isInteger(h) && h >= 0 && h <= 23 ? h : fallback;
-  };
-  const openH = parseHour(openingTime, 7);
-  const closeH = parseHour(closingTime, 21);
-  const lastH = closeH > openH ? closeH - 1 : openH;
-  const options = [];
-  for (let h = openH; h <= lastH; h++) {
-    options.push(`${String(h).padStart(2, "0")}:00`);
-  }
-  return options.length > 0 ? options : [DEFAULT_ARRIVAL_TIME];
-}
-
 export function isValidIsoDateString(value) {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();

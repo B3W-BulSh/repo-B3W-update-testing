@@ -111,6 +111,8 @@ export class BookingPage {
     await expect(manifest.locator(".pc-tag")).toHaveText(mode);
     await expect(manifest.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(goods);
 
+    await manifest.getByRole("button", { name: /Tiếp tục/ }).click();
+    await expect(manifest).toContainText("2/2");
     await this.page.getByRole("button", { name: /Thông tin chính xác/ }).click();
     const amount = await this.page.locator(".pc-due output").innerText();
     await this.page.getByRole("button", { name: /^Hoàn tất$/ }).click();

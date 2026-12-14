@@ -33,7 +33,7 @@ html[data-gobox-portal] :is(.booking-panel,.booking-service,.booking-location,.b
 html[data-gobox-portal] .booking-page .is-selected { background: #eeeae2; }
 html[data-gobox-portal] :is(.booking-benefits,.booking-contact,.quote-shipping,.complete-notice:not(.email)) { background: #f1f0ea; border-color: #deddd7; color: #403b34; }
 html[data-gobox-portal] :is(.booking-service,.booking-location):hover { border-color: #9b8870; }
-html[data-gobox-portal] .booking-page input:not([type=radio]):not([type=checkbox]) { background: #fffefa; }
+html[data-gobox-portal]:where(:not([data-customer-theme="dark"])) .booking-page input:not([type=radio]):not([type=checkbox]) { background: #fffefa; }
 html[data-gobox-portal] .booking-bottom .quote-pay-button { background: #282828; border-color: #282828; }
 html[data-gobox-portal] .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 6px; background: #fdfcf7; cursor: pointer; }
 html[data-gobox-portal] .gobox-language-options { background: #fffefa; color: #282828; border-color: #deddd7; }

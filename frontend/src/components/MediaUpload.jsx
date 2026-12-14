@@ -69,7 +69,7 @@ export default function MediaUpload({
         </span>
         <span>{loading ? t("common.uploading", "Đang tải lên...") : displayLabel}</span>
         {dropzone && (
-          <span className="mt-1 font-normal text-zinc-400 dark:text-zinc-500">
+          <span className="mt-1 font-normal text-zinc-600 dark:text-zinc-300">
             {multiple ? t("common.choose_multiple_images", "Chọn một hoặc nhiều ảnh từ thiết bị") : t("common.choose_an_image", "Chọn một ảnh từ thiết bị")}
           </span>
         )}

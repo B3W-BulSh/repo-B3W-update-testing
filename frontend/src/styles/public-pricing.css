@@ -93,6 +93,7 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
   align-items: end;
 }
 
+/* Address and minimum-size filters share the first grid column. */
 .pricing-facility-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

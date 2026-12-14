@@ -7,8 +7,8 @@
 -- Chay lai nhieu lan van an toan (chi cap nhat dong dang sai).
 --
 -- Cach chay:
---   SSMS: mo file, chon database SelfStoragePRN222, bam Execute
---   sqlcmd: sqlcmd -S <server> -d SelfStoragePRN222 -E -i database\Fix_79_Unit_Type_Names.sql
+--   SSMS: mo file, chon database GoBox, bam Execute
+--   sqlcmd: sqlcmd -S <server> -d GoBox -E -i database\Fix_79_Unit_Type_Names.sql
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 BEGIN TRANSACTION;

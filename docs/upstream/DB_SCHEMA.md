@@ -1,6 +1,6 @@
 # DATABASE SCHEMA SPECIFICATION (`DB_SCHEMA.md`)
 
-> **Project:** Self-Storage Management System (`SelfStoragePRN222`)  
+> **Project:** Self-Storage Management System (`GoBox`)
 > **Database Engine:** SQL Server 2019+ (`[core]` schema, EF Core 8 Code-First Migrations)  
 > **Status:** **DESIGN FOR APPROVAL (FLOW 1, FLOW 2, FLOW 3 + CORE 7-FLOW SCHEMA)**  
 > **Roles (4):** `Customer` (`storage_customer`), `Staff` (`facility_staff`), `Manager` (`facility_manager`), `Admin` (`system_administrator`)

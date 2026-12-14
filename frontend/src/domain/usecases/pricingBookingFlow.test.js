@@ -2,10 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BOOKING_DRAFT_STORAGE_KEY,
-  DEFAULT_ARRIVAL_TIME,
   DEFAULT_PRICING_FILTERS,
   PENDING_BOOKING_STORAGE_KEY,
-  buildArrivalTimeOptions,
   buildBookingSelectionPath,
   buildPricingReturnPath,
   classifyPaymentOutcome,
@@ -134,18 +132,3 @@ test("booking accepts only 1, 3, 6 and 12 months", async () => {
   for (const n of [2,4,5,7,8,9,10,11]) assert.equal(parseDurationMonths(n),"");
 });
 
-test("buildArrivalTimeOptions returns hourly slots from opening through 1h before closing", () => {
-  const defaults = buildArrivalTimeOptions();
-  assert.equal(defaults[0], "07:00");
-  assert.equal(defaults[defaults.length - 1], "20:00");
-  assert.ok(defaults.includes(DEFAULT_ARRIVAL_TIME));
-
-  const custom = buildArrivalTimeOptions("08:30:00", "18:00:00");
-  assert.equal(custom[0], "08:00");
-  assert.equal(custom[custom.length - 1], "17:00");
-  assert.equal(custom.length, 10);
-
-  const fallback = buildArrivalTimeOptions(null, undefined);
-  assert.equal(fallback[0], "07:00");
-  assert.equal(fallback[fallback.length - 1], "20:00");
-});
