@@ -46,12 +46,7 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ" });
     await bookingPage.chooseGoods("Đồ nội thất");
     await bookingPage.chooseMoveInToday();
-    const amount = await bookingPage.openQuote();
-
-    await expect(page.getByRole("heading", { name: CAU_GIAY.name })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText(CAU_GIAY.address);
-    await expect(page.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText("Đồ nội thất");
-    await expect(page.getByRole("radio", { name: /Chuyển khoản QR/ })).toBeChecked();
+    const amount = await bookingPage.openQuote({ facility: CAU_GIAY, goods: "Đồ nội thất" });
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
     expect(reservation.facilityName).toBe(CAU_GIAY.name);
@@ -69,19 +64,18 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
   });
 
   test("kho đông lạnh nhỏ: báo giá ghi đúng cơ sở và loại bảo quản, giá cao hơn kho thường", async ({ bookingPage }) => {
-    const page = bookingPage.page;
-    await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ" });
-    await bookingPage.chooseGoods("Đồ nội thất");
+    const standard = { facility: CAU_GIAY, size: "Kho Nhỏ", goods: "Đồ nội thất" };
+    await bookingPage.goToDetails(standard);
+    await bookingPage.chooseGoods(standard.goods);
     await bookingPage.chooseMoveInToday();
-    const standardAmount = await bookingPage.openQuote();
+    const standardAmount = await bookingPage.openQuote(standard);
 
-    await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ", mode: "Kho đông lạnh" });
-    await bookingPage.chooseGoods("Đồ nội thất");
+    const frozen = { ...standard, mode: "Kho đông lạnh" };
+    await bookingPage.goToDetails(frozen);
+    await bookingPage.chooseGoods(frozen.goods);
     await bookingPage.chooseMoveInToday();
-    const frozenAmount = await bookingPage.openQuote();
+    const frozenAmount = await bookingPage.openQuote(frozen);
 
-    await expect(page.getByRole("heading", { name: CAU_GIAY.name })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("Kho đông lạnh");
     const toNumber = (text) => Number(text.replace(/\D/g, ""));
     expect(toNumber(frozenAmount)).toBeGreaterThan(toNumber(standardAmount));
   });

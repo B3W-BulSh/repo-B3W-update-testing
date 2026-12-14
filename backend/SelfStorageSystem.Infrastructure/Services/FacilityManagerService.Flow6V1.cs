@@ -142,6 +142,7 @@ public partial class FacilityManagerService
             agreement.Status = RentalAgreementStatusConstants.Terminated;
             agreement.ActualEndDate ??= localToday;
             agreement.UpdatedAt = now;
+            await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, cancellationToken);
 
             // Ensure a MoveOutRequest in InspectionPending status exists so Manager can immediately assign Staff to inspect the unit
             var existingMoveOut = await _dbContext.MoveOutRequests

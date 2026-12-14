@@ -4,11 +4,14 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.Settings;
+using SelfStorageSystem.Contracts.Customer;
 using SelfStorageSystem.Contracts.Customer.Rentals;
+using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Infrastructure.Services;
 using Xunit;
@@ -517,7 +520,11 @@ public class CustomerRentalServiceTests
         using var dbContext = CreateInMemoryDbContext();
         long customerId = 1001;
 
-        // Facility open only during impossible time range (e.g. 03:00 to 03:01 AM)
+        // #114: the facility opens 2 hours after the current facility time and closes 1 hour later,
+        // so the test runs outside business hours at any time of day. TimeOnly.Add wraps past midnight,
+        // and the service handles a window that crosses midnight (opening > closing).
+        var facilityNow = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone("Asia/Ho_Chi_Minh")).DateTime);
         var facility = new Facility
         {
             Id = 1,
@@ -526,8 +533,8 @@ public class CustomerRentalServiceTests
             AddressLine = "123 Storage Road",
             City = "Ho Chi Minh City",
             Timezone = "Asia/Ho_Chi_Minh",
-            OpeningTime = new TimeOnly(3, 0),
-            ClosingTime = new TimeOnly(3, 1),
+            OpeningTime = facilityNow.Add(TimeSpan.FromHours(2)),
+            ClosingTime = facilityNow.Add(TimeSpan.FromHours(3)),
             Status = "active"
         };
         var agreement = new RentalAgreement
@@ -607,6 +614,163 @@ public class CustomerRentalServiceTests
         Assert.NotNull(result);
         Assert.Equal(CredentialStatusConstants.Active, result.Status);
         Assert.Equal(initialPin, result.KeypadPin);
+    }
+
+    [Fact]
+    public async Task UnlockUnitAsync_ShouldThrowAgreementNotActive_WhenAgreementCompleted()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 91;
+        var facility = new Facility
+        {
+            Id = 91,
+            Code = "HN-CG",
+            Name = "Cau Giay",
+            AddressLine = "10 Tran Thai Tong",
+            City = "Ha Noi",
+            Status = FacilityStatusConstants.Active,
+            Timezone = "Asia/Ho_Chi_Minh"
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 910,
+            AgreementNo = "AGR-910",
+            FacilityId = facility.Id,
+            CustomerId = customerId,
+            Status = RentalAgreementStatusConstants.Completed,
+            CheckedInAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Facility = facility
+        };
+        var credential = new AccessCredential
+        {
+            Id = 911,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            DisplayHint = "847291",
+            IssuedAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Status = CredentialStatusConstants.Active
+        };
+
+        dbContext.Facilities.Add(facility);
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.AccessCredentials.Add(credential);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext, rentalSettings: new RentalSettings { EnforceOperatingHours = false });
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            service.UnlockUnitAsync(customerId, agreement.Id, new UnlockStorageUnitRequest { Pin = "847291" }, CancellationToken.None));
+        var appErr = Assert.IsAssignableFrom<IHasAppError>(ex);
+        Assert.Equal(RentalErrors.AgreementNotActive.Code, appErr.Error.Code);
+    }
+
+    [Fact]
+    public async Task UnlockUnitAsync_ShouldAllowUnlock_WhenAgreementMoveOutScheduled()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 92;
+        var facility = new Facility
+        {
+            Id = 92,
+            Code = "HN-CG",
+            Name = "Cau Giay",
+            AddressLine = "10 Tran Thai Tong",
+            City = "Ha Noi",
+            Status = FacilityStatusConstants.Active,
+            Timezone = "Asia/Ho_Chi_Minh"
+        };
+        var unit = new StorageUnit
+        {
+            Id = 920,
+            FacilityId = facility.Id,
+            UnitTypeId = 1,
+            UnitCode = "U-920",
+            PhysicalStatus = StorageUnitStatusConstants.Occupied
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 920,
+            AgreementNo = "AGR-920",
+            FacilityId = facility.Id,
+            CustomerId = customerId,
+            Status = RentalAgreementStatusConstants.MoveOutScheduled,
+            CheckedInAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Facility = facility
+        };
+        var alloc = new UnitAllocation
+        {
+            Id = 920,
+            AgreementId = agreement.Id,
+            StorageUnitId = unit.Id,
+            StorageUnit = unit,
+            AllocationKind = "rental",
+            Status = AllocationStatusConstants.Active
+        };
+        var credential = new AccessCredential
+        {
+            Id = 920,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            DisplayHint = "847291",
+            IssuedAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Status = CredentialStatusConstants.Active
+        };
+
+        dbContext.Facilities.Add(facility);
+        dbContext.StorageUnits.Add(unit);
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.UnitAllocations.Add(alloc);
+        dbContext.AccessCredentials.Add(credential);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext, rentalSettings: new RentalSettings { EnforceOperatingHours = false });
+        var result = await service.UnlockUnitAsync(customerId, agreement.Id, new UnlockStorageUnitRequest { Pin = "847291" }, CancellationToken.None);
+        Assert.True(result.Unlocked);
+    }
+
+    [Fact]
+    public async Task AccessCredentialRevoker_ShouldRevokeAllActiveCredentials()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var agreement = new RentalAgreement
+        {
+            Id = 920,
+            AgreementNo = "AGR-920",
+            FacilityId = 1,
+            CustomerId = 1,
+            Status = RentalAgreementStatusConstants.Completed
+        };
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.AccessCredentials.AddRange(
+            new AccessCredential
+            {
+                Id = 921,
+                AgreementId = 920,
+                CredentialType = CredentialTypeConstants.Pin,
+                SecretDigest = "hash",
+                IssuedAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Status = CredentialStatusConstants.Active
+            },
+            new AccessCredential
+            {
+                Id = 922,
+                AgreementId = 920,
+                CredentialType = CredentialTypeConstants.Pin,
+                SecretDigest = "hash2",
+                IssuedAt = DateTimeOffset.UtcNow.AddDays(-2),
+                Status = CredentialStatusConstants.Revoked
+            });
+        await dbContext.SaveChangesAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var count = await AccessCredentialRevoker.RevokeActiveAsync(dbContext, agreement, now);
+        await dbContext.SaveChangesAsync();
+
+        Assert.Equal(1, count);
+        var c1 = await dbContext.AccessCredentials.FindAsync(921L);
+        Assert.Equal(CredentialStatusConstants.Revoked, c1!.Status);
+        Assert.Equal(now, c1.RevokedAt);
     }
 
     [Theory]
@@ -1693,5 +1857,54 @@ public class CustomerRentalServiceTests
         Assert.Equal(0m, preview.EarlyTerminationFee);
         Assert.Equal(unpaid, preview.UnpaidDebt);
         Assert.Equal(expectedNet, preview.EstimatedNetRefund);
+    }
+
+    // #24 + #134: the refund created when a partly paid hold expires has no agreement. The customer must see it
+    // and send bank details, and the manager of the reservation's facility must see it and pay it out.
+    [Fact]
+    public async Task ExpiredHoldRefund_IsListedForManagerAndCustomer_AndCanBePaidOut()
+    {
+        using var db = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        db.Users.Add(new User { Id = 801, Email = "expired.hold@example.test", PasswordHash = "h", Status = "active" });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 801, FullName = "Expired Hold Customer" });
+        db.Facilities.AddRange(
+            new Facility { Id = 801, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "1", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" },
+            new Facility { Id = 802, Code = "HN-CG", Name = "Cau Giay", AddressLine = "2", City = "HN", Timezone = "Asia/Ho_Chi_Minh", Status = "active" });
+        db.UnitTypes.Add(new UnitType { Id = 801, Name = "S", Code = "S", IsActive = true });
+        db.Reservations.Add(new Reservation { Id = 801, CustomerId = 801, FacilityId = 801, UnitTypeId = 801, FacilityRateId = 1, ReservationCode = "RSV-EXP-801", StartDate = today, EndDate = today.AddMonths(1), Status = ReservationStatusConstants.AwaitingDeposit, HoldUntil = now.AddMinutes(-30) });
+        db.Invoices.Add(new Invoice { Id = 801, CustomerId = 801, ReservationId = 801, InvoiceNo = "INV-EXP-801", IssueDate = today, DueDate = today, Currency = "VND", TotalAmount = 5000m, PaidAmount = 2000m, Status = InvoiceStatusConstants.PartiallyPaid });
+        db.Payments.Add(new Payment { Id = 801, TargetInvoiceId = 801, CustomerId = 801, Provider = PaymentConstants.ProviderSePay, Method = "bank_transfer", IdempotencyKey = "PAY-EXP-801", Amount = 2000m, Currency = "VND", Status = PaymentConstants.StatusSucceeded, Metadata = "{}", PaidAt = now.AddMinutes(-40) });
+        await db.SaveChangesAsync();
+
+        await new ReservationHoldExpiryService(db).ReleaseExpiredHoldsAsync(respectGracePeriod: false);
+        var refund = Assert.Single(await db.Refunds.ToListAsync());
+        Assert.Null(refund.AgreementId);
+        Assert.Equal(801L, refund.RequestedBy);
+
+        var manager = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var listed = Assert.Single((await manager.GetFacilityRefundsAsync(801, null, 1, 50, 1, true)).Items);
+        Assert.Equal(refund.Id, listed.RefundId);
+        Assert.Equal("Expired Hold Customer", listed.CustomerName);
+        Assert.Equal("Thu Duc", listed.FacilityName);
+        Assert.Single(await manager.GetRefundApprovalsAsync(801, 1, true));
+        Assert.Empty((await manager.GetFacilityRefundsAsync(802, null, 1, 50, 1, true)).Items);
+
+        var rentals = CreateService(db);
+        var pending = Assert.Single(await rentals.GetPendingBankInfoRefundsAsync(801, default, true));
+        Assert.Equal(refund.Id, pending.RefundId);
+        await rentals.SubmitRefundBankInfoAsync(801, refund.Id, new CustomerSubmitRefundBankInfoRequest
+        {
+            BankName = "Test Bank",
+            BankAccountNumber = "0000111122",
+            BankAccountHolder = "EXPIRED HOLD CUSTOMER"
+        });
+
+        var result = await manager.ProcessRefundPayoutAsync(refund.Id, new ManagerProcessRefundPayoutRequest { TransactionReference = "FT-TEST-801" }, 1, true);
+        Assert.NotNull(result);
+        var paid = await db.Refunds.FindAsync(refund.Id);
+        Assert.Equal(RefundStatusConstants.Completed, paid!.Status);
+        Assert.Contains(db.Notifications, n => n.UserId == 801 && n.TemplateCode == "REFUND_PAYOUT_COMPLETED");
     }
 }

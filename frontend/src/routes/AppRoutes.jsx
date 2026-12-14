@@ -23,6 +23,7 @@ import AuthHandoff from "../pages/AuthHandoff";
 
 import { CustomerActivityProvider } from "../context/CustomerActivityContext";
 const CustomerReturns = lazy(() => import("../pages/CustomerReturns"));
+const CustomerVouchers = lazy(() => import("../pages/CustomerVouchers"));
 const CustomerDashboard = lazy(() => import("../pages/CustomerDashboard"));
 const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
 
@@ -53,6 +54,7 @@ const ManagerShifts = lazy(() => import("../pages/ManagerShifts"));
 const ManagerChargeProposals = lazy(() => import("../pages/ManagerChargeProposals"));
 const ManagerRefundApprovals = lazy(() => import("../pages/ManagerRefundApprovals"));
 const ManagerAgreements = lazy(() => import("../pages/ManagerAgreements"));
+const ManagerReservations = lazy(() => import("../pages/ManagerReservations"));
 const ManagerAgreementDetailPage = lazy(() => import("../pages/ManagerAgreementDetailPage"));
 const ManagerDelinquentCases = lazy(() => import("../pages/ManagerDelinquentCases"));
 const ManagerFacilityUsersPage = lazy(() => import("../pages/ManagerFacilityUsersPage"));
@@ -65,6 +67,7 @@ const AdminUsers = lazy(() => import("../pages/AdminUsers"));
 const AdminUserDetail = lazy(() => import("../pages/AdminUserDetail"));
 const AdminCrudPage = lazy(() => import("../pages/AdminCrudPage"));
 const AdminAuditLog = lazy(() => import("../pages/AdminAuditLog"));
+const AdminPoliciesPage = lazy(() => import("../pages/AdminPoliciesPage"));
 const ManagerPricing = lazy(() => import("../pages/ManagerPricing"));
 
 const MANAGEMENT_PATH = /^\/(manager|admin|ops)(\/|$)/;
@@ -105,6 +108,7 @@ function GuestAuth() {
 // Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
 // (Help centre, sign-in, the staff portal and the manager/admin console draw their own chrome.)
 const SHELL_PATHS = [
+  "/customer/vouchers",
   "/home", "/locations", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
   "/customer/dashboard", "/customer/returns", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
   "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
@@ -173,6 +177,7 @@ function AppRoutes() {
               <Route path="/customer/legacy-booking" element={<BookingFlow />} />
               <Route path="/customer/support" element={<CustomerSupport />} />
               <Route path="/customer/returns" element={<CustomerReturns />} />
+              <Route path="/customer/vouchers" element={<CustomerVouchers />} />
               <Route path="/customer/dashboard" element={<CustomerDashboard />} />
               <Route path="/customer/booking" element={<CustomerStorageBooking />} />
               <Route path="/customer/my-units" element={<CustomerMyUnits />} />
@@ -221,6 +226,7 @@ function AppRoutes() {
               <Route path="/manager/expiring-contracts" element={<ManagerExpiringContractsPage />} />
               <Route path="/manager/charge-proposals" element={<ManagerChargeProposals />} />
               <Route path="/manager/refund-approvals" element={<ManagerRefundApprovals />} />
+              <Route path="/manager/reservations" element={<ManagerReservations />} />
               <Route path="/manager/agreements" element={<ManagerAgreements />} />
               <Route path="/manager/agreements/:id" element={<ManagerAgreementDetailPage />} />
               <Route path="/manager/delinquent-cases" element={<ManagerDelinquentCases />} />
@@ -236,6 +242,7 @@ function AppRoutes() {
               <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/pricing" element={<ManagerPricing />} />
+              <Route path="/ops/policies" element={<AdminPoliciesPage />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}
@@ -250,6 +257,7 @@ function AppRoutes() {
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />
               <Route path="/admin/audit-log" element={<AdminAuditLog />} />
               <Route path="/admin/pricing" element={<ManagerPricing />} />
+              <Route path="/admin/policies" element={<AdminPoliciesPage />} />
             </Route>
           </Route>
 

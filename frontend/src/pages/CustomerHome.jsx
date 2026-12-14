@@ -7,6 +7,9 @@ import Footer from "../components/Footer";
 import { HomeHero, HomeAbout } from "../components/HomeSections";
 import HomeStorageIdeas from "../components/HomeStorageIdeas";
 import HomeFeedback from "../components/HomeFeedback";
+import HomeAudience from "../components/HomeAudience";
+
+import "../styles/home-layout.css";
 
 export default function CustomerHome() {
   const { lang } = useLanguage();
@@ -22,6 +25,7 @@ export default function CustomerHome() {
           <HomeStorageIdeas label={label} />
         </section>
         <HomeAbout label={label} />
+        <HomeAudience label={label} />
         <HomeFeedback label={label} />
         <HomeSuggestions label={label} />
       </main>

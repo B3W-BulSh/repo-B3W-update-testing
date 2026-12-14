@@ -738,13 +738,17 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
         // 4. Must be checked in
-
         if (agreement.CheckedInAt == null)
-
         {
-
             throw AppException.FromError(RentalErrors.AgreementNotCheckedIn);
+        }
 
+        if (agreement.Status is not (RentalAgreementStatusConstants.Active
+            or RentalAgreementStatusConstants.ExpiringSoon
+            or RentalAgreementStatusConstants.Overdue
+            or RentalAgreementStatusConstants.MoveOutScheduled))
+        {
+            throw AppException.FromError(RentalErrors.AgreementNotActive);
         }
 
 
@@ -1589,7 +1593,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             var targetRate = await _dbContext.FacilityRates
                 .AsNoTracking()
-                .Where(r => r.FacilityId == resolvedFacilityId && r.UnitTypeId == requestedUnitTypeId.Value && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                .Where(r => r.FacilityId == resolvedFacilityId && r.UnitTypeId == requestedUnitTypeId.Value)
+                .Where(EffectivePeriod.FacilityRateOn(today))
                 .OrderByDescending(r => r.ValidFrom)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -1603,7 +1608,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 // Fallback 1: Lấy mức giá chuẩn từ PriceRanges
                 var priceRange = await _dbContext.PriceRanges
                     .AsNoTracking()
-                    .Where(p => p.UnitTypeId == requestedUnitTypeId.Value && p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today))
+                    .Where(p => p.UnitTypeId == requestedUnitTypeId.Value)
+                    .Where(EffectivePeriod.PriceRangeOn(today))
                     .OrderByDescending(p => p.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
 
@@ -1617,7 +1623,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                     // Fallback 2: Lấy FacilityRate của cơ sở khác cùng loại kho
                     var anyRate = await _dbContext.FacilityRates
                         .AsNoTracking()
-                        .Where(r => r.UnitTypeId == requestedUnitTypeId.Value && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                        .Where(r => r.UnitTypeId == requestedUnitTypeId.Value)
+                        .Where(EffectivePeriod.FacilityRateOn(today))
                         .OrderByDescending(r => r.ValidFrom)
                         .FirstOrDefaultAsync(cancellationToken);
 
@@ -1846,7 +1853,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         var targetRate = await _dbContext.FacilityRates
             .AsNoTracking()
-            .Where(r => r.FacilityId == request.RequestedFacilityId && r.UnitTypeId == request.RequestedUnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+            .Where(r => r.FacilityId == request.RequestedFacilityId && r.UnitTypeId == request.RequestedUnitTypeId)
+            .Where(EffectivePeriod.FacilityRateOn(today))
             .OrderByDescending(r => r.ValidFrom)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -1863,7 +1871,8 @@ public partial class CustomerRentalService : ICustomerRentalService
             // Fallback 1: Lấy mức giá chuẩn từ PriceRanges
             var priceRange = await _dbContext.PriceRanges
                 .AsNoTracking()
-                .Where(p => p.UnitTypeId == request.RequestedUnitTypeId && p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today))
+                .Where(p => p.UnitTypeId == request.RequestedUnitTypeId)
+                .Where(EffectivePeriod.PriceRangeOn(today))
                 .OrderByDescending(p => p.ValidFrom)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -1877,7 +1886,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 // Fallback 2: Lấy FacilityRate của cơ sở khác cùng loại kho
                 var anyRate = await _dbContext.FacilityRates
                     .AsNoTracking()
-                    .Where(r => r.UnitTypeId == request.RequestedUnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
+                    .Where(r => r.UnitTypeId == request.RequestedUnitTypeId)
+                    .Where(EffectivePeriod.FacilityRateOn(today))
                     .OrderByDescending(r => r.ValidFrom)
                     .FirstOrDefaultAsync(cancellationToken);
 
@@ -2184,7 +2194,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = BusinessDate.FromInstant(now);
 
         if (request.MoveOutDate < today || request.MoveOutDate > request.MoveInDate ||
 
@@ -2423,21 +2433,11 @@ public partial class CustomerRentalService : ICustomerRentalService
     {
 
         var refund = await _dbContext.Refunds
-
             .Include(r => r.Agreement)
-
                 .ThenInclude(a => a!.Facility)
-
             .FirstOrDefaultAsync(r => r.Id == refundId, cancellationToken);
-
-
-
         if (refund == null)
-
             throw AppException.FromError(RentalErrors.AgreementNotFound);
-
-
-
         var isOwner = (refund.Agreement != null && refund.Agreement.CustomerId == customerId)
                    || (refund.Agreement == null && refund.RequestedBy.HasValue && refund.RequestedBy.Value == customerId);
         if (!isOwner)
@@ -2492,12 +2492,18 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        if (refund.Agreement != null)
-
+        // #134: a refund without an agreement is handled by the facility of its reservation.
+        var refundReservation = refund.Agreement != null
+            ? null
+            : await _dbContext.Payments
+                .AsNoTracking()
+                .Where(p => p.Id == refund.PaymentId && p.TargetInvoice.Reservation != null)
+                .Select(p => new { p.TargetInvoice.Reservation!.FacilityId, p.TargetInvoice.Reservation.ReservationCode })
+                .FirstOrDefaultAsync(cancellationToken);
+        var refundFacilityId = refund.Agreement?.FacilityId ?? refundReservation?.FacilityId;
+        if (refundFacilityId != null)
         {
-
-            var facilityId = refund.Agreement.FacilityId;
-
+            var facilityId = refundFacilityId.Value;
             var managerUsers = await _dbContext.StaffFacilityAssignments
 
                 .Where(sfa => sfa.FacilityId == facilityId && (sfa.AssignmentRole == "manager" || sfa.AssignmentRole == "facility_manager") && (sfa.EndsAt == null || sfa.EndsAt > now))
@@ -2524,7 +2530,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
                     TemplateCode = "REFUND_PENDING_MANAGER_PAYOUT",
 
-                    Subject = $"[Hoàn cọc #{refund.Id}] Khách hàng đã gửi thông tin chuyển khoản",
+                    Subject = $"[{(refund.Agreement != null ? "Hoàn cọc" : "Hoàn tiền")} #{refund.Id}] Khách hàng đã gửi thông tin chuyển khoản",
                     DeduplicationKey = $"refund-pending-payout-{refund.Id}-{mgrId}",
 
                     Payload = System.Text.Json.JsonSerializer.Serialize(new
@@ -2535,10 +2541,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
                         agreementId = refund.AgreementId,
 
-                        agreementNo = refund.Agreement.AgreementNo,
-
+                        agreementNo = refund.Agreement?.AgreementNo,
+                        reservationCode = refundReservation?.ReservationCode,
                         amount = refund.Amount,
-
                         bankName = request.BankName,
 
                         accountNumber = request.BankAccountNumber,
@@ -2589,7 +2594,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             SubmittedAt = now,
 
-            Message = "Thông tin tài khoản ngân hàng đã được ghi nhận. Quản lý cơ sở sẽ tiến hành chuyển khoản hoàn cọc cho bạn."
+            Message = refund.AgreementId != null
+                ? "Thông tin tài khoản ngân hàng đã được ghi nhận. Quản lý cơ sở sẽ tiến hành chuyển khoản hoàn cọc cho bạn."
+                : "Thông tin tài khoản ngân hàng đã được ghi nhận. Quản lý cơ sở sẽ tiến hành chuyển khoản hoàn tiền cho bạn."
 
         };
 

@@ -1,7 +1,6 @@
 import axios from "axios";
 import appConfig from "../config/appConfig";
 import STORAGE_KEYS from "../constants/storageKeys";
-import { demoApi, isManagerDemoOn } from "../data/DataDemo";
 
 export const apiClient = axios.create({
   baseURL: appConfig.api.baseUrl,
@@ -28,50 +27,6 @@ apiClient.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
-
-// Dữ liệu mẫu (nút "Dữ liệu mẫu" ở cổng Manager): trả lời các API /manager/... bằng data/DataDemo.js
-// thay vì gọi backend. Tắt "Dữ liệu mẫu" thì mọi request đi backend như bình thường.
-const demoResponse = (config, data) => ({
-  data: { success: true, message: "Dữ liệu mẫu", data },
-  status: 200,
-  statusText: "OK",
-  headers: {},
-  config,
-  request: {},
-});
-
-apiClient.interceptors.request.use((config) => {
-  if (!isManagerDemoOn()) return config;
-  const url = config.url || "";
-  let body = config.data;
-  if (typeof body === "string") {
-    try {
-      body = JSON.parse(body);
-    } catch {
-      body = {};
-    }
-  }
-  let data;
-  try {
-    data = demoApi(config.method || "get", url, config.params || {}, body || {});
-  } catch {
-    data = undefined;
-  }
-  if (data !== undefined) {
-    config.adapter = () => Promise.resolve(demoResponse(config, data));
-  } else if (/\/manager\/my-facilities/.test(url)) {
-    // Cơ sở được phân công: ưu tiên backend thật; backend tắt thì dùng cơ sở mẫu để các trang vẫn xem được
-    const realAdapter = axios.getAdapter(axios.defaults.adapter);
-    config.adapter = async (cfg) => {
-      try {
-        return await realAdapter(cfg);
-      } catch {
-        return demoResponse(cfg, [{ id: 1, code: "HCM-TD", name: "Thu Duc Self Storage", city: "Ho Chi Minh City", status: "active" }]);
-      }
-    };
-  }
-  return config;
-});
 
 // Response Interceptor: Xử lý phản hồi và chuẩn hoá lỗi
 apiClient.interceptors.response.use(

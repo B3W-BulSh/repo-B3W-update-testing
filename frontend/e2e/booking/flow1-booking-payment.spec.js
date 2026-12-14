@@ -17,18 +17,14 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.goToDetails(BOOKING);
     await bookingPage.chooseGoods(BOOKING.goods);
     await bookingPage.chooseMoveInToday();
-    const amount = await bookingPage.openQuote();
-
-    await expect(page.getByRole("heading", { name: BOOKING.facility.name })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(BOOKING.goods);
-    await expect(page.getByRole("radio", { name: /Chuyển khoản QR/ })).toBeChecked();
+    const amount = await bookingPage.openQuote(BOOKING);
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
     await expect(page.getByRole("img", { name: /Mã QR thanh toán đơn RSV-/ })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(amount);
 
     await bookingPage.simulatePaid();
-    await expect(page.getByText("nhân viên bàn giao ô kho", { exact: false })).toBeVisible();
+    await expect(page.getByText("nhân viên bàn giao kho và kích hoạt mã PIN", { exact: false })).toBeVisible();
 
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");

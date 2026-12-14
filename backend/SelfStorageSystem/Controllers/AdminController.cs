@@ -335,6 +335,54 @@ public class AdminController : ControllerBase
     }
 
     // ==========================================
+    // 6. Quản Lý Chính Sách Thuê (PolicyVersion)
+    // ==========================================
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpGet("policies")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<OperationsPolicyVersionDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPolicies(
+        [FromQuery] string? policyType,
+        CancellationToken cancellationToken)
+    {
+        var result = await _operationsService.GetPolicyVersionsAsync(policyType, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<OperationsPolicyVersionDto>>.Ok(result, "Retrieved policy versions successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpPost("policies")]
+    [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreatePolicy(
+        [FromBody] OperationsCreatePolicyVersionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var adminUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify administrator identity from token."));
+
+        var result = await _operationsService.CreatePolicyVersionAsync(request, adminUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsPolicyVersionDto>.Ok(result, "Policy version created successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpPut("policies/{id:long}/activate")]
+    [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ActivatePolicy(
+        [FromRoute] long id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var adminUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify administrator identity from token."));
+
+        var result = await _operationsService.ActivatePolicyVersionAsync(id, adminUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsPolicyVersionDto>.Ok(result, "Policy version activated successfully."));
+    }
+
+    // ==========================================
     // HELPER
     // ==========================================
 

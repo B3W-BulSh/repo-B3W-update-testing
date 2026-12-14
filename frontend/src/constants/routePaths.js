@@ -43,6 +43,7 @@ export const LEGACY_ROUTES = Object.freeze({
   "/manager-expiring-contracts": "/manager/expiring-contracts",
   "/manager-charge-proposals": "/manager/charge-proposals",
   "/manager-refund-approvals": "/manager/refund-approvals",
+  "/manager-reservations": "/manager/reservations",
   "/manager-agreements": "/manager/agreements",
   "/manager-delinquent-cases": "/manager/delinquent-cases",
   "/manager-users": "/manager/users",

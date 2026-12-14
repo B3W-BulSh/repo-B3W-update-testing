@@ -10,6 +10,7 @@ export default function MediaUpload({
   dropzone = false,
   disabled = false,
   onUploaded,
+  onUploadingChange,
 }) {
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
@@ -31,6 +32,7 @@ export default function MediaUpload({
     }
 
     setLoading(true);
+    onUploadingChange?.(true);
     setError("");
     try {
       if (multiple) {
@@ -44,6 +46,7 @@ export default function MediaUpload({
       setError(err.message || t("common.upload_error", "Không thể tải file lên."));
     } finally {
       setLoading(false);
+      onUploadingChange?.(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }

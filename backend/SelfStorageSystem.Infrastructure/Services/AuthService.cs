@@ -10,6 +10,7 @@ using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Enums;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -744,7 +745,7 @@ public class AuthService : IAuthService
         long userId,
         CancellationToken cancellationToken)
     {
-        var utcToday = DateOnly.FromDateTime(DateTime.UtcNow);
+        var businessToday = BusinessDate.Today();
         var overdueAgreements = await _dbContext.RentalAgreements
             .AsNoTracking()
             .Include(a => a.Invoices)
@@ -753,7 +754,7 @@ public class AuthService : IAuthService
                             || a.Status == "defaulted"
                             || a.Invoices.Any(i =>
                                 (i.Status == InvoiceStatusConstants.Overdue
-                                 || ((i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.PartiallyPaid) && i.DueDate < utcToday))
+                                 || ((i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.PartiallyPaid) && i.DueDate < businessToday))
                                 && i.TotalAmount > i.PaidAmount)))
             .ToListAsync(cancellationToken);
 
@@ -765,7 +766,7 @@ public class AuthService : IAuthService
         {
             var invDebt = ag.Invoices
                 .Where(i => i.Status is InvoiceStatusConstants.Overdue or InvoiceStatusConstants.Open or InvoiceStatusConstants.PartiallyPaid
-                            && (i.Status == InvoiceStatusConstants.Overdue || i.DueDate < utcToday)
+                            && (i.Status == InvoiceStatusConstants.Overdue || i.DueDate < businessToday)
                             && i.TotalAmount > i.PaidAmount)
                 .Sum(i => Math.Max(0m, i.TotalAmount - i.PaidAmount));
             totalAmount += invDebt > 0 ? invDebt : ag.MonthlyRateSnapshot;

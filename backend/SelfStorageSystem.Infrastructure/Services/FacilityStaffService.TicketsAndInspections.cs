@@ -378,7 +378,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             // Tự động tạo yêu cầu chuyển kho khẩn cấp (unit_transfer_requests) đẩy lên cho Facility Manager
             if (ticket.AgreementId.HasValue && ticket.StorageUnitId.HasValue)
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = BusinessDate.Today();
                 var existingTransfer = await _dbContext.UnitTransferRequests
                     .FirstOrDefaultAsync(tr => tr.AgreementId == ticket.AgreementId.Value && tr.Status == "pending", cancellationToken);
                 if (existingTransfer == null)
@@ -1246,7 +1246,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         {
             activeAllocation.Status = AllocationStatusConstants.Released;
             activeAllocation.EndedAt = now;
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today();
             if (today > activeAllocation.AllocationStartDate)
             {
                 activeAllocation.AllocationEndDate = today;
@@ -1277,6 +1277,10 @@ public partial class FacilityStaffService : IFacilityStaffService
                 : RentalAgreementStatusConstants.Completed;
         }
         agreement.UpdatedAt = now;
+        if (agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Terminated)
+        {
+            await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, cancellationToken);
+        }
 
         var moveOut = agreement.MoveOutRequest ?? await _dbContext.MoveOutRequests
             .FirstOrDefaultAsync(m => m.AgreementId == agreement.Id && m.Status != MoveOutStatusConstants.Completed && m.Status != MoveOutStatusConstants.Cancelled, cancellationToken)
@@ -1552,6 +1556,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
         refund.Agreement.DepositBalance = 0m;
         refund.Agreement.UpdatedAt = now;
+        await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, refund.Agreement, now, cancellationToken);
 
         if (refund.Agreement.MoveOutRequest != null)
         {

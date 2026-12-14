@@ -1,5 +1,7 @@
-﻿import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { Snowflake } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useRentalPreview } from "../hooks/useRentalPreview";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
@@ -13,6 +15,7 @@ import UnitInformation from "../components/UnitInformation";
 import { CardSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
 import RentalActionDialog from "../components/RentalActionDialog";
+import { rentalModelCode } from "../domain/usecases/rentalModelCode";
 import RentalUnitModel from "../components/RentalUnitModel";
 import "../styles/customer-my-units.css";
 import HandoverReportModal from "../components/HandoverReportModal";
@@ -45,7 +48,8 @@ export default function CustomerMyUnits() {
   const { user } = useAuth();
   const { t, lang, formatDate, formatCurrency } = useLanguage();
 
-  const [activeRentals, setActiveRentals] = useState([]);
+  const [allRentals, setAllRentals] = useState([]);
+  const activeRentals = useRentalPreview(allRentals);
   const [rentalsLoading, setRentalsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -88,7 +92,7 @@ export default function CustomerMyUnits() {
 
   useEffect(() => {
     if (!user) {
-      setActiveRentals([]);
+      setAllRentals([]);
       setRentalsLoading(false);
       return;
     }
@@ -103,7 +107,7 @@ export default function CustomerMyUnits() {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
         const activeList = list;
-        setActiveRentals(activeList);
+        setAllRentals(activeList);
       })
       .catch((err) => {
         if (active) setErrorMessage(err.message || t("common.error", "Failed to load rentals"));
@@ -132,7 +136,7 @@ export default function CustomerMyUnits() {
       let status = "active";
       let statusLabel = t("status.occupied", "Đang thuê");
 
-      const upcoming = !isTerminated && !isMoveOut && !isOverdue && r.startDate > (r.facilityToday || toLocalIsoDate(todayInTimeZone()));
+      const upcoming = !(import.meta.env.DEV && searchParams.has("previewUnit") && rawStatus === "active" && r.checkedInAt) && !isTerminated && !isMoveOut && !isOverdue && r.startDate > (r.facilityToday || toLocalIsoDate(todayInTimeZone()));
       if (upcoming) {
         status = "upcoming";
         statusLabel = lang === "vi" ? "Sắp bắt đầu" : "Upcoming";
@@ -181,7 +185,7 @@ export default function CustomerMyUnits() {
         rawStatus,
       };
     });
-  }, [activeRentals, t, formatDate, lang]);
+  }, [activeRentals, t, formatDate, lang, searchParams]);
 
   const text = (vi, en) => lang === "vi" ? vi : en;
   const tabs = [
@@ -216,7 +220,8 @@ export default function CustomerMyUnits() {
     if (unit) setSelectedGalleryUnitId(unit.id);
   };
   const rental = activeGalleryUnit?.rawRental;
-  const cold = activeGalleryUnit?.unitTypeCode.startsWith("FRZ-") || activeGalleryUnit?.unitCode.includes("-COLD-");
+  const modelCode = rentalModelCode(rental);
+  const cold = modelCode.startsWith("FRZ-");
 
   return (
     <div ref={pageRef} className="rental-page relative flex flex-col bg-ds-sunken text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
@@ -287,7 +292,7 @@ export default function CustomerMyUnits() {
               <aside className={`rental-visual${cold ? " is-cold" : ""}`} aria-label={text("Chọn kho", "Choose a unit")}>
                 <div className="rental-visual-scene">
                   {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-up" onClick={() => selectRelative(-1)} aria-label={text("Kho trước", "Previous unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_up</span></button>}
-                  <div className="rental-model-enter" key={activeGalleryUnit?.id}><RentalUnitModel cold={cold} /></div>
+                  <RentalUnitModel unit={activeGalleryUnit} code={modelCode} />
                   {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-down" onClick={() => selectRelative(1)} aria-label={text("Kho tiếp theo", "Next unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span></button>}
                 </div>
                 <div className="rental-selector">
@@ -334,7 +339,20 @@ export default function CustomerMyUnits() {
                             {activeGalleryUnit.statusLabel}{activeGalleryUnit.status === "upcoming" && ` · ${text("Nhận kho", "Move-in")} ${formatDate(rental.startDate)}`}
                           </span>
                         </div>
-                        <p className="rental-category"><span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}><span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>{text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}</span>{rental.areaM2 != null && <span>{rental.areaM2} m²</span>}</p>
+                        <p className="rental-category">
+                          <span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}>
+                            <span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>
+                            {text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}
+                            {cold && (
+                              <span className="rental-snow" aria-hidden="true">
+                                {[9, 7, 10, 8, 10, 7].map((size, index) => (
+                                  <Snowflake key={index} size={size} />
+                                ))}
+                              </span>
+                            )}
+                          </span>
+                          {rental.areaM2 != null && <span>{rental.areaM2} m²</span>}
+                        </p>
                         <dl className="rental-facts">
                           <div><dt>{text("Thuê đến", "Rental ends")}</dt><dd>{rental.endDate ? formatDate(rental.endDate) : "—"}</dd></div>
                           <div><dt>{text("Giá thuê / tháng", "Monthly rent")}</dt><dd>{rental.monthlyRate != null ? formatCurrency(rental.monthlyRate) : "—"}</dd></div>

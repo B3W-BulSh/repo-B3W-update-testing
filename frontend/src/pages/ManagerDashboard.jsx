@@ -31,7 +31,6 @@ import { useAuth } from "../context/AuthContext";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 import BUSINESS_CONFIG from "../config/businessConfig";
-import { buildManagerDashboardDemo, isManagerDemoOn, setManagerDemo } from "../data/DataDemo";
 import { StaffTodayCard, TodayTasksCard } from "../components/ManagerTodayWork";
 import {
   OccupancyDetail,
@@ -46,7 +45,6 @@ import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
 /**
  * Trang Tổng quan cơ sở cho Facility Manager (giao diện theo Home Core).
  * Mọi số liệu lấy từ API Manager hiện có; khối nào chưa có API thì hiện trạng thái trống.
- * Nút "Dữ liệu mẫu" (hoặc ?demo=1) bật bộ dữ liệu giả trong data/DataDemo.js để xem trước giao diện.
  */
 
 const CFG = BUSINESS_CONFIG.MANAGER_DASHBOARD;
@@ -287,12 +285,9 @@ export default function ManagerDashboard() {
   const { user } = useAuth();
   // Tên hiển thị trong lời chào (theo tài khoản đang đăng nhập)
   const displayName = user?.fullName || user?.email?.split("@")[0] || (isEn ? "Manager" : "Quản lý");
-  const { facilityId, activeFacility, loading: facilityLoading, pendingTransferCount: realPendingTransfers = 0 } = useManagerFacility();
-  const [demo, setDemo] = useState(() => isManagerDemoOn());
-  const [demoTransfers, setDemoTransfers] = useState(0);
-  const pendingTransferCount = demo ? demoTransfers : realPendingTransfers;
+  const { facilityId, activeFacility, loading: facilityLoading, pendingTransferCount = 0 } = useManagerFacility();
 
-  const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
+  const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -335,15 +330,6 @@ export default function ManagerDashboard() {
   };
 
   const load = useCallback(async () => {
-    if (demo) {
-      const { pendingTransferCount: transfers, ...demoState } = buildManagerDashboardDemo();
-      setError("");
-      setState(demoState);
-      setDemoTransfers(transfers);
-      setUpdatedAt(new Date());
-      setLoading(false);
-      return;
-    }
     if (!facilityId) {
       if (!facilityLoading) setLoading(false);
       return;
@@ -379,27 +365,17 @@ export default function ManagerDashboard() {
       refunds: toList(settledValue(results[7], [])),
       checkInList: toList(settledValue(results[8], [])),
       agreements: toList(settledValue(results[9], [])),
-      tasks: null,
-      staff: null,
     });
     setUpdatedAt(new Date());
     setLoading(false);
-  }, [demo, facilityId, facilityLoading, t]);
+  }, [facilityId, facilityLoading, t]);
 
   useEffect(() => {
-    if (demo) load();
-    else if (!facilityLoading && !facilityId) setLoading(false);
+    if (!facilityLoading && !facilityId) setLoading(false);
     else if (facilityId) load();
-  }, [demo, facilityId, facilityLoading, load]);
+  }, [facilityId, facilityLoading, load]);
 
-  const toggleDemo = () => {
-    const next = !demo;
-    setManagerDemo(next);
-    setState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [], tasks: null, staff: null });
-    setDemo(next);
-  };
-
-  const { data, units, agreements = [], expiring, debts, roster, charges, refunds, checkInList, tasks: demoTasks, staff: demoStaff } = state;
+  const { data, units, agreements = [], expiring, debts, roster, charges, refunds, checkInList } = state;
 
   // Đồng hồ để cập nhật trạng thái "đang làm / xong" mỗi phút
   const [now, setNow] = useState(() => Date.now());
@@ -433,10 +409,8 @@ export default function ManagerDashboard() {
   }, [data, units]);
 
   // Lấp đầy theo loại kho (tính từ danh sách ô kho)
-  /* Việc hôm nay theo khung giờ (không chia ca). Demo: lấy từ DataDemo.
-     Dữ liệu thật: tạm ghép từ lịch nhận kho + khách trả kho hôm nay. */
+  /* Việc hôm nay theo khung giờ (không chia ca): tạm ghép từ lịch nhận kho + khách trả kho hôm nay. */
   const todayTasks = useMemo(() => {
-    if (Array.isArray(demoTasks)) return demoTasks;
     const isToday = (v) => {
       if (!v) return false;
       const d = new Date(v);
@@ -473,17 +447,16 @@ export default function ManagerDashboard() {
       });
     });
     return items;
-  }, [demoTasks, checkInList, expiring]);
+  }, [checkInList, expiring]);
 
   const todayStaff = useMemo(() => {
-    if (Array.isArray(demoStaff)) return demoStaff;
     const map = new Map();
     roster
       .filter((r) => !["manager", "facility_manager"].includes(String(r.dutyRole || "").toLowerCase()))
       .forEach((r) => map.set(r.employeeId ?? r.employeeName, { id: r.employeeId, name: r.employeeName || r.employeeCode, code: r.employeeCode, workStart: r.startsAt, workEnd: r.endsAt, isOnline: r.isOnline }));
     todayTasks.forEach((t) => t.staff?.forEach((x) => !map.has(x.id ?? x.name) && map.set(x.id ?? x.name, x)));
     return [...map.values()];
-  }, [demoStaff, roster, todayTasks]);
+  }, [roster, todayTasks]);
 
   const unassignedTasks = useMemo(() => todayTasks.filter((t) => !t.staff?.length), [todayTasks]);
 
@@ -669,7 +642,7 @@ export default function ManagerDashboard() {
         action: "Duyệt",
         to: pendingApprovals.charges ? "/manager/tickets" : "/manager/refund-approvals",
       });
-    // Cảnh báo bổ sung từ backend / dữ liệu mẫu
+    // Cảnh báo bổ sung từ backend
     const ICONS = { thermometer: Thermometer, lock: Lock, wrench: Wrench, clock: Clock, file: FileText, camera: Camera, ticket: Ticket, package: Package };
     (Array.isArray(data?.alerts) ? data.alerts : []).forEach((a) =>
       list.push({ ...a, tone: a.tone === "bad" ? "bad" : "warn", icon: ICONS[a.icon] || AlertTriangle, to: a.to || "/manager/dashboard" })
@@ -782,21 +755,9 @@ export default function ManagerDashboard() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={toggleDemo}
-            aria-pressed={demo}
-            title="Bật/tắt bộ dữ liệu mẫu để xem trước giao diện"
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition ${
-              demo ? "border-[#b54708] bg-[#fef0c7] text-[#b54708] hover:bg-[#fde3a7]" : "border-[#d2cfc6] bg-[#fffefa] text-[#282828] hover:bg-[#f1f0ea]"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${demo ? "bg-[#b54708]" : "bg-[#c8c1b6]"}`} aria-hidden="true" />
-            {demo ? "Đang xem dữ liệu mẫu" : "Dữ liệu mẫu"}
-          </button>
-          <button
-            type="button"
             onClick={load}
             title={updatedAt ? `${t("common.updated_at", "Cập nhật lúc")} ${updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : undefined}
-            disabled={loading || (!demo && (facilityLoading || !facilityId))}
+            disabled={loading || facilityLoading || !facilityId}
             className="inline-flex items-center gap-1.5 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3 py-2 text-xs font-semibold text-[#282828] transition hover:bg-[#f1f0ea] disabled:opacity-50"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -821,15 +782,6 @@ export default function ManagerDashboard() {
             <button type="button" onClick={load} className="font-bold underline hover:no-underline">
               {t("common.retry", "Thử lại")}
             </button>
-            {!demo && (
-              <button
-                type="button"
-                onClick={toggleDemo}
-                className="rounded-md bg-[#282828] px-2.5 py-1 font-semibold text-[#fffefa] no-underline transition hover:bg-[#4e493f]"
-              >
-                Xem bằng dữ liệu mẫu
-              </button>
-            )}
           </div>
         </div>
       )}

@@ -1,0 +1,86 @@
+.home-audience {
+  --expand: .64s cubic-bezier(.22,1,.36,1);
+  display: flex;
+  gap: 12px;
+  padding: clamp(24px,4vw,64px) 4vw 0;
+  background: #f1f0ea;
+  scroll-margin-top: 85px;
+}
+.audience-card {
+  flex: 1 1 0;
+  min-width: 0;
+  height: clamp(500px, 38vw, 620px);
+  border-radius: 19px;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  background: #382e25;
+  color: #fff;
+  transition: flex-grow var(--expand);
+  --pad: clamp(18px, 1.85vw, 32px);
+  &[data-open=true] { flex-grow: 2.6; }
+  & > img, &::before { position: absolute; inset: 0; width: 100%; height: 100%; }
+  & > img { object-fit: cover; object-position: 50% 30%; z-index: -2; transition: transform 1.056s cubic-bezier(.22,1,.36,1); }
+  &::before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(#120e09a6, transparent 28%, #110d0926 45%, #110d09ec);
+  }
+  &[data-open=true]::before { background: linear-gradient(#120e09a6, transparent 24%, #110d0985 54%, #110d09f5); }
+  &[data-open=true]:hover > img { transform: scale(1.055); }
+  & > button {
+    display: flex; justify-content: space-between; align-items: center; gap: 4px;
+    width: 100%; padding: var(--pad); color: white; background: transparent;
+    font-size: 12px; text-transform: uppercase; font-weight: 600; letter-spacing: .07em;
+  }
+  &[data-open=false] > button { cursor: pointer; }
+  &[data-open=false] > button::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+  & > button svg { width: 35px; height: 35px; flex-shrink: 0; padding: 8px; background: #16141166; border: 1px solid #fff9; border-radius: 50%; transition: transform var(--expand); }
+  &[data-open=true] > button svg { transform: rotate(45deg); }
+  & :focus-visible { outline: 2px solid white; outline-offset: -5px; }
+}
+.audience-content { position: absolute; inset: auto var(--pad) var(--pad); }
+.public-font-trial .audience-content h2 {
+  font-size: clamp(22px, 2vw, 34px); line-height: 1.14; color: white; margin: 0;
+  text-wrap: balance; letter-spacing: -.025em; transition: font-size var(--expand);
+}
+.public-font-trial [data-open=true] .audience-content h2 { font-size: clamp(32px,3.2vw,56px); }
+.audience-reveal {
+  display: grid; grid-template-rows: 0fr; transition: grid-template-rows .46s cubic-bezier(.22,1,.36,1);
+  & > div { min-height: 0; overflow: hidden; }
+  & p { max-width: 48ch; color: #fff; margin: 12px 0 20px; line-height: 1.55; font-size: 16px; }
+  & a {
+    display: inline-flex; align-items: center; gap: 16px; background: #fdfcf7; color: #282828;
+    padding: 12px 20px; font-size: 15px; font-weight: 600;
+  }
+  & a svg { transition: transform .3s; }
+  & a:is(:hover,:focus-visible) svg { transform: translate(3px,-3px); }
+  & a:focus-visible { outline-color: #9b442c; }
+  & :is(p,a) { opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .42s cubic-bezier(.22,1,.36,1); }
+}
+[data-open=true] > .audience-content .audience-reveal {
+  grid-template-rows: 1fr;
+  & :is(p,a) { opacity: 1; transform: none; transition-delay: .18s; }
+  & a { transition-delay: .32s; }
+}
+.public-font-trial #gobox-feedback-title { margin: 0 0 24px; font-size: clamp(25px,2.4vw,40px); line-height: 1.2; text-wrap: balance; }
+@media (max-width: 960px) {
+  .home-audience { flex-direction: column; }
+  .audience-card {
+    flex: none !important; height: 132px; transition: height var(--expand);
+    &[data-open=true] { height: 420px; }
+    & > button { padding-block: 12px; }
+    & > img { object-position: center 40%; }
+  }
+  .audience-reveal p { font-size: 14px; }
+  .public-font-trial [data-open=true] .audience-content h2 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-audience *, .home-audience *::before { transition: none !important; }
+}
+html .public-font-trial main .audience-content h2 { font-weight: 700 !important; }
+html .public-font-trial main .audience-content :is(h2,p) {
+  color: white !important;
+  text-shadow: 0 1px 5px #0009;
+}
+.audience-card:last-child[data-open=true] > img { object-position: center 55%; }

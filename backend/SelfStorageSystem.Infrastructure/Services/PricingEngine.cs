@@ -110,14 +110,24 @@ public sealed class PricingEngine(
             .Select(x => x.RatePercent ?? 0m)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var taxableBase = Math.Max(0m, baseMonthlyRate - discountAmount) + bookingFee;
+        // Wallet campaigns credit a percentage of the first bill after tax, once.
+        var firstBillOffer = promotion is { DiscountType: PromotionDiscountTypeConstants.Percentage,
+            Code: CustomerVoucherCampaigns.Welcome or CustomerVoucherCampaigns.Victory };
+        var rentDiscount = firstBillOffer ? 0m : discountAmount;
+        var taxableBase = Math.Max(0m, baseMonthlyRate - rentDiscount) + bookingFee;
         var taxAmount = Math.Round(taxableBase * vatRatePercent / 100m, 0, MidpointRounding.AwayFromZero);
 
-        var totalTaxable = Math.Max(0m, rentSubtotal - discountAmount) + bookingFee;
+        var totalTaxable = Math.Max(0m, rentSubtotal - rentDiscount) + bookingFee;
         var totalTaxAmount = Math.Round(totalTaxable * vatRatePercent / 100m, 0, MidpointRounding.AwayFromZero);
 
-        var firstPaymentAmount = Math.Max(0m, baseMonthlyRate - discountAmount) + depositAmount + bookingFee + taxAmount;
-        var totalContractAmount = Math.Max(0m, rentSubtotal - discountAmount) + depositAmount + bookingFee + totalTaxAmount;
+        var firstBill = baseMonthlyRate + depositAmount + bookingFee + taxAmount;
+        if (firstBillOffer)
+        {
+            var credit = Math.Round(firstBill * promotion!.DiscountValue / 100m, 0, MidpointRounding.AwayFromZero);
+            discountAmount = Math.Min(credit, promotion.MaxDiscountAmount ?? firstBill);
+        }
+        var firstPaymentAmount = firstBill - discountAmount;
+        var totalContractAmount = rentSubtotal + depositAmount + bookingFee + totalTaxAmount - discountAmount;
 
         return new PricingQuoteDto
         {
@@ -255,7 +265,7 @@ public sealed class PricingEngine(
     {
         if (op == PromotionOperatorConstants.In)
         {
-            var tokens = ruleValue.Trim('[', ']').Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
+            var tokens = ruleValue.Trim('[', ']').Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var token in tokens)
             {
                 if (long.TryParse(token.Trim(), out var candidate) && candidate == actualValue)
@@ -280,7 +290,7 @@ public sealed class PricingEngine(
     {
         if (op == PromotionOperatorConstants.In)
         {
-            var tokens = ruleValue.Trim('[', ']').Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
+            var tokens = ruleValue.Trim('[', ']').Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var token in tokens)
             {
                 if (decimal.TryParse(token.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var candidate) &&

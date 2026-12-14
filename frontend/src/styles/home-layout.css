@@ -1,0 +1,58 @@
+html body .g5-home .gobox-banner-copy :is(h1,h2) {
+  font-size: clamp(36px,5vw,80px);
+  font-weight: 700 !important;
+  line-height: 1.15;
+  letter-spacing: -.032em !important;
+  text-wrap: balance;
+}
+html .g5-home main.gobox-home-content {
+  --gutter: clamp(20px,4vw,80px);
+  --section-space: clamp(96px,11vw,160px);
+  --photo-space: clamp(112px,12.5vw,180px);
+  --heading-size: clamp(40px,4vw,64px);
+  background: #f7f5ef url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='155' height='155'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.045'/%3E%3C/svg%3E") !important;
+
+  & :is(#storage-ideas-title,#gobox-feedback-title,.gobox-suggestions h2) {
+    font-size: var(--heading-size);
+    font-weight: 700 !important;
+    letter-spacing: -.035em !important;
+    line-height: 1.15;
+    color: #242320 !important;
+    text-wrap: balance;
+    margin: 0;
+  }
+  & .g5-storage-ideas { padding-block: var(--section-space); }
+  & #storage-ideas-title { text-align: left; }
+  & .g5-storage-ideas-heading { padding-inline: var(--gutter); margin-bottom: clamp(28px,3.5vw,48px); }
+  & .g5-storage-item h3 { padding-bottom: 0; font-weight: 500 !important; }
+  & .gobox-about-keywords span { font-weight: 700; }
+  & .home-audience { background: transparent; padding: var(--photo-space) var(--gutter); }
+  & .gobox-feedback { min-height: 0; background: transparent; padding: 0 var(--gutter); }
+  & .gobox-feedback-card { background: transparent; border: 0; gap: clamp(36px,6vw,108px); min-height: 0; }
+  & .gobox-feedback-copy { padding: 0; }
+  & #gobox-feedback-title { font-size: clamp(36px,3.6vw,58px); margin-bottom: clamp(32px,4vw,64px); }
+  & .gobox-feedback-message { font-size: clamp(18px,1.45vw,24px); line-height: 1.65; max-width: 46ch; }
+  & .gobox-feedback-testimonial { margin: 0; }
+  & .gobox-feedback-image { min-height: 0; aspect-ratio: 1; align-self: center; width: 100%; }
+  & .gobox-brand-statement { padding: var(--section-space) 0; gap: 24px; }
+  & .gobox-suggestions { background: transparent; padding: 0 var(--gutter); }
+  & .gobox-suggestions-panel {
+    border: 0; border-top: 1px solid #d5cfc3; background: transparent;
+    padding: clamp(80px,8.4vw,120px) 0; box-shadow: none;
+  }
+  & .gobox-suggestions h2 { margin-bottom: 20px; }
+  & .audience-card[data-open=false]::before { background: linear-gradient(#100b07a6, #120b063d, #110d09eb); }
+  & .gobox-suggestions :is(input:not([type=radio]),textarea) { background: #eeeae2; }
+}
+html body:has(.gobox-home-content) footer.ds-footer { background: #191916 !important; }
+@media(max-width: 800px) {
+  html .g5-home main.gobox-home-content {
+    --section-space: 72px;
+    --photo-space: 88px;
+    --heading-size: clamp(32px,7vw,40px);
+    & #gobox-feedback-title { font-size: var(--heading-size); margin-bottom: 26px; }
+    & .gobox-feedback-card { grid-template-columns: 1fr; }
+    & .gobox-feedback-image { aspect-ratio: 4/3; }
+    & .gobox-suggestions-panel { padding-block: 64px; gap: 36px; }
+  }
+}

@@ -29,9 +29,12 @@ const BOOKING_STEPS = [
 // Sticks right below the measured shared Header height and keeps scroll-padding-top synced so focused fields are never obscured.
 export default function BookingStepper({
   currentStep = 1,
+  completed = false,
   lang = "vi",
   onStepSelect,
   canNavigateStep,
+  backAction,
+  nextAction,
 }) {
   const isEn = lang === "en";
   const clamped = Math.max(1, Math.min(3, currentStep));
@@ -78,6 +81,8 @@ export default function BookingStepper({
       ref={barRef}
       className={`booking-stepper-sticky${stuck ? " is-stuck" : ""}`}
     >
+      <div className={backAction || nextAction ? "booking-step-actions" : undefined}>
+      {backAction}
       <nav
         className="booking-stepper"
         aria-label={isEn ? "Booking progress" : "Tiến trình đặt kho"}
@@ -96,7 +101,7 @@ export default function BookingStepper({
               typeof onStepSelect === "function" &&
               (typeof canNavigateStep === "function" ? canNavigateStep(stepNumber) : true);
 
-            const statusText = isDone
+            const statusText = isDone || completed
               ? isEn
                 ? "completed"
                 : "đã hoàn thành"
@@ -114,7 +119,7 @@ export default function BookingStepper({
 
             const nodeInner = (
               <span className="booking-step-glyph" aria-hidden="true">
-                <span className="booking-step-num">{stepNumber}</span>
+                <span className="booking-step-num">{completed && isCurrent ? <Check size={15} strokeWidth={2.6} /> : stepNumber}</span>
                 <span className="booking-step-check">
                   <Check size={15} strokeWidth={2.6} />
                 </span>
@@ -167,6 +172,8 @@ export default function BookingStepper({
           })}
         </ol>
       </nav>
+      {nextAction}
+      </div>
     </div>
   );
 }

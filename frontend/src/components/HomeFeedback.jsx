@@ -1,5 +1,5 @@
 import StartBookingLink from "./StartBookingLink";
-import { useEffect, useRef } from "react";
+
 import containerStorage from "../assets/reviews/container-storage.webp";
 
 
@@ -18,23 +18,13 @@ function CustomerFeedbackQuote({ label }) {
 }
 
 export default function HomeFeedback({ label }) {
-  const sectionRef = useRef(null);
-  useEffect(() => {
-    const header = document.querySelector(".gobox-public-header");
-    if (!header) return;
-    const measure = () => sectionRef.current?.style.setProperty("--feedback-header-height", `${header.getBoundingClientRect().height}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
-  return <section ref={sectionRef} className="gobox-feedback" aria-labelledby="gobox-feedback-title">
-    <h2 id="gobox-feedback-title">{label(
-      "Đừng chỉ nghe GoBox nói — khám phá vì sao các thương hiệu hàng đầu tin tưởng GoBox",
-      "Don’t just take our word for it — see why GoBox is trusted by industry-leading brands"
-    )}</h2>
+  return <section className="gobox-feedback" aria-labelledby="gobox-feedback-title">
     <div className="gobox-feedback-card">
       <div className="gobox-feedback-copy">
+        <h2 id="gobox-feedback-title">{label(
+          "Khách hàng nghĩ gì khi đã sử dụng sản phẩm?",
+          "What do customers think after using GoBox?"
+        )}</h2>
         <CustomerFeedbackQuote label={label} />
       </div>
       <figure className="gobox-feedback-image">

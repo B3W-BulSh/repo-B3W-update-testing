@@ -1,0 +1,75 @@
+html[data-gobox-portal] .customer-returns main {
+  max-width: 960px;
+  color: #f5f8ff;
+  overflow-wrap: anywhere;
+  --cp-line: #ffffff30;
+  --cp-soft: #192e46;
+  --cp-ink: #ffbabe;
+  --color-slate-900: #fff;
+  --color-slate-500: #c0d0e3;
+  --color-slate-100: #ffffff17;
+  --color-amber-900: #ffdc96;
+  --color-amber-800: #dae5f2;
+  --color-amber-700: #ffdc96;
+  --color-rose-600: #ffb6bd;
+
+  & h1 { color: white; font-size: clamp(24px, 3vw, 30px); }
+  & > :is(section, article, details, p) {
+    background: linear-gradient(120deg, #142c45f5, #091a30ed);
+    border: 1px solid #ffffff30;
+    border-radius: 19px;
+    padding: clamp(16px, 2vw, 24px);
+    backdrop-filter: blur(16px);
+  }
+  & h2 { font-size: 17px; font-weight: 700; }
+  & a { color: #ffdc96; }
+  & :focus-visible { outline: 2px solid #ffdc96; outline-offset: 3px; }
+  & section.refund-bank {
+    border-radius: 19px !important;
+    border-color: #ffdc9666;
+    & form p.font-bold { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+    & form p.font-bold span { margin-left: 0; }
+    & .text-xs { font-size: 14px; line-height: 1.5; }
+    & svg { flex-shrink: 0; }
+    & form { background: #ffffff08; border-color: #ffffff29; }
+    & :is(input, select) {
+      min-width: 0;
+      width: 100%;
+      color-scheme: dark;
+      color: #fff;
+      background: #08192d;
+      border-color: #ffffff45;
+      min-height: 42px;
+      scroll-margin-top: calc(var(--gobox-header-height, 76px) + 16px);
+      &::placeholder { color: #aebfd2; }
+    }
+    & button {
+      padding: 10px 16px;
+      color: #102035;
+      background: #ffdc96;
+      &:hover:not(:disabled) { background: #ffe9bf; }
+    }
+  }
+  & .refund-group {
+    padding-block: 18px 6px;
+    & h2 { margin-bottom: 14px; }
+    & h2 span { color: #ffdc96; }
+    & li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 14px;
+      padding-block: 12px;
+      border-top: 1px solid #ffffff21;
+      font-size: 15px;
+    }
+    & p { color: #bacce1; font-size: 14px; }
+    & li > strong { margin-left: auto; color: #ffe1a9; font-variant-numeric: tabular-nums; }
+  }
+}
+@media (max-width: 639px) {
+  .night-dashboard.customer-returns { padding-top: calc(var(--gobox-header-height, 120px) + 16px); }
+  .customer-returns .refund-bank :is(input, select) { font-size: 16px; }
+  .customer-returns .refund-bank button { width: 100%; }
+}

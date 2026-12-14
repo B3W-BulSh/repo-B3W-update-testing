@@ -453,8 +453,8 @@ public partial class FacilityStaffService
                         AgreementId = agreement.Id,
                         CustomerId = agreement.CustomerId,
                         BillingPeriod = $"DEP-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
-                        IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
-                        DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+                        IssueDate = BusinessDate.FromInstant(now),
+                        DueDate = BusinessDate.FromInstant(now),
                         Currency = PaymentConstants.CurrencyVnd,
                         SubtotalAmount = deposit,
                         TaxAmount = 0m,
@@ -542,8 +542,8 @@ public partial class FacilityStaffService
                     AgreementId = agreement.Id,
                     CustomerId = agreement.CustomerId,
                     BillingPeriod = $"PEN-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
-                    IssueDate = DateOnly.FromDateTime(now.UtcDateTime),
-                    DueDate = DateOnly.FromDateTime(now.UtcDateTime),
+                    IssueDate = BusinessDate.FromInstant(now),
+                    DueDate = BusinessDate.FromInstant(now),
                     Currency = PaymentConstants.CurrencyVnd,
                     SubtotalAmount = extraPenalty,
                     TaxAmount = 0m,
@@ -568,7 +568,9 @@ public partial class FacilityStaffService
                 });
                 await _dbContext.SaveChangesAsync(cancellationToken);
 
-                penInv.Status = InvoiceStatusConstants.Overdue;
+                // #164: trg_invoice_status_transition only allows draft -> open/voided. The invoice is due today, so it
+                // is open; the lifecycle worker marks it overdue after the due date (draft -> overdue threw SQL 51053).
+                penInv.Status = InvoiceStatusConstants.Open;
                 penInv.UpdatedAt = DateTimeOffset.UtcNow;
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 penaltyInvoiceId = penInv.Id;
@@ -612,7 +614,7 @@ public partial class FacilityStaffService
             {
                 activeAlloc.Status = AllocationStatusConstants.Released;
                 activeAlloc.EndedAt = now;
-                var todayLocal = DateOnly.FromDateTime(now.UtcDateTime);
+                var todayLocal = BusinessDate.FromInstant(now);
                 if (todayLocal > activeAlloc.AllocationStartDate)
                     activeAlloc.AllocationEndDate = todayLocal;
                 else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
@@ -643,9 +645,13 @@ public partial class FacilityStaffService
             {
                 agreement.Status = RentalAgreementStatusConstants.Terminated;
             }
-            agreement.ActualEndDate ??= DateOnly.FromDateTime(now.UtcDateTime);
+            agreement.ActualEndDate ??= BusinessDate.FromInstant(now);
             agreement.CheckedOutAt ??= now;
             agreement.UpdatedAt = now;
+            if (agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Terminated)
+            {
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, cancellationToken);
+            }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             if (tx != null) await tx.CommitAsync(cancellationToken);

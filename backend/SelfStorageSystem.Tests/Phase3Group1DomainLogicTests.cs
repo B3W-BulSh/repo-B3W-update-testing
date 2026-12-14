@@ -25,6 +25,30 @@ public class Phase3Group1DomainLogicTests
             .Options);
 
     [Fact]
+    public async Task Wallet_DiscountsFirstBillOnce_AndRejectsExpiredCode()
+    {
+        await using var db = CreateDb();
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        db.Facilities.Add(new Facility { Id = 1, Code = "F", Name = "F", AddressLine = "A", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = FacilityStatusConstants.Active });
+        db.UnitTypes.Add(new UnitType { Id = 1, Code = "U", Name = "Unit", IsActive = true });
+        db.FacilityRates.Add(new FacilityRate { FacilityId = 1, UnitTypeId = 1, MonthlyRate = 100000, DepositAmount = 100000, BookingFee = 50000, ValidFrom = today.AddDays(-1) });
+        foreach (var code in new[] { "CHAOMUNG", "CHIENTHANG", "NORMAL" })
+            db.Promotions.Add(new Promotion { Code = code, Name = code, DiscountType = "percentage", DiscountValue = 10, IsActive = true,
+                ValidFrom = now.AddDays(-2), ValidTo = now.AddDays(code == "CHIENTHANG" ? -1 : 1) });
+        await db.SaveChangesAsync();
+        var engine = new PricingEngine(db);
+        Task<PricingQuoteDto> Quote(string code) => engine.CalculateQuoteAsync(new PricingQuoteRequest
+            { FacilityId = 1, UnitTypeId = 1, StartDate = today.AddDays(2), DurationMonths = 3, PromotionCode = code });
+        var result = await Quote("CHAOMUNG");
+        Assert.Equal(25000m, result.DiscountAmount);
+        Assert.Equal(225000m, result.FirstPaymentAmount);
+        Assert.Equal(425000m, result.TotalContractAmount);
+        Assert.Equal(10000m, (await Quote("NORMAL")).DiscountAmount);
+        await Assert.ThrowsAsync<AppValidationException>(() => Quote("CHIENTHANG"));
+    }
+
+    [Fact]
     public void QrTokenService_ValidatesSignature_Expiry_AndTokenType()
     {
         var qr = new QrTokenService("UnitTestingQrSigningSecret_AtLeast32CharsLong!");
@@ -208,7 +232,9 @@ public class Phase3Group1DomainLogicTests
 
         Assert.True(webhookRes.Processed);
         Assert.Equal("late_payment_flagged", webhookRes.Action);
-        Assert.Single(await db.Refunds.ToListAsync());
+        var lateRefund = Assert.Single(await db.Refunds.ToListAsync());
+        // #134: without an agreement the customer finds the refund through RequestedBy.
+        Assert.Equal(rsv.CustomerId, lateRefund.RequestedBy);
         Assert.Equal(ReservationStatusConstants.Expired, (await db.Reservations.FindAsync(50L))!.Status);
     }
 }

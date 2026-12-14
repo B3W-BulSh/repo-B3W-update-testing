@@ -11,6 +11,13 @@ export const managerCoreService = {
     return res?.data ?? null;
   },
 
+  // #62: GET /api/manager/facilities/{facilityId}/reservations
+  // Danh sách đơn đặt kho của cơ sở, mọi trạng thái (kể cả đơn chờ thanh toán)
+  async getReservations(facilityId, params = {}) {
+    const res = await apiClient.get(`/manager/facilities/${encodeURIComponent(facilityId)}/reservations`, { params });
+    return res?.data ?? null;
+  },
+
   // STT 12: GET /api/manager/facilities/{facilityId}/agreements
   // Quản lý danh sách hợp đồng thuê tại cơ sở
   async getAgreements(facilityId, params = {}) {

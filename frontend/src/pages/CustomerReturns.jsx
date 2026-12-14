@@ -4,6 +4,8 @@ import { useCustomerActivity } from "../context/CustomerActivityContext";
 import PendingRefundBankInfo from "../components/PendingRefundBankInfo";
 import Footer from "../components/Footer";
 import "../styles/customer-portal.css";
+import "../styles/customer-warehouse-dashboard.css";
+import "../styles/customer-returns.css";
 
 export default function CustomerReturns() {
   const { lang, formatCurrency } = useLanguage();
@@ -11,19 +13,38 @@ export default function CustomerReturns() {
   const { rentals, refunds, returning, caseCount, rentalError, refundError, refresh } = useCustomerActivity();
   const openRefunds = refunds || [];
   const needBank = openRefunds.filter(r => r.status === "pending");
+  const groups = [
+    ["pending_manager_payout", text("Chờ chuyển khoản hoàn cọc", "Awaiting refund transfer")],
+    ["pending_counter_payout", text("Chờ nhận tiền tại quầy", "Awaiting collection at the counter")],
+    ["other", text("Đang xử lý hoàn cọc", "Refund in progress")],
+  ].map(([status, title]) => ({ status, title, items: [] }));
+  for (const refund of openRefunds) {
+    if (refund.status === "pending") continue;
+    const group = groups.find(g => g.status === refund.status) ?? groups.at(-1);
+    group.items.push(refund);
+  }
   const rows = returning.filter(r => r.penaltyAmount > 0 || !openRefunds.some(f => f.agreementId === r.agreementId));
   const history = (rentals || []).filter(r => ["completed", "ended", "terminated"].includes(r.status) && !returning.includes(r) && !openRefunds.some(f => f.agreementId === r.agreementId));
-  return <div className="customer-portal">
-    <main className="mx-auto min-h-[65vh] max-w-5xl space-y-5 px-4 py-8 sm:px-8">
+  return <div className="night-dashboard customer-returns">
+    <main className="mx-auto max-w-5xl space-y-5">
       <h1 className="text-3xl font-semibold">{text("Hoàn cọc và trả kho", "Refunds and returns")}</h1>
       {(rentalError || refundError) && <div className="customer-error" role="alert">{text("Chưa tải được đầy đủ hồ sơ.", "Some cases could not be loaded.")} <button onClick={refresh}>{text("Thử lại", "Retry")}</button></div>}
       {caseCount == null && !rentalError && !refundError && <p role="status">{text("Đang tải hồ sơ…", "Loading cases…")}</p>}
       <PendingRefundBankInfo refunds={needBank} onSubmitted={refresh} />
-      {openRefunds.filter(r => r.status !== "pending").map(r => <article key={r.refundId} className="space-y-1 rounded-lg border p-4">
-        <h2 className="font-semibold">{r.unitCode || r.agreementNo || "#" + r.refundId} · {formatCurrency(r.amount)}</h2>
-        <p>{r.facilityName}</p>
-        <p>{r.status === "pending_counter_payout" ? text("Chờ nhận tiền tại quầy", "Awaiting collection at the counter") : r.status === "pending_manager_payout" ? text("Chờ chuyển khoản hoàn cọc", "Awaiting refund transfer") : text("Đang xử lý hoàn cọc", "Refund in progress")}</p>
-      </article>)}
+      {groups.filter(g => g.items.length).map(({ status, title, items }) => (
+        <section key={status} className="refund-group">
+          <h2>{title} <span>({items.length})</span></h2>
+          <ul>
+            {items.map(r => <li key={r.refundId}>
+              <div>
+                <strong>{r.unitCode || r.agreementNo || "#" + r.refundId}</strong>
+                <p>{r.facilityName}</p>
+              </div>
+              <strong>{formatCurrency(r.amount)}</strong>
+            </li>)}
+          </ul>
+        </section>
+      ))}
       {rows.map(r => <article key={r.agreementId} className="space-y-2 rounded-lg border p-4">
         <h2 className="font-semibold">{r.unitCode || r.agreementNo} · {r.facilityName}</h2>
         {r.penaltyAmount > 0 ? <>

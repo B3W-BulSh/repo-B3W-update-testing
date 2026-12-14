@@ -6,8 +6,8 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.1 |
-| Date | 02/12/2026 |
+| Document version | 1.5 |
+| Date | 14/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
 
@@ -20,6 +20,7 @@
 | 1.2 | 12/12/2026 | Rewrote Flows 4–7 (sections 4.4–4.7) with ideas from the public QueenKho project of another team, rewritten for GoBox and checked against the code on `dev` (`68f501d`). Each requirement has a Code column (exists / partial / proposed). Requirement IDs of Flows 4–5 changed; references updated. |
 | 1.3 | 12/12/2026 | Staff work follows the task-board model of the QueenKho project (rewritten for GoBox): no staff shifts; tasks are due at desk closing time; staff take open tasks, the FM assigns and takes back. Changed FR-2-02, FR-5-09, FR-5-10, FR-5-13, BR-OPS-01; added FR-5-14 to FR-5-16. The code still has shifts (FR-5-16). |
 | 1.4 | 12/12/2026 | Added the expected arrival time for check-in (FR-2-01, FR-2-02): chosen at booking within desk hours, default 09:00, shown on the check-in task; not a slot. Follows the default appointment time rule of the QueenKho project. |
+| 1.5 | 14/12/2026 | Rewrote Flow 4 (section 4.4) and Flow 5 (section 4.5) with complete, testable requirements and code status checked on `dev` (`206fe44`): system-wide policy versions per type (#27), allowed policy values (#151, #152, #153), rate from a date (#157), revenue figures, FM reservation list (#62). Added FR-4-14 to FR-4-16 and FR-5-17 to FR-5-21. Added goods insurance and damage compensation (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06), not implemented yet. The idea comes from the lecturer's feedback of 04/11/2026 to teams with this topic, as recorded in the public QueenKho project of another team; rewritten for GoBox. Rewrote section 9 as measurable NFRs (NFR-01 to NFR-29) with status. Updated sections 1.2, 7, 10, 11 and 12. |
 
 ---
 
@@ -60,7 +61,8 @@ The system lets a self-storage company with several facilities:
 **Out of scope:**
 - Real smart-lock hardware integration. The system stores and "syncs" PINs, but the door driver is simulated.
 - Automatic bank payouts for refunds. Refunds are recorded and paid out manually (bank transfer or cash at the counter).
-- Delivery/moving services, insurance products and accounting/ERP export.
+- Delivery/moving services and accounting/ERP export.
+- Integration with a real insurance company. Goods insurance (BR-INS-01) is a GoBox cover plan: GoBox pays approved compensation from its own funds. Recovery of money from an insurer is not handled by the system.
 - Sharing a unit with other people (authorized members). This feature was deliberately removed.
 
 ### 1.3 Definitions and abbreviations
@@ -253,8 +255,15 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-1-09 | The system shall generate a VietQR code with the exact amount and a unique transfer reference for the invoice. |
 | FR-1-10 | When the payment webhook confirms the full amount, the system shall mark the invoice `paid`, the reservation `confirmed`, and create the rental agreement in status `scheduled`. The webhook shall be idempotent: a repeated notification must not create a second payment (BR-FIN-05). |
 | FR-1-11 | If the hold expires before payment, the system shall automatically set the reservation to `expired`, release the unit and void the invoice. |
-| FR-1-12 | The customer shall be able to cancel a reservation. The refund follows the cancellation policy (BR-RSV-05). |
+| FR-1-12 | The customer shall be able to cancel a reservation. The refund follows the cancellation policy (BR-RSV-05). The customer sees the refund amount before confirming. A paid reservation can be cancelled up to and including the start date; after that it is a no-show (FR-2-11). |
 | FR-1-13 | The customer shall see a list of their reservations with status, unit, dates and invoice. |
+
+**Goods insurance at booking (added in version 1.5).** The Code column uses the symbols of [section 4.4](#44-flow-4--business-rules-fee-management-and-revenue-monitoring-must-have).
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-1-14 | At booking, the customer shall choose one goods insurance plan from the active plans (BR-INS-01). The free plan is selected by default. The customer may declare the total value of the goods, from 0 to 10,000,000,000 VND. The system shows the cover cap of each plan and the cover cap that applies to this booking (BR-INS-02). The customer must accept the insurance terms to confirm. | ○ Not implemented. No insurance field in `Reservation` or the booking screens |
+| FR-1-15 | The quote (FR-1-06) and the first invoice shall show the insurance premium as a separate line: monthly premium × rental months (BR-INS-06). The system shall store the plan, the monthly premium, the declared value and the cover cap on the reservation and the agreement as a snapshot (FR-4-04). The plan does not change until the agreement ends. | ○ Not implemented |
 
 **Main scenario**
 1. Customer opens the catalog and filters by facility and unit type.
@@ -358,36 +367,62 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Actor:** Business Operations Manager (primary).
 **Preconditions:** the user has the BOM role. The BOM sees business data of all facilities.
 
-**How to read sections 4.4–4.7.** These sections were rewritten on 12/12/2026. Ideas for the rules came from the public QueenKho project of another team for the same assignment (`Duyhoang1004/QueenKho_Self-Storage-Facility-Rental-and-Management-System`, `docs/business-rules.md` and `docs/kich-ban-demo-7-flow.md`). Each rule was rewritten for GoBox and checked against GoBox code. No text was copied. The **Code** column shows what exists on `dev` (commit `68f501d`):
+**How to read sections 4.4–4.7.** These sections were rewritten on 12/12/2026. Sections 4.4 and 4.5 were rewritten again on 14/12/2026 (version 1.5). Ideas for the rules came from the public QueenKho project of another team for the same assignment (`Duyhoang1004/QueenKho_Self-Storage-Facility-Rental-and-Management-System`, `docs/business-rules.md` and `docs/kich-ban-demo-7-flow.md`). Each rule was rewritten for GoBox and checked against GoBox code. No text was copied. Numbers that conflict with GoBox decisions (for example the QueenKho cancellation tiers) were not taken. The **Code** column shows what exists on `dev`: commit `206fe44` for sections 4.4 and 4.5 and for every row added in version 1.5; commit `68f501d` for the other rows of sections 4.6 and 4.7.
 
 - ✅ **Exists:** an API endpoint or service method for the requirement exists. This does not mean that the behaviour was tested end to end.
 - ◐ **Partial:** part of the requirement exists; the gap is written in the row.
-- ○ **Proposed:** no code was found. The team must accept or reject the rule before work starts.
+- ○ **Proposed / not implemented:** no code was found. For a new rule, the team must accept or reject it before work starts.
+
+**4.4.1 Facilities, unit types and prices**
 
 | ID | Requirement | Code |
 |---|---|---|
 | FR-4-01 | The BOM shall create and edit facilities (name, address, opening hours, contact, photos) and activate or deactivate them. A deactivated facility does not accept new reservations. Existing agreements continue. | ✅ `api/admin/facilities`, `facilities/{id}/status` |
-| FR-4-02 | The BOM shall manage the unit type catalog for all facilities. A unit type name is unique. Area, volume and price values are greater than 0. | ◐ `storage-categories` endpoints exist. Uniqueness and value checks not verified |
-| FR-4-03 | The BOM shall set a price range (minimum and maximum monthly rent) per unit type. The system shall reject a facility rate outside the range (BR-FIN-03). | ◐ The check exists (`BusinessOperationsService.cs:72`). No BOM screen or endpoint to edit ranges was found |
+| FR-4-02 | The BOM shall manage the unit type catalog for all facilities. A unit type name is unique. Area, volume and price values are greater than 0. | ◐ Only `GET api/v1/unit-types` exists. Unit types are seeded (`DbSeeder.cs:369`); no endpoint creates or edits them. The `storage-categories` endpoints (`PricingConfigController.cs:93-138`) manage goods categories with a surcharge, not unit types |
+| FR-4-03 | The BOM shall set a price range (minimum and maximum monthly rent) per unit type. The system shall reject a facility rate outside the range (BR-FIN-03). | ◐ The check exists (`BusinessOperationsService.UpsertRateAsync`, error `PriceOutsideRange`). No endpoint or screen to create or edit ranges was found |
 | FR-4-04 | A price change shall apply only to new reservations and to the next renewal. Reservations and agreements that exist keep the amounts already invoiced. | ✅ Reservations store price snapshots (`MonthlyRateSnapshot`, `DepositSnapshot`, `BookingFeeSnapshot`) |
-| FR-4-05 | Rental policies shall be **versioned** per facility. Exactly one version is active per facility. A change publishes a new version and never overwrites an old one. The BOM can make an older version active again. An agreement keeps the version that was active when it was signed. The BOM can see the version history. | ◐ Policy versions are read by the lifecycle job (`StorageLifecycleService.cs`, `LoadOverduePolicyAsync`). No BOM endpoint to create or activate versions was found |
-| FR-4-06 | Each policy value shall have an allowed range that the system checks on save (for example: deposit 1–3 months of rent, late fee per day 0–50 % of daily rent, grace days, days before access suspension, days before liquidation). | ○ Ranges to be confirmed by the team |
-| FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one fixed rule for the whole system. The BOM and FM do not change them per facility. | ○ The rule values are still open (see PR #111 review) |
-| FR-4-08 | The BOM shall manage the fee catalog: booking fee, late fee, damage fee, lost key fee, cleaning fee and others. Each fee is flat, percentage or per day. | ✅ `pricing/fees` |
-| FR-4-09 | The BOM shall create vouchers: code 3–30 characters; fixed amount or percentage of rent with a maximum amount; minimum rental months; facility and unit type it applies to (empty = all); validity dates; total uses and uses per customer. A voucher that does not apply to the selected unit type is rejected with a clear message. | ◐ `promotions` endpoints exist. Unit type restriction and limits not verified |
-| FR-4-10 | Revenue shall be counted on the date the money was received, from successful payments only. Reports show four separate figures: rental revenue (rent, plus deposit kept as a fee), fee income (late fee, damage fee), refunded amount, and deposit currently held. A deposit is not revenue until it is kept. A fee deducted from a deposit counts as fee income, but not as new cash received. | ○ Calculation of `/admin/revenue` not verified against this rule |
-| FR-4-11 | The BOM shall see a dashboard and reports per facility, unit type and period: revenue, occupancy, active and overdue agreements, new reservations. Each report can be exported to CSV. | ◐ `dashboard/overview` and pages `/admin/revenue`, `/admin/capacity`, `/admin/facility-report` exist. Export not verified |
-| FR-4-12 | The BOM shall waive the late fee of an overdue agreement in any facility. A reason of 5–400 characters is required. A late fee can be waived once per overdue period. Liquidation still charges the full amount. | ○ Only the FM action `waived` exists (Flow 6) |
-| FR-4-13 | Every change to facilities, policies, prices, fees and vouchers shall be written to the audit log with old value, new value, user and time. | ◐ Audit log exists (`api/admin/audit-logs`). Coverage of each change not verified |
+| FR-4-14 | The BOM shall set the rate of a unit type at a facility from a chosen date: monthly rent, booking fee and deposit. The date shall be today or later. The new rate shall close the rate in effect on that date: its valid-to date becomes the chosen date (valid-to is exclusive). The change shall be done in one transaction. The system shall not change a past rate. The system shall reject the change if a rate already starts on or after the chosen date, or if a reservation that starts on or after that date uses the current rate. If no deposit is entered, deposit = monthly rent × deposit months of the `deposit` policy version in effect on the chosen date (BR-FIN-01). Screens: `/ops/pricing` (BOM) and `/admin/pricing` (Admin). | ✅ `PUT api/manager/pricing/rates` with `replaceCurrentRate` (BOM and Admin only, `ManagerController.cs:648`); `BusinessOperationsService.UpsertRateAsync`, `CloseCurrentRatesAtAsync` (#157, #151); FE `domain/usecases/facilityRates.js` |
+
+**4.4.2 Rental policies**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-4-05 | Rental policies shall be **versioned per policy type for the whole system**, not per facility. Policy types: `rental_terms`, `deposit`, `cancellation`, `renewal`, `overdue` (applied), and `move_out` (view only, BR-FIN-02, #154). A version is in effect on the dates [valid from, valid to); valid to is exclusive. On a date, exactly one version of a type is in effect. A change publishes a new version from today or a later date. The system closes the version in effect on that date, and removes later versions that no agreement uses. A version is never overwritten. The BOM can bring a scheduled version forward to today. The BOM cannot reopen an ended version; to go back to old values, the BOM publishes a new version with those values. An agreement keeps the version that was in effect when it was created. The BOM sees the version history and the state of each version (scheduled, in effect, ended). | ✅ `GET/POST api/admin/policies`, `PUT policies/{id}/activate` (`AdminController.cs:341-381`); `BusinessOperationsService.CreatePolicyVersionAsync`, `ActivatePolicyVersionAsync`, `ClearTimelineFromAsync` (#27, #145); screens `/ops/policies`, `/admin/policies` |
+| FR-4-06 | The system shall check the values of an applied policy type on save and reject a value out of range: deposit 1–3 whole months (#151); renewal invoice lead time 1–14 days before the end date, renewal length 1–12 months, minimum ≤ maximum (#153); cancellation: full refund from 1–60 days' notice, partial refund from 1 day up to the full-refund notice, partial refund 0–100 % (#152, BR-RSV-05); overdue: grace 0–90 days, days to default 1–365, grace ≤ days to default. | ✅ `BusinessOperationsService.ValidateAndNormalizePolicyContent`; limits in `RentalPolicyConstants` and `CancellationRefundPolicy.MaxNoticeDays` |
+| FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one rule for the whole system (BR-RSV-05). The BOM changes them only by publishing a new `cancellation` policy version. The FM cannot change them, and there is no value per facility. | ✅ Values decided on 13/12/2026 (#152). `cancellation` is an applied policy type (`PolicyVersionHelper.AppliedPolicyTypes`) |
+
+**4.4.3 Fees and vouchers**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-4-08 | The BOM shall manage the fee catalog: booking fee, late fee, damage fee, lost key fee, cleaning fee and others. Each fee is flat, percentage or per day. The late fee stays at 150 % of the daily rent per day from day 1 (BR-REN-02); the system rejects other late fee values. | ✅ `PUT api/admin/pricing/fees`, `PUT api/manager/pricing/fees` (BOM and Admin only); late fee check in `BusinessOperationsService.ValidateFeeConditions` |
+| FR-4-09 | The BOM shall create vouchers: code 3–30 characters, unique; fixed amount or percentage of rent with a maximum amount; minimum rental months; facility and unit type it applies to (empty = all); at most 3 conditions; validity dates; total uses and uses per customer. A voucher that does not apply to the selected facility, unit type or period is rejected with a clear message. | ◐ `BusinessOperationsService.CreatePromotionAsync`: unique code, discount type, maximum amount, facility, unit type and minimum-months rules (at most 3), total and per-customer limits, validity dates. Not found: code length 3–30 (only a 255-character maximum). The endpoint also allows the FM (`ManagerController.cs:770`, class role `ManagerOrAdmin`) |
+| FR-4-12 | The BOM shall waive the late fee of an overdue agreement in any facility. A reason of 5–400 characters is required. A late fee can be waived once per overdue period. Liquidation still charges the full amount. | ○ Only the FM delinquency action `waived` exists (Flow 6) |
+
+**4.4.4 Goods insurance policy (added in version 1.5)**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-4-15 | The BOM shall manage the goods insurance plans as a versioned policy (FR-4-05): plan code and name, monthly premium (0 VND or more), cover cap per agreement, and the cover limit used when the customer declares no goods value (BR-INS-01, BR-INS-02). At least one free plan shall stay active. A change applies to new reservations from its valid-from date. An agreement keeps the plan and cover cap it was created with. A renewal keeps the plan and uses the premium in effect on the renewal date (FR-4-04). | ○ Not implemented. No `insurance` policy type (`BusinessOperationsService.NormalizePolicyType`) |
+| FR-4-16 | The BOM shall see all compensation claims of all facilities (read only): facility, agreement, category, status, amount claimed, amount approved, amount paid and payout date (FR-7-12 to FR-7-18). | ○ Not implemented |
+
+**4.4.5 Revenue monitoring and audit**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-4-10 | Revenue shall be counted on the business date (`Asia/Ho_Chi_Minh`) on which the money was received, from successful payments only. The report shall show these figures separately: (a) rental revenue: rent, insurance premium, and deposit kept as a fee; (b) fee income: late fee, damage fee, cleaning fee and other fees; (c) refunded amount; (d) compensation paid out to customers (FR-7-16); (e) deposit currently held; (f) net revenue = money received − refunds − compensation paid out. A deposit is not revenue until it is kept. A fee deducted from a deposit counts as fee income, but not as new money received, so it is not counted twice. | ○ Not met: `AdminManagementService.GetDashboardOverviewAsync` (`AdminManagementService.cs:1034`) adds all successful payments, deposits included, does not subtract refunds, and starts each month at 00:00 UTC |
+| FR-4-11 | The BOM shall see a dashboard and reports for all facilities, filtered by facility, unit type and period (month, quarter, year): the figures of FR-4-10, a 12-month trend, occupancy, active and overdue agreements, new reservations and the renewal rate. Occupancy = occupied units ÷ (all units − units in `maintenance` or `out_of_service`). Renewal rate = agreements renewed ÷ (agreements renewed + agreements ended) in the period; it is 0 % when both are 0. Each report can be exported to CSV with the same filters. | ◐ `GET api/admin/dashboard/overview`: total, this-month and last-month payments; unit counts and occupancy per facility. Occupancy = occupied ÷ all units (maintenance not excluded). One CSV export (facility occupancy) is built in the browser (`AdminDashboard.jsx:27`). No filter by unit type or period, no trend, no renewal rate |
+| FR-4-13 | Every change to facilities, policies, prices, fees, vouchers and insurance plans shall be written to the audit log with old value, new value, user and time. | ◐ Rates, fees, promotions, facilities and policy versions are logged with old and new values (`BusinessOperationsService.SaveWithAuditAsync`). `PricingConfigController` (price per m², goods categories) saves without an audit entry |
 
 **Report contents (minimum)**
 
 | Report | Dimensions | Measures |
 |---|---|---|
-| Revenue | facility, unit type, month | rental revenue, fee income, refunded, deposit held |
-| Occupancy | facility, unit type, date | total units, occupied, available, maintenance, occupancy % |
-| Rental status | facility, status | number of agreements per status |
+| Revenue | facility, unit type, month (business date) | rental revenue, insurance premium, fee income, refunded, compensation paid out, net revenue, deposit held |
+| Occupancy | facility, unit type, date | total units, occupied, available, maintenance or out of service, occupancy % (FR-4-11) |
+| Rental status | facility, status, month | number of agreements per status, new reservations, renewal rate |
 | Overdue | facility | number of cases, amount overdue, late fees, waived |
+| Compensation | facility, month, party at fault | claims submitted, approved, rejected; amount claimed, approved, paid out |
 
 ---
 
@@ -397,24 +432,46 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Actors:** Facility Manager (primary), Facility Staff.
 **Preconditions:** the FM is assigned to the facility (FR-8-03). All data is limited to the FM's facilities.
 
+**4.5.1 Dashboard, units and map**
+
 | ID | Requirement | Code |
 |---|---|---|
-| FR-5-01 | The FM shall see a facility dashboard with real figures only: units by status and occupancy rate, reservations waiting for a unit, today's tasks (open, in progress, overdue), agreements that end in 7 days or less, overdue agreements, refunds waiting, revenue of the month. Each figure opens the matching screen. | ◐ `facilities/{id}/dashboard`. Links and each figure not verified |
-| FR-5-02 | The FM shall create and edit units of the facility: code, unit type, floor or zone, position on the 2D map and status. A unit with an active agreement cannot be removed. | ✅ `units` endpoints |
-| FR-5-03 | The FM shall change a unit status by hand only between `available` and `maintenance`. `occupied` and `reserved` are set by the system. A change to `maintenance` requires a reason of 10–500 characters. | ◐ Status change exists (staff `UpdateUnitStatusAsync`). Allowed transitions and reason length not verified |
+| FR-5-01 | The FM shall see a facility dashboard with real figures only: units by status and occupancy rate (FR-4-11), reservations waiting for a unit, today's tasks (open, in progress, overdue), agreements that end in 7 days or less, overdue agreements, refunds waiting, revenue of the month (FR-4-10). Each figure opens the matching screen. | ◐ `GET api/manager/facilities/{id}/dashboard` returns units by status, occupancy, daily schedule, open and urgent tickets, revenue of the month and outstanding debt (`ManagerFacilityDashboardDto`). Tasks by status, agreements ending in 7 days and refunds waiting not found. Links not verified |
+| FR-5-02 | The FM shall create and edit units of the facility: code, unit type, floor or zone, position on the 2D map and status. The system shall reject the removal of a unit that is occupied, reserved or has an allocation, and of a unit with linked history (tickets, inspections, maintenance orders, transfers). | ✅ `units` endpoints; guard in `FacilityManagerService.DeleteUnitAsync` (`FacilityManagerService.UnitsAndMap.cs:611`) |
+| FR-5-03 | The FM shall change a unit status by hand only between `available` and `maintenance`. `occupied` and `reserved` are set by the system. A change to `maintenance` requires a reason of 10–500 characters. The reason is shown in the unit list, the unit detail and the map until the unit is `available` again; the status history keeps it. | ◐ `UpdateUnitStatusAsync` (`FacilityStaffService.ShiftsAndLegacy.cs:733`) rejects a change of an `occupied` or `reserved` unit. Reason length and display not found; other transitions are not limited (section 6.1) |
 | FR-5-04 | The FM shall edit the 2D map of the facility per floor. The map shows for each unit when it becomes free and when the next reservation starts. | ◐ `map-layout` exists. "Free from" and "next reservation" labels not verified |
-| FR-5-05 | The FM shall set facility rates per unit type (monthly rate, deposit, booking fee, valid from) inside the BOM price range (FR-4-03). | ◐ The FM can only view rates. `PUT facilities/{id}/pricing/rates` allows BOM and Admin only (`ManagerController.cs:622`) |
+| FR-5-18 | The FM shall see a schedule of each unit for a chosen range (1, 3, 6 or 12 months): booked periods (reservation, agreement, transfer) and free periods, from the unit allocations. The FM opens a reservation or agreement from the schedule. | ○ No endpoint returns the allocations of a unit by date |
+| FR-5-19 | When the FM sets a unit to `maintenance`, the system shall list the reservations and transfers that are allocated to that unit in the future, so that the FM reassigns them (FR-5-07). Staff shall not hand over a unit in `maintenance`. | ○ Not found in `UpdateUnitStatusAsync` |
+
+**4.5.2 Rates, reservations and agreements**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-5-05 | The FM shall set facility rates per unit type (monthly rate, deposit, booking fee, valid from) inside the BOM price range (FR-4-03). | ◐ The FM can only view rates (`GET api/manager/pricing/rates`). Setting a rate from a date is allowed for BOM and Admin only (`ManagerController.cs:648`, FR-4-14). Owner of this function is open ([section 12](#12-open-issues), item 1) |
+| FR-5-17 | The FM shall list the facility's reservations of every status (awaiting payment, confirmed, checked in, cancelled, expired, no-show), filter them by status and start date range, search them by code or customer, and open the detail. | ✅ `GET api/manager/facilities/{id}/reservations` with `status`, `search`, `startFrom`, `startTo` (`ManagerController.cs:432`, #62, #143); screen `/manager/reservations` |
 | FR-5-06 | The FM shall list the facility's agreements with filters (status, end date, payment status) and sort them by end date. The FM opens the agreement detail (invoices, payments, handovers, tickets). | ✅ `facilities/{id}/agreements`, `agreements/{id}` |
 | FR-5-07 | The FM shall assign or reassign a unit to a reservation or agreement. The system offers only units that are free for the whole period. | ✅ `assign-unit`, `reassign-unit` |
 | FR-5-08 | The FM shall see one list of upcoming check-ins, move-outs, renewals and overdue cases with due dates, and assign the inspection for a move-out. | ✅ `expiring-cases`, `check-ins`, `assign-inspection` |
-| FR-5-09 | The system shall create staff tasks automatically on the facility task board: a check-in task when a reservation is confirmed, a move-out task when a move-out is requested, a support task when a ticket is created. An agreement has at most one open check-in task and one open move-out task. The FM can also create maintenance and other tasks. | ◐ Tasks are created only by the FM (`staff-tasks`, `tickets/{id}/assign-staff`). No automatic tasks |
-| FR-5-10 | A task is due at **desk closing time (21:00 by default) of its appointment day**. If that time has passed when the task is created, the task is due at closing time today (before closing) or the next day. A scheduled job marks open and in-progress tasks past their due time as `overdue`. | ○ Today a support task without a due time gets now + 24 hours (`FacilityManagerService.Tickets.cs:640`) |
-| FR-5-11 | The FM shall create staff accounts for their own facility only. The system assigns the facility; the FM cannot choose another facility, change roles or create an FM. The FM sets the first password (6 characters or more). | ◐ `staffs` endpoints exist. Restrictions not verified |
+| FR-5-20 | The FM shall see the reports of FR-4-11 limited to the facilities assigned to the FM, and export them to CSV. | ◐ Only the revenue of the month in the facility dashboard (FR-5-01). No facility report endpoint or export |
+
+**4.5.3 Staff**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-5-11 | The FM shall create staff accounts for their own facility only. The system assigns the facility; the FM cannot choose another facility, change roles or create an FM. The FM sets the first password (6 characters or more). | ◐ `staffs` endpoints exist; password minimum 6 (`ManagerUserManagementDtos.cs:32`). The request carries `FacilityId` and `AssignmentRole`; the server-side restriction was not verified |
 | FR-5-12 | The staff list shall show name, phone, email, status, number of tasks in progress and number of tasks done this month. The FM can activate or deactivate a staff account. | ◐ List and `staffs/{id}/status` exist. Task counts not verified |
-| FR-5-13 | Staff and the FM of the same facility shall see the task board, filter it by status, type and "my tasks", and search it. Urgent support tasks (lock or access, security, goods damage or loss) are shown first. Staff shall see a daily work list for a chosen day (default today). | ◐ Staff task list exists. Urgent order, "my tasks" filter and day filter not found |
+| FR-5-21 | The system shall reject the deactivation of a staff member who holds a task in progress. The FM takes the task back first (FR-5-14). | ○ Not found in `UpdateFacilityStaffStatusAsync` |
+
+**4.5.4 Task board**
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-5-09 | The system shall create staff tasks automatically on the facility task board: a check-in task when a reservation is confirmed, a move-out task when a move-out is requested, a support task when a ticket is created. An agreement has at most one open check-in task and one open move-out task. The FM can also create maintenance and other tasks. | ◐ No automatic tasks. Tasks are created by the FM (`staff-tasks`, `tickets/{id}/assign-staff`). The FM assigns a staff member to a check-in reservation (`POST api/v1/manager/reservations/{id}/assign-staff`, #101) |
+| FR-5-10 | A task is due at **desk closing time (21:00 by default) of its appointment day**. If that time has passed when the task is created, the task is due at closing time today (before closing) or the next day. A scheduled job marks open and in-progress tasks past their due time as `overdue`. | ○ Today a support task without a due time gets now + 24 hours (`FacilityManagerService.Tickets.cs:640`) |
+| FR-5-13 | Staff and the FM of the same facility shall see the task board, filter it by status, type and "my tasks", and search it. Urgent support tasks (lock or access, security, goods damage or loss) are shown first. Staff shall see a daily work list for a chosen day (default today). | ◐ Staff task list exists (`GET api/staff/tasks`). Urgent order, "my tasks" filter and day filter not found |
 | FR-5-14 | A staff member of the facility shall take an open task that is not overdue; the first one to take it gets it. Staff cannot hand a task back. The FM shall assign or reassign a task to an active staff member of the same facility, and only the FM can take a task back from a staff member while it is in progress; the task becomes open again. | ○ No "take task" for staff; FM assigns only |
 | FR-5-15 | A check-in or move-out task can be assigned or taken only from 30 days before its due date. Earlier, the system rejects it and shows the date from which it opens. A refund payout task goes to the FM, not to staff (staff do not hold the facility bank account). | ○ |
-| FR-5-16 | The system shall not use staff shifts: no shift scheduling, weekly roster or shift check-in/out. Work is managed only through the task board. | ⚠ Code still has shifts (`ManagerShifts.jsx`, `shifts`, `shift-assignments/batch-save`, staff `CheckInShiftAsync`/`CheckOutShiftAsync`). To be removed |
+| FR-5-16 | The system shall not use staff shifts: no shift scheduling, weekly roster or shift check-in/out. Work is managed only through the task board. | ⚠ Code still has shifts (`ManagerShifts.jsx`, `shifts`, `shift-assignments/batch-save`, staff `shifts/{id}/check-in`, `check-out`). To be removed |
 
 ---
 
@@ -458,6 +515,18 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-7-10 | If the customer caused the problem (damage, lost key, extra cleaning), staff shall propose a charge with evidence. The FM approves, changes or rejects it. An approved charge is added to an invoice or deducted from the deposit at move-out. | ✅ `ProposeTicketChargeAsync`, `charge-proposals/{id}/decide` |
 | FR-7-11 | When a ticket is resolved, the customer confirms it ("Fixed") and rates the service (1–5 stars); the ticket is closed. If the customer answers "Not fixed", a reason is required and the ticket opens again with a new task. If the customer does not answer in 3 days, the system closes the ticket. | ◐ `ConfirmAndRateTicketAsync` exists. Reopen and auto-close not found |
 
+**Damaged or lost goods: compensation claims (added in version 1.5).** Business rules BR-INS-01 to BR-INS-06. None of these rows is implemented; they are planned after the demo.
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-7-12 | The customer shall report damaged or lost goods with a support ticket of category goods damage or goods loss (urgent, FR-7-02), for an own agreement that is active, overdue or waiting for move-out. The claim shall contain: the list of items and their value (10–2000 characters), the amount claimed (more than 0 VND), the date the problem was found (inside the rental period, not in the future), and for damage at least 1 photo (at most 10). The system shall create a compensation claim in status `submitted`, linked to the ticket, and an urgent support task. | ○ Not implemented. Ticket categories are `unit`, `access`, `payment`, `stored_item`, `maintenance`, `other` (`TicketConstants.cs:25`); no claim entity |
+| FR-7-13 | The staff member who holds the claim task shall inspect the unit on site with the customer and record a report (10 characters or more), at least 1 photo, and a first view of the cause: customer, facility, force majeure, or unknown. The claim becomes `inspected`. The ticket stays open for the FM. | ○ Not implemented |
+| FR-7-14 | The FM of the facility shall assess an `inspected` claim. The FM compares the customer's photos, the inspection photos and the check-in handover photos (FR-2-07, FR-2-08). The FM sets the party at fault (customer, facility or force majeure), the assessed value (not more than the amount claimed), the damage percent (loss = 100 %), the days the unit could not be used (0–90) and a conclusion for the customer (10–1000 characters). The system calculates the compensation by BR-INS-03 and shows it before the FM confirms. The claim becomes `approved`, or `rejected` when the amount is 0. | ○ Not implemented. Check-in handover photos are not taken now (D15) |
+| FR-7-15 | When the facility is at fault, the customer may end the agreement. The move-out then has no early-termination charge, and the system refunds the rent of the unused days (BR-INS-04). | ○ Not implemented |
+| FR-7-16 | The FM shall record the payout of an approved claim: a bank transfer with the transfer reference and a proof image, or cash with the customer's signed receipt. The system shall reject a payout without evidence. The claim becomes `paid` and the ticket `resolved`. The payout is recorded as a compensation payment for the revenue report (FR-4-10). If the agreement is in move-out settlement, the compensation is paid in the settlement (FR-3-13) and not as a separate payout. | ○ Not implemented |
+| FR-7-17 | The customer shall see the claim status and amounts in the ticket. If the claim is rejected, the customer may ask once for a new inspection; the claim goes back to `submitted`. A paid claim cannot be opened again (BR-INS-05). | ○ Not implemented |
+| FR-7-18 | A claim in status `submitted` shall block the move-out inspection of the same agreement until staff complete the on-site inspection (FR-7-13), so that the evidence stays in the unit. | ○ Not implemented |
+
 ---
 
 ### 4.8 System administration
@@ -483,7 +552,7 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-RSV-02 | Rental period per reservation. | **1–12 months** | policy |
 | BR-RSV-03 | A unit cannot have two active allocations (reservation hold, rental, transfer) with overlapping dates. | — | fixed |
 | BR-RSV-04 | Access credentials (PIN, gate QR) are issued only after the check-in handover is confirmed. | — | fixed |
-| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date; booking fee is non-refundable. | to be set by BOM | policy |
+| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date. The deposit is refunded in full. The rent (with its VAT) is refunded by notice tier. The booking fee (with its VAT) is not refunded. | **≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %** | policy |
 | BR-FIN-01 | Deposit = monthly rent × deposit months, unless the facility price sets a specific deposit. First invoice = first period rent + deposit + booking fee − discount + tax. | **1 month** | policy |
 | BR-FIN-02 | Deposit refund at move-out = deposit − unpaid rent − approved charges. Negative result → invoice for the difference. Refund is paid only after manager approval. | — | fixed |
 | BR-FIN-03 | Facility monthly rent must lie inside the price range set by the BOM for that unit type. | — | fixed |
@@ -503,6 +572,12 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-OPS-01 | Desk hours of a facility: check-in, move-out inspection and support tasks are due at desk closing time. Customers with an active agreement access their unit at any time; overdue agreements are blocked (BR-REN-03). | desk **07:00–21:00** | policy |
 | BR-OPS-02 | Every handover (check-in, check-out, transfer) needs an inspection with condition and photos, confirmed by staff. | — | fixed |
 | BR-OPS-03 | Staff and Facility Managers can act only on facilities they are assigned to. | — | fixed |
+| BR-INS-01 | Goods insurance plans (FR-1-14, FR-4-15). Each plan has a monthly premium and a cover cap per agreement. The free plan is the default. **Not implemented.** | proposed, to confirm: **Basic** 0 VND, cap 20,000,000 VND; **Advanced** 50,000 VND/month, cap 200,000,000 VND; **Premium** 120,000 VND/month, cap 500,000,000 VND | policy |
+| BR-INS-02 | Cover cap of a booking = the lower of the declared goods value and the plan cap. If the customer declares no value, the cap is the default limit. **Not implemented.** | proposed: default limit **5,000,000 VND** | policy |
+| BR-INS-03 | Compensation (FR-7-14). Damage value = assessed value × damage percent. **Facility at fault:** damage value up to the cover cap + a penalty of 1 month's rent of the agreement + refund of the rent for the days the unit could not be used (monthly rent ÷ 30 × days). **Force majeure:** damage value up to the cover cap only with a paid plan, + rent refund for the days the unit could not be used; no penalty. **Customer at fault:** 0. The FM must choose one party before approval. **Not implemented.** | — | fixed |
+| BR-INS-04 | When the facility is at fault, the customer may end the agreement without an early-termination charge. As an exception to the rule that early move-out does not refund unused rent (D17), the rent of the days after the move-out date is refunded (monthly rent ÷ 30 × days). The deposit follows BR-FIN-02. **Not implemented.** | — | fixed |
+| BR-INS-05 | No double compensation. Compensation is never a multiple of the goods value. The approved amount is not more than the amount claimed and not more than the cover cap. One claim covers one incident; an item that was paid cannot be claimed again. A paid claim is not added again to the move-out settlement. Days refunded as unusable (BR-INS-03) are not refunded again at termination (BR-INS-04). **Not implemented.** | — | fixed |
+| BR-INS-06 | Premium = monthly premium × months, charged with the first invoice and with each renewal invoice. The premium is not refunded at early move-out. On cancellation before the start date, the premium is refunded in full, because cover has not started (proposed, to confirm). The premium is rental revenue (FR-4-10). **Not implemented.** | — | policy |
 
 ---
 
@@ -632,9 +707,10 @@ Main entities (the code has 59 entity classes, see [DB_SCHEMA.md](upstream/DB_SC
 | Support & maintenance | SupportTicket, TicketMessage, TicketAttachment, TicketAssignment, TicketChargeProposal, TicketChargeApproval, MaintenanceWorkOrder, ServiceRating |
 | Staff | StaffTask (StaffShift and ShiftAssignment exist in the code but are not used by the requirements, FR-5-16) |
 | Integration | Notification, IntegrationEvent |
+| Planned (not in code, BR-INS) | CompensationClaim (claim, on-site inspection, decision, payout evidence); insurance plan, monthly premium, declared value and cover cap on Reservation and RentalAgreement; insurance plans as an `insurance` policy type |
 
 Data rules:
-- Money: `decimal(18,2)`, VND. Dimensions: `decimal` with at least 2 decimal places, explicit precision.
+- Money: VND, exact decimal with 2 decimal places (`numeric(14,2)` or `decimal(18,2)` in `database/*.sql`, NFR-21). Dimensions: `decimal` with at least 2 decimal places, explicit precision.
 - Dates stored in UTC; displayed in `Asia/Ho_Chi_Minh`.
 - Financial records (invoices, payments, refunds, handovers, inspections) are never deleted; corrections are made by new records (void, refund, adjustment).
 - Personal data (CCCD, phone, address) is visible only to the customer, staff/FM of the facility where the customer rents, and the Admin.
@@ -669,20 +745,81 @@ Data rules:
 
 ## 9. Non-functional requirements
 
-| ID | Category | Requirement |
+Each NFR has a measurable criterion and a status checked on `dev` (`206fe44`, 14/12/2026): **met** (evidence found in code or CI), **partly** (part of the criterion is met; the gap is written), **not met** (code contradicts the criterion or nothing was found), **not verified** (the criterion needs a measurement or a check on the deployed system that was not done). IDs NFR-01 to NFR-12 keep their earlier topic, because other documents refer to them; NFR-13 to NFR-29 are new in version 1.5.
+
+### 9.1 Security
+
+| ID | Requirement and measurable criterion | Status and evidence |
 |---|---|---|
-| NFR-01 | Performance | 95 % of API requests respond in under 1 second with 100 concurrent users on the reference server. Catalog pages load in under 3 seconds on 4G. |
-| NFR-02 | Concurrency | Two customers reserving the last unit at the same time: exactly one succeeds (BR-RSV-03). Duplicate webhooks never create duplicate payments (BR-FIN-05). |
-| NFR-03 | Security | Passwords hashed with BCrypt. All traffic over HTTPS. JWT expires (default 8 hours). Secrets are not stored in source control. |
-| NFR-04 | Authorization | Every API endpoint checks role **and** facility scope on the server; hiding buttons in the UI is not enough. A customer calling the API with another customer's ID gets 403/404. |
-| NFR-05 | Auditability | All changes to money, prices, policies, roles and unit status are logged with user, time, old and new values. Logs are kept at least 1 year. |
-| NFR-06 | Reliability | Background jobs (hold expiry, overdue, renewal, transfer expiry) are idempotent and safe to re-run; if the server restarts, missed work is done on the next run. |
-| NFR-07 | Availability | 99 % monthly uptime during opening hours. Daily database backup, restore tested. |
-| NFR-08 | Data integrity | Database constraints (FK, CHECK, UNIQUE) protect core invariants; schema changes go through versioned migrations. |
-| NFR-09 | Usability | Main customer tasks (reserve and pay, view PIN) take at most 5 screens. Error messages are clear and in one language per UI locale. |
-| NFR-10 | Privacy | Personal data and ID images are only shown to authorized roles; ID documents are not exposed in public URLs. Complies with Vietnam Decree 13/2023 on personal data protection. |
-| NFR-11 | Maintainability | Automated tests run in CI on every pull request; the build must pass before merge. |
-| NFR-12 | Localization | Currency VND with thousands separators; dates in dd/MM/yyyy; time zone UTC+7. |
+| NFR-03 | Passwords shall be stored only as BCrypt hashes. A new password shall have 6 characters or more. No plain-text password is stored or logged. | **Met.** `AuthService.LoginAsync` (BCrypt verify); `RegisterRequest.cs:16`, `ChangePasswordRequest.cs:11` (minimum 6) |
+| NFR-13 | Access tokens shall be signed JWTs with a secret of 32 characters or more, a lifetime of 8 hours or less, and no clock skew. The server shall refuse to start with a shorter secret. | **Met.** `Program.cs:236-252` (secret check, `ValidateLifetime`, `ClockSkew = TimeSpan.Zero`); `appsettings.example.json` `AccessTokenMinutes` 480 |
+| NFR-04 | The server shall check the role **and** the facility scope on every endpoint; hiding a button is not enough. A customer who calls the API with another customer's ID shall get 403 or 404. Staff and FM requests for a facility they are not assigned to shall get 403. A request with the token of a locked account shall be refused within 1 minute of the lock (FR-8-06). | **Partly.** Role attributes on every controller; facility checks (`EnsureFacilityAccessAsync`, `ValidateFacilityAccessAsync`); test `OperationsAuthorizationTests.cs`. Gap: JWT validation does not check the account status (`Program.cs` `JwtBearerEvents` has no `OnTokenValidated`), so a locked user keeps access until the token expires |
+| NFR-14 | Email OTP: 6 digits, valid 10 minutes, resend after 60 seconds or more, at most 5 requests per hour, and after 5 wrong codes the OTP is locked for 15 minutes. Unit PIN: BR-ACC-01 (5 wrong PINs → 15-minute lock). | **Met.** `OtpSettings.cs` defaults; `RentalPolicyConstants.DefaultMaxFailedPinAttempts` 5, `DefaultPinLockoutDurationMinutes` 15; test `OtpAntiSpamTests.cs` |
+| NFR-15 | After 5 failed password logins for one account within 15 minutes, the system shall refuse further logins for that account for 15 minutes, and record each attempt (FR-C-07). | **Not met.** `AuthService.LoginAsync` records failed attempts in `LoginHistory` but does not limit them; no rate limiter in `Program.cs` |
+| NFR-16 | The frontend bundle shall contain no secret. Only public values are allowed: API URL, Google client ID, map embed key, app name. Bank account data for QR payment comes from the backend. Real `appsettings.json` and `.env` files are not in the repository. | **Met.** `import.meta.env` uses `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_MAPS_EMBED_API_KEY`, `VITE_APP_NAME`, `VITE_DEFAULT_CURRENCY`, `VITE_API_TIMEOUT_MS`; `constants/sepayConfig.js` has no default account (#107). Note: the access token is kept in `localStorage`, so an XSS bug could read it |
+| NFR-17 | In production, all browser and API traffic shall use HTTPS. Plain HTTP requests shall be redirected or refused. Every API response shall carry the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy`. | **Partly.** Security headers: `SecurityHeadersMiddleware.cs`. HTTPS depends on the hosting platform (`docs/DEPLOY_PLAN.md`); the app has no `UseHttpsRedirection` or `UseHsts`, and `RequireHttpsMetadata = false` (`Program.cs:241`). The deployed host was not checked |
+| NFR-18 | The payment webhook shall reject a request without the correct SePay API key with 401, and compare keys in constant time. | **Met.** `WebhooksV1Controller.cs:30-70` (`CryptographicOperations.FixedTimeEquals`) |
+| NFR-19 | CORS shall allow only the configured frontend origins (production, staging, local development). | **Partly.** `Program.cs:168-190` also allows any `*.vercel.app` origin with credentials when origins are configured |
+
+### 9.2 Privacy
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-10 | Personal data (CCCD number, phone, address) shall be visible only to the customer, the staff and FM of a facility where the customer has a reservation or agreement, and the Admin. The system shall not store images of identity documents; check-in stores the verification method and result only. Processing follows Vietnam Decree 13/2023 on personal data protection. | **Partly.** `IdentityVerification` stores method, result and a document fingerprint, no image. `CustomerProfile.IdentityNumber` is stored in plain text. Masking in API responses and the scope check for customer data were not verified |
+| NFR-20 | Uploaded files (goods photos, ticket photos, inspection evidence, claim evidence) shall be served only to logged-in users who may see the related record. A file URL alone shall not give access. | **Not met.** `MediaService.UploadImageAsync` saves files under `wwwroot/uploads/media`; `app.UseStaticFiles()` (`Program.cs:333`) serves them without login. File names are random GUIDs, which only lowers the risk |
+
+### 9.3 Data integrity
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-21 | Money shall be in VND, stored as an exact decimal with 2 decimal places, and calculated with decimal types (no floating point). Screens show whole dong with thousands separators. | **Met** for storage and calculation: money columns are `numeric(14, 2)` or `decimal(18,2)` in `database/*.sql`; services use C# `decimal`. Display: see NFR-12 |
+| NFR-02 | The same payment notification processed twice shall create one payment only (BR-FIN-05). Two customers who reserve the last unit at the same time: exactly one succeeds (BR-RSV-03). | **Partly.** Webhook: duplicate check `CustomerPaymentService.IsDuplicateEventAsync` (`CustomerPaymentService.cs:327`, SHA-256 key, #10). Unit overlap: check in `CustomerReservationService` and SQL triggers. No concurrent test of the last-unit case was found |
+| NFR-22 | A money or policy operation shall save all its rows or none: payment confirmation, refund, rate replacement (FR-4-14), policy version change (FR-4-05). | **Met.** `BeginTransactionAsync` in `CustomerPaymentService.cs:376, 1137, 1204`, `BusinessOperationsService.UpsertRateAsync`, `CreatePolicyVersionAsync`, `ActivatePolicyVersionAsync` |
+| NFR-05 | Every change to prices, fees, vouchers, facilities, policy versions, roles and unit status shall be written to the audit log with user, time, old value and new value. Audit entries shall be kept 1 year or more and shall not be editable from the application. | **Partly.** `BusinessOperationsService.SaveWithAuditAsync` and `ClearTimelineFromAsync` log rates, fees, promotions, facilities and policy versions. `PricingConfigController` writes without audit. Retention is not defined |
+| NFR-08 | Database constraints (FK, CHECK, UNIQUE, no-overlap triggers) shall protect core rules. Every schema change shall be a versioned script or EF Core migration in the repository; no change by hand. | **Partly.** EF baseline `20261117111419_InitialCleanBaseline.cs`; scripts in `database/`; overlap trigger error 51004 handled in `BusinessOperationsService.SavePolicyTimelineAsync`. Scripts in `database/` are named but not numbered |
+
+### 9.4 Performance
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-01 | At demo scale (10 facilities or fewer, 1,000 units or fewer, 20 concurrent users), on the staging server: 95 % of catalog, availability and quote requests (`api/v1/facilities`, `units/available`, `pricing/quote`) respond in 500 ms or less; 95 % of list endpoints of the staff, FM and BOM portals respond in 1 second or less. | **Not verified.** No load test or measurement was found |
+| NFR-23 | The catalog page and the booking page shall be usable within 3 seconds on a 4G mobile connection (Chrome DevTools "Fast 4G" profile). | **Not verified** |
+
+### 9.5 Availability and reliability
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-06 | Background jobs (hold expiry, lifecycle: renewal, overdue, late fee, suspension; transfer expiry) shall run every 60 seconds or less (transfer expiry: every few minutes), be safe to run again, and do missed work at the next run after a restart. An error in one run shall be logged and shall not stop the next run. | **Met** for the loop and error handling: `StorageLifecycleBackgroundService.cs:39-61`, `ReservationHoldExpiryWorker.cs:24-45`, `TransferExpiryWorker.cs:35-56`. Idempotency of late fees tested (`Phase3Group2Flow3And6Tests.cs:308`). No alert when a job fails again and again |
+| NFR-07 | Production shall be up 99 % of desk hours per month. The database shall be backed up daily, and a restore shall be tested once before the release. | **Not verified.** Depends on the hosting plan (`docs/DEPLOY_PLAN.md`) |
+| NFR-24 | The API shall expose a health endpoint that returns 200 when the API and the database are reachable, for the hosting platform's checks. | **Not met.** No health endpoint in `Program.cs`; `HealthCheckTests.cs` checks nothing |
+| NFR-25 | A failed notification email shall not roll back the business operation that sent it (payment, check-in, refund). The failure is logged. | **Not verified.** `EmailService` logs and rethrows on failure (`EmailService.cs:122`); callers were not checked |
+
+### 9.6 Usability
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-09 | A customer shall reserve and pay in 5 screens or fewer, and see the PIN in 2 clicks or fewer after login. Error messages shall say what is wrong and what to do, in the UI language. | **Not verified** |
+| NFR-12 | The UI shall be available in Vietnamese and English, with a switch on every portal. Money: VND with thousands separators, no decimals. Dates: dd/MM/yyyy. Times: `Asia/Ho_Chi_Minh`. | **Partly.** Language switch `LanguageContext.jsx:46`; `Intl` formats in `AdminDashboard.jsx`. Not every screen is translated (for example the CSV headers in `AdminDashboard.jsx` are English only) |
+| NFR-26 | Customer and staff screens shall work at 360 px width without horizontal scrolling, and buttons shall be 40 px high or more. | **Not verified** |
+
+### 9.7 Maintainability and testability
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-11 | Every pull request to `dev` shall run the backend build and tests (except categories `Quarantine` and `LiveSql`) and the frontend lint, unit tests and build. A pull request with a failed check shall not be merged. | **Met.** `.github/workflows/backend-ci.yml:57-63`, `.github/workflows/frontend-ci.yml:35-41`; branch rules in `WORKFLOW.md` 4.1 |
+| NFR-27 | An end-to-end (Playwright) suite shall cover the happy path of Flows 1–5 and shall pass before each release to `main`. | **Partly.** `frontend/e2e/` covers login and Flow 1 booking and payment only; it does not run in CI |
+
+### 9.8 Compatibility
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-28 | The web app shall work in the two latest versions of Chrome, Edge, Firefox and Safari on desktop, and in Chrome on Android and Safari on iOS. Staff QR scanning (if kept) needs camera access. | **Not verified.** The Playwright configuration tests Desktop Chrome only (`frontend/playwright.config.js:23`) |
+
+### 9.9 Legal and regional
+
+| ID | Requirement and measurable criterion | Status and evidence |
+|---|---|---|
+| NFR-29 | Business dates (hold expiry day, start date, due date, overdue days, cancellation notice days, policy and rate validity, report months) shall use the calendar of `Asia/Ho_Chi_Minh` (UTC+7), not UTC. Timestamps are stored in UTC. | **Partly.** `PolicyVersionHelper.GetBusinessToday` is used in the booking, payment, rental, check-in and operations services (#149). `AdminManagementService.GetDashboardOverviewAsync` still starts months at 00:00 UTC (`AdminManagementService.cs:1037-1038`) |
 
 ---
 
@@ -714,8 +851,15 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 | Overdue cases: actions | | lock unit (fac) | fac | | |
 | Support ticket: create | own | fac | fac | | |
 | Support ticket: assign / handle | | fac | fac | | |
+| Choose goods insurance plan, declare goods value | own | | | | |
+| Compensation claim: submit, follow | own | | | | |
+| Compensation claim: on-site inspection | | fac | fac | | |
+| Compensation claim: assess, approve, record payout | | | fac | | |
+| Compensation claims of all facilities | | | | all (read) | |
+| Facility reservation list (all statuses) | | | fac | | |
 | Manage facilities list | | | | all | |
-| Rental policies, price ranges, fee catalog, promotions | | | | all | |
+| Rental policies, price ranges, fee catalog, promotions, insurance plans | | | | all | |
+| Set a facility rate from a date (FR-4-14) | | | | all | ✔ |
 | System-wide reports and export | | | | all | |
 | User accounts, roles, facility assignment | | | | | ✔ |
 | Login history, audit logs | | | | | ✔ |
@@ -724,19 +868,20 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
+Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
 | Actors | 5 actors | 🟡 | **Business Operations Manager role is missing**: it was merged into Facility Manager (`RoleConstants.BusinessOperationsManager` is marked obsolete), and its functions are split between FM and Admin. Must be restored as a separate role with all-facility scope. |
 | Common | Account functions | 🟡 | Register + OTP, login, Google Sign-In, profile and change password exist. **Forgot/reset password (FR-C-04) is missing**: no API endpoint, and the "Forgot password?" button on the login page does nothing. |
-| Flow 1 | Reservation | ✅ | Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund policy (BR-RSV-05) not defined. |
+| Flow 1 | Reservation | ✅ | Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
 | Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. Slots are not used (D9). **The expected arrival time (FR-2-01) is missing**: `Reservation.StartDate` is a date only; the unused `Appointment` entity (`StartsAt`) could hold it. The check-in task with a due time at desk closing (FR-2-02, FR-5-10) is missing. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
-| Flow 4 | Rules, fees, revenue | 🟡 | Fee catalog, price ranges, promotions and an admin dashboard with one CSV export (built in the frontend) exist. **Rental policies are not editable** (`PolicyVersion` is only seeded); late fee is locked at 150 % (other values are rejected); no export by unit type/status, no Excel. No check found for the "at most 3 conditions" limit on promotions (BR-FIN-04). |
-| Flow 5 | Facility units & staff | 🟡 | Units, 2D map, agreements, tasks, dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, taking tasks and the 21:00 due time are missing (FR-5-09, FR-5-10, FR-5-14). **The FM cannot set facility prices (FR-5-05)**: changing rates and fees (`PUT pricing/rates`, `PUT pricing/fees`) is allowed for System Administrator only; the FM can only view them. Staff daily list is not filtered by day (FR-5-13). |
+| Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, fee catalog (late fee locked at 150 %), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Missing: unit type and price range editing (FR-4-02, FR-4-03), BOM late fee waiver (FR-4-12), insurance plans (FR-4-15, FR-4-16). **The revenue figures do not follow FR-4-10**: the dashboard adds all successful payments, deposits included, without refunds, with UTC month limits; no report by unit type or period, one CSV export only (FR-4-11). |
+| Flow 5 | Facility units & staff | 🟡 | Units, 2D map, agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, taking tasks and the 21:00 due time are missing (FR-5-09, FR-5-10, FR-5-14, FR-5-15). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
-| Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. No compensation flow for customers' damaged goods (BR-06). |
+| Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. **Goods insurance and compensation are not implemented** (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06); planned after the demo. |
+| Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22. Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL), NFR-24 (no health endpoint). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |
 | Admin | Accounts, roles, logs | 🟡 | Users, roles, facility assignment, audit logs, login history exist. **Locked accounts keep working sessions (FR-8-06)**: JWT validation does not check user status, so a locked user's existing token stays valid until it expires (up to 8 hours). |
 
 ---
@@ -745,10 +890,13 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 
 Decisions the team must confirm with the teacher:
 
-1. **Business Operations Manager vs. System Administrator:** confirm that pricing/fee/policy management belongs to BOM and not to Admin. Current code: facility rates and the fee catalog can be changed only by Admin; promotions and pricing config by FM and Admin; the FM can only view rates and fees.
-2. **Cancellation policy (BR-RSV-05):** refund percentages by notice time, and whether the deposit is refunded on cancellation.
+1. **Business Operations Manager vs. System Administrator:** confirm that pricing/fee/policy management belongs to BOM and not to Admin. Current code (`dev` `206fe44`): facility rates, the fee catalog and policy versions are changed by BOM and Admin; vouchers and the pricing config also by the FM; the FM can only view rates and fees.
+2. **Cancellation policy (BR-RSV-05):** decided on 13/12/2026 (#152). ≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %. The deposit is always refunded. The booking fee is never refunded. No-show (FR-2-11) is still open.
 3. **Liquidation threshold (BR-REN-04):** confirm the 30-day default used by the code, and the required notices before goods can be disposed of.
 4. **Transfers:** whether changing facility, upgrade and downgrade are all allowed, and who approves each case (ROADMAP §0).
-5. **Compensation for customers' goods:** whether it is in scope (currently not), and the liability cap.
+5. **Goods insurance and compensation:** in scope after the demo (BR-INS-01 to BR-INS-06), following the lecturer's feedback of 04/11/2026 to teams with this topic. To confirm: the plan values and caps (BR-INS-01, BR-INS-02), the premium refund on cancellation (BR-INS-06), whether the customer can change the plan during an agreement, and the check-in handover photos. Photos are the evidence for claims (FR-7-14) but are not taken at check-in now (D15).
 6. **Appointments:** slot length and capacity per slot.
 7. **Unit status transitions:** confirm the strict model in [section 6.1](#61-storage-unit) (then the code guard must be tightened), or document which extra manual transitions staff are allowed to make.
+8. **Revenue definition (FR-4-10):** confirm that the insurance premium counts as rental revenue and that net revenue subtracts compensation paid out. The current dashboard counts deposits as revenue.
+9. **NFR targets:** confirm the demo-scale performance targets (NFR-01, NFR-23), the browser list (NFR-28) and the uptime target (NFR-07) with the deploy plan.
+10. **Who sets facility rates (FR-5-05, FR-4-14):** the code lets only the BOM and the Admin set rates from a date. Confirm whether the FM also sets rates inside the BOM price range, as UC-22 and the permission matrix say (see item 1).

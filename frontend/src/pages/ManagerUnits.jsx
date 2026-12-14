@@ -15,7 +15,6 @@ import PAGINATION from "../constants/pagination";
 import StaffAvatar from "../components/StaffAvatar";
 import { TabMark, useSmoothTabSwitch, useTabMark } from "../components/SmoothTabs";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
-import { buildManagerUnitsDemo, isManagerDemoOn, setManagerDemo } from "../data/DataDemo";
 
 const STATUS_VI_MAP = {
   available: "Khả dụng",
@@ -338,17 +337,6 @@ export default function ManagerUnits() {
   // Người thuê + thời gian thuê (từ hợp đồng) và người phụ trách (từ lịch giao việc), theo mã ô kho
   const [tenantByUnit, setTenantByUnit] = useState({});
   const [ownerByUnit, setOwnerByUnit] = useState({});
-  // Dữ liệu mẫu (data/DataDemo.js) — dùng chung nút bật/tắt với trang Tổng quan
-  const [demo, setDemo] = useState(() => isManagerDemoOn());
-  const demoRef = useRef(null);
-  const getDemo = () => {
-    if (!demoRef.current) demoRef.current = buildManagerUnitsDemo();
-    return demoRef.current;
-  };
-  const updateDemoUnit = (id, patch) => {
-    const d = getDemo();
-    d.units = patch ? d.units.map((u) => (u.id === id ? { ...u, ...patch } : u)) : d.units.filter((u) => u.id !== id);
-  };
   const [unitTypes, setUnitTypes] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
@@ -419,15 +407,6 @@ export default function ManagerUnits() {
   }, []);
 
   async function loadUnits() {
-    if (demo) {
-      const d = getDemo();
-      setUnits(d.units.filter((u) => !statusFilter || u.physicalStatus === statusFilter));
-      setTenantByUnit(d.tenantByUnit);
-      setOwnerByUnit(d.ownerByUnit);
-      setError("");
-      setLoadingUnits(false);
-      return;
-    }
     if (!facilityId) {
       if (!facilityLoading) setLoadingUnits(false);
       return;
@@ -448,7 +427,7 @@ export default function ManagerUnits() {
   }
 
   async function loadUnitPeople() {
-    if (demo || !facilityId) return;
+    if (!facilityId) return;
     const from = new Date();
     from.setDate(from.getDate() - 60);
     const to = new Date();
@@ -491,9 +470,9 @@ export default function ManagerUnits() {
   }
 
   useEffect(() => {
-    if (!demo) loadUnitPeople();
+    loadUnitPeople();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facilityId, demo]);
+  }, [facilityId]);
 
   async function loadLayout() {
     if (!facilityId) {
@@ -512,16 +491,9 @@ export default function ManagerUnits() {
   }
 
   useEffect(() => {
-    if (demo) loadUnits();
-    else if (!facilityLoading && !facilityId) setLoadingUnits(false);
+    if (!facilityLoading && !facilityId) setLoadingUnits(false);
     else if (facilityId) loadUnits();
-  }, [facilityId, statusFilter, facilityLoading, demo]);
-
-  useEffect(() => {
-    const sync = () => setDemo(isManagerDemoOn());
-    window.addEventListener("gobox-manager-demo", sync);
-    return () => window.removeEventListener("gobox-manager-demo", sync);
-  }, []);
+  }, [facilityId, statusFilter, facilityLoading]);
 
   useEffect(() => {
     if (!facilityLoading && !facilityId) setLoadingLayout(false);
@@ -534,10 +506,6 @@ export default function ManagerUnits() {
     setUnits((prev) =>
       prev.map((u) => (u.id === unit.id ? { ...u, physicalStatus: nextStatus } : u))
     );
-    if (unit.isDemo) {
-      updateDemoUnit(unit.id, { physicalStatus: nextStatus });
-      return;
-    }
     try {
       await managerService.updateUnit(unit.id, {
         unitCode: unit.unitCode,
@@ -573,10 +541,6 @@ export default function ManagerUnits() {
     setUnits((prev) =>
       prev.map((u) => (u.id === unit.id ? { ...u, isListed: nextVal } : u))
     );
-    if (unit.isDemo) {
-      updateDemoUnit(unit.id, { isListed: nextVal });
-      return;
-    }
     try {
       await managerService.updateUnit(unit.id, {
         unitCode: unit.unitCode,
@@ -638,10 +602,6 @@ export default function ManagerUnits() {
 
   async function submitUnit(event) {
     event.preventDefault();
-    if (demo) {
-      setError(isVi ? "Đang xem dữ liệu mẫu — tắt \"Dữ liệu mẫu\" để lưu ô kho thật." : "Viewing sample data — turn off \"Sample data\" to save real units.");
-      return;
-    }
     const trimmedCat = (unitForm.categoryName || "").trim();
     if (!trimmedCat) {
       setCategoryError(
@@ -819,11 +779,6 @@ export default function ManagerUnits() {
       : `Are you sure you want to delete unit "${unitCode}" from the system?`;
 
     if (!window.confirm(confirmMsg)) {
-      return;
-    }
-    if (unitObj?.isDemo) {
-      updateDemoUnit(unitId, null);
-      setUnits((prev) => prev.filter((u) => u.id !== unitId));
       return;
     }
     setIsDeletingUnit(true);
@@ -1020,22 +975,6 @@ export default function ManagerUnits() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[20px] font-bold">{t("manager.units", "Quản lý ô kho & Mặt bằng")}</h1>
         <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            const next = !demo;
-            setManagerDemo(next);
-            setDemo(next);
-          }}
-          aria-pressed={demo}
-          title="Bật/tắt bộ dữ liệu mẫu để xem trước giao diện"
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-            demo ? "border-[#b54708] bg-[#fef0c7] text-[#b54708] hover:bg-[#fde3a7]" : "border-[#d2cfc6] bg-[#fffefa] text-[#282828] hover:bg-[#f1f0ea]"
-          }`}
-        >
-          <span className={`h-2 w-2 rounded-full ${demo ? "bg-[#b54708]" : "bg-[#c8c1b6]"}`} aria-hidden="true" />
-          {demo ? "Đang xem dữ liệu mẫu" : "Dữ liệu mẫu"}
-        </button>
         <div ref={tabsRef} className="relative flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60">
           <TabMark mark={tabMark} color="#ffffff" className="rounded-lg shadow-xs" />
           <button

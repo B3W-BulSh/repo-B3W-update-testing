@@ -14,11 +14,17 @@ export class BookingPage {
   constructor(page) {
     this.page = page;
     this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
-    this.payButton = page.getByRole("button", { name: /^Thanh toán [\d.]+ đ/ });
+    this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 
   async open() {
+    const availResponse = this.page.waitForResponse(
+      (r) => r.request().method() === "GET" && r.url().includes("/units/available") && r.ok(),
+    );
     await this.page.goto(appUrl("/storage"));
+    await availResponse;
+    await expect(this.page.locator("li.pricing-card").first()).toBeVisible();
+    await expect(this.page.locator("li.pricing-card button", { hasText: "Đặt kho ngay" }).first()).toBeEnabled({ timeout: 10000 });
   }
 
   // Pricing card for one size and storage mode, e.g. ("Kho Nhỏ", "Kho đông lạnh") -> "Kho đông lạnh Nhỏ · 4 m²".
@@ -61,12 +67,24 @@ export class BookingPage {
     await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
   }
 
-  // Details -> quote. Returns the first-payment amount shown on the pay button, e.g. "250.000 đ".
-  async openQuote() {
+  // Details -> quote. Returns the first-payment amount shown in the quote, e.g. "250.000 đ".
+  async openQuote({ facility, goods, mode = "Kho thường" }) {
     await this.toQuote.click();
-    await expect(this.page.getByRole("heading", { name: "Kiểm tra & thanh toán", level: 1 })).toBeVisible();
+    // The terminal replaces the manifest with prices, then the payment method.
+    await expect(this.page).toHaveURL(/step=quote/);
+    const manifest = this.page.locator(".pc-manifest");
+    await expect(manifest.getByRole("heading", { name: facility.name, exact: true })).toBeVisible();
+    if (facility.address) await expect(manifest).toContainText(facility.address);
+    await expect(manifest.locator(".pc-tag")).toHaveText(mode);
+    await expect(manifest.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(goods);
+
+    await this.page.getByRole("button", { name: /Thông tin chính xác/ }).click();
+    const amount = await this.page.locator(".pc-due output").innerText();
+    await this.page.getByRole("button", { name: /^Hoàn tất$/ }).click();
+    await expect(this.page.getByRole("heading", { name: "Phương thức thanh toán" })).toBeVisible();
+    await expect(this.page.getByRole("radio", { name: /Chuyển khoản QR/ })).toBeChecked();
     await expect(this.payButton).toBeEnabled();
-    return (await this.payButton.innerText()).match(/[\d.]+ đ/)[0];
+    return amount.match(/[\d.]+ đ/)[0];
   }
 
   // Step 4 -> QR page. Registers the reservation for cleanup and returns the API payload.
@@ -84,7 +102,7 @@ export class BookingPage {
   // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
   async simulatePaid() {
     await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
-    await expect(this.page.getByRole("heading", { name: "Đã ghi nhận thanh toán" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Thanh toán thành công" })).toBeVisible();
   }
 
   // Backend is the source of truth for reservation state.

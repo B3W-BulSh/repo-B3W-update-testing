@@ -46,3 +46,10 @@ test("#74: PIN, voucher and start date errors are shown in Vietnamese", () => {
   assert.match(apiErrorText(apiError("Reservation.PromotionUsageLimitReached", "x"), "vi"), /hết lượt/);
   assert.equal(apiErrorText(apiError("Reservation.StartDateInPast", "x"), "vi"), "Ngày bắt đầu thuê không được trước hôm nay.");
 });
+
+test("issue #153: renewal length error shows the range from the BOM renewal policy", () => {
+  const err = apiError("Rental.InvalidRenewalMonths", "Renewal months must be between 2 and 6.");
+  assert.equal(apiErrorText(err, "vi"), "Số tháng gia hạn phải từ 2 đến 6 tháng.");
+  assert.equal(apiErrorText(err, "en"), "Renewal length must be between 2 and 6 months.");
+  assert.equal(apiErrorText(apiError("Rental.InvalidRenewalMonths", "Bad length."), "vi"), "Số tháng gia hạn không hợp lệ.");
+});

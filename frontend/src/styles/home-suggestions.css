@@ -5,6 +5,14 @@
 .gobox-suggestions-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
 .gobox-suggestions label { display: grid; gap: 8px; font-size: 15px; color: #282828; }
 .gobox-suggestions-message { grid-column: 1 / -1; }
+.gobox-rating { margin-top: 20px; max-width: 224px; }
+.gobox-stars { display: flex; gap: 6px; }
+.gobox-stars label { position: relative; place-items: center; width: 40px; min-width: 0; height: 40px; cursor: pointer; }
+.gobox-stars input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.gobox-stars svg { width: 34px; max-width: 100%; pointer-events: none; }
+.gobox-stars label:has(:focus-visible) { outline: 2px solid #9b442c; outline-offset: 1px; }
+.gobox-rating-caption { margin-top: 12px; height: 20px; overflow: hidden; color: #655e54; text-align: center; }
+.gobox-rating-caption span { display: block; font-size: 14px; font-weight: 500; line-height: 20px; }
 html body .gobox-suggestions :is(input,textarea) { width: 100%; min-width: 0; border: 1px solid #d6d2c9; border-radius: 0; padding: 12px 14px; background: #f1f0ea; color: #282828; font-size: 16px; }
 .gobox-suggestions textarea { resize: vertical; min-height: 120px; }
 .gobox-suggestions-actions { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-top: 20px; }

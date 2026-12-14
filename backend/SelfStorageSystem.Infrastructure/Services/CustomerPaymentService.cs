@@ -854,7 +854,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
             foreach (var ovd in overdueInvoices)
             {
-                if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= DateOnly.FromDateTime(now.UtcDateTime))
+                if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= BusinessDate.FromInstant(now))
                 {
                     var isAutoRenewalInvoice = !string.IsNullOrWhiteSpace(ovd.BillingPeriod)
                         && (ovd.BillingPeriod.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
@@ -1018,6 +1018,7 @@ public class CustomerPaymentService : ICustomerPaymentService
                 agreement.Status = RentalAgreementStatusConstants.Completed;
                 agreement.ActualEndDate ??= localToday;
                 agreement.UpdatedAt = now;
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, ct);
 
                 var moveOut = await _dbContext.MoveOutRequests
                     .FirstOrDefaultAsync(m => m.AgreementId == agreementId && m.Status != MoveOutStatusConstants.Completed && m.Status != MoveOutStatusConstants.Cancelled, ct);
@@ -1049,7 +1050,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         if (agreement == null) return;
 
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = BusinessDate.FromInstant(now);
         var activeAlloc = agreement.UnitAllocations
             .FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
 
@@ -1088,9 +1089,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         var targetRate = await _dbContext.FacilityRates
             .AsNoTracking()
             .Where(r => r.FacilityId == transfer.RequestedFacilityId
-                     && r.UnitTypeId == transfer.RequestedUnitTypeId
-                     && r.ValidFrom <= today
-                     && (r.ValidTo == null || r.ValidTo >= today))
+                     && r.UnitTypeId == transfer.RequestedUnitTypeId)
+            .Where(EffectivePeriod.FacilityRateOn(today))
             .OrderByDescending(r => r.ValidFrom)
             .FirstOrDefaultAsync(ct);
 
@@ -1160,6 +1160,8 @@ public class CustomerPaymentService : ICustomerPaymentService
                     {
                         PaymentId = payment.Id,
                         AgreementId = null,
+                        // #134: a refund without an agreement is found by its customer through RequestedBy.
+                        RequestedBy = payment.CustomerId,
                         Amount = payment.Amount,
                         Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
                         Provider = PaymentConstants.ProviderSePay,
@@ -1328,19 +1330,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
                 if (createdAgreement == null)
                 {
-                    var policyVersionId = await _dbContext.PolicyVersions
-                        .Where(p => p.PolicyType == "rental_terms")
-                        .OrderByDescending(p => p.ValidFrom)
-                        .Select(p => p.Id)
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (policyVersionId <= 0)
-                    {
-                        policyVersionId = await _dbContext.PolicyVersions
-                            .OrderByDescending(p => p.ValidFrom)
-                            .Select(p => p.Id)
-                            .FirstOrDefaultAsync(cancellationToken);
-                    }
-                    if (policyVersionId <= 0) policyVersionId = 1;
+                    var policyVersionId = await PolicyVersionHelper.GetActivePolicyIdAsync(_dbContext, "rental_terms", PolicyVersionHelper.GetBusinessToday(), cancellationToken);
 
                     var facilityCode = reservation.Facility?.Code
                         ?? await _dbContext.Facilities.AsNoTracking()

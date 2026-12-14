@@ -11,6 +11,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -751,6 +752,11 @@ public partial class FacilityStaffService : IFacilityStaffService
                 throw new AppException(Error.Validation("StorageUnit.Occupied", "Kho đang được thuê/giữ chỗ. Vui lòng xử lý qua luồng Check-in hoặc Move-out."));
             }
 
+            if (normalized == StorageUnitStatusConstants.Occupied || normalized == StorageUnitStatusConstants.Reserved)
+            {
+                throw new AppException(Error.Validation("StorageUnit.InvalidTransition", "Không thể chuyển thủ công sang trạng thái đang thuê hoặc giữ chỗ."));
+            }
+
             // 2. Task Ownership Lock (Ai nhận việc người đó giữ khóa)
             var user = await _dbContext.Users
                 .Include(u => u.EmployeeProfile)
@@ -851,7 +857,7 @@ public partial class FacilityStaffService : IFacilityStaffService
     public async Task<IReadOnlyList<OverdueAgreementDto>> GetOverdueAgreementsAsync(long employeeUserId, long? facilityId = null, CancellationToken cancellationToken = default)
     {
         var targetFacilityId = await EnsureStrictFacilityAccessAsync(employeeUserId, facilityId, cancellationToken);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today();
         var query = _dbContext.RentalAgreements
             .AsNoTracking()
             .Include(a => a.Customer)

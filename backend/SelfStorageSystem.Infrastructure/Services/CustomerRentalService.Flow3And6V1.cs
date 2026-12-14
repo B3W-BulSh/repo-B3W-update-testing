@@ -517,8 +517,10 @@ public partial class CustomerRentalService
         CancellationToken cancellationToken)
     {
         var months = request.ResolvedMonths;
-        if (months < _rentalSettings.MinRenewalMonths || months > _rentalSettings.MaxRenewalMonths)
-            throw AppException.FromError(RentalErrors.InvalidRenewalMonths);
+        // #153: the allowed renewal length comes from the active renewal policy (falls back to RentalSettings).
+        var renewalPolicy = await RenewalPolicyReader.LoadAsync(_dbContext, PolicyVersionHelper.GetBusinessToday(), _rentalSettings, cancellationToken);
+        if (months < renewalPolicy.MinMonths || months > renewalPolicy.MaxMonths)
+            throw AppException.FromError(RentalErrors.InvalidRenewalMonthsRange(renewalPolicy.MinMonths, renewalPolicy.MaxMonths));
 
         var agreement = await _dbContext.RentalAgreements
             .Include(a => a.Invoices)
@@ -579,9 +581,8 @@ public partial class CustomerRentalService
         {
             var activeRate = await _dbContext.FacilityRates
                 .Where(fr => fr.FacilityId == agreement.FacilityId &&
-                             fr.UnitTypeId == unitTypeId &&
-                             fr.ValidFrom <= today &&
-                             (fr.ValidTo == null || fr.ValidTo >= today))
+                             fr.UnitTypeId == unitTypeId)
+                .Where(EffectivePeriod.FacilityRateOn(today))
                 .OrderByDescending(fr => fr.ValidFrom)
                 .ThenByDescending(fr => fr.Id)
                 .Select(fr => fr.MonthlyRate)
