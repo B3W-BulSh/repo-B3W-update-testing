@@ -768,6 +768,7 @@ public class ManagerController : ControllerBase
     /// Tạo mới chiến dịch khuyến mãi / voucher cho cơ sở.
     /// </summary>
     [HttpPost("promotions")]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPromotionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
@@ -799,6 +800,7 @@ public class ManagerController : ControllerBase
     /// Kích hoạt hoặc tạm ngưng chương trình khuyến mãi.
     /// </summary>
     [HttpPut("promotions/{id:long}/status")]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPromotionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]

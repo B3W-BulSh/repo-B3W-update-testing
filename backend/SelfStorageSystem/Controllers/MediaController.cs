@@ -1,11 +1,18 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.DTOs;
 using SelfStorageSystem.Application.Interfaces;
+using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Media;
+using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Controllers;
 
@@ -14,11 +21,22 @@ namespace SelfStorageSystem.Controllers;
 [Authorize]
 public class MediaController : ControllerBase
 {
+    private static readonly FileExtensionContentTypeProvider ContentTypeProvider = new();
     private readonly IMediaService _mediaService;
+    private readonly SelfStorageDbContext _dbContext;
+    private readonly IWebHostEnvironment _environment;
+    private readonly MediaSettings _mediaSettings;
 
-    public MediaController(IMediaService mediaService)
+    public MediaController(
+        IMediaService mediaService,
+        SelfStorageDbContext dbContext,
+        IWebHostEnvironment environment,
+        IOptions<MediaSettings> mediaOptions)
     {
         _mediaService = mediaService;
+        _dbContext = dbContext;
+        _environment = environment;
+        _mediaSettings = mediaOptions.Value;
     }
 
     /// <summary>
@@ -81,5 +99,100 @@ public class MediaController : ControllerBase
                 await stream.DisposeAsync();
             }
         }
+    }
+
+    [HttpGet("/uploads/{*filePath}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUploadedFile(string filePath, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return NotFound();
+
+        var normalizedRelative = filePath.Replace('\\', '/').TrimStart('/');
+        if (normalizedRelative.Contains("..", StringComparison.Ordinal))
+            return BadRequest();
+
+        var webRoot = !string.IsNullOrWhiteSpace(_mediaSettings.WebRootPath)
+            ? _mediaSettings.WebRootPath
+            : (!string.IsNullOrWhiteSpace(_environment.WebRootPath)
+                ? _environment.WebRootPath
+                : Path.Combine(AppContext.BaseDirectory, "wwwroot"));
+
+        var uploadsRoot = Path.GetFullPath(Path.Combine(webRoot, "uploads"));
+        var uploadsPrefix = uploadsRoot.EndsWith(Path.DirectorySeparatorChar)
+            ? uploadsRoot
+            : uploadsRoot + Path.DirectorySeparatorChar;
+        var physicalPath = Path.GetFullPath(Path.Combine(uploadsRoot, normalizedRelative));
+
+        if (!physicalPath.StartsWith(uploadsPrefix, StringComparison.OrdinalIgnoreCase))
+            return BadRequest();
+
+        if (!System.IO.File.Exists(physicalPath))
+            return NotFound();
+
+        if (!await CanAccessUploadAsync($"/uploads/{normalizedRelative}", cancellationToken))
+            return Forbid();
+
+        if (!ContentTypeProvider.TryGetContentType(physicalPath, out var contentType))
+            contentType = "application/octet-stream";
+
+        return PhysicalFile(physicalPath, contentType);
+    }
+
+    private async Task<bool> CanAccessUploadAsync(string relativeUrlPath, CancellationToken cancellationToken)
+    {
+        if (User.IsInRole(RoleConstants.SystemAdministrator) ||
+            User.IsInRole("system_administrator") ||
+            User.IsInRole("admin") ||
+            User.IsInRole(RoleConstants.BusinessOperationsManager) ||
+            User.IsInRole("BusinessOperationsManager") ||
+            User.IsInRole("business_operations_manager"))
+        {
+            return true;
+        }
+
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!long.TryParse(claim, out var userId))
+            return false;
+
+        var inspectionScopes = await _dbContext.InspectionItems
+            .AsNoTracking()
+            .Where(i => i.PhotoUrl != null && i.PhotoUrl.EndsWith(relativeUrlPath))
+            .Select(i => new
+            {
+                CustomerId = i.Inspection.Agreement != null ? (long?)i.Inspection.Agreement.CustomerId : null,
+                i.Inspection.FacilityId
+            })
+            .ToListAsync(cancellationToken);
+
+        var storedItemScopes = await _dbContext.StoredItems
+            .AsNoTracking()
+            .Where(s => s.PhotoUrl != null && s.PhotoUrl.EndsWith(relativeUrlPath))
+            .Select(s => new
+            {
+                CustomerId = (long?)s.RentalAgreement.CustomerId,
+                s.RentalAgreement.FacilityId
+            })
+            .ToListAsync(cancellationToken);
+
+        var scopes = inspectionScopes.Concat(storedItemScopes).ToList();
+        if (scopes.Count == 0)
+            return true;
+
+        if (scopes.Any(s => s.CustomerId == userId))
+            return true;
+
+        var facilityIds = scopes.Select(s => s.FacilityId).Distinct().ToList();
+        var now = DateTimeOffset.UtcNow;
+        return await _dbContext.StaffFacilityAssignments
+            .AsNoTracking()
+            .AnyAsync(
+                sfa => sfa.EmployeeId == userId
+                    && facilityIds.Contains(sfa.FacilityId)
+                    && (sfa.EndsAt == null || sfa.EndsAt > now),
+                cancellationToken);
     }
 }

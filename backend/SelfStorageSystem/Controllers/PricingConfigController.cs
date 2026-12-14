@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +69,7 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
             return BadRequest(ApiResponse.Fail("PricePerSquareMeter must be >= 0."));
 
         var config = await dbContext.PricingConfigs.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
+        string? oldValues = null;
         if (config == null)
         {
             config = new PricingConfig
@@ -75,14 +78,23 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
                 UpdatedAt = DateTimeOffset.UtcNow
             };
             dbContext.PricingConfigs.Add(config);
+            await dbContext.SaveChangesAsync(ct);
         }
         else
         {
+            oldValues = JsonSerializer.Serialize(new { config.PricePerSquareMeter, config.UpdatedAt });
             config.PricePerSquareMeter = request.PricePerSquareMeter;
             config.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
-        await dbContext.SaveChangesAsync(ct);
+        await RecordAuditAsync(
+            nameof(PricingConfig),
+            config.Id.ToString(),
+            oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update,
+            oldValues,
+            JsonSerializer.Serialize(new { config.PricePerSquareMeter, config.UpdatedAt }),
+            ct);
+
         return Ok(ApiResponse<object>.Ok(new
         {
             pricePerSquareMeter = config.PricePerSquareMeter,
@@ -112,6 +124,15 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
         };
         dbContext.StorageCategories.Add(cat);
         await dbContext.SaveChangesAsync(ct);
+
+        await RecordAuditAsync(
+            nameof(StorageCategory),
+            cat.Id.ToString(),
+            AuditActionConstants.Create,
+            null,
+            JsonSerializer.Serialize(MapCategory(cat)),
+            ct);
+
         return Ok(ApiResponse<object>.Ok(cat, "Storage category created successfully."));
     }
 
@@ -124,12 +145,20 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
         if (cat == null)
             return NotFound(ApiResponse.Fail("Storage category not found."));
 
+        var oldValues = JsonSerializer.Serialize(MapCategory(cat));
         if (!string.IsNullOrWhiteSpace(request.Name))
             cat.Name = request.Name.Trim();
         cat.SurchargeAmount = request.SurchargeAmount;
         cat.IsActive = request.IsActive;
 
-        await dbContext.SaveChangesAsync(ct);
+        await RecordAuditAsync(
+            nameof(StorageCategory),
+            cat.Id.ToString(),
+            AuditActionConstants.Update,
+            oldValues,
+            JsonSerializer.Serialize(MapCategory(cat)),
+            ct);
+
         return Ok(ApiResponse<object>.Ok(cat, "Storage category updated successfully."));
     }
 
@@ -142,8 +171,52 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
         if (cat == null)
             return NotFound(ApiResponse.Fail("Storage category not found."));
 
+        var oldValues = JsonSerializer.Serialize(MapCategory(cat));
         dbContext.StorageCategories.Remove(cat);
-        await dbContext.SaveChangesAsync(ct);
+        await RecordAuditAsync(
+            nameof(StorageCategory),
+            id.ToString(),
+            AuditActionConstants.Delete,
+            oldValues,
+            null,
+            ct);
+
         return Ok(ApiResponse<object>.Ok(new { id }, "Storage category deleted successfully."));
     }
+
+    private long? GetActorUserId()
+    {
+        var claim = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        return long.TryParse(claim, out var userId) ? userId : null;
+    }
+
+    private async Task RecordAuditAsync(
+        string entityType,
+        string entityId,
+        string action,
+        string? oldValues,
+        string? newValues,
+        CancellationToken ct)
+    {
+        dbContext.AuditLogs.Add(new AuditLog
+        {
+            ActorUserId = GetActorUserId(),
+            EntitySchema = AdminConstants.DefaultAuditSchema,
+            EntityType = entityType,
+            EntityId = entityId,
+            Action = action,
+            OldValues = oldValues,
+            NewValues = newValues,
+            OccurredAt = DateTimeOffset.UtcNow
+        });
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static object MapCategory(StorageCategory cat) => new
+    {
+        cat.Id,
+        cat.Name,
+        cat.SurchargeAmount,
+        cat.IsActive
+    };
 }

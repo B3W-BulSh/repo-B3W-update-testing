@@ -44,12 +44,16 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
 
     public static IEnumerable<object[]> AnonymousRoutes() => Routes().Select(route => route.Take(3).ToArray());
 
+    private static bool IsBomOnlyRoute(string method, string path) =>
+        (method == "PUT" && path.Contains("/pricing/")) ||
+        (method is "POST" or "PUT" && path.Contains("/promotions"));
+
     public static IEnumerable<object[]> ForbiddenRoutes() => Routes().SelectMany(route =>
     {
         var method = (string)route[0];
         var path = (string)route[1];
         var roles = new List<string> { RoleConstants.Customer, RoleConstants.FacilityStaff };
-        if (method == "PUT" && path.Contains("/pricing/"))
+        if (IsBomOnlyRoute(method, path))
         {
             roles.Add(RoleConstants.FacilityManager);
         }
@@ -60,7 +64,7 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
     {
         var method = (string)route[0];
         var path = (string)route[1];
-        var roles = (method == "PUT" && path.Contains("/pricing/"))
+        var roles = IsBomOnlyRoute(method, path)
             ? new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator }
             : new[] { RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator };
         return roles.Select(role => route.Concat(new object[] { role }).ToArray());
