@@ -96,6 +96,11 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var agreement=confirmed.GetProperty("agreementId").GetInt64();
         using var cycle = app.Services.CreateScope();
         var db = cycle.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var report = await RevenueReport.CalculateAsync(db, 1, CancellationToken.None);
+        Assert.True(report.Lifetime.InsurancePremium >= 6000m);
+        Assert.True(report.DepositHeld > 0);
+        Assert.Equal(report.Lifetime.GrossReceipts - report.DepositHeld - report.Lifetime.TaxCollected,
+            report.Lifetime.NetRevenue);
         var clock = new BillingClock(DateTimeOffset.UtcNow.AddMonths(1));
         var worker = new StorageLifecycleService(db,clock:clock);
         await worker.RunCycleAsync();

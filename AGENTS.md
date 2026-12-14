@@ -8,3 +8,7 @@ Trước khi làm việc, đọc và tuân theo:
 
 - [SOUL.md](SOUL.md): vai trò cố vấn, nói đúng sự thật, không khen nịnh, bắt buộc mở GitHub Issue khi bắt được lỗi.
 - [WORKFLOW.md](WORKFLOW.md): quy trình nhánh, PR vào `dev`, CI, và quy tắc repo nộp bài.
+
+## Đối chiếu yêu cầu và kiểm thử sau thay đổi
+
+Khi có hai bộ hướng dẫn `02-ba-requirements` và `05-qa-testing` do người dùng cung cấp, áp dụng `requirements-traceability-starter` và `regression-test-plan` cho các lần sửa tiếp theo. Đối chiếu SRS, ghi rõ tiêu chí chấp nhận và phạm vi ảnh hưởng. Chạy kiểm thử hồi quy theo rủi ro, ghi kết quả, lỗi còn mở và các ca cần thử tay trong tài liệu QA. Phân biệt dữ liệu giả lập với kiểm tra trực tiếp.

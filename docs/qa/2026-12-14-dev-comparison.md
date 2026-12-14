@@ -1,5 +1,7 @@
 # Đối chiếu GoBox với dev ngày 14/12/2026
 
+> Báo cáo trước khi gộp nhánh. Xem [kết quả sau khi gộp và kiểm thử #167](2026-12-14-dev-sync-revenue.md).
+
 Nhánh làm việc `codex/customer-booking-billing` tại `9cec1c8`, gồm cả thay đổi local. Nhánh [dev tại fed5983](https://github.com/ThachTheStone/repo-B3W-update-testing/tree/fed5983) có 9 commit riêng tính cả merge, nhánh làm việc có 1 commit riêng. Đối chiếu thay đổi từ tổ tiên chung, so nội dung trên đĩa và kiểm tra danh sách file chưa theo dõi. Không merge, reset hay push.
 
 ## Phần cần đồng bộ

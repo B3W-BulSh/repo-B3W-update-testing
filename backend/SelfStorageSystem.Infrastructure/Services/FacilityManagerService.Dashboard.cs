@@ -140,27 +140,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         // Monthly revenue & Outstanding debt
 
-        var now = DateTimeOffset.UtcNow;
-
-        var firstDayThisMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-
-
-
-        var thisMonthRevenue = await _dbContext.Payments
-
-            .AsNoTracking()
-
-            .Where(p => p.TargetInvoice != null && 
-
-                        ((p.TargetInvoice.Agreement != null && p.TargetInvoice.Agreement.FacilityId == facilityId) || (p.TargetInvoice.Reservation != null && p.TargetInvoice.Reservation.FacilityId == facilityId)) &&
-
-                        p.Status == PaymentConstants.StatusSucceeded &&
-
-                        (p.PaidAt >= firstDayThisMonth || (p.PaidAt == null && p.CreatedAt >= firstDayThisMonth)))
-
-            .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
-
-
+        var revenue = await RevenueReport.CalculateAsync(_dbContext, facilityId, cancellationToken);
+        var thisMonthRevenue = revenue.ThisMonth.NetRevenue;
 
         var totalOutstandingDebt = await _dbContext.Invoices
 
