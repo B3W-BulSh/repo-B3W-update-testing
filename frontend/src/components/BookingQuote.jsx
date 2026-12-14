@@ -159,7 +159,7 @@ export default function BookingQuote({
             <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name}</dd></div>
             <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
             <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area} m²`}</dd></div>
-            <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")}{draft.arrivalTime ? ` (${draft.arrivalTime})` : ""} · {tx(draft.duration)}</dd></div>
+            <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
             <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
           </dl>
           {draft.contact && <dl className="pc-facts booking-review-contact">

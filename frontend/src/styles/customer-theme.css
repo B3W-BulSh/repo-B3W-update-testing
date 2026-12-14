@@ -293,6 +293,9 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     color: var(--ct-text); background-color: #0a1c30; border-color: var(--ct-line);
     &::placeholder { color: #aabed4; }
   }
+  &[data-gobox-portal="customer"] .booking-page input:not([type=radio]):not([type=checkbox]) {
+    background: #0a1c30; color: var(--ct-text); border-color: var(--ct-line);
+  }
   & :is(input,select,textarea) { accent-color: #84caff; }
   & .bg-white > :is(.text-\[\#b42318\],.text-\[\#d92d20\],.text-red-600), & p.text-red-600 { color: #ffafb1; }
   & :is(.hover\:bg-\[\#f8faff\],.hover\:bg-\[\#f0f5ff\]):hover { background: var(--ct-soft); }
