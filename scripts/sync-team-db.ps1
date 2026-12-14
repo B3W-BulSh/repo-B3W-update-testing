@@ -91,6 +91,7 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Migration_Storage_Size_Code_Legacy.sql',
     'Migration_Booking_Terms.sql',
     'Migration_Booking_Contacts.sql',
+    'Migration_Add_Refund_Proof_Image_Url.sql',
     # Data repairs (#79, #186).
     'Fix_79_Unit_Type_Names.sql',
     'Fix_186_Invoice_Line_Unit_Names.sql',

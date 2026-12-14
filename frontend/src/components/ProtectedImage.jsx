@@ -22,13 +22,23 @@ export async function openProtectedFile(url) {
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }
-  const blob = await apiClient.get(resolveUploadRequestUrl(url), {
-    baseURL: "",
-    responseType: "blob",
-  });
-  const objectUrl = URL.createObjectURL(blob);
-  window.open(objectUrl, "_blank", "noopener,noreferrer");
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  const win = window.open("", "_blank", "noopener,noreferrer");
+  try {
+    const blob = await apiClient.get(resolveUploadRequestUrl(url), {
+      baseURL: "",
+      responseType: "blob",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    if (win) {
+      win.location = objectUrl;
+    } else {
+      window.open(objectUrl, "_blank", "noopener,noreferrer");
+    }
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  } catch (err) {
+    if (win) win.close();
+    throw err;
+  }
 }
 
 export default function ProtectedImage({ src, alt = "", onError, ...props }) {

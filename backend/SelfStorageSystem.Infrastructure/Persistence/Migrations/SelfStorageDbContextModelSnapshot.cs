@@ -511,91 +511,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.BookingContact", b =>
-                {
-                    b.Property<long>("ReservationId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("reservation_id");
-
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("address");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)")
-                        .HasColumnName("email");
-
-                    b.Property<string>("FullName")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)")
-                        .HasColumnName("full_name");
-
-                    b.Property<string>("IdentityNumber")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("identity_number");
-
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasMaxLength(25)
-                        .HasColumnType("nvarchar(25)")
-                        .HasColumnName("phone_number");
-
-                    b.HasKey("ReservationId");
-
-                    b.ToTable("booking_contacts", "core");
-                });
-
-            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.BookingTerms", b =>
-                {
-                    b.Property<long>("ReservationId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("reservation_id");
-
-                    b.Property<decimal?>("CoverageCap")
-                        .HasColumnType("decimal(15,0)")
-                        .HasColumnName("coverage_cap");
-
-                    b.Property<decimal?>("DeclaredValue")
-                        .HasColumnType("decimal(15,0)")
-                        .HasColumnName("declared_value");
-
-                    b.Property<string>("EvidenceJson")
-                        .IsRequired()
-                        .HasColumnType("varchar(max)")
-                        .HasColumnName("evidence_json");
-
-                    b.Property<int>("Months")
-                        .HasColumnType("int")
-                        .HasColumnName("months");
-
-                    b.Property<string>("PlanCode")
-                        .HasColumnType("varchar(12)")
-                        .HasColumnName("plan_code");
-
-                    b.Property<decimal>("Premium")
-                        .HasColumnType("decimal(14,0)")
-                        .HasColumnName("premium");
-
-                    b.Property<int>("RentDiscountPercent")
-                        .HasColumnType("int")
-                        .HasColumnName("rent_discount_percent");
-
-                    b.Property<decimal>("VatPercent")
-                        .HasColumnType("decimal(9,4)")
-                        .HasColumnName("vat_percent");
-
-                    b.HasKey("ReservationId");
-
-                    b.ToTable("booking_terms", "core");
-                });
-
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.CustomerProfile", b =>
                 {
                     b.Property<long>("UserId")
@@ -2508,28 +2423,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PricingConfig", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<decimal>("PricePerSquareMeter")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("price_per_square_meter");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("pricing_configs", "core");
-                });
-
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.Promotion", b =>
                 {
                     b.Property<long>("Id")
@@ -2800,11 +2693,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<long>("PaymentId")
                         .HasColumnType("bigint")
                         .HasColumnName("payment_id");
-
-                    b.Property<string>("ProofImageUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("proof_image_url");
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -3140,14 +3028,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<DateTimeOffset?>("AssignedAt")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnName("assigned_at");
-
-                    b.Property<long?>("AssignedStaffId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("assigned_staff_id");
-
                     b.Property<decimal>("BookingFeeSnapshot")
                         .HasColumnType("numeric(14, 2)")
                         .HasColumnName("booking_fee_snapshot");
@@ -3195,16 +3075,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("facility_rate_id");
 
-                    b.Property<string>("GoodsCategoriesJson")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("goods_categories_json");
-
-                    b.Property<string>("GoodsDescription")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("goods_description");
-
                     b.Property<DateTimeOffset>("HoldUntil")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("hold_until");
@@ -3247,8 +3117,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("PK__reservat__3213E83FB121B783");
-
-                    b.HasIndex("AssignedStaffId");
 
                     b.HasIndex(new[] { "Id", "CustomerId", "FacilityId", "UnitTypeId" }, "UQ__reservat__6DF00CF31E5AFD72")
                         .IsUnique();
@@ -3650,37 +3518,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StorageCategory", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnName("created_at");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("is_active");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("name");
-
-                    b.Property<decimal>("SurchargeAmount")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("surcharge_amount");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("storage_categories", "core");
-                });
-
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StorageUnit", b =>
                 {
                     b.Property<long>("Id")
@@ -3694,39 +3531,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("area_id");
 
-                    b.Property<decimal?>("BasePricePerSqm")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("base_price_per_sqm");
-
-                    b.Property<decimal?>("CategorySurcharge")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("category_surcharge");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("(sysutcdatetime())");
-
-                    b.Property<decimal?>("CustomAreaM2")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("custom_area_m2");
-
-                    b.Property<decimal?>("CustomHeightM")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("custom_height_m");
-
-                    b.Property<decimal?>("CustomLengthM")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("custom_length_m");
-
-                    b.Property<decimal?>("CustomMonthlyRate")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("custom_monthly_rate");
-
-                    b.Property<decimal?>("CustomWidthM")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("custom_width_m");
 
                     b.Property<long>("FacilityId")
                         .HasColumnType("bigint")
@@ -3736,26 +3545,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)")
                         .HasColumnName("floor_label");
-
-                    b.Property<int?>("GridCol")
-                        .HasColumnType("int")
-                        .HasColumnName("grid_col");
-
-                    b.Property<int>("GridColSpan")
-                        .HasColumnType("int")
-                        .HasColumnName("grid_col_span");
-
-                    b.Property<int?>("GridRow")
-                        .HasColumnType("int")
-                        .HasColumnName("grid_row");
-
-                    b.Property<int>("GridRowSpan")
-                        .HasColumnType("int")
-                        .HasColumnName("grid_row_span");
-
-                    b.Property<string>("ImageUrl")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("image_url");
 
                     b.Property<bool>("IsListed")
                         .ValueGeneratedOnAdd()
@@ -3776,10 +3565,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(255)")
                         .HasDefaultValue("available")
                         .HasColumnName("physical_status");
-
-                    b.Property<string>("StorageCategory")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("storage_category");
 
                     b.Property<string>("UnitCode")
                         .IsRequired()
@@ -4728,10 +4513,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
-                    b.Property<bool>("IsBookable")
-                        .HasColumnType("bit")
-                        .HasColumnName("is_bookable");
-
                     b.Property<decimal>("LengthM")
                         .HasColumnType("numeric(8, 2)")
                         .HasColumnName("length_m");
@@ -4745,16 +4526,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)")
                         .HasColumnName("name");
-
-                    b.Property<string>("SizeCode")
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)")
-                        .HasColumnName("size_code");
-
-                    b.Property<string>("StorageMode")
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)")
-                        .HasColumnName("storage_mode");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -4994,17 +4765,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Navigation("Agreement");
 
                     b.Navigation("CreatedByNavigation");
-                });
-
-            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.BookingTerms", b =>
-                {
-                    b.HasOne("SelfStorageSystem.Domain.Entities.Reservation", "Reservation")
-                        .WithOne()
-                        .HasForeignKey("SelfStorageSystem.Domain.Entities.BookingTerms", "ReservationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Reservation");
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.CustomerProfile", b =>
@@ -5612,11 +5372,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.Reservation", b =>
                 {
-                    b.HasOne("SelfStorageSystem.Domain.Entities.EmployeeProfile", "AssignedStaff")
-                        .WithMany()
-                        .HasForeignKey("AssignedStaffId")
-                        .HasConstraintName("FK_reservations_assigned_staff");
-
                     b.HasOne("SelfStorageSystem.Domain.Entities.CustomerProfile", "Customer")
                         .WithMany("Reservations")
                         .HasForeignKey("CustomerId")
@@ -5640,8 +5395,6 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UnitTypeId")
                         .IsRequired()
                         .HasConstraintName("FK__reservati__unit___6FB49575");
-
-                    b.Navigation("AssignedStaff");
 
                     b.Navigation("Customer");
 
