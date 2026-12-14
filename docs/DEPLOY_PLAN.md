@@ -151,7 +151,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 - [ ] **Supabase:** tạo project thứ 2 (ví dụ `selfstorage-staging`, region Singapore), cấu hình giống project chính (tắt Data API, role riêng cho app). Không bao giờ để staging dùng database production.
 - [ ] **Render:** tạo Web Service thứ 2 (ví dụ `selfstorage-api-staging`), cùng repo, Root Directory = `backend`, Auto-Deploy bật, Health Check Path = `/health` (có từ PR #1). **Branch = `feat/postgres` cho đến khi PR #1 merge, sau đó đổi sang `dev`**: bản `dev` hiện tại vẫn dùng SQL Server và bắt buộc có `appsettings.json`, nên không khởi động được trên Render. Gói free được, nhưng service sẽ ngủ sau ~15 phút nên tác vụ nền (R1) không chạy liên tục; chấp nhận được cho staging. Gói free có thể chặn kết nối SMTP ra ngoài; nếu đăng ký (gửi OTP) lỗi trên staging thì kiểm tra điều này trước.
 - [ ] Render service production đặt **Branch = `main`**.
-- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `PIN_PROTECTION_KEY` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
+- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `PIN_PROTECTION_KEY` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`. Nếu cần bản preview của PR gọi được API staging, đặt thêm `CorsSettings__AllowedOriginPatterns__0` = mẫu domain preview của đúng dự án Vercel (ví dụ `https://selfstorage-*.vercel.app`); không đặt biến này trên production. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
 - [ ] **Vercel:** Settings → Domains → thêm domain (ví dụ `selfstorage-dev.vercel.app`) và gán **Git Branch = `dev`**. Settings → Environment Variables: đặt `VITE_API_URL` cho môi trường **Preview** (áp dụng cho mọi nhánh, để bản preview của PR cũng không gọi vào production) trỏ về Render staging; môi trường **Production** trỏ về Render production. Settings → Deployment Protection: tắt Vercel Authentication, nếu không cả nhóm phải đăng nhập Vercel mới mở được staging.
 - [ ] Google Cloud Console: thêm origin của domain Vercel staging.
 - [ ] Ghi 2 URL staging vào README để cả nhóm dùng.
@@ -168,7 +168,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 |---|---|
 | `ConnectionStrings__DefaultConnection` | Connection string Supabase (Session pooler, cổng 5432). Nên thêm `;SSL Mode=Require;Maximum Pool Size=10;Timeout=15;Keepalive=30` vì pooler của Supabase giới hạn số kết nối |
 | `JwtSettings__Secret` | Chuỗi ngẫu nhiên ≥ 32 ký tự, tạo mới, không dùng lại secret local |
-| `CorsSettings__AllowedOrigins__0` | URL Vercel, không có `/` ở cuối |
+| `CorsSettings__AllowedOrigins__0` | URL Vercel, không có `/` ở cuối. Ngoài Development, backend chỉ tin đúng các URL trong `AllowedOrigins` (thêm `__1`, `__2` nếu có nhiều domain) và mẫu trong `AllowedOriginPatterns`; không còn tự tin mọi `*.vercel.app` hay `localhost` (#168) |
 | `PIN_PROTECTION_KEY` | Chuỗi ngẫu nhiên ≥ 32 ký tự. Trên Production, thiếu biến này thì check-in, đổi PIN và đổi ô kho trả lỗi 500 (`PinProtectionHelper`). **Giữ cố định**: đổi khóa thì PIN đã mã hóa trước đó không giải mã được |
 
 **Nên đặt** (thiếu thì một số tính năng hỏng):
