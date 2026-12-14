@@ -13,6 +13,7 @@ namespace SelfStorageSystem.Controllers;
 public sealed class ReservationsV1Controller(ICustomerReservationService reservationService) : ControllerBase
 {
     [HttpPost]
+    [RequestSizeLimit(21_000_000)] // Five 3 MB PDFs encoded as base64 plus booking fields.
     [ProducesResponseType(typeof(ApiResponse<CreateReservationResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]

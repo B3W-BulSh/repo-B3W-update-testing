@@ -81,8 +81,34 @@ public class AdminDashboardOverviewDto
     public List<AdminFacilityOccupancyBreakdownDto> FacilityBreakdown { get; set; } = new();
 }
 
+public sealed class RevenueBreakdownDto
+{
+    public decimal GrossReceipts { get; set; }
+    public decimal RentalRevenue { get; set; }
+    public decimal InsurancePremium { get; set; } // Included in rental revenue.
+    public decimal FeeIncome { get; set; }
+    public decimal TaxCollected { get; set; }
+    public decimal OpeningDeposit { get; set; }
+    public decimal DepositCollected { get; set; }
+    public decimal DepositApplied { get; set; }
+    public decimal DepositReturned { get; set; }
+    public decimal Refunded { get; set; }
+    public decimal TaxReturned { get; set; }
+    public decimal UnclassifiedReceipts { get; set; }
+    public decimal UnallocatedReceipts { get; set; }
+    public decimal UnallocatedReturned { get; set; }
+    // No compensation payout ledger exists yet (FR-7-16).
+    public decimal? CompensationPaid { get; set; }
+    public decimal NetRevenue => RentalRevenue + FeeIncome + UnclassifiedReceipts
+        - (Refunded - DepositReturned - TaxReturned - UnallocatedReturned) - (CompensationPaid ?? 0m);
+}
+
 public class AdminRevenueKpiDto
 {
+    public RevenueBreakdownDto Lifetime { get; set; } = new();
+    public RevenueBreakdownDto ThisMonth { get; set; } = new();
+    public RevenueBreakdownDto LastMonth { get; set; } = new();
+    public decimal DepositHeld { get; set; }
     public decimal TotalRevenue { get; set; }
     public decimal ThisMonthRevenue { get; set; }
     public decimal LastMonthRevenue { get; set; }

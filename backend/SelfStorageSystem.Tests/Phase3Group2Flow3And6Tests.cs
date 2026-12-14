@@ -161,7 +161,7 @@ public class Phase3Group2Flow3And6HttpTests
 
         var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
         var (agrId, _, issuedPin) = await CreateActiveCheckedInAgreementAsync(
-            factory, 10, cust1Token, staff1Token, storageUnitId: 101, startDate: today, durationMonths: 2);
+            factory, 10, cust1Token, staff1Token, storageUnitId: 101, startDate: today, durationMonths: 3);
 
         var cust1 = factory.CreateClient();
         cust1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cust1Token);

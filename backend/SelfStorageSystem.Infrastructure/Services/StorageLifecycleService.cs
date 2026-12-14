@@ -20,13 +20,17 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
     private readonly RentalSettings _rentalSettings;
     private readonly ILogger<StorageLifecycleService> _logger;
 
+    private readonly TimeProvider _clock;
+
     public StorageLifecycleService(
         SelfStorageDbContext db,
         IReservationHoldExpiryService? holdExpiryService = null,
         IRealtimeNotifier? realtimeNotifier = null,
         IOptions<RentalSettings>? rentalOptions = null,
-        ILogger<StorageLifecycleService>? logger = null)
+        ILogger<StorageLifecycleService>? logger = null,
+        TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         _db = db;
         _holdExpiryService = holdExpiryService ?? new ReservationHoldExpiryService(db);
         _realtimeNotifier = realtimeNotifier;
@@ -36,7 +40,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
     public async Task RunCycleAsync(CancellationToken cancellationToken = default)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
 
         // 0. Release expired reservation holds (Flow 1)
         await _holdExpiryService.ReleaseExpiredHoldsAsync(respectGracePeriod: true, cancellationToken);
@@ -114,6 +118,13 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .Take(100)
             .ToListAsync(cancellationToken);
 
+        var reservationIds = candidateT7Agreements.Select(a => a.ReservationId).ToArray();
+        // Project only pricing fields. Never load evidence into a billing batch.
+        var pricingTerms = await _db.BookingTerms.AsNoTracking()
+            .Where(t => reservationIds.Contains(t.ReservationId))
+            .Select(t => new { t.ReservationId, t.Months, t.RentDiscountPercent, t.VatPercent })
+            .ToDictionaryAsync(t => t.ReservationId, cancellationToken);
+
         foreach (var ag in candidateT7Agreements)
         {
             var tz = facilitiesById.TryGetValue(ag.FacilityId, out var facT7)
@@ -125,7 +136,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             // Multi-month agreements (>= 45 days): generate monthly installment invoices (T-N before each monthly anniversary, N = renewal policy)
             if (ag.MonthlyRateSnapshot > 0 && ag.MoveOutRequest == null && (ag.EndDate.DayNumber - ag.StartDate.DayNumber) >= 45)
             {
-                var paidUpfrontMultipleMonths = ag.Invoices.Any(i =>
+                pricingTerms.TryGetValue(ag.ReservationId, out var terms);
+                var paidUpfrontMultipleMonths = terms == null && ag.Invoices.Any(i =>
                     i.Status == InvoiceStatusConstants.Paid
                     && i.ReservationId != null
                     && i.SubtotalAmount >= ag.MonthlyRateSnapshot * 2m + ag.DepositSnapshot);
@@ -145,6 +157,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
                         if (!hasMonthInvoice)
                         {
+                            var inTerm = terms != null && k < terms.Months;
+                            var discount = inTerm ? BookingPolicy.Percent(ag.MonthlyRateSnapshot, terms!.RentDiscountPercent) : 0m;
+                            var rentTax = inTerm ? BookingPolicy.Percent(ag.MonthlyRateSnapshot - discount, terms!.VatPercent) : 0m;
                             var monthlyInv = new Invoice
                             {
                                 InvoiceNo = $"INV-MTH-{ag.Id}-{cycleDueDate:yyMMdd}",
@@ -155,9 +170,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                                 DueDate = cycleDueDate,
                                 Currency = PaymentConstants.CurrencyVnd,
                                 SubtotalAmount = ag.MonthlyRateSnapshot,
-                                DiscountAmount = 0m,
-                                TaxAmount = 0m,
-                                TotalAmount = ag.MonthlyRateSnapshot,
+                                DiscountAmount = discount,
+                                TaxAmount = rentTax,
+                                TotalAmount = ag.MonthlyRateSnapshot - discount + rentTax,
                                 PaidAmount = 0m,
                                 Status = InvoiceStatusConstants.Draft,
                                 CreatedAt = now,
@@ -176,6 +191,13 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                                 LineAmount = ag.MonthlyRateSnapshot,
                                 Metadata = "{}"
                             });
+                            if (discount > 0)
+                                _db.InvoiceLines.Add(new InvoiceLine
+                                {
+                                    InvoiceId = monthlyInv.Id, LineType = InvoiceLineTypeConstants.Discount,
+                                    Description = $"Ưu đãi {terms!.Months} tháng (−{terms.RentDiscountPercent}%)",
+                                    Quantity = 1, UnitPrice = -discount, LineAmount = -discount, Metadata = "{}"
+                                });
                             await _db.SaveChangesAsync(cancellationToken);
 
                             monthlyInv.Status = InvoiceStatusConstants.Open;
@@ -190,7 +212,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                                     ag.CustomerId,
                                     "MONTHLY_BILLING_T7",
                                     $"Hóa đơn tiền thuê tháng mới - #{ag.AgreementNo}",
-                                    $"Hóa đơn tiền thuê kỳ tiếp theo ({ag.MonthlyRateSnapshot:N0} đ) cho hợp đồng #{ag.AgreementNo} đã được phát hành, hạn thanh toán {cycleDueDate:dd/MM/yyyy}.",
+                                    $"Hóa đơn tiền thuê kỳ tiếp theo ({monthlyInv.TotalAmount:N0} đ) cho hợp đồng #{ag.AgreementNo} đã được phát hành, hạn thanh toán {cycleDueDate:dd/MM/yyyy}.",
                                     mKey,
                                     new { agreementId = ag.Id, agreementNo = ag.AgreementNo, dueDate = cycleDueDate },
                                     now,

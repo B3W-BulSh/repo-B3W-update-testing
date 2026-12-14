@@ -1,4 +1,4 @@
-html[data-gobox-portal] .customer-returns main {
+html[data-gobox-portal] .customer-returns .return-content {
   max-width: 960px;
   color: #f5f8ff;
   overflow-wrap: anywhere;

@@ -118,7 +118,7 @@ export default function BookingGoods({ categories = [], description = "", storag
   };
 
   return <section className="booking-panel booking-goods">
-    <h2><Package size={23} />{en ? "What do you plan to store?" : "Bạn dự định gửi những gì?"}</h2>
+    <h2><Package size={23} />{en ? "Goods declaration" : "Khai báo hàng hóa"}</h2>
     <p id={`${popupId}-help`} className="booking-hint">{en ? "Select one or more categories so our staff can prepare for your arrival." : "Chọn ít nhất một loại hàng để nhân viên chuẩn bị đón bạn."}</p>
     <div ref={picker} className="goods-picker" onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setQuery(""); } }}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setOpen(false); setQuery(""); trigger.current?.focus(); } }}>

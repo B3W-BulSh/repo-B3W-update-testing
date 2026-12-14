@@ -250,13 +250,13 @@ public class Phase3Group1SkepticVerificationTests
 
         // Month > 6 rejected by lte rule
         await Assert.ThrowsAsync<AppValidationException>(() =>
-            engine.CalculateQuoteAsync(new PricingQuoteRequest { FacilityId = 1, UnitTypeId = 1, StartDate = today, DurationMonths = 8, PromotionCode = "FREE15" }, customerId: 1));
+            engine.CalculateQuoteAsync(new PricingQuoteRequest { FacilityId = 1, UnitTypeId = 1, StartDate = today, DurationMonths = 12, PromotionCode = "FREE15" }, customerId: 1));
 
         // New customer with valid duration gets 15/30 * 900k = 450k discount + latest 10% VAT
         var quote = await engine.CalculateQuoteAsync(new PricingQuoteRequest { FacilityId = 1, UnitTypeId = 1, StartDate = today, DurationMonths = 3, PromotionCode = "FREE15" }, customerId: 1);
         Assert.Equal(450_000m, quote.DiscountAmount);
         Assert.Equal(10m, quote.VatRatePercent);
-        Assert.Equal(45_000m, quote.TaxAmount); // 10% of (900k - 450k)
+        Assert.Equal(40_500m, quote.TaxAmount); // 10% of (900k - 45k - 450k)
     }
 
     [Fact]

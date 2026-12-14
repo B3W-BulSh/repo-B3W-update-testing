@@ -1,0 +1,128 @@
+.booking-main:has(.booking-stack) {
+  max-width: 888px;
+  padding-bottom: 90px;
+}
+.booking-main:has(.booking-stack) h1 {
+  text-align: center;
+  font-size: clamp(26px, 3vw, 36px);
+  margin-bottom: 24px;
+}
+.booking-details.booking-stack {
+  grid-template-columns: minmax(0,1fr);
+  gap: 20px;
+}
+.booking-stack > .booking-panel {
+  border-radius: 16px;
+  margin: 0;
+  padding: clamp(16px, 2.2vw, 26px);
+  border: 1px solid var(--ct-line);
+  background: var(--ct-panel);
+  box-shadow: 0 3px 0 color-mix(in srgb,var(--ct-line) 55%,transparent);
+}
+.booking-stack .booking-panel > h2 {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  color: var(--ct-text);
+}
+.booking-stack .booking-panel > h2 svg {color: var(--ct-accent)}
+.booking-stack .booking-hint {margin: 6px 0;color:var(--ct-muted)}
+html[data-customer-theme="light"] .booking-storage .booking-backdrop {
+  display:block;
+  background:var(--ct-depot) center / cover no-repeat;
+}
+html[data-customer-theme="light"] .booking-storage .booking-backdrop-art {display:none}
+html[data-customer-theme="light"] .booking-storage .booking-main h1 {
+  color:var(--ct-text);
+  text-shadow:0 1px 6px white;
+}
+html[data-customer-theme="light"] .booking-storage .rdp-weekday {background:var(--ct-soft)}
+.booking-stack .booking-protection h3 {font-size:18px}
+.booking-stack .booking-protection p {font-size:14px}
+.booking-stack .booking-protection button b {font-size:15px}
+.booking-stack .booking-protection .proof-upload {padding:16px}
+.booking-stack .booking-protection .proof-upload > button {margin-bottom:6px}
+@media (min-width:640px) {
+  .booking-stack .booking-protection :is(.plan-cards,.term-cards) {gap:14px}
+  .booking-stack .booking-protection :is(.plan-cards,.term-cards) button {padding:16px}
+  .booking-stack .booking-protection .plan-cards {padding-top:15px}
+  .booking-stack .booking-protection :is(.plan-cards,.term-cards) small {font-size:13px}
+  .booking-stack .booking-protection strong {font-size:15px}
+  .booking-stack .plan-cards strong + small {margin-top:-3px}
+  .booking-stack .proof-upload {display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:center}
+  .booking-stack .proof-upload > button {grid-column:2;grid-row:1/3;margin:0}
+  .booking-stack .proof-upload > :is(p,b) {grid-column:1;margin:0}
+  .booking-stack .proof-strip {grid-column:1/-1}
+  .booking-stack .proof-strip:empty {display:none}
+}
+.booking-page .booking-help-trigger {
+  position:fixed;z-index:35;
+  right:clamp(14px,2vw,32px);bottom:calc(20px + env(safe-area-inset-bottom));
+  display:grid;place-items:center;width:54px;height:54px;
+  background:var(--ct-button);color:var(--ct-on-button);
+  border-radius:50%;box-shadow:0 6px 24px #07162838;
+  transition:transform .18s ease;
+}
+.booking-help-trigger:hover {transform:translateY(-3px)}
+.booking-page .booking-help-menu {
+  position:fixed;inset:auto clamp(14px,2vw,32px) calc(86px + env(safe-area-inset-bottom)) auto;
+  width:min(328px,calc(100vw - 28px));max-height:calc(100dvh - 112px);
+  margin:0;padding:18px;overflow:auto;overflow-wrap:anywhere;
+  border-radius:16px;background:var(--ct-panel);border:1px solid var(--ct-line);
+  color:var(--ct-text);box-shadow:0 12px 44px #04182e40;font-size:15px;
+}
+.booking-help-title,.booking-help-menu > a,.booking-help-title button {
+  display:flex;align-items:center;gap:12px;
+}
+.booking-help-title {justify-content:space-between;font-size:18px}
+.booking-help-title button {padding:6px}
+.booking-help-menu > a {
+  padding:11px 14px;margin-top:10px;border-radius:10px;
+  font-weight:650;color:var(--ct-text);background:var(--ct-soft);
+}
+.booking-help-menu > a:hover {color:var(--ct-accent)}
+@media(max-width:639px) {
+  .booking-page .booking-help-trigger {width:44px;height:44px;bottom:calc(12px + env(safe-area-inset-bottom))}
+  .booking-page .booking-help-menu {bottom:calc(66px + env(safe-area-inset-bottom))}
+  .booking-stack .booking-protection button b {font-size:13px}
+  .booking-stack .booking-protection p {font-size:13px}
+}
+
+.booking-stack .booking-selected-summary {margin:0;padding:0;border:none;align-items:center}
+.booking-stack .unit-base-rate {color:var(--ct-accent);font-size:15px}
+.booking-profile-grid,.booking-customer .booking-delivery-group {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+}
+.booking-profile-grid {margin-bottom:10px}
+.booking-profile-grid > div:last-child {grid-column:1/-1}
+.booking-profile-grid label,.booking-customer legend {font-size:14px;font-weight:650;margin-bottom:6px}
+.booking-profile-grid label {display:block}
+.booking-profile-grid input:focus {outline:2px solid var(--ct-accent);outline-offset:1px}
+.booking-contact-note {font-size:14px;color:var(--ct-muted)}
+.booking-profile-grid small {color:var(--ct-accent)}
+.booking-review-contact dd {overflow-wrap:anywhere}
+.booking-profile-grid input {
+  width:100%;min-width:0;color:var(--ct-text);
+  padding:10px 12px;border-radius:8px;overflow-wrap:anywhere;
+  border:1px solid var(--ct-line);background:var(--ct-bg);font-size:15px;
+}
+.booking-customer .booking-delivery-group {margin-top:18px;min-width:0;gap:8px}
+.booking-customer .booking-delivery-option {
+  gap:8px;align-items:center;padding:10px;font-size:14px;line-height:1.4;font-weight:600;
+}
+.booking-customer .booking-delivery-option.is-selected {border-color:var(--ct-accent);color:var(--ct-accent)}
+.booking-customer input:is([type=radio],[type=checkbox]) {
+  flex:none;width:17px;height:17px;margin:0;accent-color:var(--ct-button);cursor:pointer;
+}
+.booking-consents {
+  display:grid;gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid var(--ct-line);
+  font-size:14px;line-height:1.6;
+}
+.booking-consents label {display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.booking-consents input[type=checkbox] {margin-top:3px}
+.booking-consents strong {color:#b42318}
+html[data-customer-theme=dark] .booking-consents strong {color:#ffaba5}
+@media(max-width:540px) {
+  .booking-profile-grid {grid-template-columns:1fr}
+  .booking-customer .booking-delivery-option {font-size:13px;padding:8px}
+}

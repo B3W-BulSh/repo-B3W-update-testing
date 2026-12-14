@@ -14,11 +14,10 @@ export const DEFAULT_PRICING_FILTERS = Object.freeze({
 });
 
 export const PRICING_DURATION_OPTIONS = Object.freeze([
-  { months: 1, vi: "1 tháng", en: "1 month" },
-  { months: 2, vi: "2 tháng", en: "2 months" },
-  { months: 3, vi: "3 tháng", en: "3 months" },
-  { months: 6, vi: "6 tháng", en: "6 months" },
-  { months: 12, vi: "12 tháng (1 năm)", en: "12 months (1 year)" },
+  { months: 1, percent: 0, vi: "1 tháng", en: "1 month" },
+  { months: 3, percent: 5, vi: "3 tháng", en: "3 months" },
+  { months: 6, percent: 10, vi: "6 tháng", en: "6 months" },
+  { months: 12, percent: 15, vi: "12 tháng", en: "12 months" },
 ]);
 
 export const BOOKING_DRAFT_STORAGE_KEY = "gobox:booking-draft-v2";
@@ -49,7 +48,7 @@ export function formatIsoDateDisplay(iso, lang = "vi") {
 export function parseDurationMonths(raw) {
   if (raw === "" || raw == null) return "";
   const n = Number(String(raw).trim());
-  if (!Number.isInteger(n) || n < 1 || n > 12) return "";
+  if (!PRICING_DURATION_OPTIONS.some(opt => opt.months === n)) return "";
   return String(n);
 }
 

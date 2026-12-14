@@ -48,12 +48,25 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await bookingPage.chooseMoveInToday();
     const amount = await bookingPage.openQuote({ facility: CAU_GIAY, goods: "Đồ nội thất" });
 
+    // The facility can rename units. Verify assignment against inventory for the selected period.
+    const params = new URL(page.url()).searchParams;
+    const available = await request.get(`${API_URL}/v1/facilities/${CAU_GIAY.id}/units/available`, {
+      params: {
+        unitTypeId: params.get("unitTypeId"),
+        startDate: params.get("startDate"),
+        durationMonths: params.get("months"),
+      },
+    });
+    await expect(available).toBeOK();
+    const units = (await available.json()).data;
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
-    expect(reservation.facilityName).toBe(CAU_GIAY.name);
-    expect(reservation.unitCode, "Hệ thống phải tự gán một ô của cơ sở Cầu Giấy").toMatch(/^V2-HN-CG-STD-S-/);
+    expect(reservation.facilityName).toBe(bookingPage.facilityName(CAU_GIAY));
+    expect(units).toContainEqual(expect.objectContaining({
+      facilityId: CAU_GIAY.id, unitTypeId: Number(params.get("unitTypeId")), unitCode: reservation.unitCode,
+    }));
     expect(reservation.expiresInSeconds, "Giữ chỗ 15 phút").toBe(900);
     await expect(page.getByRole("main")).toContainText(amount);
-    await expect(page.getByRole("main")).toContainText(CAU_GIAY.name);
+    await expect(page.getByRole("main")).toContainText(bookingPage.facilityName(CAU_GIAY));
 
     await bookingPage.simulatePaid();
 
@@ -90,7 +103,7 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await expect(bookingPage.toQuote).toBeDisabled();
   });
 
-  test("chọn 'GoBox đến lấy tận nhà' thì không thanh toán online được và khách được dẫn sang yêu cầu tư vấn", async ({ bookingPage }) => {
+  test("chọn 'GoBox lấy tận nhà' thì không thanh toán online được và khách được dẫn sang yêu cầu tư vấn", async ({ bookingPage }) => {
     const page = bookingPage.page;
     await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ" });
     await bookingPage.chooseGoods("Đồ nội thất");
@@ -99,7 +112,7 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
 
     // #91, after PR #110: pickup is a delivery option on the details step. Online payment is blocked
     // and the customer gets a consultation request instead of a dead end.
-    await page.getByRole("radio", { name: /GoBox đến lấy tận nhà/ }).check();
+    await page.getByRole("radio", { name: /GoBox lấy tận nhà/ }).check();
     await expect(page.getByRole("textbox", { name: "Địa chỉ lấy hàng" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Yêu cầu tư vấn lấy hàng" })).toBeVisible();
     await expect(bookingPage.toQuote).toBeDisabled();

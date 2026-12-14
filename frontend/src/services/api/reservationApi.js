@@ -3,7 +3,7 @@ import { enc, toList, unwrap, unwrapRequired } from "./apiResponse";
 
 const reservationApi = {
   async createReservation(data) {
-    const res = await apiClient.post("/v1/reservations", data);
+    const res = await apiClient.post("/v1/reservations", data, {timeout:60000});
     return unwrapRequired(res, "Unable to create the reservation.");
   },
 

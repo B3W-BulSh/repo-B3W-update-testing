@@ -165,6 +165,8 @@ export function buildBookingQrOrder({
     },
     breakdown: quote
       ? {
+          insurance: quote.insuranceAmount ?? 0,
+          termDiscount: quote.termDiscountAmount ?? 0,
           storage: quote.rentSubtotal ?? quote.storage ?? 0,
           shipping: quote.shipping ?? 0,
           bookingFee: quote.bookingFee ?? reservation?.bookingFee ?? 0,

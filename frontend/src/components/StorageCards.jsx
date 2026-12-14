@@ -70,7 +70,7 @@ export default function StorageCards({ units, previewEmpty }) {
           : <p>{en ? "Loading…" : "Đang tải…"}</p>)
           : count === 0 ? <p>{en ? "No open cases." : "Bạn không có vấn đề nào cần xử lý."}</p>
           : <p>{en ? `You have ${count} open cases.` : `Bạn có ${count} vấn đề cần xử lý.`}</p>}
-        <div className="storage-links"><Link to="/customer/returns">{en ? "Refunds and returns" : "Hoàn cọc và trả kho"}<ArrowRight size={15} /></Link></div>
+        <div className="storage-links"><Link to="/customer/billing?tab=returns">{en ? "Refunds and returns" : "Hoàn cọc và trả kho"}<ArrowRight size={15} /></Link></div>
       </ExpandCard>
       <ExpandCard id="vouchers" label={en ? "My vouchers" : "Voucher của tôi"}
         count={wallet.items ? wallet.available.length : wallet.failed ? "!" : "…"}

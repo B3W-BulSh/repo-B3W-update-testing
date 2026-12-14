@@ -4,27 +4,13 @@
 .rental-visual-scene{position:relative;isolation:isolate;display:flex;align-items:center;min-height:420px;padding:38px 0}
 /* Light warehouse backdrop. The floor lines follow the two axes of the unit illustration. */
 .rental-page {
-  --yard-light: #fff9ee;
   --yard-floor: #e2d6c2;
   --yard-line: #907a573b;
   isolation: isolate;
-  background-image: linear-gradient(115deg, var(--yard-light), #f5f3ec 72%);
 }
 .rental-page:has(.rental-visual.is-cold) {
-  --yard-light: #f4fbff;
   --yard-floor: #c9dce5;
   --yard-line: #4d768f40;
-}
-.rental-page:has(.rental-visual)::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: url("../assets/about/warehouse-warm.webp") center / cover no-repeat;
-  filter: saturate(.45);
-  opacity: .19;
-  mask-image: linear-gradient(to bottom, transparent, black 28%, black 56%, transparent 89%);
 }
 .rental-visual-scene::before {
   content: "";
@@ -40,12 +26,6 @@
 }
 .rental-visual .rental-model-scene { filter: drop-shadow(0 14px 10px #312e2636); }
 .rental-layout .rental-info { box-shadow: 0 10px 32px #443a290d; }
-@media (max-width: 700px) {
-  .rental-page:has(.rental-visual)::before {
-    height: 500px;
-    mask-image: linear-gradient(transparent, black 26%, black 55%, transparent);
-  }
-}
 .rental-model-enter{width:100%;position:relative}.rental-model-scene{width:100%;height:auto;display:block;overflow:visible}
 .rental-step{position:absolute;left:50%;transform:translateX(-50%);z-index:2;width:44px;height:38px;display:grid;place-items:center;border:1px solid #d7d2c6;border-radius:5px;background:#fffefa;color:#4e493f;cursor:pointer}.rental-step:hover:not(:disabled){background:#e9e5da}.rental-step:disabled{opacity:.28;cursor:default}.rental-step-up{top:0}.rental-step-down{bottom:0}
 .rental-step:focus-visible,.rental-details summary:focus-visible{outline:2px solid #9b442c;outline-offset:4px}
@@ -257,3 +237,23 @@
   35% { opacity: .42; }
   100% { opacity: 0; transform: translateY(-18px) scale(1.1); }
 }
+
+
+.rental-empty-history {margin-top:24px;padding:32px;text-align:center;background:var(--ct-panel);border-radius:8px}
+.rental-page .rental-vacant .rental-empty {display:block;color:var(--ct-accent);text-decoration:none}
+.rental-vacant .rental-visual-scene {padding:0 4%;min-height:0}
+.rental-vacant .rental-selector {margin-top:0}
+.rental-vacant .rental-position {margin-bottom:4px;color:var(--ct-text)}
+.empty-unit-bubble {transform:translateY(-42px);filter:drop-shadow(0 5px 5px #0002)}
+.rental-empty:focus-visible {outline:2px solid var(--ct-accent);outline-offset:4px}
+.rental-empty:is(:hover,:focus-visible) .empty-unit-plus {transform:scale(1.1)}
+.empty-unit-plus {transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+  .empty-unit-plus,.empty-unit-bubble {transition:transform .22s ease}
+  .rental-empty:is(:hover,:focus-visible) .empty-unit-bubble {transform:translateY(-47px)}
+}
+.rental-vacant :is(.rental-top-actions,.rental-category,.rental-facts,.rental-primary-actions,.rental-details) {
+  opacity:.48;filter:grayscale(.8);cursor:not-allowed;
+}
+.rental-vacant .rental-info button:disabled {opacity:1;pointer-events:none}
+@media(max-width:700px){.rental-vacant .rental-visual-scene {max-width:310px}}

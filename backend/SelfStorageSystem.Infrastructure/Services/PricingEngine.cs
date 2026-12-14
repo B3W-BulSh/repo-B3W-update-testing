@@ -30,6 +30,8 @@ public sealed class PricingEngine(
         if (request.DurationMonths < _settings.MinDurationMonths || request.DurationMonths > _settings.MaxDurationMonths)
             throw AppException.FromError(ReservationErrors.InvalidDuration(_settings.MinDurationMonths, _settings.MaxDurationMonths));
 
+        var percent = BookingPolicy.Discount(request.DurationMonths);
+        var premium = BookingPolicy.Plan(request.InsurancePlan).MonthlyFee * request.DurationMonths;
         var facility = await db.Facilities
             .AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == request.FacilityId && f.Status == FacilityStatusConstants.Active, cancellationToken)
@@ -60,6 +62,9 @@ public sealed class PricingEngine(
 
         var baseMonthlyRate = rate.MonthlyRate;
         var rentSubtotal = Math.Round(baseMonthlyRate * request.DurationMonths, 0, MidpointRounding.AwayFromZero);
+        var monthlyDiscount = BookingPolicy.Percent(baseMonthlyRate, percent);
+        var netMonthly = baseMonthlyRate - monthlyDiscount;
+        var termDiscount = monthlyDiscount * request.DurationMonths;
         var depositAmount = rate.DepositAmount;
         var bookingFee = rate.BookingFee;
 
@@ -93,7 +98,7 @@ public sealed class PricingEngine(
             if (promotion.MaxDiscountAmount.HasValue)
                 discountAmount = Math.Min(discountAmount, promotion.MaxDiscountAmount.Value);
 
-            discountAmount = Math.Min(Math.Max(0m, discountAmount), baseMonthlyRate);
+            discountAmount = Math.Min(Math.Max(0m, discountAmount), netMonthly);
         }
 
         var vatRatePercent = await db.FeeRules
@@ -114,23 +119,26 @@ public sealed class PricingEngine(
         var firstBillOffer = promotion is { DiscountType: PromotionDiscountTypeConstants.Percentage,
             Code: CustomerVoucherCampaigns.Welcome or CustomerVoucherCampaigns.Victory };
         var rentDiscount = firstBillOffer ? 0m : discountAmount;
-        var taxableBase = Math.Max(0m, baseMonthlyRate - rentDiscount) + bookingFee;
+        var taxableBase = Math.Max(0m, netMonthly - rentDiscount) + bookingFee;
         var taxAmount = Math.Round(taxableBase * vatRatePercent / 100m, 0, MidpointRounding.AwayFromZero);
 
-        var totalTaxable = Math.Max(0m, rentSubtotal - rentDiscount) + bookingFee;
-        var totalTaxAmount = Math.Round(totalTaxable * vatRatePercent / 100m, 0, MidpointRounding.AwayFromZero);
+        var totalTaxAmount = taxAmount + BookingPolicy.Percent(netMonthly, vatRatePercent) * (request.DurationMonths - 1);
 
-        var firstBill = baseMonthlyRate + depositAmount + bookingFee + taxAmount;
+        var firstBill = netMonthly + depositAmount + bookingFee + taxAmount;
         if (firstBillOffer)
         {
             var credit = Math.Round(firstBill * promotion!.DiscountValue / 100m, 0, MidpointRounding.AwayFromZero);
             discountAmount = Math.Min(credit, promotion.MaxDiscountAmount ?? firstBill);
         }
-        var firstPaymentAmount = firstBill - discountAmount;
-        var totalContractAmount = rentSubtotal + depositAmount + bookingFee + totalTaxAmount - discountAmount;
+        var firstPaymentAmount = firstBill - discountAmount + premium;
+        var totalContractAmount = rentSubtotal - termDiscount + depositAmount + bookingFee + totalTaxAmount - discountAmount + premium;
 
         return new PricingQuoteDto
         {
+            TermDiscountPercent = percent,
+            MonthlyDiscount = monthlyDiscount,
+            TermDiscountAmount = termDiscount,
+            InsuranceAmount = premium,
             BaseMonthlyRate = baseMonthlyRate,
             DurationMonths = request.DurationMonths,
             RentSubtotal = rentSubtotal,

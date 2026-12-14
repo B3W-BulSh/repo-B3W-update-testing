@@ -361,7 +361,7 @@ public class Phase3Group1HttpIntegrationTests
 
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
 
-        // 1. Catalog + Unified Quote (1,000,000 rate, 10% promo = 100,000 off, +50k booking = 950k taxable, +10% VAT = 95k tax, +1M deposit = 2,045,000)
+        // 1. Catalog + Unified Quote (1M rate - 50k term - 100k voucher + 50k booking + 90k VAT + 1M deposit)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
         var facResp = await client.GetFromJsonAsync<ApiResponse<PagedResult<FacilitySummaryDto>>>("/api/v1/facilities", JsonOpts);
         Assert.Equal(2, facResp!.Data!.TotalCount);
@@ -377,8 +377,8 @@ public class Phase3Group1HttpIntegrationTests
         quoteResp.EnsureSuccessStatusCode();
         var quote = (await quoteResp.Content.ReadFromJsonAsync<ApiResponse<PricingQuoteDto>>(JsonOpts))!.Data!;
         Assert.Equal(100_000m, quote.DiscountAmount);
-        Assert.Equal(95_000m, quote.TaxAmount);
-        Assert.Equal(2_045_000m, quote.FirstPaymentAmount);
+        Assert.Equal(90_000m, quote.TaxAmount);
+        Assert.Equal(1_990_000m, quote.FirstPaymentAmount);
 
         // 2. Create Reservation with IdempotencyKey + Replay
         var reqBody = new CreateReservationRequest
@@ -410,7 +410,7 @@ public class Phase3Group1HttpIntegrationTests
         });
         checkoutResp.EnsureSuccessStatusCode();
         var checkout = (await checkoutResp.Content.ReadFromJsonAsync<ApiResponse<CheckoutResponse>>(JsonOpts))!.Data!;
-        Assert.Equal(2_045_000m, checkout.Amount);
+        Assert.Equal(1_990_000m, checkout.Amount);
 
         // 4. SePay Webhook: Partial Payment (500k) -> Overpayment (1,600k => 55k refund) -> Duplicate Replay
         var webhookClient = factory.CreateClient();

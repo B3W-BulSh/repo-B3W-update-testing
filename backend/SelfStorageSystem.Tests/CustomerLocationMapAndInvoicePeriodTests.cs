@@ -168,12 +168,13 @@ public class CustomerLocationMapAndInvoicePeriodTests
         }, customerId: 77);
 
         // Verify first-period tax differs from full-contract tax
-        // First period taxable: (1,000,000 - 100,000) + 50,000 = 950,000 -> VAT 10% = 95,000
-        // Full 12m taxable: (12,000,000 - 100,000) + 50,000 = 11,950,000 -> VAT 10% = 1,195,000
-        Assert.Equal(95_000m, quote.TaxAmount);
-        Assert.Equal(1_195_000m, quote.TotalTaxAmount);
-        Assert.Equal(2_045_000m, quote.FirstPaymentAmount);
-        Assert.Equal(14_145_000m, quote.TotalContractAmount);
+        // 15% off every month, plus the 100k voucher once.
+        Assert.Equal(150_000m, quote.MonthlyDiscount);
+        Assert.Equal(1_800_000m, quote.TermDiscountAmount);
+        Assert.Equal(80_000m, quote.TaxAmount);
+        Assert.Equal(1_015_000m, quote.TotalTaxAmount);
+        Assert.Equal(1_880_000m, quote.FirstPaymentAmount);
+        Assert.Equal(12_165_000m, quote.TotalContractAmount);
 
         var created = await reservationService.CreateReservationAsync(
             customerId: 77,

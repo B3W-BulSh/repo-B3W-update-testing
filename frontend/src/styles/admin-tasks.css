@@ -90,3 +90,43 @@
 .admin-task-shell .reference-summary-icon,
 .admin-task-shell .reference-chart-icon { color: var(--g5-ink); background: var(--g5-line); }
 .admin-task-shell .admin-task-sidebar > div:nth-child(2) { background: var(--g5-bg); color: var(--g5-muted); }
+
+.admin-task-revenue .revenue-breakdown {
+  max-width: 880px;
+  margin: 20px auto 0;
+  padding: clamp(14px, 2vw, 26px);
+  color: var(--g5-ink);
+  font-variant-numeric: tabular-nums;
+}
+.revenue-breakdown .reference-card-heading { flex-wrap: wrap; gap: 10px; }
+.revenue-breakdown .reference-card-heading span { font-size: 14px; color: var(--g5-muted); }
+.revenue-breakdown .reference-card-heading strong { margin-inline-start: 6px; }
+.revenue-scroll { overflow-x: auto; margin: 18px 0; }
+.revenue-breakdown table { width: 100%; font-size: 14px; border-collapse: collapse; white-space: nowrap; }
+.revenue-breakdown :is(th,td) { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--g5-line); }
+.revenue-breakdown th:first-child { text-align: left; }
+.revenue-breakdown tbody th { font-weight: 500; }
+.revenue-breakdown thead, .revenue-breakdown tbody tr:last-child { background: var(--g5-bg); }
+.revenue-breakdown tbody tr:last-child :is(th,td) { font-weight: 700; border-bottom: 0; }
+.revenue-breakdown .revenue-included, .revenue-breakdown p { font-size: 13px; color: var(--g5-muted); }
+.revenue-breakdown .revenue-included th { padding-left: 26px; }
+.revenue-breakdown p { margin: 4px 0 0; line-height: 1.6; }
+
+.revenue-period { display: none; }
+@media (max-width: 680px) {
+  .revenue-period {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 9px;
+    border: 1px solid var(--g5-line);
+    border-radius: 8px;
+    background: var(--g5-bg);
+    color: var(--g5-ink);
+    font-size: 16px;
+  }
+  .revenue-breakdown [data-selected="false"] { display: none; }
+  .revenue-breakdown th { white-space: normal; }
+  .revenue-breakdown :is(th,td) { padding-inline: 6px; }
+  .revenue-breakdown .revenue-included th { padding-left: 14px; }
+}

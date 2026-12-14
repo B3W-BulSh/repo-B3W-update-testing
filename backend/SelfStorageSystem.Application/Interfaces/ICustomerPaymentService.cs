@@ -45,6 +45,8 @@ public interface ICustomerPaymentService
         int pageSize = 20,
         CancellationToken cancellationToken = default);
 
+    Task<BillingOverview> GetBillingOverviewAsync(long customerId, CancellationToken ct = default);
+
     Task<List<UnpaidInvoiceDto>> GetMyUnpaidInvoicesAsync(
         long customerId,
         CancellationToken cancellationToken = default);

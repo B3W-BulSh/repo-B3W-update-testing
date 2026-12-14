@@ -34,6 +34,16 @@ public class CancellationRefundPolicyTests
         return invoice;
     }
 
+    [Fact]
+    public void InvoiceWithTermDiscountLine_DeductsDiscountOnce()
+    {
+        var invoice = PaidInvoice(discount: 50_000m, tax: 100_000m);
+        invoice.InvoiceLines.Add(new InvoiceLine { LineType = InvoiceLineTypeConstants.Discount,
+            Quantity = 1, UnitPrice = -50_000m, LineAmount = -50_000m });
+        var result = CancellationRefundPolicy.Compute(new[] { invoice }, 5, CancellationRefundPolicy.Defaults, invoice.PaidAmount);
+        Assert.Equal(2_045_000m, result.RefundTotal);
+    }
+
     // ---- tiers and amounts ----
 
     [Theory]

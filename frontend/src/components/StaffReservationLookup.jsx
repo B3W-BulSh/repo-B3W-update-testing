@@ -1,3 +1,4 @@
+import CoverageReceipt from "../components/CoverageReceipt";
 import { GoodsSummary } from "./BookingGoods";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -539,6 +540,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </div>
 
               <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
+              <CoverageReceipt id={item.reservationId}/>
               <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#dfe7f5] pt-2.5">
                 <button
                   type="button"

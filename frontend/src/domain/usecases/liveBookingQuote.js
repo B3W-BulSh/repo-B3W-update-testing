@@ -8,13 +8,16 @@ export function getLiveBookingQuote(pricing) {
       ? Number(pricing.baseMonthlyRate)
       : Math.round(storage / months);
   const deposit = Number(pricing?.depositAmount ?? 0);
+  const monthlyDiscount = Number(pricing?.monthlyDiscount || 0);
+  const termDiscount = Number(pricing?.termDiscountAmount || 0);
+  const insurance = Number(pricing?.insuranceAmount || 0);
   const discount = Number(pricing?.discountAmount ?? 0);
   const bookingFee = Number(pricing?.bookingFee ?? 0);
   const vatRatePercent = Number(pricing?.vatRatePercent ?? 0);
 
   // Backend PricingEngine.cs:
-  // - taxAmount = VAT for first billing period (max(0, baseMonthlyRate - discount) + bookingFee) * vatRatePercent / 100
-  // - totalTaxAmount = VAT across full contract (max(0, rentSubtotal - discount) + bookingFee) * vatRatePercent / 100
+  // - taxAmount = VAT for first billing period (max(0, baseMonthlyRate - monthlyDiscount - discount) + bookingFee) * vatRatePercent / 100
+  // - totalTaxAmount = VAT across full contract (max(0, rentSubtotal - termDiscount - discount) + bookingFee) * vatRatePercent / 100
   const hasExplicitFirstTax = pricing?.taxAmount != null;
   const totalTax = Number(pricing?.totalTaxAmount ?? pricing?.taxAmount ?? 0);
   const firstPeriodTax = hasExplicitFirstTax
@@ -23,10 +26,11 @@ export function getLiveBookingQuote(pricing) {
       ? totalTax
       : 0;
 
-  const contractTaxableSubtotal = Math.max(0, storage - discount) + bookingFee;
-  const firstMonthRentNet = Math.max(0, baseMonthlyRate - discount);
+  const contractTaxableSubtotal = Math.max(0, storage - termDiscount - discount) + bookingFee;
+  const firstMonthRentNet = Math.max(0, baseMonthlyRate - monthlyDiscount - discount);
 
   return {
+    termDiscount, monthlyDiscount, insurance,
     baseMonthlyRate,
     storage,
     months,

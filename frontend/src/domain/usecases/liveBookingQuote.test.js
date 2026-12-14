@@ -58,3 +58,15 @@ test('1-month, 2-month, and 12-month quotes preserve exact first-period vs full-
   assert.equal(twelveMonths.firstPayment, 2050000);
   assert.equal(twelveMonths.total, 13050000);
 });
+
+test('term savings apply monthly, protection is charged once in the first installment', () => {
+  const q = getLiveBookingQuote({
+    baseMonthlyRate: 2000, durationMonths: 3, rentSubtotal: 6000, depositAmount: 2000,
+    bookingFee: 1000, monthlyDiscount: 100, termDiscountAmount: 300, insuranceAmount: 6000,
+    firstPaymentAmount: 10900, totalContractAmount: 14700,
+  });
+  assert.equal(q.firstMonthRentNet,1900);
+  assert.equal(q.termDiscount,300);
+  assert.equal(q.insurance,6000);
+  assert.equal(q.total,q.firstPayment+q.firstMonthRentNet*q.remainingMonths);
+});
