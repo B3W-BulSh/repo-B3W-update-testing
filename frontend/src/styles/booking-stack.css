@@ -101,6 +101,13 @@ html[data-customer-theme="light"] .booking-storage .rdp-weekday {background:var(
 .booking-profile-grid label {display:block}
 .booking-profile-grid input:focus {outline:2px solid var(--ct-accent);outline-offset:1px}
 .booking-contact-note {font-size:14px;color:var(--ct-muted)}
+.booking-arrival-field {display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.booking-arrival-field label {font-size:14px;font-weight:650;color:var(--ct-text)}
+.booking-arrival-field select {
+  width:100%;max-width:260px;padding:10px 12px;border-radius:8px;
+  border:1px solid var(--ct-line);background:var(--ct-bg);color:var(--ct-text);font-size:15px;
+}
+.booking-arrival-field select:focus {outline:2px solid var(--ct-accent);outline-offset:1px}
 .booking-profile-grid small {color:var(--ct-accent)}
 .booking-review-contact dd {overflow-wrap:anywhere}
 .booking-page .booking-profile-grid input:not([type=radio]):not([type=checkbox]) {

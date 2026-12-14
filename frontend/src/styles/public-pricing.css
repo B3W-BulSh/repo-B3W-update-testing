@@ -257,6 +257,21 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
   color: #655e54;
 }
 
+.pricing-card-facilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ct-text, #1c2430);
+}
+
+.pricing-card-facilities svg {
+  flex: none;
+  color: var(--ct-accent, #91452f);
+}
+
 .pricing-inline-alert {
   margin: 14px 0;
   padding: 12px 14px;

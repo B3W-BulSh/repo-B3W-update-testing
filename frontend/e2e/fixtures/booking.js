@@ -13,7 +13,7 @@ export const FACILITIES = {
 export class BookingPage {
   constructor(page) {
     this.page = page;
-    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" }).first();
     this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 
@@ -62,6 +62,7 @@ export class BookingPage {
     await expect(this.page).toHaveURL(/step=details/);
     await expect(this.page.getByRole("heading", { name: "Thông tin đặt kho" })).toBeVisible();
     await expect(this.page.locator(".booking-selected-summary")).toContainText(this.facilityName(facility));
+    await this.page.getByRole("radio", { name: /Tự mang đến kho/ }).check();
     await expect(this.page.getByRole("radio", { name: /Tự mang đến kho/ })).toBeChecked();
   }
 

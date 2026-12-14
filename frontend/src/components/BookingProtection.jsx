@@ -73,7 +73,9 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     const el = e.target;
     const raw = el.value;
     const caret = el.selectionStart ?? raw.length;
-    const digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, "").length;
+    const digitsBeforeRaw = raw.slice(0, caret).replace(/\D/g, "");
+    const leadingZerosRemoved = raw.replace(/\D/g, "").length - raw.replace(/\D/g, "").replace(/^0+/, "").length;
+    const digitsBeforeCaret = Math.max(0, digitsBeforeRaw.length - Math.min(digitsBeforeRaw.length, leadingZerosRemoved));
     const declaredValue = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, 15);
     const current = coverageOptions(declaredValue, draft.insurancePlan).selected;
     patch({declaredValue, insurancePlan: current?.code ?? null});

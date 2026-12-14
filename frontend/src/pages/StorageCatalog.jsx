@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
-import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, Package, Search, Snowflake, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, MapPin, Package, Search, Snowflake, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../hooks/useAuth";
 import { useModalDialog } from "../hooks/useModalDialog";
@@ -623,6 +623,7 @@ export default function StorageCatalog() {
                   const frozen = isFrozen(offer.type);
                   const bookable = offer.count > 0 && offer.fromRate != null;
                   const showFromPrefix = appliedFilters.facilityId === "all";
+                  const facilityNames = [...new Set((offer.facilities || [offer.facility]).filter(Boolean).map((f) => f.name).filter(Boolean))];
                   return (
                     <li key={offer.key} className="pricing-card">
                       <div className="pricing-card-image">
@@ -641,6 +642,13 @@ export default function StorageCatalog() {
                             {availabilityBadgeText(offer.count, offer.fromRate, lang)}
                           </span>
                         </div>
+
+                        {facilityNames.length > 0 && (
+                          <p className="pricing-card-facilities">
+                            <MapPin size={14} aria-hidden="true" />
+                            <span>{facilityNames.join(" · ")}</span>
+                          </p>
+                        )}
 
                         <p className="pricing-fit">{tx(TYPE_INFO[offer.type.code]?.fits || offer.type.description)}</p>
 

@@ -23,8 +23,10 @@ import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
 import {
   BOOKING_DRAFT_STORAGE_KEY,
+  DEFAULT_ARRIVAL_TIME,
   PENDING_BOOKING_STORAGE_KEY,
   PRICING_DURATION_OPTIONS,
+  buildArrivalTimeOptions,
   buildBookingSelectionPath,
   buildPricingReturnPath,
   getActivePendingReservation,
@@ -159,6 +161,7 @@ export default function CustomerStorageBooking() {
       pickupNote: saved?.pickupNote || "",
       durationMonths,
       date: urlDate || savedDate || undefined,
+      arrivalTime: typeof saved?.arrivalTime === "string" && saved.arrivalTime ? saved.arrivalTime : DEFAULT_ARRIVAL_TIME,
       goodsCategories: Array.isArray(saved?.goodsCategories) ? saved.goodsCategories : [],
       goodsDescription: typeof saved?.goodsDescription === "string" ? saved.goodsDescription : "",
       promoCode: typeof saved?.promoCode === "string" ? saved.promoCode : "",
@@ -222,9 +225,16 @@ export default function CustomerStorageBooking() {
   const [submitting, setSubmitting] = useState(false);
   const [cancellingPending, setCancellingPending] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const submitErrorRef = useRef(null);
   const submittingRef = useRef(false);
   const reservationRef = useRef(null);
   const [pendingVersion, setPendingVersion] = useState(0);
+
+  useEffect(() => {
+    if (submitError && submitErrorRef.current) {
+      submitErrorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [submitError]);
 
   const patch = (values) => {
     setSubmitError("");
@@ -238,6 +248,7 @@ export default function CustomerStorageBooking() {
           pickupNote: next.pickupNote,
           durationMonths: next.durationMonths,
           startDate: toLocalIsoDate(next.date),
+          arrivalTime: next.arrivalTime,
           goodsCategories: next.goodsCategories,
           goodsDescription: next.goodsDescription,
           promoCode: next.promoCode,
@@ -583,6 +594,7 @@ export default function CustomerStorageBooking() {
         pickupNote: draft.pickupNote,
         durationMonths: draft.durationMonths,
         startDate: startDateIso,
+        arrivalTime: draft.arrivalTime,
         goodsCategories: draft.goodsCategories,
         goodsDescription: draft.goodsDescription,
         promoCode: draft.promoCode,
@@ -853,8 +865,24 @@ export default function CustomerStorageBooking() {
                     )}
                     <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
                       <BookingDate en={isEn} date={draft.date} today={today} onChange={date => patch({ date })}/>
+                      <div className="booking-arrival-field">
+                        <label htmlFor="booking-arrival-time">
+                          {isEn ? "Expected arrival time" : "Giờ đến nhận kho dự kiến"}
+                        </label>
+                        <select
+                          id="booking-arrival-time"
+                          value={draft.arrivalTime || DEFAULT_ARRIVAL_TIME}
+                          onChange={(e) => patch({ arrivalTime: e.target.value })}
+                        >
+                          {buildArrivalTimeOptions(facility.openingTime, facility.closingTime).map((slot) => (
+                            <option key={slot} value={slot}>{slot}</option>
+                          ))}
+                        </select>
+                      </div>
                       {facility.openingTime && facility.closingTime && <p className="booking-hint">
-                        {isEn ? "Check-in" : "Giờ nhận kho"} · {facility.openingTime.slice(0,5)} – {facility.closingTime.slice(0,5)}
+                        {isEn
+                          ? `Desk hours ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (helps staff prepare; not a restricted slot)`
+                          : `Giờ quầy hỗ trợ ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (giúp nhân viên chuẩn bị đón bạn, không giới hạn khung giờ)`}
                       </p>}
                       {dateAvailability.status === "loading" && (
                         <p role="status" className="booking-avail-loading">
@@ -864,8 +892,8 @@ export default function CustomerStorageBooking() {
                       {dateAvailability.status === "available" && (
                         <p role="status" className="booking-avail-ok">
                           {isEn
-                            ? `${dateAvailability.count} unit(s) available for the selected period.`
-                            : `Còn ${dateAvailability.count} ô trống cho khoảng thời gian đã chọn.`}
+                            ? `${dateAvailability.count === 1 ? "1 unit" : `${dateAvailability.count} units`} available from ${draft.date?.toLocaleDateString("en-GB")} (${draft.durationMonths} ${draft.durationMonths === 1 ? "month" : "months"}).`
+                            : `Còn ${dateAvailability.count} ô trống từ ngày ${draft.date?.toLocaleDateString("vi-VN")} (${draft.durationMonths} tháng).`}
                         </p>
                       )}
                       {dateAvailability.status === "full" && (
@@ -1187,7 +1215,7 @@ export default function CustomerStorageBooking() {
                   )}
 
                   {submitError && (
-                    <div role="alert" className="booking-submit-error">
+                    <div ref={submitErrorRef} role="alert" className="booking-submit-error">
                       {submitError}
                     </div>
                   )}
