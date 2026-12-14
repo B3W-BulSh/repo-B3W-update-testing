@@ -35,6 +35,7 @@ import {
   parseIsoDateToLocal,
   partitionGoodsForStorageMode,
   readScopedStorage,
+  resolveEffectiveArrivalTime,
   writeScopedStorage,
 } from "../domain/usecases/pricingBookingFlow";
 import BookingGoods from "../components/BookingGoods";
@@ -413,12 +414,23 @@ export default function CustomerStorageBooking() {
     pricingRetry,
   ]);
 
+  const arrivalTimeSlots = useMemo(
+    () => buildArrivalTimeOptions(facility?.openingTime, facility?.closingTime),
+    [facility?.openingTime, facility?.closingTime]
+  );
+  const effectiveArrivalTime = resolveEffectiveArrivalTime(
+    draft.arrivalTime,
+    facility?.openingTime,
+    facility?.closingTime
+  );
+
   const appliedCode = livePricing?.key === pricingKey ? livePricing.data.appliedPromotionCode : undefined;
   const bookingKey = JSON.stringify([
     changes?.revision,
     facility?.id,
     selectedCatalogType?.id,
     startDateIso,
+    effectiveArrivalTime,
     draft.durationMonths,
     draft.insurancePlan, draft.declaredValue, proofs.map(p => p.fingerprint),
     appliedCode || "",
@@ -699,7 +711,7 @@ export default function CustomerStorageBooking() {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
-          arrivalTime: draft.arrivalTime || DEFAULT_ARRIVAL_TIME,
+          arrivalTime: effectiveArrivalTime,
           durationMonths: Number(draft.durationMonths),
           insurancePlan: draft.insurancePlan,
           declaredValue: Number(draft.declaredValue),
@@ -732,6 +744,7 @@ export default function CustomerStorageBooking() {
       const order = buildBookingQrOrder({
         draft: {
           ...draft,
+          arrivalTime: effectiveArrivalTime,
           service: "dropoff",
           storageMode,
           duration: durationLabel,
@@ -751,7 +764,7 @@ export default function CustomerStorageBooking() {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
-          arrivalTime: draft.arrivalTime || DEFAULT_ARRIVAL_TIME,
+          arrivalTime: effectiveArrivalTime,
           durationMonths: Number(draft.durationMonths),
         },
       });
@@ -908,10 +921,10 @@ export default function CustomerStorageBooking() {
                         </label>
                         <select
                           id="booking-arrival-time"
-                          value={draft.arrivalTime || DEFAULT_ARRIVAL_TIME}
+                          value={effectiveArrivalTime}
                           onChange={(e) => patch({ arrivalTime: e.target.value })}
                         >
-                          {buildArrivalTimeOptions(facility.openingTime, facility.closingTime).map((slot) => (
+                          {arrivalTimeSlots.map((slot) => (
                             <option key={slot} value={slot}>{slot}</option>
                           ))}
                         </select>
@@ -1298,6 +1311,7 @@ export default function CustomerStorageBooking() {
                       onEditGoods={() => navigateStep("details")}
                       draft={{
                         ...draft,
+                        arrivalTime: effectiveArrivalTime,
                         contact,
                         storageMode,
                         duration: durationLabel,

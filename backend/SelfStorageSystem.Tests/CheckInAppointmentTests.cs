@@ -172,6 +172,10 @@ public class CheckInAppointmentTests
         var staffLookup = await staffService.LookupReservationsV1Async(20, 1, null, "confirmed");
         Assert.Equal("10:00", Assert.Single(staffLookup).ExpectedArrivalTime);
 
+        var qrVerify = await staffService.VerifyQrAsync(20, new StaffQrVerifyRequest(created.ReservationCode));
+        Assert.Equal("10:00", qrVerify.Reservation?.ExpectedArrivalTime);
+        Assert.NotNull(qrVerify.Reservation?.AppointmentStartsAt);
+
         await staffService.ConfirmQrActionAsync(20, new StaffConfirmQrActionRequest(
             ActionType: StaffActionConstants.ConfirmCheckIn,
             ReservationId: created.ReservationId,

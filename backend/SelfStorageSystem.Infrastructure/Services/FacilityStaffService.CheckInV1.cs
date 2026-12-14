@@ -141,6 +141,7 @@ public partial class FacilityStaffService
             .Include(r => r.UnitType)
             .Include(r => r.RentalAgreement)
             .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .Include(r => r.Appointments)
             .FirstOrDefaultAsync(r => r.Id == tokenPayload.RsvId.Value, cancellationToken)
             ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
 
@@ -170,6 +171,9 @@ public partial class FacilityStaffService
         var agreement = reservation.RentalAgreement;
 
         var backupUnits = await GetBackupUnitsForReservationAsync(reservation, cancellationToken);
+        var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(
+            reservation.Appointments,
+            reservation.Facility?.Timezone);
 
         return new VerifyCheckInQrResponse(
             ActionType: StaffActionConstants.CheckIn,
@@ -186,7 +190,13 @@ public partial class FacilityStaffService
                 reservation.ReservationCode,
                 reservation.StartDate,
                 reservation.EndDate,
-                reservation.Status) { GoodsCategories = reservation.GoodsCategories, GoodsDescription = reservation.GoodsDescription },
+                reservation.Status)
+            {
+                GoodsCategories = reservation.GoodsCategories,
+                GoodsDescription = reservation.GoodsDescription,
+                ExpectedArrivalTime = expectedArrivalTime,
+                AppointmentStartsAt = appointmentStartsAt
+            },
             Agreement: agreement == null
                 ? null
                 : new StaffAgreementSummaryDto(

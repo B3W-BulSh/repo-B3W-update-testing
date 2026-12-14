@@ -291,6 +291,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .Include(r => r.UnitType)
                 .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
                 .Include(r => r.RentalAgreement)
+                .Include(r => r.Appointments)
                 .FirstOrDefaultAsync(r => r.ReservationCode == rsvCode, cancellationToken);
 
             if (reservation != null)
@@ -304,13 +305,23 @@ public partial class FacilityStaffService : IFacilityStaffService
                     reservation.Customer.User?.Email
                 );
 
+                var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(
+                    reservation.Appointments,
+                    reservation.Facility?.Timezone);
+
                 var rsvDto = new StaffReservationSummaryDto(
                     reservation.Id,
                     reservation.ReservationCode,
                     reservation.StartDate,
                     reservation.EndDate,
                     reservation.Status
-                ) { GoodsCategories = reservation.GoodsCategories, GoodsDescription = reservation.GoodsDescription };
+                )
+                {
+                    GoodsCategories = reservation.GoodsCategories,
+                    GoodsDescription = reservation.GoodsDescription,
+                    ExpectedArrivalTime = expectedArrivalTime,
+                    AppointmentStartsAt = appointmentStartsAt
+                };
 
                 StaffUnitSummaryDto? unitSummary = null;
                 var allocatedUnit = reservation.UnitAllocation?.StorageUnit;

@@ -41,6 +41,15 @@ export function buildArrivalTimeOptions(openingTime, closingTime) {
   return slots.length ? slots : [DEFAULT_ARRIVAL_TIME];
 }
 
+// Clamp persisted/selected arrivalTime to valid slots for the active facility's opening hours.
+export function resolveEffectiveArrivalTime(rawArrivalTime, openingTime, closingTime) {
+  const slots = buildArrivalTimeOptions(openingTime, closingTime);
+  const trimmed = typeof rawArrivalTime === "string" ? rawArrivalTime.trim() : "";
+  if (trimmed && slots.includes(trimmed)) return trimmed;
+  if (slots.includes(DEFAULT_ARRIVAL_TIME)) return DEFAULT_ARRIVAL_TIME;
+  return slots[0];
+}
+
 export const BOOKING_DRAFT_STORAGE_KEY = "gobox:booking-draft-v2";
 export const PENDING_BOOKING_STORAGE_KEY = "gobox:pending-booking-reservation-v1";
 export const PENDING_SELECTION_STORAGE_KEY = "gobox:pending-booking-selection-v1";
