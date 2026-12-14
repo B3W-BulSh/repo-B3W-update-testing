@@ -170,7 +170,7 @@ function CustomerSupport() {
                         onChange={() => setPriority("urgent")}
                         className="h-3.5 w-3.5 accent-[#c0362c]"
                       />
-                      <span className="font-semibold text-[#c0362c]">{t("status.urgent", "Urgent")}</span>
+                      <span className="font-semibold text-[color:var(--ct-danger,#c0362c)]">{t("status.urgent", "Urgent")}</span>
                     </label>
                   </div>
                 </div>

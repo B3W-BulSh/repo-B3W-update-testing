@@ -1,7 +1,8 @@
 param(
     [string]$SqlServer = 'localhost',
-    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'SelfStoragePRN222',
-    [switch]$InitializeDatabase
+    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'GoBox',
+    [switch]$InitializeDatabase,
+    [switch]$UpdateLegacyConnection
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -13,27 +14,7 @@ $connectionString['Integrated Security'] = $true
 $connectionString['TrustServerCertificate'] = $true
 $connectionString['MultipleActiveResultSets'] = $true
 if ($InitializeDatabase) {
-    $master = New-Object System.Data.SqlClient.SqlConnectionStringBuilder($connectionString.ConnectionString)
-    $master['Initial Catalog'] = 'master'
-    $connection = New-Object System.Data.SqlClient.SqlConnection($master.ConnectionString)
-    try {
-        $connection.Open()
-        $command = $connection.CreateCommand()
-        $command.CommandText = 'SELECT COUNT(*) FROM sys.databases WHERE name = @databaseName'
-        [void]$command.Parameters.AddWithValue('@databaseName', $DatabaseName)
-        if ([int]$command.ExecuteScalar() -ne 0) { throw "$DatabaseName already exists. No database was changed. Run without -InitializeDatabase to keep it." }
-        $command.Parameters.Clear()
-        foreach ($file in @('SelfStoragePRN222_SQLServer_CleanInstall.sql', 'Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql', 'Local_Test_Accounts.sql')) {
-            $sql = (Get-Content (Join-Path $repo "database/$file") -Raw).Replace('SelfStoragePRN222', $DatabaseName)
-            foreach ($batch in [regex]::Split($sql, '(?im)^\s*GO\s*(?:--[^\r\n]*)?$')) {
-                if (-not [string]::IsNullOrWhiteSpace($batch)) {
-                    $command.CommandText = $batch
-                    $command.CommandTimeout = 120
-                    [void]$command.ExecuteNonQuery()
-                }
-            }
-        }
-    } finally { $connection.Dispose() }
+    & (Join-Path $PSScriptRoot 'sync-team-db.ps1') -SqlServer $SqlServer -DatabaseName $DatabaseName -Fresh
 }
 $configPath = Join-Path $repo 'backend/SelfStorageSystem/appsettings.json'
 if (-not (Test-Path $configPath)) {
@@ -49,4 +30,20 @@ if (-not (Test-Path $configPath)) {
     } finally { $random.Dispose() }
     $config | ConvertTo-Json -Depth 8 | Set-Content $configPath -Encoding utf8
 }
-Write-Host 'Local backend configuration ready. Existing configuration was preserved. See README.md to start the API.'
+if ($UpdateLegacyConnection -and $DatabaseName -eq 'GoBox') {
+    # Replace only the old catalog in the connection string. Never rewrite unrelated settings.
+    $raw = [IO.File]::ReadAllText($configPath)
+    $current = ($raw | ConvertFrom-Json).ConnectionStrings.DefaultConnection
+    $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder($current)
+    if ($builder.InitialCatalog -eq 'SelfStoragePRN222' -and $builder.DataSource -in @('localhost','.', '(local)', '127.0.0.1', $env:COMPUTERNAME)) {
+        $pattern = '(?i)("DefaultConnection"\s*:\s*"[^"]*?\b(?:Database|Initial Catalog)\s*=\s*)SelfStoragePRN222(?=\s*[;"])'
+        $updated = $raw -replace $pattern, '${1}GoBox'
+        $check = New-Object System.Data.SqlClient.SqlConnectionStringBuilder(($updated | ConvertFrom-Json).ConnectionStrings.DefaultConnection)
+        if ($check.InitialCatalog -ne 'GoBox') { throw 'Check DefaultConnection manually. Existing settings preserved.' }
+        [IO.File]::WriteAllText($configPath, $updated)
+        Write-Host 'Updated local DefaultConnection database to GoBox.'
+    } elseif ($builder.InitialCatalog -ne 'GoBox') {
+        Write-Warning 'Custom connection preserved. Check DefaultConnection before starting the API.'
+    }
+}
+Write-Host 'Local backend configuration ready. See README.md to start the API.'

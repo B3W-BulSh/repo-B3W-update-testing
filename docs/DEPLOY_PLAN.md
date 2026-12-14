@@ -151,7 +151,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 - [ ] **Supabase:** tạo project thứ 2 (ví dụ `selfstorage-staging`, region Singapore), cấu hình giống project chính (tắt Data API, role riêng cho app). Không bao giờ để staging dùng database production.
 - [ ] **Render:** tạo Web Service thứ 2 (ví dụ `selfstorage-api-staging`), cùng repo, Root Directory = `backend`, Auto-Deploy bật, Health Check Path = `/health` (có từ PR #1). **Branch = `feat/postgres` cho đến khi PR #1 merge, sau đó đổi sang `dev`**: bản `dev` hiện tại vẫn dùng SQL Server và bắt buộc có `appsettings.json`, nên không khởi động được trên Render. Gói free được, nhưng service sẽ ngủ sau ~15 phút nên tác vụ nền (R1) không chạy liên tục; chấp nhận được cho staging. Gói free có thể chặn kết nối SMTP ra ngoài; nếu đăng ký (gửi OTP) lỗi trên staging thì kiểm tra điều này trước.
 - [ ] Render service production đặt **Branch = `main`**.
-- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `PIN_PROTECTION_KEY` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
+- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `PIN_PROTECTION_KEY` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`. Nếu cần bản preview của PR gọi được API staging, đặt thêm `CorsSettings__AllowedOriginPatterns__0` = mẫu domain preview của đúng dự án Vercel (ví dụ `https://selfstorage-*.vercel.app`); không đặt biến này trên production. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
 - [ ] **Vercel:** Settings → Domains → thêm domain (ví dụ `selfstorage-dev.vercel.app`) và gán **Git Branch = `dev`**. Settings → Environment Variables: đặt `VITE_API_URL` cho môi trường **Preview** (áp dụng cho mọi nhánh, để bản preview của PR cũng không gọi vào production) trỏ về Render staging; môi trường **Production** trỏ về Render production. Settings → Deployment Protection: tắt Vercel Authentication, nếu không cả nhóm phải đăng nhập Vercel mới mở được staging.
 - [ ] Google Cloud Console: thêm origin của domain Vercel staging.
 - [ ] Ghi 2 URL staging vào README để cả nhóm dùng.
@@ -168,7 +168,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 |---|---|
 | `ConnectionStrings__DefaultConnection` | Connection string Supabase (Session pooler, cổng 5432). Nên thêm `;SSL Mode=Require;Maximum Pool Size=10;Timeout=15;Keepalive=30` vì pooler của Supabase giới hạn số kết nối |
 | `JwtSettings__Secret` | Chuỗi ngẫu nhiên ≥ 32 ký tự, tạo mới, không dùng lại secret local |
-| `CorsSettings__AllowedOrigins__0` | URL Vercel, không có `/` ở cuối |
+| `CorsSettings__AllowedOrigins__0` | URL Vercel, không có `/` ở cuối. Ngoài Development, backend chỉ tin đúng các URL trong `AllowedOrigins` (thêm `__1`, `__2` nếu có nhiều domain) và mẫu trong `AllowedOriginPatterns`; không còn tự tin mọi `*.vercel.app` hay `localhost` (#168) |
 | `PIN_PROTECTION_KEY` | Chuỗi ngẫu nhiên ≥ 32 ký tự. Trên Production, thiếu biến này thì check-in, đổi PIN và đổi ô kho trả lỗi 500 (`PinProtectionHelper`). **Giữ cố định**: đổi khóa thì PIN đã mã hóa trước đó không giải mã được |
 
 **Nên đặt** (thiếu thì một số tính năng hỏng):
@@ -176,7 +176,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 - `JwtSettings__Issuer`, `JwtSettings__Audience`: ví dụ `SelfStorage`. Để trống thì backend bỏ qua kiểm tra issuer/audience
 - `PaymentSettings__SePay__ApiKey`: xác thực webhook SePay. Để trống thì webhook từ chối mọi request (503)
 - `PaymentSettings__VietQr__BankCode`, `__AccountNo`, `__AccountName`: tạo mã QR
-- `MailSettings__SenderEmail`, `__SenderName`, `__Username`, `__Password`: gửi OTP và email. Thiếu thì đăng ký tài khoản mới lỗi
+- `MailSettings__Host`, `__Port`, `__SenderEmail`, `__SenderName`, `__Username`, `__Password`, `__EnableSsl`: gửi OTP và email xác nhận/nhắc hạn. Thiếu thì đăng ký tài khoản mới lỗi trên Staging/Production (xem hướng dẫn SMTP bên dưới)
 - `GoogleAuthSettings__ClientId`: đăng nhập Google
 - `SecuritySettings__QrSigningKey`: khóa ký mã QR check-in; để trống thì dùng `JwtSettings__Secret`
 
@@ -185,6 +185,18 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 **Không đặt:** `PORT` (Render tự cấp) và `ASPNETCORE_ENVIRONMENT` (Dockerfile đã đặt `Production`). Nếu đổi thành `Development` thì Swagger bị mở công khai và app không còn báo lỗi khi thiếu `CorsSettings__AllowedOrigins`.
 
 Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến môi trường (dấu `__` thay cho dấu `:` của cấu hình .NET).
+
+### Cấu hình SMTP gửi mail (Local & Render)
+
+1. **Tạo tài khoản gửi mail chung cho dự án** (không dùng email cá nhân):
+   - Với **Gmail**: bật xác minh 2 bước (Google Account → Security → 2-Step Verification), sau đó vào **App Passwords** tạo mật khẩu ứng dụng 16 ký tự cho app tên `GoBox SMTP`.
+   - Hoặc dùng dịch vụ SMTP có gói miễn phí (Brevo / Resend SMTP).
+2. **Cấu hình Local (`backend/SelfStorageSystem/appsettings.json` — không commit):**
+   - Copy khối `MailSettings` từ `backend/SelfStorageSystem/appsettings.example.json` và thay `<email-gui>`, `<app-password>` bằng thông tin thật (gửi nội bộ qua kênh riêng, không đưa lên GitHub).
+   - Nếu vẫn để nguyên giá trị mẫu `<...>` hoặc để trống, ở `Development` hệ thống tự fallback ghi `[DEV OTP]` ra log.
+3. **Cấu hình trên Render (Staging & Production):**
+   - Đặt đủ 7 biến môi trường: `MailSettings__Host` (`smtp.gmail.com`), `MailSettings__Port` (`587` cho StartTLS hoặc `465` cho SSL), `MailSettings__SenderEmail`, `MailSettings__SenderName` (`GoBox Self Storage`), `MailSettings__Username`, `MailSettings__Password`, `MailSettings__EnableSsl` (`true`).
+   - **Lưu ý cổng outbound trên Render:** nếu gói Render đang dùng chặn kết nối SMTP ra ngoài (cổng 587/465 bị timeout khi thử đăng ký trên staging), cần chuyển `EmailService` sang gửi qua HTTP API (Brevo/Resend) thay vì SMTP.
 
 ## Biến môi trường trên Vercel
 

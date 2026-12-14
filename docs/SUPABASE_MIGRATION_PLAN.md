@@ -25,7 +25,7 @@ Kết quả rà soát code ngày 02/12/2026:
 | Hạng mục | Số lượng | Vị trí |
 |---|---|---|
 | Provider EF Core `UseSqlServer` | 2 | `Infrastructure/Extensions/DependencyInjection.cs`, `Persistence/SelfStorageDbContextFactory.cs` |
-| Script tạo DB (T-SQL) | 2.756 dòng | `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` (+ script migration, script tài khoản test) |
+| Script tạo DB (T-SQL) | 2.756 dòng | `database/GoBox_SQLServer_CleanInstall.sql` (+ script migration, script tài khoản test) |
 | Trigger nghiệp vụ | **35** | trong script trên: chống trùng lịch (`trg_unit_allocation_no_overlap`…), kiểm tra phạm vi cơ sở (`*_validate_scope`), chuyển trạng thái (`trg_*_status_transition`), tự tính tổng hoá đơn (`trg_invoice_lines_refresh_totals`, `trg_payments_refresh_invoices`) |
 | Mã lỗi tự định nghĩa `THROW 5xxxx` | 46 mã | trong các trigger |
 | Stored procedure | 3 | `sp_expire_reservation_holds`, `sp_generate_renewal_invoices_and_reminders`, `sp_process_overdue_accounts` — **không được gọi từ C#** |
@@ -60,7 +60,7 @@ Kết quả rà soát code ngày 02/12/2026:
 |---|---|---|
 | D1 | Giảng viên có chấp nhận đổi SQL Server → PostgreSQL không? (SRS §2.4 đang ghi SQL Server) | Hỏi trước. Nếu không, dừng kế hoạch. |
 | D2 | Tạo database bằng gì: script SQL viết tay hay EF Core migration? | **EF Core migration** (một migration schema + một migration chứa trigger/function). Bỏ script `CleanInstall` cho Postgres. |
-| D3 | Dữ liệu hiện có trong `SelfStoragePRN222` có cần giữ không? | Chỉ là dữ liệu test → **không chuyển**, tạo DB mới bằng `DbSeeder` + script tài khoản test. |
+| D3 | Dữ liệu hiện có trong `GoBox` có cần giữ không? | Chỉ là dữ liệu test → **không chuyển**, tạo DB mới bằng `DbSeeder` + script tài khoản test. |
 | D4 | Region Supabase | `Southeast Asia (Singapore)` — gần Việt Nam nhất. |
 | D5 | Gói Supabase | Free cho dev/demo. Kiểm tra giới hạn hiện tại (dung lượng, tạm dừng khi không hoạt động) trên trang Pricing trước khi chốt. |
 | D6 | Có giữ khả năng chạy SQL Server không? | Không. Sau khi chuyển xong, gắn tag `last-sqlserver` trên `main` để có thể quay lại. |
