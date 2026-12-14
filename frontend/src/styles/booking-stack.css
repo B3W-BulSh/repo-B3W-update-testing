@@ -171,7 +171,10 @@ html[data-customer-theme=dark] .booking-consents strong {color:#ffaba5}
 .booking-main:has(.booking-invoice) {max-width:1220px}
 .booking-details-layout {display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
 .booking-invoice {
-  position:sticky;top:88px;display:grid;gap:14px;padding:20px;border-radius:16px;
+  /* Stick below both the site header and the sticky booking stepper (measured by BookingStepper). */
+  position:sticky;top:var(--gobox-booking-sticky-offset,174px);
+  max-height:calc(100vh - var(--gobox-booking-sticky-offset,174px) - 16px);overflow-y:auto;
+  display:grid;gap:14px;padding:20px;border-radius:16px;
   border:1px solid var(--ct-line);background:var(--ct-panel);color:var(--ct-text);
   box-shadow:0 3px 0 color-mix(in srgb,var(--ct-line) 55%,transparent);
 }

@@ -66,6 +66,19 @@ export class BookingPage {
     await expect(this.page.getByRole("radio", { name: /Tự mang đến kho/ })).toBeChecked();
   }
 
+  // The "Review & payment" button is always enabled (#187 FB8). Pressing it with missing details
+  // keeps the customer on step 1 and lists what is missing.
+  get missingBanner() {
+    return this.page.locator(".booking-missing-banner");
+  }
+
+  async expectBlocked(...missing) {
+    await this.toQuote.click();
+    await expect(this.page).toHaveURL(/step=details/);
+    await expect(this.missingBanner).toBeVisible();
+    for (const item of missing) await expect(this.missingBanner).toContainText(item);
+  }
+
   async chooseGoods(...categories) {
     await this.page.getByRole("button", { name: /Chọn loại hàng muốn gửi|Đã chọn \d+ loại hàng/ }).click();
     for (const name of categories) await this.page.getByRole("checkbox", { name, exact: true }).check();
