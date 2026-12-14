@@ -609,7 +609,7 @@ public class StaffController : ControllerBase
         }
 
         var result = await _staffService.ProcessCounterCashPayoutAsync(
-            userId, request.RefundId, new StaffCounterCashPayoutRequest { ProofImageUrl = request.ReceiptPhotoUrl, Note = request.Note }, cancellationToken);
+            userId, request.RefundId, new StaffCounterCashPayoutRequest { ProofImageUrl = request.ReceiptPhotoUrl, ReceiptReference = $"CASH-{request.RefundId}", Note = request.Note }, cancellationToken);
         return Ok(ApiResponse<StaffCounterCashPayoutResultDto>.Ok(result, "Đã chi trả tiền mặt tại quầy và tất toán hợp đồng thành công."));
     }
 }
