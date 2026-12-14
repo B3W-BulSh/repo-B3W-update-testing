@@ -29,7 +29,31 @@ SELECT TOP (97) 1,9,3,CONCAT('OLD-',object_id),'available',1 FROM sys.all_object
         if ($_.Exception.Message -notlike 'Preflight failed*') { throw }
     }
     Invoke-DemoTestQuery "IF (SELECT COUNT(*) FROM core.storage_units)<>121 THROW 51022, 'Dirty database changed.', 1;"
-    & (Join-Path $PSScriptRoot 'reset-team-demo.ps1') -ConfirmReset $db
+    # Simulate an API reconnect between stage verification and the second guard.
+    $reset = Join-Path $PSScriptRoot 'reset-team-demo.ps1'
+    $session = New-Object System.Data.SqlClient.SqlConnection "Server=localhost;Database=$db;Integrated Security=True;Pooling=False"
+    $stageName = $null
+    $guardRejected = $false
+    try {
+        & $reset -ConfirmReset $db 6>&1 | ForEach-Object {
+            if ("$_" -match '^Verified (GoBoxStage_[a-f0-9]{32}) against') {
+                $stageName = $Matches[1]
+                $session.Open()
+            }
+            if ("$_" -match '51002') { $guardRejected = $true }
+        }
+        throw 'Reset accepted an open session.'
+    } catch {
+        if (-not $stageName -or -not $guardRejected -or $_.Exception.Message -notlike 'Local demo SQL failed*') { throw }
+    } finally {
+        $session.Dispose()
+    }
+    Invoke-DemoTestQuery @"
+IF DB_ID(N'$stageName') IS NOT NULL THROW 51024, 'Abandoned stage after reconnect.', 1;
+IF (SELECT COUNT(*) FROM core.storage_units)<>121 THROW 51025, 'Original changed after reconnect.', 1;
+"@
+    Write-Host 'Reconnect rejected. Original retained and stage removed.'
+    & $reset -ConfirmReset $db
     & $sync -DatabaseName $db
     Invoke-DemoTestQuery @"
 IF (SELECT COUNT(*) FROM core.unit_types)<>6 OR (SELECT COUNT(*) FROM core.facility_rates)<>12

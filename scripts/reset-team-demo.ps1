@@ -30,11 +30,12 @@ IF EXISTS (SELECT 1 FROM sys.dm_exec_sessions WHERE database_id=DB_ID(N'$Databas
     THROW 51002, 'Stop the API and close database connections before resetting.', 1;
 "@
 Invoke-LocalDemoSql $guard
-Write-Host "Building and verifying $stage before replacing $DatabaseName"
-& (Join-Path $PSScriptRoot 'sync-team-db.ps1') -Fresh -DatabaseName $stage -SqlServer localhost
+try {
+    Write-Host "Building and verifying $stage before replacing $DatabaseName"
+    & (Join-Path $PSScriptRoot 'sync-team-db.ps1') -Fresh -DatabaseName $stage -SqlServer localhost
 
-# Backup and verify before renaming. NO_WAIT aborts if another connection has appeared.
-Invoke-LocalDemoSql @"
+    # NO_WAIT aborts if another connection has appeared.
+    Invoke-LocalDemoSql @"
 $guard
 DECLARE @path nvarchar(4000)=CONVERT(nvarchar(3000),SERVERPROPERTY('InstanceDefaultBackupPath'))
     + N'\${DatabaseName}_before_reset_$stamp.bak';
@@ -58,6 +59,22 @@ IF DB_ID(N'$target')=@next AND DB_ID(N'$old')=@prior
     DROP DATABASE [$old];
 ELSE THROW 51004, 'Unexpected database IDs. Original preserved.', 1;
 "@
+} finally {
+    # Never drop a promoted database or remove recovery options after an incomplete swap.
+    try {
+        Invoke-LocalDemoSql @"
+IF DB_ID(N'$stage') IS NOT NULL
+BEGIN
+    IF DB_ID(N'$DatabaseName') IS NOT NULL AND DB_ID(N'$old') IS NULL
+        DROP DATABASE [$stage];
+    ELSE
+        THROW 51006, 'Incomplete rename. Inspect databases before manual recovery.', 1;
+END;
+"@
+    } catch {
+        Write-Warning "Check $stage and $old manually. Cleanup could not be verified: $_"
+    }
+}
 Write-Host "Replaced $DatabaseName with the verified $target demo."
 if ($target -eq 'GoBox') {
     & (Join-Path $PSScriptRoot 'setup-local.ps1') -UpdateLegacyConnection

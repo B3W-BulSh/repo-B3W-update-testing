@@ -34,6 +34,8 @@ powershell -ExecutionPolicy Bypass -File scripts/reset-team-demo.ps1 -ConfirmRes
 sqlcmd -S localhost -E -d GoBox -I -b -W -i database/Verify_Core_Demo.sql
 ```
 
+Nếu có kết nối trở lại trong lúc dựng bản tạm, script dừng trước khi thay dữ liệu và dọn đúng `GoBoxStage_<guid>` của lần chạy đó. Nếu đổi tên dở dang hoặc không thể dọn, script cảnh báo để kiểm tra thủ công.
+
 Nếu lỗi, dừng API và kiểm tra tên database trong SSMS. Hai thao tác đổi tên không cùng một giao dịch. Không xóa các bản GoBoxStage hoặc GoBoxPrevious khi chưa xác định bản đang dùng. Khi cần phục hồi, dùng Restore Database trong SSMS để mở bản sao lưu dưới tên khác với file dữ liệu riêng, kiểm tra dữ liệu trước khi đổi kết nối. VERIFYONLY không thay thế kiểm thử khôi phục thực tế.
 
 ## Chỉ đổi tên và giữ dữ liệu
@@ -52,6 +54,18 @@ Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao l�
 | Danh mục | 6 nhóm phụ phí, giá nền 100 đồng/m², 9 tài khoản demo, CHAOMUNG và CHIENTHANG |
 | Lịch sử | Cài mới và reset không mang theo ô lưu trữ cũ, hợp đồng hoặc giao dịch cá nhân |
 
+Mỗi cơ sở có **2 ô cho từng loại và kích thước**. Ví dụ tại Gobox 1 (`HCM-TD`), mã loại nội bộ `STD-S` là Kho thường Nhỏ, gồm `Gobox1-A1` và `Gobox1-A2`. Nếu cả hai ô đã được giữ hoặc thuê trong cùng thời gian, hãy chọn ngày khác, hủy đơn thử còn được phép hủy hoặc chờ hết hạn giữ chỗ. Chỉ đặt lại máy demo theo hướng dẫn trên khi có thể bỏ toàn bộ dữ liệu cũ.
+
 `scripts/sync-team-db.ps1` quy định thứ tự cài. CleanInstall chỉ khởi tạo nền. Migration_Storage_Model_V2 khai báo loại kho, Local_Storage_Model_V2_Seed tạo ô và bản đồ, Local_Demo_Pricing đặt giá. Không chạy riêng Demo_Catalog_Seed hoặc dùng API --seed. Bộ danh mục cũ chỉ dành cho LiveSql trong backend/SelfStorageSystem.Tests/LegacyCatalogFixture.sql.
 
-Chạy `powershell -ExecutionPolicy Bypass -File scripts/test-core-demo.ps1` để thử cài mới, chuyển mã V2, chặn đồng bộ nhầm 121 ô, reset có sao lưu và chạy lại. Bài kiểm thử dùng DB GoBoxCoreQA riêng, xóa DB thử khi hoàn tất và để lại file sao lưu QA.
+Chạy `powershell -ExecutionPolicy Bypass -File scripts/test-core-demo.ps1` để thử cài mới, chuyển mã V2, chặn đồng bộ nhầm 121 ô, reset có sao lưu và chạy lại. Bài kiểm thử dùng database riêng `GoBox_Test_<guid>` trên localhost và xóa database thử khi hoàn tất.
+
+### Dọn bản sao lưu kiểm thử
+
+Mỗi lần reset thành công trong bài test để lại một file `GoBox_Test_<guid>_before_reset_<guid>.bak`. Ghi lại dòng `Verified backup` trong kết quả chạy. Có thể tra thư mục bằng truy vấn chỉ đọc sau trên localhost.
+
+```sql
+SELECT SERVERPROPERTY('InstanceDefaultBackupPath') AS BackupFolder;
+```
+
+Sau khi test đạt và không cần phục hồi, đối chiếu **đúng đường dẫn và cả hai GUID** với log rồi xóa riêng file QA đó bằng File Explorer trên máy SQL Server. Nếu thiếu quyền, nhờ quản trị viên máy dọn đúng file. Không xóa theo ký tự đại diện hoặc theo ngày. Giữ các bản sao lưu `GoBox_before_reset_…` và `SelfStoragePRN222_before_reset_…` của máy demo.
