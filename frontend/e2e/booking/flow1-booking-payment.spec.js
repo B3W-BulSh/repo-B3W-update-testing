@@ -17,6 +17,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.goToDetails(BOOKING);
     await bookingPage.chooseGoods(BOOKING.goods);
     await bookingPage.chooseMoveInToday();
+    await page.locator("#booking-arrival-time").selectOption("14:00");
     const amount = await bookingPage.openQuote(BOOKING);
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
@@ -28,6 +29,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
 
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");
+    expect(detail.expectedArrivalTime).toBe("14:00");
   });
 
   test("chọn loại hàng 'Khác' mà chưa mô tả thì không sang được bước báo giá", async ({ bookingPage }) => {
