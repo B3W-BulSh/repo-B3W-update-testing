@@ -2,3 +2,6 @@ warehouse-courtyard.png
 Generated with OpenAI built-in image_gen on 2026-12-10 for GoBox Customer dashboard.
 Prompt: Detailed hand-painted watercolor/gouache warehouse courtyard, pale sage and warm stone, loading bays, forklift, pallets, railings, trees and lamps framing an empty central courtyard; low contrast, feathered off-white edges; no text, logos or people.
 Decorative illustration; not a photograph of an actual GoBox facility.
+
+day-depot.png
+Generated with OpenAI image_gen on 2026-12-13 by relighting night-depot.webp for the customer dashboard. Decorative daylight scene.

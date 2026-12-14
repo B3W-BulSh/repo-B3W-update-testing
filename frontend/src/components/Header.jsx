@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useCustomerActivity } from "../context/CustomerActivityContext";
-import { Undo2, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUserRound, ChevronDown, ArrowUpRight } from "lucide-react";
+import { Receipt, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUserRound, ChevronDown, ArrowUpRight } from "lucide-react";
 import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
@@ -11,6 +11,7 @@ import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
+import CustomerThemeButton from "./CustomerThemeButton";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import AuthMenu from "./auth/AuthMenu";
 import "../styles/start-booking.css";
@@ -21,7 +22,7 @@ const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", icon: House },
   { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/storage", icon: CalendarPlus },
   { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", icon: Package },
-  { key: "returns", labelKey: "nav.returns", vi: "Hoàn cọc và trả kho", fallback: "Refunds and returns", to: "/customer/returns", icon: Undo2 },
+  { key: "billing", labelKey: "nav.billingReturns", vi: "Thanh toán & trả kho", fallback: "Payments & returns", to: "/customer/billing", icon: Receipt },
 ];
 
 const MARKETING_NAV = [
@@ -37,10 +38,10 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const { subscribe } = useSignalR();
   const navigate = useNavigate();
   const location = useLocation();
-  const { unitCount, caseCount } = useCustomerActivity();
+  const { unitCount } = useCustomerActivity();
   function navLabel(item) {
     const label = lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback);
-    const count = item.key === "my-units" ? unitCount : item.key === "returns" ? caseCount : 0;
+    const count = item.key === "my-units" ? unitCount : 0;
     return count > 0 ? `${label} (${count})` : label;
   }
   const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
@@ -266,14 +267,13 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             </a>
           )}
 
-          {/* Central Language Switcher [ VIE | ENG ] */}
-
+          {isCustomerPortal && <CustomerThemeButton />}
           {isMarketing || isCorePortal ? <FlagLanguageSwitcher /> : <LanguageSwitcher className="mx-1" />}
 
           {isMarketing ? (
             <>
               <a href={appUrl("/login")} className="gobox-start-booking">
-                {lang === "vi" ? "Vào trang quản lý kho" : "Manage my storage"}
+                {lang === "vi" ? "Đăng nhập" : "Login"}
                 <ArrowUpRight size={20} aria-hidden="true" />
               </a>
               <AuthMenu lang={lang} hideTrigger />
@@ -342,14 +342,6 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
                           {lang === "vi" ? "Voucher của tôi" : "My vouchers"}
                         </Link>
-                        <Link
-                          to="/customer/billing"
-                          onClick={() => setMenuOpen(false)}
-                          role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
-                        >
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-                          {t("nav.billing", "Invoices & Payments")}
-                        </Link>
                       </>
                     )}
                     {hasAnyRole(user?.roles || [], ADMIN_ROLES) && (
@@ -402,12 +394,12 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       )}
 
       {!shouldHideCustomerNav && (
-        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="relative flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="customer-mobile-nav relative flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
           {isCustomerPortal && <CustomerNavUnderline activeKey={activeKey} />}
           {NAV_DEFINITIONS.map((item) => (
-            <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
+            <Link key={item.key} to={item.to} aria-label={navLabel(item)} aria-current={item.key === activeKey ? "page" : undefined}
               className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
-              <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{navLabel(item)}
+              <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{item.key === "billing" ? <><span className="sm:hidden">{lang === "vi" ? "Thanh toán" : "Payments"}</span><span className="hidden sm:inline">{navLabel(item)}</span></> : navLabel(item)}
             </Link>
           ))}
         </nav>

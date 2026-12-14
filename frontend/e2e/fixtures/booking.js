@@ -3,8 +3,8 @@ import { API_URL, appUrl } from "./env.js";
 
 // Seeded facilities (Local_Storage_Model_V2_Seed.sql): 2 units per storage type per facility.
 export const FACILITIES = {
-  thuDuc: { id: 1, code: "HCM-TD", name: "Thu Duc Self Storage", city: "Ho Chi Minh" },
-  cauGiay: { id: 2, code: "HN-CG", name: "Cau Giay Self Storage", city: "Ha Noi", address: "10 Tran Thai Tong" },
+  thuDuc: { id: 1, code: "HCM-TD", address: "01 Vo Van Ngan", city: "Ho Chi Minh" },
+  cauGiay: { id: 2, code: "HN-CG", city: "Ha Noi", address: "10 Tran Thai Tong" },
 };
 
 // Page object for Flow 1 (PR #110 "GoBox Home Core"): /storage pricing cards -> facility popup
@@ -18,11 +18,14 @@ export class BookingPage {
   }
 
   async open() {
+    const catalog = this.page.waitForResponse(r => r.request().method() === "GET" &&
+      new URL(r.url()).pathname.endsWith("/v1/facilities") && r.ok());
     const availResponse = this.page.waitForResponse(
       (r) => r.request().method() === "GET" && r.url().includes("/units/available") && r.ok(),
     );
     await this.page.goto(appUrl("/storage"));
     await availResponse;
+    this.facilities = (await (await catalog).json()).data.items;
     await expect(this.page.locator("li.pricing-card").first()).toBeVisible();
     await expect(this.page.locator("li.pricing-card button", { hasText: "Đặt kho ngay" }).first()).toBeEnabled({ timeout: 10000 });
   }
@@ -33,9 +36,15 @@ export class BookingPage {
     return this.page.locator("li.pricing-card").filter({ has: this.page.locator("h2", { hasText: new RegExp(`^${heading} ·`) }) });
   }
 
+  facilityName(facility) {
+    const entry = this.facilities.find(f => f.code === facility.code);
+    expect(entry?.name, facility.code).toBeTruthy();
+    return entry.name;
+  }
+
   // Facility row in the popup opened by "Đặt kho ngay".
   facilityOption(facility) {
-    return this.page.getByRole("dialog").getByRole("listitem").filter({ hasText: facility.name });
+    return this.page.getByRole("dialog").getByRole("listitem").filter({ hasText: this.facilityName(facility) });
   }
 
   async openFacilityChoice(size, mode) {
@@ -45,15 +54,15 @@ export class BookingPage {
     await expect(this.page.getByRole("dialog")).toBeVisible();
   }
 
-  // Pricing -> details step for "Tôi mang đồ đến kho" at the given facility.
+  // Pricing -> details step for "Tự mang đến kho" at the given facility.
   async goToDetails({ facility, size, mode = "Kho thường" }) {
     await this.open();
     await this.openFacilityChoice(size, mode);
     await this.facilityOption(facility).getByRole("button", { name: "Thuê tại đây" }).click();
     await expect(this.page).toHaveURL(/step=details/);
     await expect(this.page.getByRole("heading", { name: "Thông tin đặt kho" })).toBeVisible();
-    await expect(this.page.getByRole("region", { name: "Kho đã chọn" })).toContainText(facility.name);
-    await expect(this.page.getByRole("radio", { name: /Tôi mang đồ đến kho/ })).toBeChecked();
+    await expect(this.page.locator(".booking-selected-summary")).toContainText(this.facilityName(facility));
+    await expect(this.page.getByRole("radio", { name: /Tự mang đến kho/ })).toBeChecked();
   }
 
   async chooseGoods(...categories) {
@@ -62,9 +71,32 @@ export class BookingPage {
     await this.page.getByRole("button", { name: "Xong" }).click();
   }
 
+  async acceptTerms() {
+    await this.page.getByRole("checkbox", { name: /Tôi đã đọc/ }).click();
+    const dialog = this.page.locator("dialog.booking-terms");
+    await dialog.locator(".bt-body").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await dialog.getByRole("button", { name: "Tôi đồng ý" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+
   // Start date = check-in date (D9). Today is always selectable and always in the visible month.
-  async chooseMoveInToday() {
+  async chooseMoveInToday({ accept = true } = {}) {
+    await expect(this.page.locator(".booking-calendar")).toBeVisible();
     await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
+    await this.page.locator("#stored-value").fill("100000");
+    const png = await this.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d").fillText("Test receipt 100000", 10, 20);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await this.page.locator(".proof-file").setInputFiles({
+      name: "receipt.png", mimeType: "image/png", buffer: Buffer.from(png, "base64")
+    });
+    await expect(this.page.locator(".proof-strip img")).toHaveCount(1);
+    if (accept) {
+      await this.page.getByRole("checkbox", { name: /Tôi cam kết/ }).check();
+      await this.acceptTerms();
+    }
   }
 
   // Details -> quote. Returns the first-payment amount shown in the quote, e.g. "250.000 đ".
@@ -73,7 +105,7 @@ export class BookingPage {
     // The terminal replaces the manifest with prices, then the payment method.
     await expect(this.page).toHaveURL(/step=quote/);
     const manifest = this.page.locator(".pc-manifest");
-    await expect(manifest.getByRole("heading", { name: facility.name, exact: true })).toBeVisible();
+    await expect(manifest.getByRole("heading", { name: this.facilityName(facility), exact: true })).toBeVisible();
     if (facility.address) await expect(manifest).toContainText(facility.address);
     await expect(manifest.locator(".pc-tag")).toHaveText(mode);
     await expect(manifest.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(goods);

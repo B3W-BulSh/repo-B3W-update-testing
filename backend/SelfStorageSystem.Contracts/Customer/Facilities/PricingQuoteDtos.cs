@@ -6,11 +6,16 @@ public class PricingQuoteRequest
     public long UnitTypeId { get; set; }
     public DateOnly StartDate { get; set; }
     public int DurationMonths { get; set; }
+    public string? InsurancePlan { get; set; }
     public string? PromotionCode { get; set; }
 }
 
 public class PricingQuoteDto
 {
+    public int TermDiscountPercent { get; set; }
+    public decimal MonthlyDiscount { get; set; }
+    public decimal TermDiscountAmount { get; set; }
+    public decimal InsuranceAmount { get; set; }
     public decimal BaseMonthlyRate { get; set; }
     public int DurationMonths { get; set; }
     public decimal RentSubtotal { get; set; }

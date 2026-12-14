@@ -22,7 +22,6 @@ import PortalAuthPage from "../pages/PortalAuthPage";
 import AuthHandoff from "../pages/AuthHandoff";
 
 import { CustomerActivityProvider } from "../context/CustomerActivityContext";
-const CustomerReturns = lazy(() => import("../pages/CustomerReturns"));
 const CustomerVouchers = lazy(() => import("../pages/CustomerVouchers"));
 const CustomerDashboard = lazy(() => import("../pages/CustomerDashboard"));
 const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
@@ -108,7 +107,7 @@ function GuestAuth() {
 const SHELL_PATHS = [
   "/customer/vouchers",
   "/home", "/locations", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
-  "/customer/dashboard", "/customer/returns", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
+  "/customer/dashboard", "/customer/returns", "/customer/vouchers", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
   "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
   // Staff portal (/staff/dashboard, /staff/shifts) uses the same sidebar + topbar as the manager console instead.
 ];
@@ -139,7 +138,7 @@ function AppRoutes() {
   return (
     <CustomerActivityProvider>
     <HeaderShellContext.Provider value={shell}>
-    <PortalVisualTheme />
+    <PortalVisualTheme>
     {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
@@ -173,7 +172,7 @@ function AppRoutes() {
               <Route path="/customer/storage-detail" element={<CustomerStorageDetail />} />
               <Route path="/customer/legacy-booking" element={<BookingFlow />} />
               <Route path="/customer/support" element={<CustomerSupport />} />
-              <Route path="/customer/returns" element={<CustomerReturns />} />
+              <Route path="/customer/returns" element={<Navigate to="/customer/billing?tab=returns" replace />} />
               <Route path="/customer/vouchers" element={<CustomerVouchers />} />
               <Route path="/customer/dashboard" element={<CustomerDashboard />} />
               <Route path="/customer/booking" element={<CustomerStorageBooking />} />
@@ -265,6 +264,7 @@ function AppRoutes() {
         </Routes>
       </Suspense>
     </PageTransition>
+    </PortalVisualTheme>
     </HeaderShellContext.Provider>
     </CustomerActivityProvider>
   );

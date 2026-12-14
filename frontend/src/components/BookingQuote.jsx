@@ -160,7 +160,14 @@ export default function BookingQuote({
             <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
             <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area} m²`}</dd></div>
             <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
+            <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
           </dl>
+          {draft.contact && <dl className="pc-facts booking-review-contact">
+            <div><dt>{isEn ? "Customer" : "Khách hàng"}</dt><dd>{draft.contact.fullName}</dd></div>
+            <div><dt>{isEn ? "Contact" : "Liên hệ"}</dt><dd>{draft.contact.phoneNumber} · {draft.contact.email}</dd></div>
+            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>••••{draft.contact.identityNumber.slice(-4)}</dd></div>
+            <div><dt>{isEn ? "Customer address" : "Địa chỉ khách hàng"}</dt><dd>{draft.contact.address}</dd></div>
+          </dl>}
           <GoodsSummary
             embedded
             categories={draft.goodsCategories}
@@ -174,6 +181,8 @@ export default function BookingQuote({
           <section className="pc-prices" aria-label={isEn ? "Quote" : "Báo giá"}>
             <dl ref={stage === "prices" ? typingRoot : null} className="pc-costs">
               <div><dt>{isEn ? "Storage rent" : "Tiền thuê kho"} · {quote.months} {isEn ? (quote.months === 1 ? "month" : "months") : "tháng"}</dt><dd>{localizedMoney(quote.storage)}</dd></div>
+              {quote.termDiscount > 0 && <div className="pc-saving"><dt>{isEn ? "Term savings" : "Ưu đãi kỳ thuê"} · {quote.months} {isEn ? "months" : "tháng"}</dt><dd>−{localizedMoney(quote.termDiscount)}</dd></div>}
+              <div><dt>{isEn ? "Protection" : "Bảo hiểm"} · {draft.insurancePlan === "PREMIUM" ? (isEn?"Premium":"Cao cấp") : draft.insurancePlan === "ADVANCED" ? (isEn?"Advanced":"Nâng cao") : (isEn?"Basic":"Cơ bản")}</dt><dd>{localizedMoney(quote.insurance)}</dd></div>
               {quote.bookingFee > 0 && <div><dt>{isEn ? "Booking fee" : "Phí đặt chỗ"}</dt><dd>{localizedMoney(quote.bookingFee)}</dd></div>}
               <div><dt>{isEn ? "Refundable deposit" : "Tiền cọc"}</dt><dd>{localizedMoney(quote.deposit)}</dd></div>
               <div><dt>VAT{quote.vatRatePercent > 0 && ` (${quote.vatRatePercent}%)`}</dt><dd>{localizedMoney(quote.tax)}</dd></div>
@@ -186,6 +195,8 @@ export default function BookingQuote({
                   <strong>{isEn ? "FIRST PAYMENT ONLY" : "THANH TOÁN LẦN ĐẦU CHỈ"}</strong>
                   <output>{localizedMoney(quote.firstPayment)}</output>
                 </div>
+                {quote.monthlyDiscount > 0 && <p>{isEn ? "Rent after discount" : "Tiền thuê sau ưu đãi"} · {localizedMoney(quote.baseMonthlyRate - quote.monthlyDiscount)}/{isEn ? "month" : "tháng"}</p>}
+                {quote.insurance > 0 && <p>{isEn ? "Includes full-term protection" : "Đã gồm phí bảo hiểm cả kỳ"} · {localizedMoney(quote.insurance)}</p>}
                 {quote.months > 1 && <p>{isEn ? "Remaining months are billed 7 days before each due date." : "Các tháng sau xuất hóa đơn trước hạn 7 ngày."}</p>}
                 <div className="pc-code">
                   <label htmlFor="booking-discount"><Tag size={14} aria-hidden="true" />{isEn ? "Discount code" : "Mã giảm giá"}</label>

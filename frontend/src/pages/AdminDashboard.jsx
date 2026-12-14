@@ -24,6 +24,67 @@ const format = (value, type) =>
 const clamp = (value) => Math.max(0, Math.min(100, Number(value) || 0));
 const statuses = { active: "Active", inactive: "Inactive", maintenance: "Maintenance" };
 
+function RevenueBreakdown({ revenue, label }) {
+  const [periodIndex, setPeriodIndex] = useState(1);
+  const periodNames = [label("Tháng trước", "Last month"), label("Tháng này", "This month"), label("Toàn kỳ", "All time")];
+  const periods = [revenue.lastMonth, revenue.thisMonth, revenue.lifetime];
+  const rows = [
+    ["grossReceipts", "Tổng tiền thực thu", "Gross receipts"],
+    ["depositCollected", "Tiền cọc đã thu", "Deposits collected"],
+    ["taxCollected", "Thuế đã thu", "Tax collected"],
+    ["unallocatedReceipts", "Tiền thu chưa phân bổ", "Unallocated receipts"],
+    ["rentalRevenue", "Tiền thuê và bảo hiểm", "Rent and insurance"],
+    ["insurancePremium", "Trong đó, phí bảo hiểm", "Of which insurance premiums"],
+    ["feeIncome", "Phí dịch vụ và phụ phí", "Fees and surcharges"],
+    ["depositApplied", "Tổng khấu trừ từ cọc", "Income from applied deposits"],
+    ["unclassifiedReceipts", "Thu chưa phân loại", "Unclassified income"],
+    ["refunded", "Tổng tiền đã hoàn", "Completed refunds"],
+    ["depositReturned", "Trong đó, hoàn cọc", "Of which deposits returned"],
+    ["taxReturned", "Thuế đã hoàn", "Tax returned"],
+    ["unallocatedReturned", "Hoàn tiền chưa phân bổ", "Unallocated funds returned"],
+    ["compensationPaid", "Bồi thường đã chi", "Compensation paid"],
+    ["netRevenue", "Doanh thu ròng", "Net revenue"],
+  ];
+  const optional = ["unallocatedReceipts", "unclassifiedReceipts", "taxReturned", "unallocatedReturned"];
+  const included = ["insurancePremium", "depositApplied", "depositReturned", "taxReturned", "unallocatedReturned"];
+  return (
+    <section className="reference-card revenue-breakdown" aria-labelledby="revenue-title">
+      <div className="reference-card-heading">
+        <h2 id="revenue-title">{label("Chi tiết doanh thu", "Revenue breakdown")}</h2>
+        <span>{label("Cọc đang giữ", "Deposits held")} <strong>{format(revenue.depositHeld, "money")}</strong></span>
+      </div>
+      <select className="revenue-period" value={periodIndex} aria-label={label("Kỳ báo cáo", "Reporting period")}
+        onChange={event => setPeriodIndex(Number(event.target.value))}>
+        {periodNames.map((name, index) => <option key={name} value={index}>{name}</option>)}
+      </select>
+      <div className="revenue-scroll" role="region" aria-labelledby="revenue-title" tabIndex={0}>
+        <table aria-labelledby="revenue-title">
+          <thead><tr>
+            <th scope="col">{label("Khoản mục", "Item")}</th>
+            {periodNames.map((name, index) => <th key={name} scope="col" data-selected={index === periodIndex}>{name}</th>)}
+          </tr></thead>
+          <tbody>
+            {rows.filter(([key]) => !optional.includes(key) || periods.some(period => period?.[key])).map(([key, vi, en]) => (
+              <tr key={key} className={included.includes(key) ? "revenue-included" : undefined}>
+                <th scope="row">{label(vi, en)}</th>
+                {periods.map((period, index) => <td key={index} data-selected={index === periodIndex}>{format(period?.[key], "money")}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>{label(
+        "Tính theo giờ Việt Nam. Cọc đang giữ và thuế không tính vào doanh thu. Phần cọc dùng để trả nợ hoặc phí chỉ tính một lần.",
+        "Vietnam time. Held deposits and tax are excluded. Deposits applied to debt or fees count once."
+      )}</p>
+      {revenue.lifetime?.compensationPaid == null && <p>{label(
+        "— Chưa có dữ liệu chi bồi thường. Doanh thu ròng chưa trừ khoản này.",
+        "— Compensation payout data is unavailable and has not been deducted."
+      )}</p>}
+    </section>
+  );
+}
+
 function exportFacilities(facilities) {
   const cell = (value) => `"${String(value ?? "").replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
   const rows = [
@@ -204,7 +265,9 @@ export default function AdminDashboard({ section = "overview" }) {
     )
   );
 
-  const revenueMax = Math.max(revenue.lastMonthRevenue || 0, revenue.thisMonthRevenue || 0, 1);
+  const revenueMin = Math.min(revenue.lastMonthRevenue ?? 0, revenue.thisMonthRevenue ?? 0, 0);
+  const revenueMax = Math.max(revenue.lastMonthRevenue ?? 0, revenue.thisMonthRevenue ?? 0, 0);
+  const revenueRange = revenueMax - revenueMin || 1;
   const growth =
     revenue.lastMonthRevenue > 0 && revenue.thisMonthRevenue != null
       ? ((revenue.thisMonthRevenue - revenue.lastMonthRevenue) / revenue.lastMonthRevenue) * 100
@@ -348,7 +411,7 @@ export default function AdminDashboard({ section = "overview" }) {
               >
                 <div className="reference-chart-axis">
                   {[1, 0.75, 0.5, 0.25, 0].map((fraction) => (
-                    <span key={fraction}>{compactMoney.format((revenueMax === 1 ? 0 : revenueMax) * fraction)}</span>
+                    <span key={fraction}>{compactMoney.format(revenueMin + (revenueMax - revenueMin) * fraction)}</span>
                   ))}
                 </div>
                 <div className="reference-chart-columns">
@@ -360,7 +423,11 @@ export default function AdminDashboard({ section = "overview" }) {
                       <div className="reference-bar-space">
                         <div
                           className={`reference-vertical-bar ${kind}`}
-                          style={{ height: `${clamp(((value || 0) / revenueMax) * 100)}%` }}
+                          style={{
+                            height: `${clamp(Math.abs(value || 0) / revenueRange * 100)}%`,
+                            bottom: `${clamp((Math.min(0, value || 0) - revenueMin) / revenueRange * 100)}%`,
+                            backgroundColor: value < 0 ? "#b53b38" : undefined,
+                          }}
                         >
                           <span>{value == null ? "—" : compactMoney.format(value)}</span>
                         </div>
@@ -375,6 +442,8 @@ export default function AdminDashboard({ section = "overview" }) {
                 <strong>{format(revenue.totalRevenue, "money")}</strong>
               </div>
             </section>}
+
+            {section === "revenue" && revenue.lifetime && <RevenueBreakdown revenue={revenue} label={label} />}
 
             {/* Occupancy Donut Chart */}
             {section === "capacity" && <OccupancyChart occupancy={occupancy} />}

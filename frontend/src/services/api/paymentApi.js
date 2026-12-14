@@ -17,6 +17,11 @@ const paymentApi = {
     return unwrapRequired(res, "Unable to simulate the SePay payment.");
   },
 
+  async getOverview() {
+    const res = await apiClient.get("/v1/payments/my-overview");
+    return unwrapRequired(res, "Unable to load billing overview.");
+  },
+
   async getPaymentHistory(params = {}) {
     const res = await apiClient.get("/v1/payments/my-history", { params });
     return toList(unwrap(res, "Unable to load the payment history."));

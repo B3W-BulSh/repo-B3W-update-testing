@@ -1,0 +1,99 @@
+.billing-hub {
+  width:min(1320px,92%); margin:0 auto; padding:32px 0 60px;
+  min-height:75vh; color:var(--ct-text); font-size:15px;
+  --blue:#1162a4; --green:#087457; --amber:#934e04; --red:#b73034;
+}
+html[data-customer-theme="dark"] .billing-hub {
+  --blue:#93ceff; --green:#7fe4bc; --amber:#ffdb95; --red:#ffaaaa;
+}
+.billing-hub h1 {font-size:clamp(24px,2.4vw,32px);font-weight:750;letter-spacing:-.03em}
+.billing-hub h2 {font-size:19px;font-weight:700}
+.bill-row,.bill-tabs,.bill-controls,.bill-pages,.bill-controls label {
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px
+}
+.bill-row {justify-content:space-between}
+.billing-hub :where(button,select,input:not([type=checkbox])):where(:not(.refund-bank *)) {
+  padding:9px 13px;border:1px solid var(--ct-line);border-radius:9px;
+  font:inherit;font-size:14px;max-width:100%;color:var(--ct-text);background:var(--ct-panel);
+}
+.billing-hub button:where(:not(.refund-bank *)) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-weight:650;cursor:pointer;transition:background .18s,border-color .18s,color .18s;
+}
+.billing-hub button:disabled {opacity:.55;cursor:default}
+.billing-hub button:not(:disabled):hover {border-color:var(--ct-accent);background:var(--ct-soft);color:var(--ct-accent)}
+.billing-hub :focus-visible {outline:2px solid var(--ct-accent);outline-offset:2px}
+.bill-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:24px 0 18px}
+.billing-hub .bill-stats button {
+  display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:left;border-radius:16px;
+  padding:19px 21px;background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 7%,transparent),transparent),var(--ct-panel);
+}
+[data-group=due], [data-group=pending] {--tone:var(--amber)}
+[data-group=paid] {--tone:var(--blue)}
+[data-group=refunded] {--tone:var(--green)}
+[data-group=failed], [data-group=expired] {--tone:var(--red)}
+.bill-stats button[data-group=pending] {--tone:var(--ct-muted)}
+.bill-stats :is(svg,strong) {color:var(--tone)}
+.bill-stats strong {grid-column:1/-1;font-size:clamp(20px,2vw,29px);font-weight:750;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.billing-hub .bill-stats button[aria-pressed=true] {border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
+.bill-tabs {border-bottom:1px solid var(--ct-line);margin-bottom:20px}
+.billing-hub .bill-tabs button {border:0;border-radius:0;background:transparent;padding:12px 16px;color:var(--ct-muted);font-size:16px}
+.billing-hub .bill-tabs button[aria-pressed=true] {color:var(--ct-accent);box-shadow:inset 0 -3px}
+.bill-callout,.bill-history,.bill-slip {
+  padding:22px;background:var(--ct-panel);border:1px solid var(--ct-line);border-radius:16px;
+}
+.bill-callout {margin-bottom:14px;border-left:4px solid var(--ct-accent);padding:15px 22px}
+.bill-callout > * + .bill-row,.bill-callout > .bill-row + button {margin-top:12px}
+.billing-hub :is(small,.bill-callout p,.bill-history > p,.bill-slip p,dt) {color:var(--ct-muted);font-size:14px}
+.billing-hub button.bill-pay {background:var(--ct-button);color:var(--ct-on-button);border-color:transparent}
+.bill-history input[type=search] {width:315px}
+.bill-history > p {text-align:center;padding:38px 8px}
+.bill-controls {margin:16px 0;font-size:14px;color:var(--ct-muted)}
+.bill-controls input[type=checkbox] {width:16px;height:16px}
+.bill-history table {width:100%;border-collapse:collapse;font-size:14px}
+.bill-history :is(th,td) {padding:15px 10px;text-align:left;border-bottom:1px solid var(--ct-line)}
+.bill-history th {color:var(--ct-muted);background:var(--ct-soft);font-size:13px}
+.bill-history td small {display:block;margin-top:3px;font-size:13px;overflow-wrap:anywhere}
+.bill-history tr:hover td {background:color-mix(in srgb,var(--ct-soft) 48%,transparent)}
+.bill-history :is(th,td):is(:last-child,:nth-child(4)) {text-align:right}
+.bill-history td:nth-child(4) {font-variant-numeric:tabular-nums;white-space:nowrap}
+.bill-history td button {padding:6px 10px;margin:2px}
+.bill-badge {color:var(--tone,var(--ct-muted));background:color-mix(in srgb,currentColor 10%,transparent);border-radius:20px;font-size:13px;font-weight:650;padding:5px 9px;display:inline-block}
+.bill-pages {justify-content:center;margin-top:20px}
+.bill-slip {position:fixed;margin:auto;width:min(460px,92vw);max-height:88dvh;overflow:auto;overflow-wrap:anywhere;color:var(--ct-text);padding:26px}
+.bill-slip::backdrop {background:#031022b8;backdrop-filter:blur(5px)}
+.bill-slip h2 {margin:18px 0 4px}
+.bill-slip :is(h3,strong,a) {font-weight:700;color:var(--ct-accent)}
+.bill-slip dl,.bill-total {padding:14px 0;margin:16px 0;border-block:1px dashed var(--ct-line)}
+.bill-slip dl div {display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.bill-slip dd {text-align:right}
+.bill-slip .bill-row span {flex:1}
+.bill-slip h3 {margin-bottom:8px}
+.bill-total strong {font-size:20px}
+html[data-gobox-portal] .billing-hub .customer-returns .return-content {max-width:none;color:var(--ct-text)}
+@media(max-width:1000px){
+  .bill-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .bill-history :is(tbody,table) {display:block}
+  .bill-history thead {display:none}
+  .bill-history tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;padding:14px 0;border-top:1px solid var(--ct-line)}
+  .bill-history td {padding:0;border:0;overflow-wrap:anywhere}
+  .bill-history td:nth-child(2) {grid-area:1/1}
+  .bill-history td:nth-child(4) {grid-area:1/2;white-space:normal}
+  .bill-history td:nth-child(5) {grid-area:2/2;text-align:right}
+  .bill-history td:nth-child(3),.bill-history td:first-child {color:var(--ct-muted);font-size:13px}
+}
+@media(max-width:640px){
+  .billing-hub {padding-top:18px}
+  .billing-hub .bill-stats button {padding:12px;gap:5px;font-size:13px}
+  .bill-stats strong {font-size:clamp(15px,4.5vw,22px)}
+  .bill-heading button {font-size:0!important;gap:0!important}
+  .bill-tabs {flex-wrap:nowrap;gap:0}
+  .billing-hub .bill-tabs button {flex:1;font-size:14px;padding:10px 4px;align-self:stretch}
+  .bill-history,.bill-callout {padding:14px}
+  .bill-history input[type=search] {width:100%}
+  .bill-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bill-controls label {flex-wrap:nowrap;gap:4px;font-size:13px}
+  .bill-controls input[type=date] {min-width:0;width:100%;padding-inline:2px!important}
+  .bill-controls label:has(input[type=checkbox]) {grid-column:1/-1;grid-row:4}
+  .bill-history td:last-child {max-width:125px}
+}

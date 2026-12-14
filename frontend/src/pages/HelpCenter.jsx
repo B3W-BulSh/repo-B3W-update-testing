@@ -8,6 +8,7 @@ import BrandLogo from "../components/BrandLogo";
 import Footer from "../components/Footer";
 import { HELP_TOPICS, POPULAR, SUPPORT_CONTACT, findFaq, searchHelp } from "../data/helpTopics";
 
+import CustomerThemeButton from "../components/CustomerThemeButton";
 import FlagLanguageSwitcher from "../components/FlagLanguageSwitcher";
 import "../styles/help-center.css";
 
@@ -40,6 +41,7 @@ function HelpTopBar({ user, onRequest }) {
         </div>
         <nav aria-label={tx("Tài khoản hỗ trợ")} className="flex shrink-0 items-center gap-1 text-[14px] text-ds-ink">
 
+          <CustomerThemeButton />
           <FlagLanguageSwitcher />
           <button type="button" onClick={onRequest} className={`help-action ${focusRing}`}>
             {tx("Gửi yêu cầu")}

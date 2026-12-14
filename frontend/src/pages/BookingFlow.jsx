@@ -315,6 +315,7 @@ export default function BookingFlow() {
                 <dl className="m-0 space-y-2.5">
                   <Row label="Giá thuê" value={`${money(quote.baseMonthlyRate)}/tháng`} />
                   <Row label={`Tiền thuê (${quote.durationMonths} tháng)`} value={money(quote.rentSubtotal)} />
+                  {quote.termDiscountAmount > 0 && <Row label="Ưu đãi kỳ thuê" value={`− ${money(quote.termDiscountAmount)}`} />}
                   {quote.discountAmount > 0 && <Row label={`Giảm giá${quote.appliedPromotionCode ? ` (${quote.appliedPromotionCode})` : ""}`} value={`− ${money(quote.discountAmount)}`} />}
                   {quote.bookingFee > 0 && <Row label="Phí đặt chỗ" value={money(quote.bookingFee)} />}
                   <Row label="Tiền cọc (hoàn khi trả kho)" value={money(quote.depositAmount)} />

@@ -2,10 +2,24 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SelfStorageSystem.Contracts.Customer.Reservations;
 
+public sealed class BookingContactRequest
+{
+    [Required, MaxLength(150)] public string FullName { get; set; } = "";
+    [Required, MaxLength(25), RegularExpression(@"[+]?[0-9 ()-]{7,25}")] public string PhoneNumber { get; set; } = "";
+    [Required, RegularExpression(@"[a-zA-Z0-9]{6,30}")] public string IdentityNumber { get; set; } = "";
+    [Required, EmailAddress, MaxLength(254)] public string Email { get; set; } = "";
+    [Required, MaxLength(500)] public string Address { get; set; } = "";
+}
+
 public class CreateReservationRequest
 {
+    public BookingContactRequest? Contact { get; set; }
     [Required(ErrorMessage = "Facility ID (facilityId) is required.")]
     public long FacilityId { get; set; }
+
+    public string? InsurancePlan { get; set; }
+    public decimal? DeclaredValue { get; set; }
+    public List<byte[]> EvidenceImages { get; set; } = new();
 
     public List<string> GoodsCategories { get; set; } = new();
 

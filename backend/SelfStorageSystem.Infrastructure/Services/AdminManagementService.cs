@@ -1034,25 +1034,7 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
     public async Task<AdminDashboardOverviewDto> GetDashboardOverviewAsync(
         CancellationToken cancellationToken = default)
     {
-        var now = DateTimeOffset.UtcNow;
-        var firstDayThisMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-        var firstDayLastMonth = firstDayThisMonth.AddMonths(-1);
-
-        // 1. Revenue & Payment KPIs
-        var successfulPayments = _dbContext.Payments
-            .AsNoTracking()
-            .Where(p => p.Status == PaymentConstants.StatusSucceeded);
-
-        var totalRevenue = await successfulPayments.SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
-
-        var thisMonthRevenue = await successfulPayments
-            .Where(p => p.PaidAt >= firstDayThisMonth || (p.PaidAt == null && p.CreatedAt >= firstDayThisMonth))
-            .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
-
-        var lastMonthRevenue = await successfulPayments
-            .Where(p => (p.PaidAt >= firstDayLastMonth && p.PaidAt < firstDayThisMonth) ||
-                        (p.PaidAt == null && p.CreatedAt >= firstDayLastMonth && p.CreatedAt < firstDayThisMonth))
-            .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
+        var revenue = await RevenueReport.CalculateAsync(_dbContext, null, cancellationToken);
 
         var invoiceStatusCounts = await _dbContext.Invoices
             .AsNoTracking()
@@ -1146,9 +1128,13 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
         {
             RevenueKpi = new AdminRevenueKpiDto
             {
-                TotalRevenue = totalRevenue,
-                ThisMonthRevenue = thisMonthRevenue,
-                LastMonthRevenue = lastMonthRevenue,
+                TotalRevenue = revenue.Lifetime.NetRevenue,
+                ThisMonthRevenue = revenue.ThisMonth.NetRevenue,
+                LastMonthRevenue = revenue.LastMonth.NetRevenue,
+                Lifetime = revenue.Lifetime,
+                ThisMonth = revenue.ThisMonth,
+                LastMonth = revenue.LastMonth,
+                DepositHeld = revenue.DepositHeld,
                 TotalInvoices = totalInvoices,
                 PaidInvoices = paidInvoices,
                 OverdueInvoices = overdueInvoices,

@@ -168,3 +168,11 @@ public class SePayWebhookResultDto
     public long? ReservationId { get; set; }
     public long? PaymentId { get; set; }
 }
+
+public record BillingRefund(long Id, string InvoiceNo, string? AgreementNo, decimal Amount,
+    string Status, string Provider, DateTimeOffset CreatedAt, DateTimeOffset? RefundedAt);
+public record BillingLine(long InvoiceId, string Description, decimal Amount);
+public record BillingDeduction(long Id, string AgreementNo, decimal Damage, decimal Overdue, DateTimeOffset Date);
+public record BillingOverview(decimal TotalPaid, decimal PendingRefund, decimal TotalRefunded,
+    List<PaymentHistoryDto> Payments, List<UnpaidInvoiceDto> Unpaid, List<BillingRefund> Refunds,
+    List<BillingLine> Lines, List<BillingDeduction> Deductions);

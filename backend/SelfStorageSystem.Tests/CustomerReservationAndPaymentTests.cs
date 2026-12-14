@@ -30,6 +30,31 @@ public class CustomerReservationAndPaymentTests
     }
 
     [Fact]
+    public async Task Overview_SeparatesPartialPaymentsRefundsAndInternalEntriesByCustomer()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = new CustomerPaymentService(db, Mock.Of<IEmailService>(),
+            Options.Create(new PaymentSettings()), NullLogger<CustomerPaymentService>.Instance);
+        db.Invoices.Add(new Invoice { Id = 1, InvoiceNo = "TEST", CustomerId = 1, Currency = "VND",
+            BillingPeriod = "TEST", TotalAmount = 100, PaidAmount = 70, Status = "partially_paid" });
+        for (var i = 1; i <= 4; i++)
+            db.Payments.Add(new Payment { Id = i, CustomerId = i == 4 ? 2 : 1, TargetInvoiceId = 1,
+                Amount = i == 1 ? 40 : 30, Status = "succeeded", Currency = "VND", Method = "bank_transfer",
+                Metadata = "{}", Provider = i == 3 ? "system_deposit_reconciliation" : "sepay", IdempotencyKey = $"p{i}" });
+        for (var i = 1; i <= 2; i++)
+            db.Refunds.Add(new Refund { Id = i, PaymentId = i, Currency = "VND", Provider = "cash",
+                Status = i == 1 ? "pending" : "completed", Amount = i * 10, Reason = "test", IdempotencyKey = $"r{i}" });
+        await db.SaveChangesAsync();
+        var result = await service.GetBillingOverviewAsync(1);
+        Assert.Equal(70m, result.TotalPaid);
+        Assert.Equal(30m, Assert.Single(result.Unpaid).AmountDue);
+        Assert.Equal(2, result.Payments.Count);
+        Assert.Equal(10m, result.PendingRefund);
+        Assert.Equal(20m, result.TotalRefunded);
+        Assert.Empty((await service.GetBillingOverviewAsync(3)).Payments);
+    }
+
+    [Fact]
     public void ReservationSettings_DefaultValues_ShouldMatchBusinessRules()
     {
         var settings = new ReservationSettings();
@@ -793,7 +818,7 @@ public class CustomerReservationAndPaymentTests
             UnitTypeId = unitTypeId,
             StorageUnitId = null,
             StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
-            DurationMonths = 2,
+            DurationMonths = 3,
             PromotionCode = null
         };
 
