@@ -94,6 +94,13 @@ public static class DatabaseSeederExtensions
             await db.Database.MigrateAsync(cancellationToken);
         }
 
+        // --seed is a separate sample data set, not an upgrade of the team SQL catalog.
+        if (await db.Facilities.AnyAsync(f => f.Code == "HCM-TD" || f.Code == "HN-CG", cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "GoBox SQL catalog detected. Use scripts/sync-team-db.ps1 instead of --seed.");
+        }
+
         await DbSeeder.SeedAsync(db, cancellationToken);
     }
 }

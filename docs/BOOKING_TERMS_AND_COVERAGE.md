@@ -2,7 +2,7 @@
 
 ## Triển khai
 
-- DB GoBox đang có dữ liệu cần chạy `database/Migration_Booking_Terms.sql` trước khi cập nhật BE. Script bổ sung bảng `core.booking_terms` theo mã đơn, không cập nhật giá hoặc hợp đồng đã có. Database local SelfStoragePRN222 đã chạy script này. Bản cài mới đã có DDL trong CleanInstall.
+- DB GoBox đang có dữ liệu cần chạy `database/Migration_Booking_Terms.sql` trước khi cập nhật BE. Script bổ sung bảng `core.booking_terms` theo mã đơn, không cập nhật giá hoặc hợp đồng đã có. Database local GoBox đã chạy script này. Bản cài mới đã có DDL trong CleanInstall.
 - Chạy thêm `database/Migration_Booking_Contacts.sql` trước khi triển khai BE. `core.booking_contacts` lưu tên, điện thoại, giấy tờ, email và địa chỉ theo từng đơn. Thay đổi thông tin liên hệ không cập nhật hồ sơ, danh tính xác thực hay quyền truy cập kho. API chứng từ chỉ trả bốn ký tự cuối của giấy tờ.
 - Deploy BE trước FE. Không dùng CleanInstall trên DB đã có dữ liệu. Không thay đổi cấu hình SePay hay webhook. Các môi trường có reverse proxy cần cho phép request tạo đơn tối đa 21.000.000 byte.
 - Chứng từ nằm trong SQL Server và bản sao lưu DB. Chưa có lịch xóa chứng từ riêng, cần chốt thời gian lưu trước khi dùng với chứng từ thật.

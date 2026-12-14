@@ -20,7 +20,7 @@ Mọi nhận định trong file này đều kèm **bằng chứng**: đường d
 | Tác vụ nền | `BackgroundService` chạy chung tiến trình với API | 3 tác vụ | `Infrastructure/BackgroundJobs/ReservationHoldExpiryWorker.cs`, `TransferExpiryWorker.cs`, `StorageLifecycleBackgroundService.cs` |
 | Kiểm tra dữ liệu / Gửi mail | FluentValidation 12, MailKit 4.18 | | các file `.csproj` |
 | Test backend | xUnit 2.9, Moq 4.20, EF InMemory, WebApplicationFactory | 28 file test, 338 test case | `backend/SelfStorageSystem.Tests` |
-| Database | SQL Server 2019+ | 58 bảng, 35 trigger, 181 ràng buộc `CHECK` | [database/SelfStoragePRN222_SQLServer_CleanInstall.sql](../database/SelfStoragePRN222_SQLServer_CleanInstall.sql) |
+| Database | SQL Server 2019+ | 58 bảng, 35 trigger, 181 ràng buộc `CHECK` | [database/GoBox_SQLServer_CleanInstall.sql](../database/GoBox_SQLServer_CleanInstall.sql) |
 | Frontend | React + Vite | React 19.2, Vite 8.3, React Router 7 | [frontend/package.json](../frontend/package.json) |
 | Giao diện | Tailwind CSS 4, Ark UI, lucide | | `package.json` |
 | Hiệu ứng | framer-motion, motion, GSAP, lenis, three.js | | `package.json` |

@@ -9,10 +9,13 @@ public class LiveSqlTempDatabaseCleanupTests
 {
     private const string Master = "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True;";
 
-    [Fact]
-    public async Task StaleSweep_DropsLeftoverTempDatabase()
+    // Current prefix (shared with scripts/test-core-demo.ps1) and the pre-#191 one.
+    [Theory]
+    [InlineData(SqlServerCleanInstallFixture.TempDbPrefix)]
+    [InlineData(SqlServerCleanInstallFixture.LegacyTempDbPrefix)]
+    public async Task StaleSweep_DropsLeftoverTempDatabase(string prefix)
     {
-        var leftover = $"SelfStorageTest_{Guid.NewGuid():N}";
+        var leftover = $"{prefix}{Guid.NewGuid():N}";
         await ExecAsync($"CREATE DATABASE [{leftover}];");
         try
         {
@@ -30,8 +33,8 @@ public class LiveSqlTempDatabaseCleanupTests
     [Fact]
     public async Task StaleSweep_KeepsRecentAndNonTempDatabases()
     {
-        var recent = $"SelfStorageTest_{Guid.NewGuid():N}";
-        var lookalike = $"SelfStorageTest_{Guid.NewGuid():N}_keep";
+        var recent = $"{SqlServerCleanInstallFixture.TempDbPrefix}{Guid.NewGuid():N}";
+        var lookalike = $"{SqlServerCleanInstallFixture.TempDbPrefix}{Guid.NewGuid():N}_keep";
         await ExecAsync($"CREATE DATABASE [{recent}]; CREATE DATABASE [{lookalike}];");
         try
         {

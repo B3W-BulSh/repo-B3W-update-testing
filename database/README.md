@@ -1,0 +1,71 @@
+# SQL demo chuẩn GoBox
+
+Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại thư mục gốc repo với Windows Authentication và sqlcmd ODBC. Không dùng cho production. Không chia sẻ bản sao lưu, appsettings hay dữ liệu khách thật qua Git.
+
+## Chọn đúng lệnh
+
+- Máy mới dùng `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -InitializeDatabase`. Lệnh tạo database và cấu hình local nếu còn thiếu. Kiểm tra cấu hình hiện hữu vẫn trỏ đúng server và tên database.
+- Máy có đúng bộ GoBox và muốn cập nhật tại chỗ dùng `powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1 -Backup`. Lệnh cập nhật tài khoản thử nghiệm, tên cơ sở, mã V2 cũ, giá và vị trí còn thiếu. Các bước đã commit không tự rollback nếu bước sau lỗi. Lệnh từ chối bộ kho cũ hoặc dư.
+- Máy có dữ liệu lệch, ví dụ 121 ô, dùng quy trình đặt lại bên dưới. Pull code không tự chạy SQL.
+
+## Đặt lại máy demo cũ
+
+**Thay toàn bộ database local**, bao gồm tài khoản, đơn, hóa đơn, giao dịch, chứng từ lưu trong DB và sơ đồ cũ. Chỉ thực hiện khi được phép bỏ dữ liệu thử nghiệm trên máy đó. Không ảnh hưởng tệp ngoài SQL Server. Lệnh chỉ áp dụng cho instance mặc định localhost và các tên database demo của nhóm. Không dùng với SQL Express có tên instance riêng.
+
+1. Dừng API và các tác vụ nền. Đóng các kết nối đến database, kể cả tab SSMS. Kiểm tra đúng máy và đủ chỗ cho database mới cùng bản sao lưu.
+2. Kiểm tra tên database trên localhost trong SSMS, chọn **một** lệnh tương ứng. Nếu đã có cả hai database, dừng lại và kiểm tra chuỗi kết nối. Không tự xóa database nào. Bản cũ sẽ không được chuyển đè lên một GoBox đã tồn tại.
+
+Máy còn dùng `SelfStoragePRN222`, muốn bỏ toàn bộ dữ liệu demo cũ và chuyển sang `GoBox`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/reset-team-demo.ps1 -ConfirmReset SelfStoragePRN222
+```
+
+Máy đã dùng `GoBox` và cần làm sạch dữ liệu demo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/reset-team-demo.ps1 -ConfirmReset GoBox
+```
+
+3. Script dựng database tạm, kiểm tra bộ demo, chuyển database cũ sang chế độ một người dùng, chạy COPY_ONLY với CHECKSUM và RESTORE VERIFYONLY. Ghi lại đường dẫn `Verified backup`. Script đổi tên hai database rồi mới xóa bản cũ khi ID khớp. File sao lưu vẫn ở thư mục Backup của SQL Server. Không tự ngắt kết nối đang dùng.
+4. Script cập nhật tên database cũ trong DefaultConnection của appsettings.json cho kết nối local mặc định. Kiểm tra các cấu hình riêng, biến môi trường `ConnectionStrings__DefaultConnection`, user secrets và script khởi động nếu có. Tất cả phải trỏ đến `GoBox`. Kiểm tra lại trước khi khởi động API. Xóa phiên đăng nhập cũ và đăng nhập lại bằng tài khoản demo. Kiểm tra màn hình thuê kho và sơ đồ của từng cơ sở.
+
+```powershell
+sqlcmd -S localhost -E -d GoBox -I -b -W -i database/Verify_Core_Demo.sql
+```
+
+Nếu có kết nối trở lại trong lúc dựng bản tạm, script dừng trước khi thay dữ liệu và dọn đúng `GoBoxStage_<guid>` của lần chạy đó. Nếu đổi tên dở dang hoặc không thể dọn, script cảnh báo để kiểm tra thủ công.
+
+Nếu lỗi, dừng API và kiểm tra tên database trong SSMS. Hai thao tác đổi tên không cùng một giao dịch. Không xóa các bản GoBoxStage hoặc GoBoxPrevious khi chưa xác định bản đang dùng. Khi cần phục hồi, dùng Restore Database trong SSMS để mở bản sao lưu dưới tên khác với file dữ liệu riêng, kiểm tra dữ liệu trước khi đổi kết nối. VERIFYONLY không thay thế kiểm thử khôi phục thực tế.
+
+## Chỉ đổi tên và giữ dữ liệu
+
+Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao lưu và kiểm tra bản sao, dừng API, đóng kết nối và dùng Rename trong SSMS để đổi SelfStoragePRN222 thành GoBox khi chưa có database GoBox. Chạy `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -UpdateLegacyConnection` để cập nhật cấu hình local. Thao tác đổi tên giữ nguyên nội dung và tên file vật lý. Danh mục cũ có thể chưa đạt chuẩn 24 ô.
+
+## Dữ liệu chuẩn và kiểm thử
+
+| Hạng mục | Kết quả mong đợi |
+|---|---|
+| Cơ sở | HCM-TD → Gobox 1, HN-CG → Gobox 2 |
+| Loại | STD và FRZ, mỗi loại có S, M, L. ID mới từ 9 đến 14 |
+| Mã ô | Gobox1 hoặc Gobox2, dấu gạch nối, thêm COLD- cho kho đông lạnh, A/B/C tương ứng S/M/L, số 1 hoặc 2 |
+| Sơ đồ | 12 ô mỗi cơ sở tại F1-ZA. Hai hàng thường và đông lạnh, 6 cột theo lưới Manager. Đây là vị trí mô phỏng |
+| Giá demo | 2.000 / 2.500 / 3.000 đồng mỗi tháng. Cọc bằng một tháng, phí đặt chỗ 1.000 đồng |
+| Danh mục | 6 nhóm phụ phí, giá nền 100 đồng/m², 9 tài khoản demo, CHAOMUNG và CHIENTHANG |
+| Lịch sử | Cài mới và reset không mang theo ô lưu trữ cũ, hợp đồng hoặc giao dịch cá nhân |
+
+Mỗi cơ sở có **2 ô cho từng loại và kích thước**. Ví dụ tại Gobox 1 (`HCM-TD`), mã loại nội bộ `STD-S` là Kho thường Nhỏ, gồm `Gobox1-A1` và `Gobox1-A2`. Nếu cả hai ô đã được giữ hoặc thuê trong cùng thời gian, hãy chọn ngày khác, hủy đơn thử còn được phép hủy hoặc chờ hết hạn giữ chỗ. Chỉ đặt lại máy demo theo hướng dẫn trên khi có thể bỏ toàn bộ dữ liệu cũ.
+
+`scripts/sync-team-db.ps1` quy định thứ tự cài. CleanInstall chỉ khởi tạo nền. Migration_Storage_Model_V2 khai báo loại kho, Local_Storage_Model_V2_Seed tạo ô và bản đồ, Local_Demo_Pricing đặt giá. Không chạy riêng Demo_Catalog_Seed hoặc dùng API --seed. Bộ danh mục cũ chỉ dành cho LiveSql trong backend/SelfStorageSystem.Tests/LegacyCatalogFixture.sql.
+
+Chạy `powershell -ExecutionPolicy Bypass -File scripts/test-core-demo.ps1` để thử cài mới, chuyển mã V2, chặn đồng bộ nhầm 121 ô, reset có sao lưu và chạy lại. Bài kiểm thử dùng database riêng `GoBox_Test_<guid>` trên localhost và xóa database thử khi hoàn tất.
+
+### Dọn bản sao lưu kiểm thử
+
+Mỗi lần reset thành công trong bài test để lại một file `GoBox_Test_<guid>_before_reset_<guid>.bak`. Ghi lại dòng `Verified backup` trong kết quả chạy. Có thể tra thư mục bằng truy vấn chỉ đọc sau trên localhost.
+
+```sql
+SELECT SERVERPROPERTY('InstanceDefaultBackupPath') AS BackupFolder;
+```
+
+Sau khi test đạt và không cần phục hồi, đối chiếu **đúng đường dẫn và cả hai GUID** với log rồi xóa riêng file QA đó bằng File Explorer trên máy SQL Server. Nếu thiếu quyền, nhờ quản trị viên máy dọn đúng file. Không xóa theo ký tự đại diện hoặc theo ngày. Giữ các bản sao lưu `GoBox_before_reset_…` và `SelfStoragePRN222_before_reset_…` của máy demo.

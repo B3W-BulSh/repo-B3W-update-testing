@@ -28,13 +28,16 @@ Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tai
 ## Yêu cầu
 
 - Windows, Git, .NET SDK 8, SQL Server 2019+ đang chạy (cho phép tài khoản Windows hiện tại kết nối và tạo database).
+- Công cụ `sqlcmd` (ODBC) trên PATH.
 - Node.js 22.12+ cùng `npm`.
 
 ## Backend
 
 Chạy các lệnh dưới đây từ thư mục gốc repo.
 
-Máy chưa có database `SelfStoragePRN222`:
+**[SQL demo chuẩn GoBox](database/README.md)** gồm 2 cơ sở, 6 loại kho, 24 ô cho thuê và 24 vị trí. Máy đang có tên hoặc số ô cũ cần làm theo mục đặt lại trong hướng dẫn. Pull code không thay dữ liệu SQL Server. Không dùng `--seed` cho bộ này.
+
+Máy mới chưa có database GoBox hoặc SelfStoragePRN222:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -InitializeDatabase
@@ -77,5 +80,5 @@ Mở trình duyệt tại `http://localhost:5173` (cổng `5173` khớp cấu h�
 ## Lưu ý cấu hình & bảo mật
 
 - File `backend/SelfStorageSystem/appsettings.json` và `.env*` được `.gitignore` bỏ qua (chứa connection string, JWT secret, webhook key). Không commit secrets thật lên Git.
-- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`.
+- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`; bản preview dùng `CorsSettings.AllowedOriginPatterns` (ví dụ `https://selfstorage-*.vercel.app`). Ở môi trường Development, `localhost` và `127.0.0.1` cổng bất kỳ luôn được phép; ngoài Development thì không.
 - Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/TESTING.md](docs/TESTING.md).

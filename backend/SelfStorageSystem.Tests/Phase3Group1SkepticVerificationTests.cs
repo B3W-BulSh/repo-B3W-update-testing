@@ -478,9 +478,13 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
     private static readonly string MasterConnectionString =
         "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True;";
 
-    // Temp DB names are exactly this prefix + 32 hex chars. Only names of that shape are ever dropped.
-    private const string TempDbPrefix = "SelfStorageTest_";
-    private static readonly Regex TempDbNamePattern = new($"^{TempDbPrefix}[0-9a-f]{{32}}$", RegexOptions.CultureInvariant);
+    // Temp DB names are exactly a prefix + 32 hex chars. Only names of that shape are ever dropped.
+    // New runs use GoBox_Test_ (same as scripts/test-core-demo.ps1, #191). The sweep also removes
+    // SelfStorageTest_ databases left by runs from before the rename.
+    internal const string TempDbPrefix = "GoBox_Test_";
+    internal const string LegacyTempDbPrefix = "SelfStorageTest_";
+    private static readonly Regex TempDbNamePattern =
+        new($"^(?:{TempDbPrefix}|{LegacyTempDbPrefix})[0-9a-f]{{32}}$", RegexOptions.CultureInvariant);
 
     // A run killed mid-way (Ctrl+C, closed terminal, stopped test host) never reaches DisposeAsync,
     // so its temp DBs stay on the server (#194). Each run sweeps those once, before creating its own.
@@ -495,12 +499,13 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
         TempDbName = $"{TempDbPrefix}{Guid.NewGuid():N}";
         ConnectionString = $"Server=localhost;Database={TempDbName};Trusted_Connection=True;TrustServerCertificate=True;";
 
-        var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
+        var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "GoBox_SQLServer_CleanInstall.sql"));
         var migrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql"));
 
-        // Same order as scripts/setup-local.ps1: CleanInstall (creates the DB), then the migration (runs inside the temp DB).
+        // Keep legacy test inputs independent of the team demo catalog.
         await ExecuteSqlFileAsync(cleanInstallPath, MasterConnectionString);
         await ExecuteSqlFileAsync(migrationPath, ConnectionString);
+        await ExecuteSqlFileAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "LegacyCatalogFixture.sql"), ConnectionString);
 
         // Set real BCrypt password hashes on seeded demo users 1..4 & add 1 extra UnitType 1 unit (A-103) + VAT rule so full Flow 1+2 runs cleanly
         var pwHash = BCrypt.Net.BCrypt.HashPassword("Pass@123");
@@ -535,7 +540,8 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
             throw new FileNotFoundException("SQL script not found.", path);
 
         var script = await File.ReadAllTextAsync(path);
-        script = script.Replace("SelfStoragePRN222", TempDbName, StringComparison.Ordinal);
+        script = script.Replace("[GoBox]", $"[{TempDbName}]", StringComparison.Ordinal)
+                       .Replace("'GoBox'", $"'{TempDbName}'", StringComparison.Ordinal);
 
         var batches = Regex.Split(script, @"^\s*GO\s*(?:--[^\r\n]*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
             .Select(b => b.Trim())
@@ -586,9 +592,11 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 SELECT name FROM sys.databases
-                WHERE name LIKE @prefix + '%' AND create_date < DATEADD(SECOND, -@ageSeconds, GETDATE());
+                WHERE (name LIKE @prefix + '%' OR name LIKE @legacyPrefix + '%')
+                  AND create_date < DATEADD(SECOND, -@ageSeconds, GETDATE());
                 """;
             cmd.Parameters.AddWithValue("@prefix", TempDbPrefix.Replace("_", "[_]"));
+            cmd.Parameters.AddWithValue("@legacyPrefix", LegacyTempDbPrefix.Replace("_", "[_]"));
             cmd.Parameters.AddWithValue("@ageSeconds", (int)olderThan.TotalSeconds);
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
