@@ -41,13 +41,17 @@ public class MediaAccessTests : IClassFixture<Phase3Group1WebFactory>
         await _factory.SeedBaselineAsync();
 
         var env = _factory.Services.GetRequiredService<IWebHostEnvironment>();
-        var uploadDir = Path.Combine(env.WebRootPath, "uploads", "media", "test");
+        var uploadDir = Path.Combine(env.WebRootPath, "uploads", "media", "u10", "test");
         Directory.CreateDirectory(uploadDir);
         var fileName = $"proof-{Guid.NewGuid():N}.png";
         var fullPath = Path.Combine(uploadDir, fileName);
+        var unattachedName = $"unattached-{Guid.NewGuid():N}.png";
+        var unattachedFullPath = Path.Combine(uploadDir, unattachedName);
         await File.WriteAllBytesAsync(fullPath, [0x89, 0x50, 0x4E, 0x47]);
+        await File.WriteAllBytesAsync(unattachedFullPath, [0x89, 0x50, 0x4E, 0x47]);
 
-        var relativeUrl = $"/uploads/media/test/{fileName}";
+        var relativeUrl = $"/uploads/media/u10/test/{fileName}";
+        var unattachedUrl = $"/uploads/media/u10/test/{unattachedName}";
 
         try
         {
@@ -115,6 +119,12 @@ public class MediaAccessTests : IClassFixture<Phase3Group1WebFactory>
             using var otherCustRes = await otherCustClient.GetAsync(relativeUrl);
             Assert.Equal(HttpStatusCode.Forbidden, otherCustRes.StatusCode);
 
+            // Unattached file owned by u10 must be 403 for other customer (fail-closed) and 403 even if file does not exist
+            using var otherUnattachedRes = await otherCustClient.GetAsync(unattachedUrl);
+            Assert.Equal(HttpStatusCode.Forbidden, otherUnattachedRes.StatusCode);
+            using var missingProbeRes = await otherCustClient.GetAsync("/uploads/media/u10/test/does-not-exist.png");
+            Assert.Equal(HttpStatusCode.Forbidden, missingProbeRes.StatusCode);
+
             using var otherStaffClient = _factory.CreateClient();
             otherStaffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staff2Token);
             using var otherStaffRes = await otherStaffClient.GetAsync(relativeUrl);
@@ -124,6 +134,8 @@ public class MediaAccessTests : IClassFixture<Phase3Group1WebFactory>
             ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cust1Token);
             using var ownerRes = await ownerClient.GetAsync(relativeUrl);
             Assert.Equal(HttpStatusCode.OK, ownerRes.StatusCode);
+            using var ownerUnattachedRes = await ownerClient.GetAsync(unattachedUrl);
+            Assert.Equal(HttpStatusCode.OK, ownerUnattachedRes.StatusCode);
 
             using var facStaffClient = _factory.CreateClient();
             facStaffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staff1Token);
@@ -137,6 +149,8 @@ public class MediaAccessTests : IClassFixture<Phase3Group1WebFactory>
         {
             if (File.Exists(fullPath))
                 File.Delete(fullPath);
+            if (File.Exists(unattachedFullPath))
+                File.Delete(unattachedFullPath);
         }
     }
 }

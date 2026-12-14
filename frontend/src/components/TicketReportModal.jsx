@@ -2,6 +2,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useState } from "react";
 import staffSupportService from "../api/staffSupportService";
 import MediaUpload from "./MediaUpload";
+import ProtectedImage from "./ProtectedImage";
 
 export default function TicketReportModal({ ticket, isOpen, onClose, onSuccess }) {
   const { t } = useLanguage();
@@ -204,7 +205,7 @@ export default function TicketReportModal({ ticket, isOpen, onClose, onSuccess }
                     key={`${url}-${index}`}
                     className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs"
                   >
-                    <img
+                    <ProtectedImage
                       src={url}
                       alt={`Nghiệm thu ${index + 1}`}
                       className="h-full w-full object-cover"

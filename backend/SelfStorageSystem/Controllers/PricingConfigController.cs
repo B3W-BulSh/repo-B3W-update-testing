@@ -68,6 +68,10 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
         if (request.PricePerSquareMeter < 0)
             return BadRequest(ApiResponse.Fail("PricePerSquareMeter must be >= 0."));
 
+        await using var tx = dbContext.Database.IsRelational() && dbContext.Database.CurrentTransaction == null
+            ? await dbContext.Database.BeginTransactionAsync(ct)
+            : null;
+
         var config = await dbContext.PricingConfigs.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
         string? oldValues = null;
         if (config == null)
@@ -95,6 +99,9 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
             JsonSerializer.Serialize(new { config.PricePerSquareMeter, config.UpdatedAt }),
             ct);
 
+        if (tx != null)
+            await tx.CommitAsync(ct);
+
         return Ok(ApiResponse<object>.Ok(new
         {
             pricePerSquareMeter = config.PricePerSquareMeter,
@@ -115,6 +122,10 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
         if (exists)
             return Conflict(ApiResponse.Fail("Category name already exists."));
 
+        await using var tx = dbContext.Database.IsRelational() && dbContext.Database.CurrentTransaction == null
+            ? await dbContext.Database.BeginTransactionAsync(ct)
+            : null;
+
         var cat = new StorageCategory
         {
             Name = name,
@@ -132,6 +143,9 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
             null,
             JsonSerializer.Serialize(MapCategory(cat)),
             ct);
+
+        if (tx != null)
+            await tx.CommitAsync(ct);
 
         return Ok(ApiResponse<object>.Ok(cat, "Storage category created successfully."));
     }

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
+import ProtectedImage, { openProtectedFile } from "../components/ProtectedImage";
 import managerTicketService from "../api/managerTicketService";
 import AssignStaffModal from "../components/AssignStaffModal";
 import EmergencyReassignModal from "../components/EmergencyReassignModal";
@@ -486,15 +487,14 @@ export default function ManagerTicketsPage() {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {ticket.evidenceUrls.map((url, i) => (
-                    <a
+                    <button
                       key={i}
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="h-12 w-12 rounded-lg border border-slate-200 overflow-hidden block hover:opacity-80 transition"
+                      type="button"
+                      onClick={() => openProtectedFile(url)}
+                      className="h-12 w-12 rounded-lg border border-slate-200 overflow-hidden block hover:opacity-80 transition cursor-pointer"
                     >
-                      <img src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
-                    </a>
+                      <ProtectedImage src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
+                    </button>
                   ))}
                 </div>
               </div>

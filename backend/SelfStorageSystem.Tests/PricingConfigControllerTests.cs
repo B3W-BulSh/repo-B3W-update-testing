@@ -1,7 +1,13 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SelfStorageSystem.Contracts.Auth;
+using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Controllers;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Infrastructure.Persistence;
@@ -96,5 +102,47 @@ public class PricingConfigControllerTests
         Assert.Equal(AuditActionConstants.Delete, audits[2].Action);
         Assert.Contains("650", audits[2].OldValues);
         Assert.Null(audits[2].NewValues);
+    }
+
+    [Fact]
+    public async Task PricingConfigHttpEndpoints_RejectAnonymousAndCustomerAndStaff()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        using var anonClient = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anonClient.PutAsJsonAsync("/api/v1/pricing-config", new { pricePerSquareMeter = 120m })).StatusCode);
+
+        async Task<HttpClient> LoginAsAsync(string email)
+        {
+            var loginResp = await anonClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest
+            {
+                Email = email,
+                Password = "Pass@123"
+            });
+            loginResp.EnsureSuccessStatusCode();
+            var token = (await loginResp.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(jsonOpts))!.Data!.AccessToken;
+            var c = factory.CreateClient();
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return c;
+        }
+
+        using var custClient = await LoginAsAsync("cust1@test.local");
+        using var staffClient = await LoginAsAsync("staff1@test.local");
+
+        foreach (var client in new[] { custClient, staffClient })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PutAsJsonAsync("/api/v1/pricing-config", new { pricePerSquareMeter = 120m })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PostAsJsonAsync("/api/v1/storage-categories", new { name = "Test", surchargeAmount = 10m, isActive = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PutAsJsonAsync("/api/v1/storage-categories/1", new { name = "Test", surchargeAmount = 10m, isActive = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.DeleteAsync("/api/v1/storage-categories/1")).StatusCode);
+        }
     }
 }

@@ -56,8 +56,9 @@ public class MediaController : ControllerBase
         }
 
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var uploaderId = GetCurrentUserId();
         await using var stream = file.OpenReadStream();
-        var input = new MediaUploadInput(file.FileName, file.ContentType, file.Length, stream, baseUrl);
+        var input = new MediaUploadInput(file.FileName, file.ContentType, file.Length, stream, baseUrl, uploaderId);
         var response = await _mediaService.UploadImageAsync(input, cancellationToken);
         return Ok(ApiResponse<UploadMediaResponse>.Ok(response, "Image uploaded successfully."));
     }
@@ -77,17 +78,18 @@ public class MediaController : ControllerBase
             throw AppException.FromError(MediaErrors.NoFileProvided);
         }
 
-        var baseUrl = $"{Request.Scheme}://{Request.Host}";
-        var inputs = new List<MediaUploadInput>(files.Count);
-        var openedStreams = new List<Stream>(files.Count);
-        try
-        {
-            foreach (var file in files)
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var uploaderId = GetCurrentUserId();
+            var inputs = new List<MediaUploadInput>(files.Count);
+            var openedStreams = new List<Stream>(files.Count);
+            try
             {
-                var stream = file.OpenReadStream();
-                openedStreams.Add(stream);
-                inputs.Add(new MediaUploadInput(file.FileName, file.ContentType, file.Length, stream, baseUrl));
-            }
+                foreach (var file in files)
+                {
+                    var stream = file.OpenReadStream();
+                    openedStreams.Add(stream);
+                    inputs.Add(new MediaUploadInput(file.FileName, file.ContentType, file.Length, stream, baseUrl, uploaderId));
+                }
 
             var response = await _mediaService.UploadImagesAsync(inputs, cancellationToken);
             return Ok(ApiResponse<IReadOnlyList<UploadMediaResponse>>.Ok(response, $"{response.Count} images uploaded successfully."));
@@ -130,16 +132,22 @@ public class MediaController : ControllerBase
         if (!physicalPath.StartsWith(uploadsPrefix, StringComparison.OrdinalIgnoreCase))
             return BadRequest();
 
-        if (!System.IO.File.Exists(physicalPath))
-            return NotFound();
-
         if (!await CanAccessUploadAsync($"/uploads/{normalizedRelative}", cancellationToken))
             return Forbid();
+
+        if (!System.IO.File.Exists(physicalPath))
+            return NotFound();
 
         if (!ContentTypeProvider.TryGetContentType(physicalPath, out var contentType))
             contentType = "application/octet-stream";
 
         return PhysicalFile(physicalPath, contentType);
+    }
+
+    private long? GetCurrentUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return long.TryParse(claim, out var userId) ? userId : null;
     }
 
     private async Task<bool> CanAccessUploadAsync(string relativeUrlPath, CancellationToken cancellationToken)
@@ -154,9 +162,15 @@ public class MediaController : ControllerBase
             return true;
         }
 
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!long.TryParse(claim, out var userId))
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue)
             return false;
+
+        var isCatalogUnitImage = await _dbContext.StorageUnits
+            .AsNoTracking()
+            .AnyAsync(u => u.ImageUrl != null && u.ImageUrl.EndsWith(relativeUrlPath), cancellationToken);
+        if (isCatalogUnitImage)
+            return true;
 
         var inspectionScopes = await _dbContext.InspectionItems
             .AsNoTracking()
@@ -164,7 +178,8 @@ public class MediaController : ControllerBase
             .Select(i => new
             {
                 CustomerId = i.Inspection.Agreement != null ? (long?)i.Inspection.Agreement.CustomerId : null,
-                i.Inspection.FacilityId
+                FacilityId = (long?)i.Inspection.FacilityId,
+                UploadedBy = (long?)null
             })
             .ToListAsync(cancellationToken);
 
@@ -174,24 +189,47 @@ public class MediaController : ControllerBase
             .Select(s => new
             {
                 CustomerId = (long?)s.RentalAgreement.CustomerId,
-                s.RentalAgreement.FacilityId
+                FacilityId = (long?)s.RentalAgreement.FacilityId,
+                UploadedBy = (long?)null
             })
             .ToListAsync(cancellationToken);
 
-        var scopes = inspectionScopes.Concat(storedItemScopes).ToList();
+        var ticketScopes = await _dbContext.TicketAttachments
+            .AsNoTracking()
+            .Where(t => t.ObjectUrl.EndsWith(relativeUrlPath))
+            .Select(t => new
+            {
+                CustomerId = (long?)t.Ticket.CustomerId,
+                FacilityId = (long?)t.Ticket.FacilityId,
+                UploadedBy = (long?)t.UploadedBy
+            })
+            .ToListAsync(cancellationToken);
+
+        var scopes = inspectionScopes.Concat(storedItemScopes).Concat(ticketScopes).ToList();
         if (scopes.Count == 0)
+        {
+            // Unattached freshly-uploaded file: only the original uploader (path segment /u{userId}/) may access it.
+            return relativeUrlPath.Contains($"/u{userId.Value}/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (scopes.Any(s => s.CustomerId == userId.Value || s.UploadedBy == userId.Value))
             return true;
 
-        if (scopes.Any(s => s.CustomerId == userId))
-            return true;
+        var facilityIds = scopes
+            .Where(s => s.FacilityId.HasValue)
+            .Select(s => s.FacilityId!.Value)
+            .Distinct()
+            .ToList();
+        if (facilityIds.Count == 0)
+            return false;
 
-        var facilityIds = scopes.Select(s => s.FacilityId).Distinct().ToList();
         var now = DateTimeOffset.UtcNow;
         return await _dbContext.StaffFacilityAssignments
             .AsNoTracking()
             .AnyAsync(
-                sfa => sfa.EmployeeId == userId
+                sfa => sfa.EmployeeId == userId.Value
                     && facilityIds.Contains(sfa.FacilityId)
+                    && sfa.StartsAt <= now
                     && (sfa.EndsAt == null || sfa.EndsAt > now),
                 cancellationToken);
     }
