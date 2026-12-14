@@ -1,26 +1,9 @@
-// Pure helpers for the staff weekly timetable (FAP-style grid: rows = shift types, columns = Mon..Sun).
-// Shift times from /staff/shifts are local wall-clock times stored as UTC (same as StaffShiftSchedule),
-// so dates and hours are read with the UTC getters.
-
-export const SHIFT_KINDS = ["morning", "afternoon", "night", "full"];
-
-export const SHIFT_KIND_INFO = {
-  morning: { vi: "Ca sáng", en: "Morning shift", hours: "06:00 – 14:00" },
-  afternoon: { vi: "Ca chiều", en: "Afternoon shift", hours: "14:00 – 22:00" },
-  night: { vi: "Ca đêm", en: "Night shift", hours: "22:00 – 06:00" },
-  full: { vi: "Ca 24h", en: "24h shift", hours: "08:00 – 08:00" },
-};
+// Pure helpers for the staff weekly job calendar (columns = Mon..Sun, 24h grid). Staff shifts are not used (FR-5-16).
 
 const pad = (n) => String(n).padStart(2, "0");
 
 export function dayKey(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-export function utcDayKey(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
 // Monday 00:00 (local calendar) of the week containing `date`.
@@ -48,56 +31,6 @@ export function isoWeekNumber(date) {
   d.setUTCDate(d.getUTCDate() + 4 - day);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
-}
-
-export function classifyShift(shift) {
-  const name = String(shift?.shiftName || "").toLowerCase();
-  if (name.includes("24")) return "full";
-  if (name.includes("morning") || name.includes("sáng")) return "morning";
-  if (name.includes("afternoon") || name.includes("chiều")) return "afternoon";
-  if (name.includes("night") || name.includes("đêm") || name.includes("tối")) return "night";
-  const start = new Date(shift?.startsAt);
-  const end = new Date(shift?.endsAt);
-  if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end - start >= 20 * 3600000) return "full";
-  const hour = Number.isNaN(start.getTime()) ? 8 : start.getUTCHours();
-  if (hour >= 5 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 20) return "afternoon";
-  return "night";
-}
-
-export function shiftStatus(shift, now = new Date()) {
-  // Wall-clock "now" expressed in the same UTC-as-local convention as the shift times.
-  const nowAsUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
-  const start = new Date(shift?.startsAt).getTime();
-  const end = new Date(shift?.endsAt).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end)) return "upcoming";
-  if (nowAsUtc >= end) return "past";
-  if (nowAsUtc >= start) return "current";
-  return "upcoming";
-}
-
-// grid[kind][dayKey] = [shift, ...] for the 7 days of the week.
-export function buildWeekGrid(shifts, weekStart) {
-  const keys = new Set(weekDays(weekStart).map(dayKey));
-  const grid = Object.fromEntries(SHIFT_KINDS.map((k) => [k, {}]));
-  let count = 0;
-  let minutes = 0;
-  for (const s of shifts || []) {
-    const k = utcDayKey(s?.startsAt);
-    if (!keys.has(k)) continue;
-    const kind = classifyShift(s);
-    (grid[kind][k] ||= []).push(s);
-    count += 1;
-    const span = new Date(s.endsAt) - new Date(s.startsAt);
-    if (Number.isFinite(span) && span > 0) minutes += Math.round(span / 60000);
-  }
-  return { grid, count, hours: Math.round(minutes / 60) };
-}
-
-export function formatShiftTime(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
 export const JOB_TYPES = ["handover", "cleaning", "moveout", "maintenance", "support"];
@@ -173,65 +106,6 @@ export function parseMoveOutNote(reason) {
     }
   }
   return raw;
-}
-
-export function buildShiftBandsByDay(shifts, weekStart) {
-  const days = weekDays(weekStart);
-  const bandsByDay = Object.fromEntries(days.map((d) => [dayKey(d), []]));
-
-  for (const s of shifts || []) {
-    const start = new Date(s?.startsAt);
-    const end = new Date(s?.endsAt);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
-
-    const startKey = utcDayKey(s.startsAt);
-    const endKey = utcDayKey(s.endsAt);
-    const startMin = start.getUTCHours() * 60 + start.getUTCMinutes();
-    const endMin = end.getUTCHours() * 60 + end.getUTCMinutes();
-    const kind = classifyShift(s);
-    const timeLabel = `${formatShiftTime(s.startsAt)} – ${formatShiftTime(s.endsAt)}`;
-    const crossesDay = endKey !== startKey && end > start;
-
-    if (crossesDay) {
-      if (bandsByDay[startKey]) {
-        bandsByDay[startKey].push({
-          shiftId: s.shiftId,
-          kind,
-          startMinutes: startMin,
-          endMinutes: 1440,
-          timeLabel,
-          shift: s,
-        });
-      }
-      const nextDate = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + 1));
-      const nextKey = `${nextDate.getUTCFullYear()}-${pad(nextDate.getUTCMonth() + 1)}-${pad(nextDate.getUTCDate())}`;
-      if (bandsByDay[nextKey] && endMin > 0) {
-        bandsByDay[nextKey].push({
-          shiftId: s.shiftId,
-          kind,
-          startMinutes: 0,
-          endMinutes: endMin,
-          timeLabel,
-          shift: s,
-        });
-      }
-    } else if (bandsByDay[startKey]) {
-      const clampedEnd = Math.max(startMin + 30, Math.min(1440, endMin || 1440));
-      bandsByDay[startKey].push({
-        shiftId: s.shiftId,
-        kind,
-        startMinutes: startMin,
-        endMinutes: clampedEnd,
-        timeLabel,
-        shift: s,
-      });
-    }
-  }
-
-  for (const key of Object.keys(bandsByDay)) {
-    bandsByDay[key].sort((a, b) => a.startMinutes - b.startMinutes);
-  }
-  return bandsByDay;
 }
 
 export function layoutDayEvents(events) {
@@ -328,7 +202,6 @@ function matchTicketForTask(task, ticketsById, ticketsByNo) {
 
 export function buildCalendarEvents({
   weekStart,
-  shifts = [],
   tasks = [],
   reservations = [],
   moveOuts = [],
@@ -336,7 +209,6 @@ export function buildCalendarEvents({
 }) {
   const days = weekDays(weekStart);
   const validKeys = new Set(days.map(dayKey));
-  const shiftsByDay = buildShiftBandsByDay(shifts, weekStart);
   const rawByDay = Object.fromEntries(days.map((d) => [dayKey(d), []]));
 
   const ticketsById = new Map();
@@ -392,10 +264,7 @@ export function buildCalendarEvents({
     let isEstimatedTime = false;
     if (startMinutes == null) {
       isEstimatedTime = true;
-      const dayShift = (shiftsByDay[k] || [])[0];
-      const baseMin = dayShift && dayShift.startMinutes > 540
-        ? Math.min(1260, dayShift.startMinutes + 60)
-        : 540;
+      const baseMin = 540; // 09:00
       const offsetIndex = resSlotCountByDay[k] || 0;
       resSlotCountByDay[k] = offsetIndex + 1;
       startMinutes = Math.min(1380, baseMin + offsetIndex * 60);
@@ -481,5 +350,5 @@ export function buildCalendarEvents({
     totalEvents += placed.length;
   }
 
-  return { eventsByDay, shiftsByDay, totalEvents };
+  return { eventsByDay, totalEvents };
 }

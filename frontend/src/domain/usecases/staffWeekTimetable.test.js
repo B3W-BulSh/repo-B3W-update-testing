@@ -5,12 +5,7 @@ import {
   weekDays,
   dayKey,
   isoWeekNumber,
-  classifyShift,
-  shiftStatus,
-  buildWeekGrid,
-  formatShiftTime,
   classifyCalendarJobType,
-  buildShiftBandsByDay,
   layoutDayEvents,
   buildCalendarEvents,
 } from "./staffWeekTimetable.js";
@@ -23,36 +18,6 @@ test("week starts on Monday and has 7 days", () => {
   assert.equal(days[6], "2026-12-13");
   assert.equal(dayKey(startOfWeek(new Date(2026, 11, 13))), "2026-12-07"); // Sunday stays in same week
   assert.equal(isoWeekNumber(new Date(2026, 11, 8)), 50);
-});
-
-test("shift kind comes from the template name, then from the start hour", () => {
-  assert.equal(classifyShift({ shiftName: "Morning Shift" }), "morning");
-  assert.equal(classifyShift({ shiftName: "Afternoon Shift" }), "afternoon");
-  assert.equal(classifyShift({ shiftName: "Night Shift" }), "night");
-  assert.equal(classifyShift({ shiftName: "24h Shift" }), "full");
-  assert.equal(classifyShift({ shiftName: "Ca chiều" }), "afternoon");
-  assert.equal(classifyShift({ shiftName: "Custom", startsAt: "2026-12-07T14:00:00Z", endsAt: "2026-12-07T22:00:00Z" }), "afternoon");
-  assert.equal(classifyShift({ shiftName: "Custom", startsAt: "2026-12-07T08:00:00Z", endsAt: "2026-12-08T08:00:00Z" }), "full");
-});
-
-test("week grid places shifts by kind and day and sums hours", () => {
-  const shifts = [
-    { shiftId: 1, shiftName: "Afternoon Shift", startsAt: "2026-12-07T14:00:00Z", endsAt: "2026-12-07T22:00:00Z" },
-    { shiftId: 2, shiftName: "Morning Shift", startsAt: "2026-12-01T06:00:00Z", endsAt: "2026-12-01T14:00:00Z" }, // previous week
-  ];
-  const { grid, count, hours } = buildWeekGrid(shifts, startOfWeek(new Date(2026, 11, 8)));
-  assert.equal(count, 1);
-  assert.equal(hours, 8);
-  assert.equal(grid.afternoon["2026-12-07"].length, 1);
-  assert.equal(grid.morning["2026-12-01"], undefined);
-  assert.equal(formatShiftTime(shifts[0].startsAt), "14:00");
-});
-
-test("shift status compares wall-clock now with the shift window", () => {
-  const s = { startsAt: "2026-12-07T14:00:00Z", endsAt: "2026-12-07T22:00:00Z" };
-  assert.equal(shiftStatus(s, new Date(2026, 11, 8, 12, 0)), "past");
-  assert.equal(shiftStatus(s, new Date(2026, 11, 7, 15, 0)), "current");
-  assert.equal(shiftStatus(s, new Date(2026, 11, 7, 9, 0)), "upcoming");
 });
 
 test("classifyCalendarJobType separates cleaning, handover, moveout, maintenance, and support", () => {
@@ -79,26 +44,11 @@ test("layoutDayEvents places overlapping events side-by-side and non-overlapping
   assert.equal(c.col, 0);
 });
 
-test("buildShiftBandsByDay splits overnight shifts cleanly across days within 0..1440", () => {
-  const ws = startOfWeek(new Date(2026, 11, 14)); // Mon 14/12/2026
-  const bands = buildShiftBandsByDay(
-    [{ shiftId: 99, shiftName: "Ca đêm", startsAt: "2026-12-17T22:00:00Z", endsAt: "2026-12-18T06:00:00Z" }],
-    ws
-  );
-  assert.equal(bands["2026-12-17"].length, 1);
-  assert.equal(bands["2026-12-17"][0].startMinutes, 1320);
-  assert.equal(bands["2026-12-17"][0].endMinutes, 1440);
-  assert.equal(bands["2026-12-18"].length, 1);
-  assert.equal(bands["2026-12-18"][0].startMinutes, 0);
-  assert.equal(bands["2026-12-18"][0].endMinutes, 360);
-});
-
 test("buildCalendarEvents maps tasks with ticket unitCode, reservations, and move-outs", () => {
   const ws = startOfWeek(new Date(2026, 11, 14));
   const dueLocal = new Date(2026, 11, 14, 10, 30, 0);
   const { eventsByDay, totalEvents } = buildCalendarEvents({
     weekStart: ws,
-    shifts: [{ shiftId: 1, shiftName: "Ca sáng", startsAt: "2026-12-14T06:00:00Z", endsAt: "2026-12-14T14:00:00Z" }],
     tasks: [
       { id: 10, ticketId: 50, taskType: "other", title: "[UI-MOCK] Vệ sinh sàn #TCK-MOCK-004", dueAt: dueLocal.toISOString(), status: "todo" },
     ],
@@ -131,4 +81,28 @@ test("buildCalendarEvents maps tasks with ticket unitCode, reservations, and mov
   assert.equal(moveout.jobType, "moveout");
   assert.equal(moveout.unitCode, "MOCK-INSP-01");
   assert.equal(moveout.timeLabel, "14:00 – 15:00");
+});
+
+test("reservations without an arrival time get 09:00 estimates spaced 60 minutes, with no shift input", () => {
+  const ws = startOfWeek(new Date(2026, 11, 14));
+  const { eventsByDay } = buildCalendarEvents({
+    weekStart: ws,
+    reservations: [
+      { reservationId: 1, startDate: "2026-12-15", status: "confirmed" },
+      { reservationId: 2, startDate: "2026-12-15", status: "confirmed" },
+      { reservationId: 3, startDate: "2026-12-15", expectedArrivalTime: "14:30", status: "confirmed" },
+    ],
+  });
+  const byId = Object.fromEntries(eventsByDay["2026-12-15"].map((e) => [e.id, e]));
+  assert.equal(byId["rsv-1"].timeLabel, "09:00 – 10:00");
+  assert.equal(byId["rsv-1"].isEstimatedTime, true);
+  assert.equal(byId["rsv-2"].timeLabel, "10:00 – 11:00");
+  assert.equal(byId["rsv-3"].timeLabel, "14:30 – 15:30");
+  assert.equal(byId["rsv-3"].isEstimatedTime, false);
+});
+
+test("buildCalendarEvents no longer returns shift bands", () => {
+  const result = buildCalendarEvents({ weekStart: startOfWeek(new Date(2026, 11, 14)) });
+  assert.equal("shiftsByDay" in result, false);
+  assert.equal(result.totalEvents, 0);
 });
