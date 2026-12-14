@@ -237,3 +237,23 @@
   35% { opacity: .42; }
   100% { opacity: 0; transform: translateY(-18px) scale(1.1); }
 }
+
+
+.rental-empty-history {margin-top:24px;padding:32px;text-align:center;background:var(--ct-panel);border-radius:8px}
+.rental-page .rental-vacant .rental-empty {display:block;color:var(--ct-accent);text-decoration:none}
+.rental-vacant .rental-visual-scene {padding:0 4%;min-height:0}
+.rental-vacant .rental-selector {margin-top:0}
+.rental-vacant .rental-position {margin-bottom:4px;color:var(--ct-text)}
+.empty-unit-bubble {transform:translateY(-42px);filter:drop-shadow(0 5px 5px #0002)}
+.rental-empty:focus-visible {outline:2px solid var(--ct-accent);outline-offset:4px}
+.rental-empty:is(:hover,:focus-visible) .empty-unit-plus {transform:scale(1.1)}
+.empty-unit-plus {transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+  .empty-unit-plus,.empty-unit-bubble {transition:transform .22s ease}
+  .rental-empty:is(:hover,:focus-visible) .empty-unit-bubble {transform:translateY(-47px)}
+}
+.rental-vacant :is(.rental-top-actions,.rental-category,.rental-facts,.rental-primary-actions,.rental-details) {
+  opacity:.48;filter:grayscale(.8);cursor:not-allowed;
+}
+.rental-vacant .rental-info button:disabled {opacity:1;pointer-events:none}
+@media(max-width:700px){.rental-vacant .rental-visual-scene {max-width:310px}}

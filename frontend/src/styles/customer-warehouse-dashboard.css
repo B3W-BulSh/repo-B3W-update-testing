@@ -260,24 +260,25 @@ html[data-customer-theme="light"] body {
   & .depot-yard::before, & .depot-shutter::before { opacity: 1; }
   & .depot-stars, & .depot-light { visibility: hidden; }
   & .night-dashboard .unit-home {
-    background: #eaf5ff;
-    color: #102a44;
-    & .unit-home-welcome h1, & .storage-extra p { color: #102a44; }
-    & .depot-greeting { color: #284964; }
-    & .weight-wave [data-glyph] { color: color-mix(in srgb, #102a44, #12578e var(--wave, 0%)); }
+    background: var(--ct-bg);
+    color: var(--ct-text);
+    & .unit-home-welcome h1, & .storage-extra p { color: var(--ct-text); }
+    & .depot-greeting { color: var(--ct-text); }
+    & .weight-wave [data-glyph] { color: color-mix(in srgb, var(--ct-text), var(--ct-accent) var(--wave, 0%)); }
     & .storage-card, & .warehouse-notice, & .avatar-picker {
-      background: #ffffffeb;
-      color: #102a44;
-      border-color: #1d45642b;
-      box-shadow: 0 6px 22px #12395910;
+      background: #fffefaf0;
+      color: var(--ct-text);
+      border-color: var(--ct-line);
+      box-shadow: 0 6px 22px #42281612;
     }
-    & .storage-title strong, & .warehouse-notice strong, & .voucher-manage { color: #12578e; }
-    & .storage-links a { background: #143858; color: white; }
-    & .storage-links a:first-child:not(:only-child) { border-color: #6486a4; color: #143858; background: white; }
-    & .storage-links a:hover { background: #1769aa; color: white; }
-    & .storage-card :focus-visible { outline-color: #1769aa; }
-    & .depot-cta { background: #fffefaed; color: #143858; }
+    & .storage-title strong, & .warehouse-notice strong, & .voucher-manage { color: var(--ct-accent); }
+    & .storage-links a { background: var(--ct-button); color: white; }
+    & .storage-links a:first-child:not(:only-child) { border-color: var(--ct-accent); color: var(--ct-button); background: var(--ct-panel); }
+    & .storage-links a:hover { background: var(--ct-accent); color: white; }
+    & .storage-links a:first-child:not(:only-child):hover { background: var(--ct-soft); color: var(--ct-accent); }
+    & .storage-card :focus-visible { outline-color: var(--ct-accent); }
+    & .depot-cta { background: #fffefaed; color: var(--ct-button); }
     & .depot-cta svg { color: inherit; }
-    & .depot-door:is(:hover,:focus-visible) .depot-cta { background: #d8eeff; }
+    & .depot-door:is(:hover,:focus-visible) .depot-cta { background: var(--ct-soft); }
   }
 }

@@ -162,6 +162,12 @@ export default function BookingQuote({
             <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
             <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
           </dl>
+          {draft.contact && <dl className="pc-facts booking-review-contact">
+            <div><dt>{isEn ? "Customer" : "Khách hàng"}</dt><dd>{draft.contact.fullName}</dd></div>
+            <div><dt>{isEn ? "Contact" : "Liên hệ"}</dt><dd>{draft.contact.phoneNumber} · {draft.contact.email}</dd></div>
+            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>••••{draft.contact.identityNumber.slice(-4)}</dd></div>
+            <div><dt>{isEn ? "Customer address" : "Địa chỉ khách hàng"}</dt><dd>{draft.contact.address}</dd></div>
+          </dl>}
           <GoodsSummary
             embedded
             categories={draft.goodsCategories}

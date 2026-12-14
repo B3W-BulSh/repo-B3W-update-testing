@@ -37,24 +37,45 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         using var manager = await Login("manager.hcm@example.test");
         var date = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(1);
         const string jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAADAAMDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJVAA//Z";
+        var pdf = Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(
+            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n110\n%%EOF\n"));
         var request = new { facilityId=1, unitTypeId=1, startDate=date, durationMonths=3,
-            insurancePlan="ADVANCED", declaredValue=300000000, evidenceImages=new[]{jpeg},
+            contact = new { fullName="Test Booking", phoneNumber="0900123456", identityNumber="P1234567", email="booking@example.test", address="Test address" },
+            insurancePlan="ADVANCED", declaredValue=500000, evidenceImages=new[]{jpeg,pdf},
             goodsCategories=new[]{"furniture"}, idempotencyKey=Guid.NewGuid().ToString() };
         const string url = "/api/v1/reservations";
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await customer.PostAsJsonAsync(url, request with { evidenceImages = Array.Empty<string>() })).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await customer.PostAsJsonAsync(url, request with { durationMonths=2 })).StatusCode);
+        foreach (var files in new[] { new[]{pdf[..120]}, Enumerable.Repeat(pdf, 6).ToArray() })
+            Assert.Equal(HttpStatusCode.UnprocessableEntity,
+                (await customer.PostAsJsonAsync(url, request with { evidenceImages=files })).StatusCode);
+        foreach (var (code, cap) in new[] { ("BASIC", 100000), ("ADVANCED", 500000), ("PREMIUM", 1000000) })
+        {
+            var rejected = await customer.PostAsJsonAsync(url, request with {
+                insurancePlan = code, declaredValue = cap + 1, idempotencyKey = Guid.NewGuid().ToString()
+            });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
+            Assert.Contains("Booking.CoverageLimit", await rejected.Content.ReadAsStringAsync());
+        }
         var quote = await Read(await customer.PostAsJsonAsync("/api/v1/pricing/quote",request));
-        Assert.Equal(150000m, quote.GetProperty("insuranceAmount").GetDecimal());
+        Assert.Equal(6000m, quote.GetProperty("insuranceAmount").GetDecimal());
         Assert.Equal(5, quote.GetProperty("termDiscountPercent").GetInt32());
         var reservation = await Read(await customer.PostAsJsonAsync(url,request));
         var id = reservation.GetProperty("reservationId").GetInt64();
         var coverageUrl = $"{url}/{id}/coverage";
         Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(coverageUrl)).StatusCode);
         var coverage = await Read(await customer.GetAsync(coverageUrl));
-        Assert.Equal(200000000m, coverage.GetProperty("coverageCap").GetDecimal());
+        var savedContact = coverage.GetProperty("contact");
+        Assert.Equal("Test Booking", savedContact.GetProperty("fullName").GetString());
+        Assert.Equal("4567", savedContact.GetProperty("identityLastFour").GetString());
+        Assert.False(savedContact.TryGetProperty("identityNumber", out _));
+        Assert.Equal("booking@example.test", savedContact.GetProperty("email").GetString());
+        Assert.Equal(6000m, coverage.GetProperty("premium").GetDecimal());
+        Assert.Equal(500000m, coverage.GetProperty("coverageCap").GetDecimal());
         Assert.Equal(jpeg, coverage.GetProperty("images")[0].GetString());
+        Assert.Equal(pdf, coverage.GetProperty("images")[1].GetString());
         Assert.Equal(quote.GetProperty("firstPaymentAmount").GetDecimal(),reservation.GetProperty("firstPaymentAmount").GetDecimal());
         using var webhook = new HttpRequestMessage(HttpMethod.Post,"/api/v1/webhooks/sepay") {
             Content=JsonContent.Create(new {id=99935036,gateway="MBBank",transferType="in",transferAmount=reservation.GetProperty("firstPaymentAmount").GetDecimal(),content=$"DH{reservation.GetProperty("invoiceId").GetInt64()}",referenceCode="TERMS-AUDIT"})

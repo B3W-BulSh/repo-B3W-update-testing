@@ -165,6 +165,19 @@ public class CustomerReservationService : ICustomerReservationService
             _dbContext.Reservations.Add(reservation);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
+            if (request.Contact is { } contact)
+            {
+                _dbContext.BookingContacts.Add(new BookingContact
+                {
+                    ReservationId = reservation.Id,
+                    FullName = contact.FullName.Trim(),
+                    PhoneNumber = contact.PhoneNumber.Trim(),
+                    IdentityNumber = contact.IdentityNumber.Trim(),
+                    Email = contact.Email.Trim(),
+                    Address = contact.Address.Trim()
+                });
+            }
+
             var plan = BookingPolicy.Plan(request.InsurancePlan);
             _dbContext.BookingTerms.Add(new BookingTerms
             {

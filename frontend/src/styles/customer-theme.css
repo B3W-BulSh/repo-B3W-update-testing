@@ -1,18 +1,19 @@
 /* Customer-only palette, including dialogs portaled to body. */
-html[data-customer-theme] {
-  --ct-bg: #f1f6fb;
-  --ct-panel: #fff;
-  --ct-soft: #e5f0fa;
-  --ct-line: #c8d8e7;
-  --ct-text: #122d47;
-  --ct-muted: #49627a;
-  --ct-accent: #12578e;
-  --ct-button: #143c60;
-  --ct-on-button: white;
-  --ct-bar: #edf6fff2;
-  --ct-glass: #e6f3ff99;
-  --ct-depot: linear-gradient(100deg, #e9f5ffdc, #eff8ff75), url(../assets/customer/day-depot.png);
-  --ct-logo: brightness(0) saturate(100%) invert(15%) sepia(26%) saturate(1309%) hue-rotate(169deg);
+html[data-customer-theme],
+html:not([data-customer-theme]) dialog.booking-terms {
+  --ct-text: #282828;
+  --ct-muted: #655e54;
+  --ct-accent: #91452f;
+  --ct-button: #282828;
+  --ct-on-button: #fffefa;
+  --ct-panel: #fffefa;
+  --ct-bg: #faf8f4;
+  --ct-line: #deddd7;
+  --ct-soft: #f5e9df;
+  --ct-bar: #fffefaf5;
+  --ct-logo: brightness(0);
+  --ct-glass: #fffefadc;
+  --ct-depot: linear-gradient(100deg, #fffaf1dc, #fff9ef75), url(../assets/customer/day-depot.png);
 }
 html[data-customer-theme="dark"] {
   color-scheme: dark !important;
@@ -120,11 +121,11 @@ html[data-customer-theme="dark"] {
   --nav-hover-logo: brightness(0);
 }
 html[data-customer-theme="light"] {
-  --nav-hover-bg: #071a30;
-  --nav-hover-text: #eff5ff;
-  --nav-hover-accent: #ffdc96;
-  --nav-hover-soft: #1b3652;
-  --nav-hover-line: #41607f;
+  --nav-hover-bg: #282828;
+  --nav-hover-text: #fffefa;
+  --nav-hover-accent: #ffb99e;
+  --nav-hover-soft: #46352f;
+  --nav-hover-line: #75645d;
   --nav-hover-logo: brightness(0) invert(1);
 }
 html[data-customer-theme][data-gobox-portal="customer"] body
@@ -164,36 +165,100 @@ html[data-customer-theme][data-gobox-portal="customer"] body
   html[data-customer-theme] header.help-bar .gobox-brand-logo { width: 60px; }
 }
 
-/* Light equivalents of the warehouse pages that originally used fixed night colors. */
-html[data-customer-theme="light"][data-gobox-portal] {
-  & .night-dashboard:is(.customer-profile,.customer-returns,.customer-vouchers)::before {
-    background: var(--ct-depot) center / cover no-repeat;
+/* Light booking follows the original public-pricing card palette. */
+html[data-customer-theme="light"][data-gobox-portal="customer"] .booking-storage {
+  & .booking-main .booking-panel > h2 { color: var(--ct-text); }
+  & .booking-step-item.is-current .booking-step-node {
+    border-color: var(--ct-accent);
+    color: var(--ct-accent);
+    box-shadow: 0 0 0 4px #91452f22;
+  }
+  & .booking-step-connector-fill { background: var(--ct-accent); }
+  & .booking-step-item.is-current .booking-step-label,
+  & .booking-inline-link, & .booking-change-selection { color: var(--ct-accent); }
+  & .booking-calendar .rdp-weekday { background: #f1f0ea; }
+  & .booking-calendar .rdp-selected .rdp-day_button { border-color: var(--ct-button); }
+  & .booking-step-actions > button[type=submit]:enabled:hover { background: #4e493f !important; }
+}
+
+/* Customer screens and dialogs share the card palette, including older utility classes. */
+html[data-customer-theme="light"][data-gobox-portal="customer"] {
+  --color-ds-primary-soft: var(--ct-soft);
+  --color-blue-50: var(--ct-soft);
+  --color-blue-100: #f1ded2;
+  --color-blue-200: #e6c3ae;
+  --color-blue-500: #a34c32;
+  --color-blue-600: var(--ct-accent);
+  --color-blue-700: #803b27;
+  --color-blue-800: #683322;
+  --color-blue-900: #51291d;
+  & :is(.text-\[\#0b1c30\],.text-\[\#122033\]) { color: var(--ct-text); }
+  & :is(.text-\[\#3a475a\],.text-\[\#475467\],.text-\[\#58657a\],.text-\[\#64748b\],.text-\[\#667085\],.text-\[\#8996a9\]) { color: var(--ct-muted); }
+  & :is(.bg-\[\#0b1c30\],.bg-\[\#154ec1\],.bg-blue-600,.bg-blue-500) { background-color: var(--ct-button); color: var(--ct-on-button); }
+  & :is(.bg-\[\#0b1c30\],.bg-\[\#154ec1\],.bg-blue-600,.bg-blue-500):hover { background-color: #4e493f; }
+  & :is(.bg-\[\#edf3ff\],.bg-\[\#f8f9fc\],.bg-\[\#f8faff\]) { background-color: var(--ct-bg); }
+  & :is(.border-\[\#dfe7f5\],.border-\[\#e4e7ec\],.border-\[\#e8effd\],.border-\[\#eaecf0\],.border-\[\#edf2fc\],.border-\[\#f2f4fa\]) { border-color: var(--ct-line); }
+  & .text-\[\#1d5fe5\] { color: var(--ct-accent); }
+  & .accent-\[\#1d5fe5\] { accent-color: var(--ct-accent); }
+  & .billing-hub { --blue: var(--ct-accent); }
+  & .customer-returns .return-content section.refund-bank {
+    border-color: var(--ct-line);
+    & form { background: var(--ct-bg); }
+    & :is(input,select) {
+      color-scheme: light;
+      background: var(--ct-panel);
+      color: var(--ct-text);
+      border-color: var(--ct-line);
+      &::placeholder { color: var(--ct-muted); }
+    }
+    & :focus-visible { outline-color: var(--ct-accent); }
+  }
+  & .customer-profile main {
+    & :is(button,a).bg-white:hover { background: var(--ct-soft); }
+    & button.bg-zinc-900:hover:not(:disabled) { background: #4e493f !important; }
+    & :focus-visible { outline-color: var(--ct-accent); }
+  }
+  & :is(main,.voucher-wallet) :is(h1,h2,h3):not(.pc-station *, .unit-home *, .slip-printer *) {
+    font-weight: 500;
+  }
+  & .voucher-ticket {
+    color: var(--ct-text);
+    background: linear-gradient(105deg,#f2d6c2,#fff4e6);
+    & > strong { color: var(--ct-accent); border-color: #91452f55; }
+    & small { color: var(--ct-muted); }
+    & > button { background: var(--ct-button); color: var(--ct-on-button); }
+    & > button:hover { background: var(--ct-accent); }
+    &:not([data-status="available"]) { background: #eeeae2; color: var(--ct-muted); }
+  }
+  & .night-dashboard:is(.customer-profile,.customer-returns,.customer-vouchers) {
+    background: var(--ct-bg);
+    &::before { background: var(--ct-depot) center / cover no-repeat; }
   }
   & :is(.customer-profile main, .customer-returns .return-content, .voucher-wallet) {
     color: var(--ct-text);
-    --color-slate-100: #eef5fc; --color-slate-200: #d5e3ee; --color-slate-300: #c5d6e6;
-    --color-slate-400: #577088; --color-slate-500: #49627a; --color-slate-600: #39536b;
-    --color-slate-700: #243f5a; --color-slate-800: #182f47; --color-slate-900: #102a44;
+    --color-slate-100: #f1f0ea; --color-slate-200: var(--ct-line); --color-slate-300: #c8c1b6;
+    --color-slate-400: #766e62; --color-slate-500: var(--ct-muted); --color-slate-600: var(--ct-muted);
+    --color-slate-700: #4e493f; --color-slate-800: #403b34; --color-slate-900: var(--ct-text);
     --color-amber-900: #783b09; --color-amber-800: #83420d; --color-amber-700: #904509;
-    --color-rose-600: #ae2e24; --cp-soft: #edf5fc; --cp-line: var(--ct-line); --cp-ink: #ae2e24;
+    --color-rose-600: #ae2e24; --cp-soft: var(--ct-soft); --cp-line: var(--ct-line); --cp-ink: #ae2e24;
     & h1 { color: var(--ct-text) !important; }
     & :is(input,select,textarea), & :is(button,a).bg-white {
-      color-scheme: light; background: white; color: var(--ct-text); border-color: var(--ct-line);
+      color-scheme: light; background: var(--ct-panel); color: var(--ct-text); border-color: var(--ct-line);
       &::placeholder { color: var(--ct-muted); }
-      &:disabled { background: #edf4fa; color: var(--ct-muted); }
+      &:disabled { background: var(--ct-bg); color: var(--ct-muted); }
     }
     & button.bg-zinc-900, & .refund-bank button { background: var(--ct-button) !important; color: white !important; }
     & :is(.text-blue-600, .refund-group h2 span, .refund-group li > strong, a) { color: var(--ct-accent); }
     & :is(.refund-group li, .refund-bank form) { border-color: var(--ct-line); }
     & .refund-group p, & > p { color: var(--ct-muted); }
     & :is([class*="bg-amber-50"],[class*="bg-blue-50"]) {
-      background: #eef6ff; border-color: #b9d2e6;
-      & :is(p,span,.text-amber-950,.text-amber-600,.text-blue-900) { color: #244766; }
+      background: var(--ct-soft); border-color: #e6c3ae;
+      & :is(p,span,.text-amber-950,.text-amber-600,.text-blue-900) { color: #623420; }
     }
     & .text-red-600, & button.bg-white.text-rose-600 { color: #ae2e24; }
   }
   & .customer-profile main > .rounded-2xl, & .customer-returns .return-content > :is(section,article,details,p), & .voucher-wallet {
-    background: #fffffff5; border-color: var(--ct-line); box-shadow: 0 12px 40px #12395a18;
+    background: #fffefaf5; border-color: var(--ct-line); box-shadow: 0 12px 40px #42281618;
   }
 }
 

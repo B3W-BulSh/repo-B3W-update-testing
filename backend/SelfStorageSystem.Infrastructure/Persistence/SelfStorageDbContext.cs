@@ -126,6 +126,7 @@ public partial class SelfStorageDbContext : DbContext
         }
     }
 
+    public DbSet<BookingContact> BookingContacts => Set<BookingContact>();
     public DbSet<BookingTerms> BookingTerms => Set<BookingTerms>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

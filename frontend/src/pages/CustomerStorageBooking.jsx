@@ -36,11 +36,13 @@ import {
   writeScopedStorage,
 } from "../domain/usecases/pricingBookingFlow";
 import BookingGoods from "../components/BookingGoods";
+import BookingTerms from "../components/BookingTerms";
 import BookingQuote from "../components/BookingQuote";
 import BookingStepper from "../components/BookingStepper";
 import BookingBackdrop from "../components/BookingBackdrop";
 import ZaloLogo from "../components/ZaloLogo";
 import Header from "../components/Header";
+import { coverageOptions } from "../domain/usecases/bookingProtection";
 import { BookingDate, BookingProtection } from "../components/BookingProtection";
 import { SUPPORT_CONTACT } from "../data/helpTopics";
 import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
@@ -167,11 +169,36 @@ export default function CustomerStorageBooking() {
     };
   }, [user?.id, selection?.startDate, selection?.durationMonths]);
 
+  // Keep contact overrides in memory, separate from the persisted booking draft.
+  const [edits, setEdits] = useState(null);
+  const [editingId, setEditingId] = useState(false);
+  const changes = edits?.owner === user?.id ? edits : null;
+  const contactFields = [
+    ["fullName", isEn ? "Full name" : "Họ và tên", "text", 150],
+    ["phoneNumber", isEn ? "Phone number" : "Số điện thoại", "tel", 25],
+    ["identityNumber", isEn ? "ID / Passport" : "CCCD / Hộ chiếu", "text", 30],
+    ["email", "Email", "email", 254],
+    ["address", isEn ? "Address" : "Địa chỉ", "text", 500],
+  ];
+  const contactValue = key => changes?.values[key] ?? user?.[key] ?? "";
+  const contact = Object.fromEntries(contactFields.map(([key]) => [key, contactValue(key).trim()]));
+  const contactErrors = {
+    phoneNumber: !/^\+?[0-9 ()-]{7,25}$/.test(contact.phoneNumber) || contact.phoneNumber.replace(/\D/g,"").length < 7
+      ? (isEn ? "Enter a valid phone number." : "Nhập số điện thoại hợp lệ.") : "",
+    identityNumber: !/^[a-zA-Z0-9]{6,30}$/.test(contact.identityNumber)
+      ? (isEn ? "Enter 6–30 letters or digits." : "Nhập từ 6 đến 30 chữ cái hoặc chữ số.") : "",
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)
+      ? (isEn ? "Enter a valid email." : "Nhập email hợp lệ.") : "",
+  };
+  const validContact = contactFields.every(([key,,,max]) => contact[key] && contact[key].length <= max && !contactErrors[key]);
   const [proofs, setProofs] = useState([]);
   const [compressing, setCompressing] = useState(false);
   const [draft, setDraft] = useState(initialDraft);
   const [goodsConfirmed, setGoodsConfirmed] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(null);
+  const termsKey = JSON.stringify([facility?.id, selectedCatalogType?.id, draft.date, draft.durationMonths, draft.insurancePlan, draft.declaredValue]);
+  const termsAccepted = acceptedTerms === termsKey;
   const confirmed = goodsConfirmed && termsAccepted;
   const [dependencyNotice, setDependencyNotice] = useState("");
 
@@ -331,13 +358,14 @@ export default function CustomerStorageBooking() {
   const goodsError = getGoodsError(draft.goodsCategories, draft.goodsDescription, lang, storageMode);
   const hasValidDate = Boolean(draft.date && draft.date >= today);
   const datePeriodFull = dateAvailability.status === "full";
-  const protectedGoods = draft.declaredValue > 0 && proofs.length > 0 && !compressing;
+  const hasCoverage = Boolean(coverageOptions(draft.declaredValue, draft.insurancePlan).selected);
+  const protectedGoods = draft.declaredValue > 0 && hasCoverage && proofs.length > 0 && !compressing;
   const validDetails =
     draft.deliveryMethod === "dropoff" &&
     Boolean(facility && selectedCatalogType && selectedOffer) &&
     !goodsError &&
     hasValidDate &&
-    protectedGoods && confirmed &&
+    validContact && protectedGoods && confirmed &&
     PRICING_DURATION_OPTIONS.some(o => o.months === draft.durationMonths) &&
     !datePeriodFull &&
     dateAvailability.status !== "loading";
@@ -345,7 +373,7 @@ export default function CustomerStorageBooking() {
   // Guard: if user opens ?step=quote directly without valid details (after catalog loads), send back to step=details
   useEffect(() => {
     if (catalogLoading || catalogError || !selection || !facility || !selectedCatalogType) return;
-    if (isQuoteStep && (draft.deliveryMethod !== "dropoff" || goodsError || !hasValidDate || !protectedGoods || !confirmed)) {
+    if (isQuoteStep && (draft.deliveryMethod !== "dropoff" || goodsError || !hasValidDate || !validContact || !protectedGoods || !confirmed)) {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -355,7 +383,7 @@ export default function CustomerStorageBooking() {
         { replace: true }
       );
     }
-  }, [catalogLoading, catalogError, selection, facility, selectedCatalogType, isQuoteStep, draft.deliveryMethod, goodsError, hasValidDate, protectedGoods, confirmed, setParams]);
+  }, [catalogLoading, catalogError, selection, facility, selectedCatalogType, isQuoteStep, draft.deliveryMethod, goodsError, hasValidDate, validContact, protectedGoods, confirmed, setParams]);
 
   // Focus heading on step transitions
   useEffect(() => {
@@ -374,6 +402,7 @@ export default function CustomerStorageBooking() {
 
   const appliedCode = livePricing?.key === pricingKey ? livePricing.data.appliedPromotionCode : undefined;
   const bookingKey = JSON.stringify([
+    changes?.revision,
     facility?.id,
     selectedCatalogType?.id,
     startDateIso,
@@ -392,7 +421,7 @@ export default function CustomerStorageBooking() {
 
   // Live availability re-check + authoritative backend quote on Step 2 (Kiểm tra & thanh toán)
   useEffect(() => {
-    if (!isQuoteStep || !facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
+    if ((!isQuoteStep && !termsOpen) || !hasCoverage || !facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
       setLivePricing(null);
       setPricingLoading(false);
       setPricingError("");
@@ -462,14 +491,14 @@ export default function CustomerStorageBooking() {
       });
 
     return () => { active = false; };
-  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId, draft.insurancePlan]);
+  }, [isQuoteStep, termsOpen, hasCoverage, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId, draft.insurancePlan]);
 
   // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
   if (!selection) {
     return <Navigate to={fallbackPricingPath} replace />;
   }
 
-  const liveQuote = isQuoteStep && !pricingError && livePricing?.key === pricingKey ? livePricing.data : null;
+  const liveQuote = (isQuoteStep || termsOpen) && !pricingError && livePricing?.key === pricingKey ? livePricing.data : null;
   const quote = liveQuote ? getLiveBookingQuote(liveQuote) : null;
 
   async function changePromotion(code) {
@@ -598,6 +627,7 @@ export default function CustomerStorageBooking() {
       const reservation =
         pending.reservation ||
         (await reservationApi.createReservation({
+          contact,
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
@@ -636,9 +666,9 @@ export default function CustomerStorageBooking() {
           service: "dropoff",
           storageMode,
           duration: durationLabel,
-          name: user?.fullName || "",
-          email: user?.email || "",
-          phone: user?.phoneNumber || "",
+          name: contact.fullName,
+          email: contact.email,
+          phone: contact.phoneNumber,
         },
         facility,
         selectedSize,
@@ -874,23 +904,28 @@ export default function CustomerStorageBooking() {
                     />
 
                     <Panel title={isEn ? "Customer information" : "Thông tin khách hàng"} icon={UserRound} className="booking-customer">
-                      <dl className="booking-profile-grid">
-                        {[
-                          [isEn ? "Full name" : "Họ và tên", user?.fullName],
-                          [isEn ? "Phone number" : "Số điện thoại", user?.phoneNumber],
-                          [isEn ? "ID / Passport" : "CCCD / Hộ chiếu", user?.identityNumber?.replace(/.(?=.{4})/g, "•")],
-                          ["Email", user?.email],
-                          [isEn ? "Address" : "Địa chỉ", user?.address],
-                        ].map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{value || (isEn ? "Not provided" : "Chưa cập nhật")}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <Link className="booking-inline-link" to="/account/profile">
-                        {isEn ? "Update profile" : "Cập nhật hồ sơ"} →
-                      </Link>
+                      <div className="booking-profile-grid">
+                        {contactFields.map(([key,label,type,max]) => {
+                          const identity = key === "identityNumber";
+                          const value = contactValue(key);
+                          const error = !value.trim() ? (isEn ? "Required" : "Vui lòng nhập thông tin.") : contactErrors[key];
+                          return <div key={key}>
+                            <label htmlFor={"booking-"+key}>{label}</label>
+                            <input id={"booking-"+key} type={type} required maxLength={max} autoComplete="off"
+                              value={identity && !editingId ? value.replace(/.(?=.{4})/g, "•") : value}
+                              aria-invalid={!!error} aria-describedby={error ? "error-"+key : undefined}
+                              onFocus={() => { if (identity) setEditingId(true); }}
+                              onBlur={() => { if (identity) setEditingId(false); }}
+                              onChange={event => setEdits({owner:user?.id, revision:crypto.randomUUID(),
+                                values:{...changes?.values, [key]:event.target.value}})} />
+                            {error && <small id={"error-"+key}>{error}</small>}
+                          </div>;
+                        })}
+                      </div>
+                      <p className="booking-contact-note">{isEn ? "Changes apply to this booking only. Your account profile stays the same." : "Thông tin chỉnh sửa chỉ áp dụng cho đơn này. Hồ sơ tài khoản vẫn giữ nguyên."}</p>
+                      {changes && <button type="button" className="booking-inline-link" onClick={()=>setEdits(null)}>
+                        {isEn ? "Use profile information" : "Dùng lại thông tin hồ sơ"}
+                      </button>}
                       <fieldset className="booking-delivery-group">
                         <legend>{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
                         {[
@@ -990,18 +1025,16 @@ export default function CustomerStorageBooking() {
                           </span>
                         </label>
                         <label>
-                          <input type="checkbox" required checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
+                          <input type="checkbox" required checked={termsAccepted} onChange={e => e.target.checked ? setTermsOpen(true) : setAcceptedTerms(null)} />
                           <span>{isEn ? "I have read and agree to the GoBox rental and goods handling terms." : "Tôi đã đọc và đồng ý với điều khoản thuê kho và xử lý tài sản của GoBox."}</span>
                         </label>
-                        <details>
-                          <summary>{isEn ? "View rental and goods handling terms" : "Xem điều khoản thuê kho và xử lý tài sản"}</summary>
-                          <ul>
-                            <li>{isEn ? "Review your facility, start date, rental period, rent, deposit and fees before payment. Payment confirms your reservation." : "Kiểm tra cơ sở, ngày nhận kho, kỳ thuê, tiền thuê, tiền cọc và các khoản phí trước khi thanh toán. Thanh toán thành công xác nhận việc giữ chỗ."}</li>
-                            <li>{isEn ? "Declare the contents and value accurately. Bring your ID and proof of value for verification at handover." : "Khai báo đúng loại hàng và giá trị hàng gửi. Khi nhận kho, mang giấy tờ tùy thân và chứng từ giá trị hàng để nhân viên đối chiếu."}</li>
-                            <li>{isEn ? "The protection fee is collected for the full term with the first invoice. The estimated compensation limit is the lower of the declared value and the plan limit." : "Phí bảo hiểm cả kỳ được thu cùng hóa đơn đầu tiên. Trần bồi thường dự kiến không vượt quá giá trị đã khai báo và hạn mức gói đã chọn."}</li>
-                            <li>{isEn ? "Remove your belongings when returning the unit. Handling of remaining goods is subject to your rental agreement." : "Khi trả kho, khách hàng thu dọn tài sản và bàn giao kho. Việc xử lý tài sản còn lại thực hiện theo hợp đồng thuê."}</li>
-                          </ul>
-                        </details>
+                        <button type="button" className="bt-open" aria-haspopup="dialog" onClick={()=>setTermsOpen(true)}>
+                          {isEn ? "View rental and goods handling terms" : "Xem điều khoản thuê kho và xử lý tài sản"}
+                        </button>
+                        {termsOpen && <BookingTerms en={isEn} draft={draft} quote={quote} loading={pricingLoading}
+                          unit={[facility.name, selectedSize?.name, draft.date?.toLocaleDateString("en-GB")].filter(Boolean).join(" · ")}
+                          onClose={()=>setTermsOpen(false)}
+                          onAccept={()=>{setAcceptedTerms(termsKey);setTermsOpen(false);}}/>}
                       </div>
                     </Panel>
                   </div>
@@ -1117,6 +1150,7 @@ export default function CustomerStorageBooking() {
                       onEditGoods={() => navigateStep("details")}
                       draft={{
                         ...draft,
+                        contact,
                         storageMode,
                         duration: durationLabel,
                         volume: num(selectedCatalogType.volumeM3),

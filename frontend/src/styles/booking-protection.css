@@ -43,6 +43,8 @@
 .booking-protection .plan-cards small {font-size:11px}
 .booking-protection .plan-sum {margin-top:9px;display:flex;justify-content:space-between;color:var(--ct-accent)}
 .booking-page .booking-protection label {margin-top:17px;font-weight:700;font-size:14px}
+.coverage-excess {display:block;margin-top:4px;font-weight:650;color:#a33b0a}
+html[data-customer-theme=dark] .coverage-excess {color:#ffca86}
 .proof-value {position:relative}
 .booking-page .booking-protection .proof-value input#stored-value {padding:10px 32px 10px 12px;margin:7px 0;background:var(--ct-bg);border-color:var(--ct-line);color:var(--ct-text)}
 .proof-value b {position:absolute;right:14px;top:50%;transform:translateY(-50%)}
@@ -57,10 +59,6 @@
 .proof-upload p[role=alert] {color:#b62a1f}
 html[data-customer-theme=dark] .proof-upload p[role=alert] {color:#ffb3ac}
 .proof-upload p[role=status] {display:flex;align-items:center;gap:5px;color:var(--ct-accent)}
-@container (max-width:315px){
-  .booking-protection .plan-cards {grid-template-columns:1fr}
-  .booking-protection .plan-cards button {display:grid;grid-template-columns:1fr 1fr}
-}
 @container (min-width:510px){
   .booking-protection .term-cards {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -72,3 +70,46 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
 .booking-protection .term-cards button {justify-content:center}
 .booking-protection .term-cards button small {margin-block:1px}
 .booking-protection .term-cards button strong {overflow-wrap:anywhere}
+
+.booking-protection .plan-cards button.is-recommended {
+  border-color:var(--ct-accent);
+  outline:2px solid color-mix(in srgb,var(--ct-accent) 24%,transparent);
+}
+.booking-protection .plan-cards .plan-badge {
+  position:absolute;top:-11px;right:10px;padding:3px 9px;
+  border-radius:14px;font-size:11px;font-weight:750;
+  color:#fff;background:#087451;
+}
+.booking-protection .plan-cards button[aria-pressed=true]::after {
+  content:"✓";position:absolute;right:10px;bottom:9px;
+  color:var(--ct-accent);font-size:16px;font-weight:800;
+}
+.booking-protection .plan-cards button .plan-limit {padding-right:15px}
+.booking-protection .plan-cards button:disabled {
+  background:#17191d;border-color:#353941;box-shadow:none;cursor:not-allowed;opacity:1;
+  color:#c4cad1;
+}
+.booking-protection .plan-cards button:disabled :is(b,strong,small) {color:#c4cad1}
+.booking-protection .plan-cards button:disabled small:first-of-type {color:white;font-weight:700}
+@media(prefers-reduced-motion:no-preference) {
+  .booking-protection .plan-cards button {transition:background-color .26s ease,border-color .26s ease,box-shadow .2s ease}
+  .booking-protection .plan-cards button :is(b,strong,small) {transition:color .22s ease}
+  .plan-badge {animation:coverage-in .2s ease-out}
+  @keyframes coverage-in {from{opacity:0;transform:translateY(4px)}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .booking-protection .plan-cards button {transition:none}
+}
+@container (max-width:600px) {
+  .booking-stack .booking-protection .plan-cards {grid-template-columns:1fr;gap:16px;padding-top:16px}
+  .booking-stack .booking-protection .plan-cards button {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    padding:13px 12px 11px;gap:3px 7px;
+  }
+  .booking-protection .plan-cards button .plan-limit {grid-column:1/-1;grid-row:2}
+  .booking-protection .plan-cards button small:first-of-type {grid-column:1/-1;grid-row:3}
+  .booking-protection .plan-cards button strong {font-size:13px}
+}
+
+.proof-upload p[role=alert] {overflow-wrap:anywhere}
+.proof-pdf {display:grid;place-items:center;aspect-ratio:1;border-radius:6px;background:var(--ct-panel);color:var(--ct-accent);border:1px solid var(--ct-line);font-weight:700}

@@ -25,9 +25,13 @@ public sealed class BookingCoverageController(SelfStorageDbContext db) : Control
                 (!a.EndsAt.HasValue || a.EndsAt > now))))).Select(r => r.Id).SingleOrDefaultAsync(ct);
         if (reservation == 0) return NotFound();
         var terms = await db.BookingTerms.AsNoTracking().SingleOrDefaultAsync(t => t.ReservationId == reservation, ct);
-        if (terms?.PlanCode == null) return Ok(ApiResponse<object>.Ok(new { available = false }, "No declaration."));
+        var contact = await db.BookingContacts.AsNoTracking().Where(c => c.ReservationId == reservation)
+            .Select(c => new { c.FullName, c.PhoneNumber, c.Email, c.Address,
+                IdentityLastFour = c.IdentityNumber.Substring(c.IdentityNumber.Length - 4) })
+            .SingleOrDefaultAsync(ct);
+        if (terms?.PlanCode == null) return Ok(ApiResponse<object>.Ok(new { available = false, contact }, "No declaration."));
         return Ok(ApiResponse<object>.Ok(new {
-            available = true, terms.PlanCode, terms.DeclaredValue, terms.CoverageCap, terms.Premium,
+            available = true, contact, terms.PlanCode, terms.DeclaredValue, terms.CoverageCap, terms.Premium,
             images = JsonSerializer.Deserialize<string[]>(terms.EvidenceJson)
         }, "Booking coverage."));
     }

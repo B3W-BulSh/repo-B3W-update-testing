@@ -81,7 +81,8 @@ export function useModalDialog(dialogRef) {
       Object.assign(body.style, saved);
       root.style.overflow = rootOverflow;
       window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
-      lenis?.scrollTo(scrollY, { immediate: true, force: true });
+      // Recompute page height after releasing the fixed body before Lenis clamps scrollY.
+      lenis?.resize();
       if (resumeLenis) lenis.start();
       previous?.focus?.({ preventScroll: true });
     };

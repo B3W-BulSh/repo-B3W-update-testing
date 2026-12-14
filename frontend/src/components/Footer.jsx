@@ -1,3 +1,4 @@
+import BookingTerms from "./BookingTerms";
 import { useState } from "react";
 import { Phone, Mail, Clock3 } from "lucide-react";
 import fptLogo from "../assets/brand/fpt-university.png";
@@ -43,7 +44,7 @@ export function FooterContact({ label, compact = false }) {
   );
 }
 
-function Column({ title, items }) {
+function Column({ title, items, children }) {
   return (
     <div>
       <h2 className="text-[12px] font-semibold uppercase tracking-wide text-[#85B8FF]">{title}</h2>
@@ -53,6 +54,7 @@ function Column({ title, items }) {
             {href ? <a href={href} className="transition hover:text-white hover:underline">{text}</a> : text}
           </li>
         ))}
+        {children}
       </ul>
     </div>
   );
@@ -62,6 +64,7 @@ function Footer() {
   const { lang } = useLanguage();
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const [termsOpen, setTermsOpen] = useState(false);
   const sharedPage = /^\/(help|account)(\/|$)/.test(pathname);
   const isStorageRoute = pathname === "/storage" || pathname.startsWith("/storage/");
   let dashboard;
@@ -91,6 +94,7 @@ function Footer() {
     },
     {
       title: label("Hỗ trợ", "Help"),
+      showTerms: pathname === "/home",
       items: [
         [label("Trung tâm trợ giúp", "Help centre"), dashboard ? "/help" : appUrl("/help")],
         ...(isCustomer ? [[label("Gửi yêu cầu hỗ trợ", "Submit a request"), "/customer/support"]] : []),
@@ -115,7 +119,17 @@ function Footer() {
               )}
             </p>
           </div>
-          {columns.map((col) => <Column key={col.title} title={col.title} items={col.items} />)}
+          {columns.map((col) => (
+            <Column key={col.title} title={col.title} items={col.items}>
+              {col.showTerms && <li>
+                <button type="button" aria-haspopup="dialog" className="cursor-pointer text-left no-underline hover:no-underline hover:text-white"
+                  onClick={() => setTermsOpen(true)}>
+                  {label("Điều khoản hợp đồng", "Contract terms")}
+                </button>
+              </li>}
+            </Column>
+          ))}
+          {termsOpen && <BookingTerms en={lang !== "vi"} onClose={() => setTermsOpen(false)} />}
           <FooterContact label={label} />
         </div>
         <p className="mt-10 text-[12px] text-[#B3D4FF]">© 2026 GoBox Self Storage · SWP391</p>
