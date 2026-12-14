@@ -320,8 +320,10 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             expectedDecidedBy = approval.DecidedBy;
         }
 
-        // 4. Too-long receiptReference (>100 chars) -> 422 UnprocessableEntity, DB unchanged
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = new string('R', 101) })).StatusCode);
+        // 4. Too-long receiptReference (>100 chars) -> 422 UnprocessableEntity (Staff.RefundReceiptReferenceTooLong), DB unchanged
+        var tooLongResp = await staff.PostAsJsonAsync(endpoint, new { receiptReference = new string('R', 101) });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLongResp.StatusCode);
+        Assert.Contains("Staff.RefundReceiptReferenceTooLong", await tooLongResp.Content.ReadAsStringAsync());
 
         // 5. Invalid proofImageUrl -> 422 UnprocessableEntity, DB unchanged
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new {
@@ -329,31 +331,53 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         })).StatusCode);
 
         // 6. Valid counter cash payout -> 200 OK, commits on real SQL Server without violating CHECK(decision IN ('approved','rejected'))
+        var expectedProofUrl = "/uploads/media/u3/177/bill.png";
+        var expectedReceiptRef = $"CASH-{refundId}";
         var done = await Read(await staff.PostAsJsonAsync(endpoint, new {
-            receiptReference = " RCPT-SQL-177 ",
-            proofImageUrl = "https://example.test/cash177.png",
+            proofImageUrl = expectedProofUrl,
             note = "Cash paid at counter"
         }));
         Assert.Equal("completed", done.GetProperty("status").GetString());
         Assert.Equal("cash", done.GetProperty("payoutMethod").GetString());
-        Assert.Equal("RCPT-SQL-177", done.GetProperty("receiptReference").GetString());
+        Assert.Equal(expectedReceiptRef, done.GetProperty("receiptReference").GetString());
+        Assert.Equal(expectedProofUrl, done.GetProperty("proofImageUrl").GetString());
 
         using (var scope = app.Services.CreateScope()) {
             var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
             var refund = await db.Refunds.Include(x => x.RefundApproval).SingleAsync(x => x.Id == refundId);
             Assert.Equal("completed", refund.Status);
             Assert.Equal("cash", refund.Provider);
-            Assert.Equal("RCPT-SQL-177", refund.ProviderRefundId);
+            Assert.Equal(expectedReceiptRef, refund.ProviderRefundId);
             Assert.NotNull(refund.RefundApproval);
             Assert.Equal("approved", refund.RefundApproval!.Decision);
+            Assert.Equal("FM approved cash payout", refund.RefundApproval.Reason);
             Assert.Equal(expectedDecidedBy, refund.RefundApproval.DecidedBy);
             Assert.Equal(expectedDecidedAt, refund.RefundApproval.DecidedAt);
+
+            var payoutAudit = await db.AuditLogs
+                .OrderByDescending(a => a.Id)
+                .FirstOrDefaultAsync(a => a.EntityType == "Refund"
+                    && a.EntityId == refundId.ToString()
+                    && a.Action == "RefundCounterCashPayout");
+            Assert.NotNull(payoutAudit);
+            Assert.Equal(staffId, payoutAudit!.ActorUserId);
+            Assert.NotNull(payoutAudit.NewValues);
+            using var auditJson = JsonDocument.Parse(payoutAudit.NewValues!);
+            Assert.Equal(expectedProofUrl, auditJson.RootElement.GetProperty("proofImageUrl").GetString());
+            Assert.Equal(expectedReceiptRef, auditJson.RootElement.GetProperty("receiptReference").GetString());
 
             var rental = await db.RentalAgreements.SingleAsync(x => x.Id == agreementId);
             Assert.Equal("completed", rental.Status);
             Assert.Equal(0m, rental.DepositBalance);
             Assert.Equal("completed", (await db.MoveOutRequests.SingleAsync(x => x.AgreementId == agreementId)).Status);
         }
+
+        // 6b. FM refunds list returns ProofImageUrl and TransactionReference = CASH-{refundId}
+        var fmRefundsPage = await Read(await manager.GetAsync("/api/manager/refunds?pageSize=50"));
+        var fmRefundItem = fmRefundsPage.GetProperty("items").EnumerateArray()
+            .First(x => x.GetProperty("refundId").GetInt64() == refundId);
+        Assert.Equal(expectedProofUrl, fmRefundItem.GetProperty("proofImageUrl").GetString());
+        Assert.Equal(expectedReceiptRef, fmRefundItem.GetProperty("transactionReference").GetString());
 
         // 7. Repeat payout -> 409 Conflict
         Assert.Equal(HttpStatusCode.Conflict, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = "RCPT-SQL-177-DUP" })).StatusCode);

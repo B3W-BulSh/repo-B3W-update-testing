@@ -108,6 +108,9 @@ public static class StaffErrors
     public static readonly Error RefundReceiptReferenceRequired =
         Error.Validation("Staff.RefundReceiptReferenceRequired", "Mã tham chiếu biên nhận chi tiền mặt là bắt buộc và tối đa 100 ký tự.");
 
+    public static readonly Error RefundReceiptReferenceTooLong =
+        Error.Validation("Staff.RefundReceiptReferenceTooLong", "Mã tham chiếu biên nhận chi tiền mặt tối đa 100 ký tự.");
+
     public static readonly Error RefundProofInvalid =
         Error.Validation("Staff.RefundProofInvalid", "Đường dẫn ảnh minh chứng phải là URL http/https hợp lệ.");
 

@@ -1648,6 +1648,31 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var reservationInfo = await LoadReservationInfoForRefundsAsync(refunds, cancellationToken);
 
+        var cashRefundIds = refunds
+            .Where(r => string.Equals(r.Provider, RefundPayoutMethodConstants.Cash, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Id.ToString())
+            .Distinct()
+            .ToList();
+
+        var cashPayoutAuditByRefundId = new Dictionary<string, string?>();
+        if (cashRefundIds.Count > 0)
+        {
+            var cashAuditLogs = await _dbContext.AuditLogs
+                .AsNoTracking()
+                .Where(a => a.EntityType == "Refund"
+                    && a.Action == "RefundCounterCashPayout"
+                    && cashRefundIds.Contains(a.EntityId))
+                .OrderByDescending(a => a.OccurredAt)
+                .ThenByDescending(a => a.Id)
+                .Select(a => new { a.EntityId, a.NewValues })
+                .ToListAsync(cancellationToken);
+
+            foreach (var log in cashAuditLogs)
+            {
+                cashPayoutAuditByRefundId.TryAdd(log.EntityId, log.NewValues);
+            }
+        }
+
         var items = refunds.Select(r =>
 
         {
@@ -1674,7 +1699,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             string? transactionRef = r.ProviderRefundId;
 
-
+            var approvalReasonIsJson = false;
 
             if (!string.IsNullOrWhiteSpace(r.RefundApproval?.Reason))
 
@@ -1687,6 +1712,8 @@ public partial class FacilityManagerService : IFacilityManagerService
                     if (r.RefundApproval.Reason.TrimStart().StartsWith("{"))
 
                     {
+
+                        approvalReasonIsJson = true;
 
                         using var doc = System.Text.Json.JsonDocument.Parse(r.RefundApproval.Reason);
 
@@ -1712,6 +1739,31 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 catch { }
 
+            }
+
+            if (!approvalReasonIsJson
+                && string.Equals(r.Provider, RefundPayoutMethodConstants.Cash, StringComparison.OrdinalIgnoreCase)
+                && cashPayoutAuditByRefundId.TryGetValue(r.Id.ToString(), out var auditJson)
+                && !string.IsNullOrWhiteSpace(auditJson))
+            {
+                try
+                {
+                    using var auditDoc = System.Text.Json.JsonDocument.Parse(auditJson);
+                    var auditRoot = auditDoc.RootElement;
+                    if (auditRoot.TryGetProperty("proofImageUrl", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        proofImageUrl = p.GetString();
+                    }
+                    if (auditRoot.TryGetProperty("note", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        var cashNote = n.GetString();
+                        if (!string.IsNullOrWhiteSpace(cashNote))
+                        {
+                            approvalNote = cashNote;
+                        }
+                    }
+                }
+                catch { }
             }
 
 

@@ -1521,7 +1521,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             ? $"CASH-{refund.Id}"
             : request.ReceiptReference.Trim();
         if (receiptRef.Length > 100)
-            throw AppException.FromError(StaffErrors.RefundReceiptReferenceRequired);
+            throw AppException.FromError(StaffErrors.RefundReceiptReferenceTooLong);
 
         var proofImg = request.ProofImageUrl?.Trim();
         if (!string.IsNullOrEmpty(proofImg))
@@ -1545,12 +1545,33 @@ public partial class FacilityStaffService : IFacilityStaffService
         refund.RefundedAt = now;
         refund.UpdatedAt = now;
 
-        var payoutNote = string.IsNullOrWhiteSpace(request.Note) ? string.Empty : $" | {request.Note.Trim()}";
-        var payoutSummary = $"[Cash#{employeeUserId}:{receiptRef}]{payoutNote}";
-        var combinedReason = string.IsNullOrWhiteSpace(refund.Reason)
-            ? payoutSummary
-            : $"{refund.Reason} | {payoutSummary}";
-        refund.Reason = combinedReason.Length <= 255 ? combinedReason : combinedReason[..255];
+        var trimmedNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (trimmedNote != null)
+        {
+            var combinedReason = string.IsNullOrWhiteSpace(refund.Reason)
+                ? trimmedNote
+                : $"{refund.Reason} | {trimmedNote}";
+            refund.Reason = combinedReason.Length <= 255 ? combinedReason : combinedReason[..255];
+        }
+
+        _dbContext.AuditLogs.Add(new AuditLog
+        {
+            ActorUserId = employeeUserId,
+            ActorRole = "facility_staff",
+            EntitySchema = "core",
+            EntityType = "Refund",
+            EntityId = refund.Id.ToString(),
+            Action = "RefundCounterCashPayout",
+            NewValues = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                receiptReference = receiptRef,
+                proofImageUrl = proofImg,
+                note = trimmedNote,
+                amount = refund.Amount,
+                processedAt = now
+            }),
+            OccurredAt = now
+        });
 
         // Complete Agreement & MoveOutRequest
         refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
