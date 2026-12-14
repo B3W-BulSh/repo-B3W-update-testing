@@ -293,6 +293,24 @@ public class Phase3Group2Flow3And6HttpTests
         Assert.NotNull(inspected.RefundId);
         Assert.Equal(StorageUnitStatusConstants.Cleaning, inspected.UnitStatus);
 
+        // #177: staff cannot pay out cash at counter before FM approves the refund
+        var unapprovedPayout = await staff1.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
+        {
+            receiptReference = "RCPT-CASH-001",
+            notes = "Paid cash at counter"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, unapprovedPayout.StatusCode);
+
+        var mgr1Token = await LoginAsync(authClient, "mgr1@test.local");
+        var mgr1 = factory.CreateClient();
+        mgr1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgr1Token);
+        var approveResp = await mgr1.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
+        {
+            decision = "approved",
+            reason = "Approved for counter cash payout"
+        });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
         var payoutResp = await staff1.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
         {
             receiptReference = "RCPT-CASH-001",
@@ -302,6 +320,56 @@ public class Phase3Group2Flow3And6HttpTests
         var payout = (await payoutResp.Content.ReadFromJsonAsync<ApiResponse<StaffCounterCashPayoutResultDto>>(JsonOpts))!.Data!;
         Assert.Equal("completed", payout.Status);
         Assert.Equal("RCPT-CASH-001", payout.ReceiptReference);
+    }
+
+    [Fact]
+    public async Task CounterCashPayout_FrontendNotesOnlyPayload_DefaultsReceiptReferenceAfterFmApproval()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var authClient = factory.CreateClient();
+        var custToken = await LoginAsync(authClient, "cust1@test.local");
+        var staffToken = await LoginAsync(authClient, "staff1@test.local");
+        var mgrToken = await LoginAsync(authClient, "mgr1@test.local");
+
+        var (agrId, _, _) = await CreateActiveCheckedInAgreementAsync(
+            factory, 10, custToken, staffToken, storageUnitId: 101, startDate: today, durationMonths: 3);
+
+        var cust = factory.CreateClient();
+        cust.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var moveOutResp = await cust.PostAsJsonAsync($"/api/v1/rentals/{agrId}/move-out", new RequestMoveOutRequest(today.AddDays(10), "Move out"));
+        Assert.Equal(HttpStatusCode.Created, moveOutResp.StatusCode);
+        var moveOut = (await moveOutResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
+
+        var staff = factory.CreateClient();
+        staff.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        var inspectResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
+            OverallCondition: "good", Summary: "Clean", DamageItems: []));
+        Assert.Equal(HttpStatusCode.OK, inspectResp.StatusCode);
+        var inspected = (await inspectResp.Content.ReadFromJsonAsync<ApiResponse<InspectMoveOutResultDto>>(JsonOpts))!.Data!;
+        Assert.NotNull(inspected.RefundId);
+
+        var mgr = factory.CreateClient();
+        mgr.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var approveResp = await mgr.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
+        {
+            decision = "approved",
+            reason = "Approved"
+        });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
+        // Exact payload sent by MoveOutInspection.jsx (notes only, no receiptReference)
+        var payoutResp = await staff.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
+        {
+            notes = "Nhân viên xác nhận chi trả tiền mặt tại quầy cho khách hàng."
+        });
+        Assert.Equal(HttpStatusCode.OK, payoutResp.StatusCode);
+        var payout = (await payoutResp.Content.ReadFromJsonAsync<ApiResponse<StaffCounterCashPayoutResultDto>>(JsonOpts))!.Data!;
+        Assert.Equal("completed", payout.Status);
+        Assert.Equal($"CASH-{inspected.RefundId}", payout.ReceiptReference);
     }
 
     [Fact]
