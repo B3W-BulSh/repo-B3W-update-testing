@@ -37,7 +37,7 @@ Chạy các lệnh dưới đây từ thư mục gốc repo.
 
 **[SQL demo chuẩn GoBox](database/README.md)** gồm 2 cơ sở, 6 loại kho, 24 ô cho thuê và 24 vị trí. Máy đang có tên hoặc số ô cũ cần làm theo mục đặt lại trong hướng dẫn. Pull code không thay dữ liệu SQL Server. Không dùng `--seed` cho bộ này.
 
-Máy chưa có database `SelfStoragePRN222`:
+Máy mới chưa có database GoBox hoặc SelfStoragePRN222:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -InitializeDatabase

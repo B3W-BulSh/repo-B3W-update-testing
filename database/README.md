@@ -10,23 +10,35 @@ Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại 
 
 ## Đặt lại máy demo cũ
 
-**Thay toàn bộ database local**, bao gồm tài khoản, đơn, hóa đơn, giao dịch, chứng từ lưu trong DB và sơ đồ cũ. Chỉ thực hiện khi được phép bỏ dữ liệu thử nghiệm trên máy đó. Không ảnh hưởng tệp ngoài SQL Server. Lệnh chỉ áp dụng cho instance mặc định localhost và tên SelfStoragePRN222 của nhóm. Không dùng với SQL Express có tên instance riêng.
+**Thay toàn bộ database local**, bao gồm tài khoản, đơn, hóa đơn, giao dịch, chứng từ lưu trong DB và sơ đồ cũ. Chỉ thực hiện khi được phép bỏ dữ liệu thử nghiệm trên máy đó. Không ảnh hưởng tệp ngoài SQL Server. Lệnh chỉ áp dụng cho instance mặc định localhost và các tên database demo của nhóm. Không dùng với SQL Express có tên instance riêng.
 
 1. Dừng API và các tác vụ nền. Đóng các kết nối đến database, kể cả tab SSMS. Kiểm tra đúng máy và đủ chỗ cho database mới cùng bản sao lưu.
-2. Chạy lệnh sau trên chính máy cần đặt lại.
+2. Kiểm tra tên database trên localhost trong SSMS, chọn **một** lệnh tương ứng. Nếu đã có cả hai database, dừng lại và kiểm tra chuỗi kết nối. Không tự xóa database nào. Bản cũ sẽ không được chuyển đè lên một GoBox đã tồn tại.
+
+Máy còn dùng `SelfStoragePRN222`, muốn bỏ toàn bộ dữ liệu demo cũ và chuyển sang `GoBox`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/reset-team-demo.ps1 -ConfirmReset SelfStoragePRN222
 ```
 
-3. Script dựng database tạm, kiểm tra bộ demo, chuyển database cũ sang chế độ một người dùng, chạy COPY_ONLY với CHECKSUM và RESTORE VERIFYONLY. Ghi lại đường dẫn `Verified backup`. Script đổi tên hai database rồi mới xóa bản cũ khi ID khớp. File sao lưu vẫn ở thư mục Backup của SQL Server. Không tự ngắt kết nối đang dùng.
-4. Kiểm tra lại trước khi khởi động API. Xóa phiên đăng nhập cũ và đăng nhập lại bằng tài khoản demo. Kiểm tra màn hình thuê kho và sơ đồ của từng cơ sở.
+Máy đã dùng `GoBox` và cần làm sạch dữ liệu demo:
 
 ```powershell
-sqlcmd -S localhost -E -d SelfStoragePRN222 -I -b -W -i database/Verify_Core_Demo.sql
+powershell -ExecutionPolicy Bypass -File scripts/reset-team-demo.ps1 -ConfirmReset GoBox
+```
+
+3. Script dựng database tạm, kiểm tra bộ demo, chuyển database cũ sang chế độ một người dùng, chạy COPY_ONLY với CHECKSUM và RESTORE VERIFYONLY. Ghi lại đường dẫn `Verified backup`. Script đổi tên hai database rồi mới xóa bản cũ khi ID khớp. File sao lưu vẫn ở thư mục Backup của SQL Server. Không tự ngắt kết nối đang dùng.
+4. Script cập nhật tên database cũ trong DefaultConnection của appsettings.json cho kết nối local mặc định. Kiểm tra các cấu hình riêng, biến môi trường `ConnectionStrings__DefaultConnection`, user secrets và script khởi động nếu có. Tất cả phải trỏ đến `GoBox`. Kiểm tra lại trước khi khởi động API. Xóa phiên đăng nhập cũ và đăng nhập lại bằng tài khoản demo. Kiểm tra màn hình thuê kho và sơ đồ của từng cơ sở.
+
+```powershell
+sqlcmd -S localhost -E -d GoBox -I -b -W -i database/Verify_Core_Demo.sql
 ```
 
 Nếu lỗi, dừng API và kiểm tra tên database trong SSMS. Hai thao tác đổi tên không cùng một giao dịch. Không xóa các bản GoBoxStage hoặc GoBoxPrevious khi chưa xác định bản đang dùng. Khi cần phục hồi, dùng Restore Database trong SSMS để mở bản sao lưu dưới tên khác với file dữ liệu riêng, kiểm tra dữ liệu trước khi đổi kết nối. VERIFYONLY không thay thế kiểm thử khôi phục thực tế.
+
+## Chỉ đổi tên và giữ dữ liệu
+
+Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao lưu và kiểm tra bản sao, dừng API, đóng kết nối và dùng Rename trong SSMS để đổi SelfStoragePRN222 thành GoBox khi chưa có database GoBox. Chạy `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -UpdateLegacyConnection` để cập nhật cấu hình local. Thao tác đổi tên giữ nguyên nội dung và tên file vật lý. Danh mục cũ có thể chưa đạt chuẩn 24 ô.
 
 ## Dữ liệu chuẩn và kiểm thử
 

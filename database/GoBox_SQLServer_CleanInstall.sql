@@ -1,5 +1,5 @@
 /* ============================================================================
-   SelfStoragePRN222 - SQL Server 2019+
+   GoBox - SQL Server 2019+
    Consolidated & corrected SQL Server script
    Source reviewed against:
      - SelfStorageSystem_PhanTichHeThong
@@ -32,20 +32,20 @@
 USE [master];
 GO
 
-IF DB_ID(N'SelfStoragePRN222') IS NOT NULL
+IF DB_ID(N'GoBox') IS NOT NULL
 BEGIN
     THROW 51001, 'Database already exists. Refusing to overwrite.', 1;
 END;
 GO
 
-CREATE DATABASE [SelfStoragePRN222];
+CREATE DATABASE [GoBox];
 GO
 
-USE [SelfStoragePRN222];
+USE [GoBox];
 GO
 
-IF DB_NAME() <> N'SelfStoragePRN222'
-    THROW 51000, 'Installer is not running in SelfStoragePRN222.', 1;
+IF DB_NAME() <> N'GoBox'
+    THROW 51000, 'Installer is not running in GoBox.', 1;
 GO
 
 IF SCHEMA_ID(N'core') IS NULL EXEC(N'CREATE SCHEMA [core];');
@@ -56,7 +56,7 @@ GO
 
 /* ===== 01_Schema_Corrected.sql ===== */
 /* Generated from the PostgreSQL schema. Range/exclusion rules are in 02_BusinessRules.sql. */
-USE [SelfStoragePRN222];
+USE [GoBox];
 GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
@@ -1376,7 +1376,7 @@ CREATE INDEX integration_events_processing_queue_idx
    The API/service layer still owns authorization/JWT; the database enforces
    cross-table integrity and financial invariants.
 */
-USE [SelfStoragePRN222];
+USE [GoBox];
 GO
 
 /* ---------- Non-overlap rules ---------- */
@@ -2523,7 +2523,7 @@ GO
 
 /* ===== 03_Seed_Corrected.sql ===== */
 /* Demo data converted from the PostgreSQL seed. */
-USE [SelfStoragePRN222];
+USE [GoBox];
 GO
 SET IDENTITY_INSERT [core].[roles] ON;
 
@@ -2669,7 +2669,7 @@ SET IDENTITY_INSERT [core].[access_points] OFF;
 
 
 /* ===== Final installation validation ===== */
-IF DB_NAME() <> N'SelfStoragePRN222'
+IF DB_NAME() <> N'GoBox'
     THROW 51001, 'Validation failed: wrong current database.', 1;
 
 IF SCHEMA_ID(N'core') IS NULL OR SCHEMA_ID(N'api') IS NULL OR SCHEMA_ID(N'auth_private') IS NULL
@@ -2687,7 +2687,7 @@ IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class_desc = N'OBJECT_OR_COLU
 IF (SELECT COUNT(*) FROM sys.procedures WHERE schema_id = SCHEMA_ID(N'core')) <> 3
     THROW 51006, 'Validation failed: expected 3 core stored procedures.', 1;
 
-PRINT N'SelfStoragePRN222 installation completed successfully and passed validation.';
+PRINT N'GoBox installation completed successfully and passed validation.';
 GO
 
 -- Booking terms and private evidence.

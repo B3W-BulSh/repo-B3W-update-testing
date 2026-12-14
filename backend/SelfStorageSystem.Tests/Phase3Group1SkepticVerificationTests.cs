@@ -480,10 +480,10 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        TempDbName = $"SelfStorageTest_{Guid.NewGuid():N}";
+        TempDbName = $"GoBox_Test_{Guid.NewGuid():N}";
         ConnectionString = $"Server=localhost;Database={TempDbName};Trusted_Connection=True;TrustServerCertificate=True;";
 
-        var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
+        var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "GoBox_SQLServer_CleanInstall.sql"));
         var migrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql"));
 
         // Keep legacy test inputs independent of the team demo catalog.
@@ -524,7 +524,8 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
             throw new FileNotFoundException("SQL script not found.", path);
 
         var script = await File.ReadAllTextAsync(path);
-        script = script.Replace("SelfStoragePRN222", TempDbName, StringComparison.Ordinal);
+        script = script.Replace("[GoBox]", $"[{TempDbName}]", StringComparison.Ordinal)
+                       .Replace("'GoBox'", $"'{TempDbName}'", StringComparison.Ordinal);
 
         var batches = Regex.Split(script, @"^\s*GO\s*(?:--[^\r\n]*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
             .Select(b => b.Trim())

@@ -1,7 +1,8 @@
 param(
     [string]$SqlServer = 'localhost',
-    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'SelfStoragePRN222',
-    [switch]$InitializeDatabase
+    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'GoBox',
+    [switch]$InitializeDatabase,
+    [switch]$UpdateLegacyConnection
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -29,4 +30,20 @@ if (-not (Test-Path $configPath)) {
     } finally { $random.Dispose() }
     $config | ConvertTo-Json -Depth 8 | Set-Content $configPath -Encoding utf8
 }
-Write-Host 'Local backend configuration ready. Existing configuration was preserved. See README.md to start the API.'
+if ($UpdateLegacyConnection -and $DatabaseName -eq 'GoBox') {
+    # Replace only the old catalog in the connection string. Never rewrite unrelated settings.
+    $raw = [IO.File]::ReadAllText($configPath)
+    $current = ($raw | ConvertFrom-Json).ConnectionStrings.DefaultConnection
+    $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder($current)
+    if ($builder.InitialCatalog -eq 'SelfStoragePRN222' -and $builder.DataSource -in @('localhost','.', '(local)', '127.0.0.1', $env:COMPUTERNAME)) {
+        $pattern = '(?i)("DefaultConnection"\s*:\s*"[^"]*?\b(?:Database|Initial Catalog)\s*=\s*)SelfStoragePRN222(?=\s*[;"])'
+        $updated = $raw -replace $pattern, '${1}GoBox'
+        $check = New-Object System.Data.SqlClient.SqlConnectionStringBuilder(($updated | ConvertFrom-Json).ConnectionStrings.DefaultConnection)
+        if ($check.InitialCatalog -ne 'GoBox') { throw 'Check DefaultConnection manually. Existing settings preserved.' }
+        [IO.File]::WriteAllText($configPath, $updated)
+        Write-Host 'Updated local DefaultConnection database to GoBox.'
+    } elseif ($builder.InitialCatalog -ne 'GoBox') {
+        Write-Warning 'Custom connection preserved. Check DefaultConnection before starting the API.'
+    }
+}
+Write-Host 'Local backend configuration ready. See README.md to start the API.'

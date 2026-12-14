@@ -1,6 +1,6 @@
 # Regression test. Only uses a unique QA database on localhost. Leaves the verified QA backup.
 $ErrorActionPreference = 'Stop'
-$db = 'GoBoxCoreQA_' + [guid]::NewGuid().ToString('N')
+$db = 'GoBox_Test_' + [guid]::NewGuid().ToString('N')
 function Invoke-DemoTestQuery([string]$Query) {
     & sqlcmd -S localhost -E -b -I -d $db -Q $Query
     if ($LASTEXITCODE -ne 0) { throw 'Demo assertion failed.' }
@@ -29,7 +29,7 @@ SELECT TOP (97) 1,9,3,CONCAT('OLD-',object_id),'available',1 FROM sys.all_object
         if ($_.Exception.Message -notlike 'Preflight failed*') { throw }
     }
     Invoke-DemoTestQuery "IF (SELECT COUNT(*) FROM core.storage_units)<>121 THROW 51022, 'Dirty database changed.', 1;"
-    & (Join-Path $PSScriptRoot 'reset-team-demo.ps1') -DatabaseName $db -ConfirmReset $db
+    & (Join-Path $PSScriptRoot 'reset-team-demo.ps1') -ConfirmReset $db
     & $sync -DatabaseName $db
     Invoke-DemoTestQuery @"
 IF (SELECT COUNT(*) FROM core.unit_types)<>6 OR (SELECT COUNT(*) FROM core.facility_rates)<>12
@@ -39,7 +39,7 @@ DBCC CHECKCONSTRAINTS WITH ALL_CONSTRAINTS;
 "@
     Write-Host 'Core demo regression passed.'
 } finally {
-    if ($db -cmatch '^GoBoxCoreQA_[a-f0-9]{32}\z') {
+    if ($db -cmatch '^GoBox_Test_[a-f0-9]{32}\z') {
         & sqlcmd -S localhost -E -b -d master -Q "DROP DATABASE [$db]"
         if ($LASTEXITCODE -ne 0) { throw "Cannot clean up $db." }
     }

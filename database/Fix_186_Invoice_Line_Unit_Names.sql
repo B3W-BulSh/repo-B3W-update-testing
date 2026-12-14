@@ -8,7 +8,7 @@
 -- with XACT_ABORT any error rolls everything back, including the trigger changes.
 -- Safe to re-run: a second run finds 0 rows.
 -- ASCII only on purpose (see #79): run with
---   sqlcmd -S localhost -E -d SelfStoragePRN222 -I -b -i database/Fix_186_Invoice_Line_Unit_Names.sql
+--   sqlcmd -S localhost -E -d GoBox -I -b -i database/Fix_186_Invoice_Line_Unit_Names.sql
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET QUOTED_IDENTIFIER ON;

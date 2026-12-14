@@ -22,7 +22,7 @@
 #>
 param(
     [string]$SqlServer = 'localhost',
-    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'SelfStoragePRN222',
+    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'GoBox',
     [switch]$Fresh,
     [switch]$Backup
 )
@@ -34,7 +34,8 @@ function Invoke-SqlScript([string]$File, [switch]$NoDatabase) {
     $path = Join-Path $repo "database/$File"
     if (-not (Test-Path $path)) { throw "Missing script: database/$File" }
     $sql = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
-    if ($DatabaseName -ne 'SelfStoragePRN222') { $sql = $sql.Replace('SelfStoragePRN222', $DatabaseName) }
+    # Match database references only. Keep GoBox labels, descriptions and data unchanged.
+    $sql = $sql.Replace('[GoBox]', "[$DatabaseName]").Replace("'GoBox'", "'$DatabaseName'")
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("gobox-sync-" + [guid]::NewGuid().ToString('N') + '.sql')
     [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding $true))
     try {
@@ -50,7 +51,7 @@ $exists = (& sqlcmd -S $SqlServer -E -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect SQL Server.' }
 if ($Fresh) {
     if ($exists -ne '0') { throw "$DatabaseName already exists. Run without -Fresh to update it, or rename/drop it yourself first." }
-    Invoke-SqlScript 'SelfStoragePRN222_SQLServer_CleanInstall.sql' -NoDatabase
+    Invoke-SqlScript 'GoBox_SQLServer_CleanInstall.sql' -NoDatabase
 } elseif ($exists -eq '0') {
     throw "$DatabaseName does not exist. Run with -Fresh to create it."
 } elseif ($Backup) {

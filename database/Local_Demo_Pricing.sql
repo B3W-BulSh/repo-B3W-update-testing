@@ -5,7 +5,7 @@ SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
 
-IF DB_NAME() <> 'SelfStoragePRN222' OR NOT EXISTS (
+IF DB_NAME() <> 'GoBox' OR NOT EXISTS (
     SELECT 1 FROM core.users WHERE email = 'customer.one@example.test'
 ) THROW 51000, 'Expected the local GoBox demo database.', 1;
 

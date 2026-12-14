@@ -1,12 +1,13 @@
 # Rebuild ONLY a local disposable GoBox demo. Stop API/jobs and close SSMS connections first.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^(SelfStoragePRN222|GoBoxCoreQA_[a-zA-Z0-9_]{1,50})\z')]
-    [string]$DatabaseName = 'SelfStoragePRN222',
-    [Parameter(Mandatory)][string]$ConfirmReset
+    [Parameter(Mandatory)]
+    [ValidatePattern('^(SelfStoragePRN222|GoBox|GoBox_Test_[a-f0-9]{32})\z')]
+    [string]$ConfirmReset
 )
 $ErrorActionPreference = 'Stop'
-if ($ConfirmReset -cne $DatabaseName) { throw 'Pass the exact target database name to -ConfirmReset.' }
+$DatabaseName = $ConfirmReset
+$target = if ($DatabaseName -eq 'SelfStoragePRN222') { 'GoBox' } else { $DatabaseName }
 $stamp = [guid]::NewGuid().ToString('N')
 $stage = "GoBoxStage_$stamp"
 $old = "GoBoxPrevious_$stamp"
@@ -17,6 +18,8 @@ function Invoke-LocalDemoSql([string]$Query) {
 }
 # Accept only a known local demo. Do not evict open connections.
 $guard = @"
+IF N'$DatabaseName' <> N'$target' AND DB_ID(N'$target') IS NOT NULL
+    THROW 51005, 'GoBox already exists. Refusing to replace two databases.', 1;
 IF DB_ID(N'$DatabaseName') IS NULL OR DB_ID(N'$DatabaseName') <= 4
     THROW 51000, 'Expected existing local demo database.', 1;
 IF NOT EXISTS (SELECT 1 FROM [$DatabaseName].core.users WHERE email='customer.one@example.test')
@@ -43,7 +46,7 @@ BEGIN TRY
     RESTORE VERIFYONLY FROM DISK=@path WITH CHECKSUM;
     PRINT N'Verified backup: ' + @path;
     ALTER DATABASE [$DatabaseName] MODIFY NAME=[$old];
-    ALTER DATABASE [$stage] MODIFY NAME=[$DatabaseName];
+    ALTER DATABASE [$stage] MODIFY NAME=[$target];
 END TRY
 BEGIN CATCH
     IF DB_ID(N'$DatabaseName') IS NULL AND DB_ID(N'$old')=@prior
@@ -51,8 +54,11 @@ BEGIN CATCH
     IF DB_ID(N'$DatabaseName')=@prior ALTER DATABASE [$DatabaseName] SET MULTI_USER;
     THROW;
 END CATCH;
-IF DB_ID(N'$DatabaseName')=@next AND DB_ID(N'$old')=@prior
+IF DB_ID(N'$target')=@next AND DB_ID(N'$old')=@prior
     DROP DATABASE [$old];
 ELSE THROW 51004, 'Unexpected database IDs. Original preserved.', 1;
 "@
-Write-Host "Replaced $DatabaseName with the verified demo. Restart the API."
+Write-Host "Replaced $DatabaseName with the verified $target demo."
+if ($target -eq 'GoBox') {
+    & (Join-Path $PSScriptRoot 'setup-local.ps1') -UpdateLegacyConnection
+}
