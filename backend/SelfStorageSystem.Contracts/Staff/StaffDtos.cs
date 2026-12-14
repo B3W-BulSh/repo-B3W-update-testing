@@ -275,26 +275,6 @@ public record StaffCompleteTicketResultDto(
 );
 
 // ==========================================
-// 5. SHIFTS SCHEDULE
-// ==========================================
-
-public record StaffShiftScheduleDto(
-    long ShiftId,
-    long FacilityId,
-    string FacilityName,
-    string ShiftName,
-    DateTimeOffset StartsAt,
-    DateTimeOffset EndsAt,
-    long EmployeeId,
-    string EmployeeCode,
-    string EmployeeName,
-    string DutyRole,
-    string Status,
-    DateTimeOffset? CheckInAt,
-    DateTimeOffset? CheckOutAt
-);
-
-// ==========================================
 // LEGACY / BACKWARD-COMPATIBILITY DTOS
 // ==========================================
 

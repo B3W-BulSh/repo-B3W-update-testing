@@ -136,19 +136,6 @@ public interface IFacilityStaffService
         CancellationToken cancellationToken = default);
 
     // ==========================================
-    // 5. SHIFTS & WORK SCHEDULE
-    // ==========================================
-    Task<IReadOnlyList<StaffShiftScheduleDto>> GetStaffShiftsAsync(
-        long employeeUserId,
-        long? facilityId = null,
-        DateTimeOffset? fromDate = null,
-        DateTimeOffset? toDate = null,
-        CancellationToken cancellationToken = default);
-
-    Task<StaffShiftScheduleDto> CheckInShiftAsync(long employeeUserId, long shiftId, CancellationToken cancellationToken = default);
-    Task<StaffShiftScheduleDto> CheckOutShiftAsync(long employeeUserId, long shiftId, CancellationToken cancellationToken = default);
-
-    // ==========================================
     // 6. INSPECTION & DEPOSIT SETTLEMENT (MODULE 4)
     // ==========================================
     Task<IReadOnlyList<StaffAssignedInspectionDto>> GetAssignedInspectionsAsync(
