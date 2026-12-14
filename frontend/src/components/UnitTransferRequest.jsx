@@ -782,7 +782,7 @@ return (
             />
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-800/50 p-2.5 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-300">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/50 p-2.5 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-300">
             <span className="flex items-center gap-1.5 font-medium">
               <span className="material-symbols-outlined text-[16px] text-slate-400">store</span>
               {t("common.facility", "Facility")}:
@@ -877,7 +877,7 @@ return (
                   <span className="material-symbols-outlined text-[15px] text-blue-600">warehouse</span>
                   {t("transfer.units_in_stock", "Kho trống khả dụng tại cơ sở:")}
                 </span>
-                <span className={`font-bold ${preview.availableUnitsCount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                <span className={`font-bold ${preview.availableUnitsCount > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
                   {preview.availableUnitsCount > 0
                     ? `${preview.availableUnitsCount} ${t("transfer.units_available", "kho sẵn sàng")}`
                     : t("transfer.waiting_availability", "Đang chờ sắp xếp")}
@@ -918,7 +918,7 @@ return (
               )}
               <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-zinc-100 pt-1.5 border-t border-blue-200 dark:border-blue-900">
                 <span>{t("transfer.total_payment", "Tổng thanh toán bổ sung:")}</span>
-                <span className={preview.totalRequiredPayment > 0 ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-emerald-600 dark:text-emerald-400"}>
+                <span className={preview.totalRequiredPayment > 0 ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-emerald-700 dark:text-emerald-400"}>
                   {preview.totalRequiredPayment > 0 ? `${Number(preview.totalRequiredPayment).toLocaleString()} đ` : t("transfer.free_transfer", "0 đ (Miễn phí)")}
                 </span>
               </div>

@@ -107,7 +107,7 @@ export default function StorageTypeDetail() {
               <div className="space-y-2.5">
                 {typeOffers.map((o) => (
                   <button key={o.key} type="button" disabled={!o.count} aria-pressed={o.facility.id === facId} onClick={() => setFacId(o.facility.id)}
-                    className={`block w-full rounded-[6px] px-3.5 py-3 text-left ${focusRing} ${o.facility.id === facId ? "border-2 border-ds-primary bg-[#F5F9FF] dark:bg-[#1C2B41]" : "border border-ds-line dark:border-zinc-700"} ${o.count ? "" : "cursor-not-allowed opacity-50"}`}>
+                    className={`block w-full rounded-[6px] px-3.5 py-3 text-left ${focusRing} ${o.facility.id === facId ? "border-2 border-ds-primary bg-ds-primary-soft dark:bg-[#1C2B41]" : "border border-ds-line dark:border-zinc-700"} ${o.count ? "" : "cursor-not-allowed opacity-50"}`}>
                     <span className="block font-semibold">{o.facility.name}</span>
                     <span className="mt-1 flex justify-between text-[13px]">
                       <span className="font-semibold text-ds-primary-active dark:text-[#85B8FF]">{o.count ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx("Hết chỗ")}</span>

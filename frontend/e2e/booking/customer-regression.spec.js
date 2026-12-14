@@ -149,6 +149,42 @@ test("Khách xem chính sách ở footer Home mà không cần đăng nhập", a
   await expect(link).toBeFocused();
 });
 
+async function expectBookingBackdrop(page, mode) {
+  const backdrop = page.locator(".booking-storage .booking-backdrop");
+  await expect(backdrop).toBeVisible();
+  await expect(backdrop).toHaveCSS("opacity", "1");
+  await expect(backdrop).toHaveCSS("background-image", mode === "dark" ? /night-depot/ : /day-depot/);
+  await expect(backdrop.locator(".booking-backdrop-art:visible")).toHaveCount(0);
+}
+
+test("Thông tin khách hàng đủ tương phản ở cả hai giao diện", async ({ bookingPage }) => {
+  const { page } = bookingPage;
+  await bookingPage.goToDetails({ facility: FACILITIES.cauGiay, size: "Kho Nhỏ" });
+  const inputs = page.locator(".booking-profile-grid input");
+  await expect(inputs).toHaveCount(5);
+  for (const mode of ["dark", "light"]) {
+    await expect(page.locator("html")).toHaveAttribute("data-customer-theme", mode);
+    await expectBookingBackdrop(page, mode);
+    await inputs.first().fill("Khách demo");
+    await expect.poll(() => inputs.evaluateAll(fields => {
+      function luminance(rgb) {
+        const [r, g, b] = rgb.match(/\d+/g).map(value => {
+          const c = Number(value) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      return Math.min(...fields.map(field => {
+        const style = getComputedStyle(field);
+        const text = luminance(style.color);
+        const bg = luminance(style.backgroundColor);
+        return (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
+      }));
+    })).toBeGreaterThanOrEqual(4.5);
+    if (mode === "dark") await page.getByRole("button", { name: "Chuyển sang chế độ sáng" }).click();
+  }
+});
+
 test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh toán", async ({ bookingPage }) => {
   const { page, toQuote } = bookingPage;
   await bookingPage.goToDetails({ facility: FACILITIES.thuDuc, size: "Kho Nhỏ" });
@@ -167,11 +203,31 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await expect(toQuote).toBeDisabled();
   await email.fill(fields.email);
   await toQuote.click();
+  const manifest = page.locator(".pc-manifest");
+  await expect(manifest).toContainText("1/2");
+  await expect(manifest).not.toContainText(fields.email);
+  await expect(manifest.locator(".goods-tags span").first()).toHaveCSS("color", "rgb(23, 62, 56)");
+  const next = manifest.getByRole("button", { name: /Tiếp tục/ });
+  await next.click();
+  await expect(manifest).toContainText("2/2");
+  await expect(manifest).toContainText("Tự mang đến kho");
+  await manifest.getByRole("button", { name: /Quay lại/ }).click();
+  await expect(manifest).toContainText("Đồ nội thất");
+  await next.click();
   const summary = page.locator(".booking-review-contact");
+  await expect(summary).toBeVisible();
+  await expectBookingBackdrop(page, "dark");
   for (const value of [fields.fullName,fields.phoneNumber,fields.email,fields.address,"••••4567"]) {
     await expect(summary).toContainText(value);
   }
   await expect(summary).not.toContainText(fields.identityNumber);
+  await page.locator(".pc-action").click();
+  await expect(page.locator(".pc-due output")).toBeVisible();
+  await page.getByRole("button", { name: "Hoàn tất", exact: true }).click();
+  const method = page.locator(".pc-screen .quote-card");
+  await expect(method.locator("h2")).toHaveCSS("color", "rgb(23, 62, 56)");
+  await expect(method.locator(".quote-method-option strong")).toHaveCSS("color", "rgb(23, 62, 56)");
+  await expect(method).toContainText("Cần thanh toán");
   await page.goBack();
   await expect(name).toHaveValue(fields.fullName);
 });
@@ -198,4 +254,37 @@ test("Kho trống có ảnh và liên kết thuê kho", async ({ customerPage: p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await card.locator(".empty-unit-plus").click();
   await expect(page).toHaveURL(/\/storage/);
+});
+
+test("Giấy QR và biên nhận đủ tương phản khi đổi giao diện", async ({ customerPage: page }) => {
+  let paid = false;
+  await page.route("**/payments/998877/status", route => route.fulfill({
+    json: { success: true, data: { paymentStatus: paid ? "Succeeded" : "Pending" } },
+  }));
+  for (const mode of ["dark", "light"]) {
+    if (mode === "light") await page.getByRole("button", { name: "Chuyển sang chế độ sáng" }).click();
+    for (const confirmed of [false, true]) {
+      paid = confirmed;
+      await page.evaluate(() => sessionStorage.setItem("gobox:qr-payment-order", JSON.stringify({
+        paymentId: 998877, isLiveOrder: true, code: "RSV-DEMO", transferContent: "DH1",
+        amount: 4500, facility: "GoBox", duration: "1 tháng",
+      })));
+      await page.goto(appUrl("/customer/qr-payment"));
+      await expect(page.locator("html")).toHaveAttribute("data-customer-theme", mode);
+      const slip = page.locator(confirmed ? ".confirmed-slip" : ".transfer-slip");
+      await expect(slip).toBeVisible();
+      // Both receipt variants have white paper, independent of the surrounding theme.
+      for (const selector of ["h1", ".qr-amount", ".qr-summary-list dd"]) {
+        const ratio = await slip.locator(selector).first().evaluate(el => {
+          const [r, g, b] = getComputedStyle(el).color.match(/\d+/g).map(n => {
+            const c = Number(n) / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+        });
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      }
+      if (!confirmed) await expect(slip.locator(".qr-copy-cell code")).toHaveText("DH1");
+    }
+  }
 });
