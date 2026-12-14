@@ -76,21 +76,38 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     expect(detail.goodsCategories).toEqual(["furniture"]);
   });
 
-  test("kho đông lạnh nhỏ: báo giá ghi đúng cơ sở và loại bảo quản, giá cao hơn kho thường", async ({ bookingPage }) => {
+  test("kho đông lạnh nhỏ: báo giá ghi đúng cơ sở, loại bảo quản và đúng giá backend", async ({ bookingPage }) => {
+    test.setTimeout(60_000); // two full booking flows in one test
+    const page = bookingPage.page;
+    // Remember the last backend quote the page asked for, with the request that produced it.
+    let lastQuote = null;
+    page.on("response", async (res) => {
+      if (res.request().method() !== "POST" || !res.url().endsWith("/v1/pricing/quote") || !res.ok()) return;
+      lastQuote = { request: res.request().postDataJSON(), data: (await res.json()).data };
+    });
+    const quoteFor = async (booking) => {
+      lastQuote = null;
+      await bookingPage.goToDetails(booking);
+      await bookingPage.chooseGoods(booking.goods);
+      await bookingPage.chooseMoveInToday();
+      const shown = await bookingPage.openQuote(booking);
+      await expect.poll(() => lastQuote?.request?.unitTypeId).toBeTruthy();
+      return { shown, quote: lastQuote };
+    };
+
     const standard = { facility: CAU_GIAY, size: "Kho Nhỏ", goods: "Đồ nội thất" };
-    await bookingPage.goToDetails(standard);
-    await bookingPage.chooseGoods(standard.goods);
-    await bookingPage.chooseMoveInToday();
-    const standardAmount = await bookingPage.openQuote(standard);
+    const std = await quoteFor(standard);
+    const frozen = await quoteFor({ ...standard, mode: "Kho đông lạnh" });
 
-    const frozen = { ...standard, mode: "Kho đông lạnh" };
-    await bookingPage.goToDetails(frozen);
-    await bookingPage.chooseGoods(frozen.goods);
-    await bookingPage.chooseMoveInToday();
-    const frozenAmount = await bookingPage.openQuote(frozen);
-
+    // Demo prices (Local_Demo_Pricing.sql) make STD-S and FRZ-S equal, so compare with the backend
+    // quote for each unit type instead of assuming frozen storage costs more.
     const toNumber = (text) => Number(text.replace(/\D/g, ""));
-    expect(toNumber(frozenAmount)).toBeGreaterThan(toNumber(standardAmount));
+    const hnId = bookingPage.facilities.find((f) => f.code === CAU_GIAY.code).id;
+    for (const { shown, quote } of [std, frozen]) {
+      expect(quote.request.facilityId).toBe(hnId);
+      expect(toNumber(shown)).toBe(Number(quote.data.firstPaymentAmount));
+    }
+    expect(frozen.quote.request.unitTypeId).not.toBe(std.quote.request.unitTypeId);
   });
 
   test("mô tả có từ khóa hàng cấm thì bị chặn ở bước khai hàng (D8)", async ({ bookingPage }) => {

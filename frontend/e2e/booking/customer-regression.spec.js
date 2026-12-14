@@ -81,6 +81,8 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   const jpg = await page.screenshot({type:"jpeg"});
   await upload.setInputFiles([pdf, {name:"receipt.png",mimeType:"image/png",buffer:png},
     ...["jpg","jpeg"].map(ext => ({name:"receipt."+ext,mimeType:"image/jpeg",buffer:jpg}))]);
+  // Images are compressed one by one on a canvas; wait for the upload to finish before counting (#202).
+  await expect(page.getByRole("button", { name: /Đang xử lý/ })).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator(".proof-strip img")).toHaveCount(3);
   await expect(page.locator(".proof-pdf")).toHaveAttribute("download", "invoice.PDF");
   await page.getByRole("button",{name:"Xóa tệp 1"}).click();
