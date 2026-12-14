@@ -1960,6 +1960,10 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
 
+                // #71 (PR #131): a completed agreement must not keep a usable PIN.
+
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, refund.Agreement, now, cancellationToken);
+
             }
 
             refund.Agreement.DepositBalance = 0m;
