@@ -648,6 +648,10 @@ public partial class FacilityStaffService
             agreement.ActualEndDate ??= BusinessDate.FromInstant(now);
             agreement.CheckedOutAt ??= now;
             agreement.UpdatedAt = now;
+            if (agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Terminated)
+            {
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, cancellationToken);
+            }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             if (tx != null) await tx.CommitAsync(cancellationToken);

@@ -616,6 +616,163 @@ public class CustomerRentalServiceTests
         Assert.Equal(initialPin, result.KeypadPin);
     }
 
+    [Fact]
+    public async Task UnlockUnitAsync_ShouldThrowAgreementNotActive_WhenAgreementCompleted()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 91;
+        var facility = new Facility
+        {
+            Id = 91,
+            Code = "HN-CG",
+            Name = "Cau Giay",
+            AddressLine = "10 Tran Thai Tong",
+            City = "Ha Noi",
+            Status = FacilityStatusConstants.Active,
+            Timezone = "Asia/Ho_Chi_Minh"
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 910,
+            AgreementNo = "AGR-910",
+            FacilityId = facility.Id,
+            CustomerId = customerId,
+            Status = RentalAgreementStatusConstants.Completed,
+            CheckedInAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Facility = facility
+        };
+        var credential = new AccessCredential
+        {
+            Id = 911,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            DisplayHint = "847291",
+            IssuedAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Status = CredentialStatusConstants.Active
+        };
+
+        dbContext.Facilities.Add(facility);
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.AccessCredentials.Add(credential);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext, rentalSettings: new RentalSettings { EnforceOperatingHours = false });
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            service.UnlockUnitAsync(customerId, agreement.Id, new UnlockStorageUnitRequest { Pin = "847291" }, CancellationToken.None));
+        var appErr = Assert.IsAssignableFrom<IHasAppError>(ex);
+        Assert.Equal(RentalErrors.AgreementNotActive.Code, appErr.Error.Code);
+    }
+
+    [Fact]
+    public async Task UnlockUnitAsync_ShouldAllowUnlock_WhenAgreementMoveOutScheduled()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 92;
+        var facility = new Facility
+        {
+            Id = 92,
+            Code = "HN-CG",
+            Name = "Cau Giay",
+            AddressLine = "10 Tran Thai Tong",
+            City = "Ha Noi",
+            Status = FacilityStatusConstants.Active,
+            Timezone = "Asia/Ho_Chi_Minh"
+        };
+        var unit = new StorageUnit
+        {
+            Id = 920,
+            FacilityId = facility.Id,
+            UnitTypeId = 1,
+            UnitCode = "U-920",
+            PhysicalStatus = StorageUnitStatusConstants.Occupied
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 920,
+            AgreementNo = "AGR-920",
+            FacilityId = facility.Id,
+            CustomerId = customerId,
+            Status = RentalAgreementStatusConstants.MoveOutScheduled,
+            CheckedInAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Facility = facility
+        };
+        var alloc = new UnitAllocation
+        {
+            Id = 920,
+            AgreementId = agreement.Id,
+            StorageUnitId = unit.Id,
+            StorageUnit = unit,
+            AllocationKind = "rental",
+            Status = AllocationStatusConstants.Active
+        };
+        var credential = new AccessCredential
+        {
+            Id = 920,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            DisplayHint = "847291",
+            IssuedAt = DateTimeOffset.UtcNow.AddDays(-5),
+            Status = CredentialStatusConstants.Active
+        };
+
+        dbContext.Facilities.Add(facility);
+        dbContext.StorageUnits.Add(unit);
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.UnitAllocations.Add(alloc);
+        dbContext.AccessCredentials.Add(credential);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext, rentalSettings: new RentalSettings { EnforceOperatingHours = false });
+        var result = await service.UnlockUnitAsync(customerId, agreement.Id, new UnlockStorageUnitRequest { Pin = "847291" }, CancellationToken.None);
+        Assert.True(result.Unlocked);
+    }
+
+    [Fact]
+    public async Task AccessCredentialRevoker_ShouldRevokeAllActiveCredentials()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var agreement = new RentalAgreement
+        {
+            Id = 920,
+            AgreementNo = "AGR-920",
+            FacilityId = 1,
+            CustomerId = 1,
+            Status = RentalAgreementStatusConstants.Completed
+        };
+        dbContext.RentalAgreements.Add(agreement);
+        dbContext.AccessCredentials.AddRange(
+            new AccessCredential
+            {
+                Id = 921,
+                AgreementId = 920,
+                CredentialType = CredentialTypeConstants.Pin,
+                SecretDigest = "hash",
+                IssuedAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Status = CredentialStatusConstants.Active
+            },
+            new AccessCredential
+            {
+                Id = 922,
+                AgreementId = 920,
+                CredentialType = CredentialTypeConstants.Pin,
+                SecretDigest = "hash2",
+                IssuedAt = DateTimeOffset.UtcNow.AddDays(-2),
+                Status = CredentialStatusConstants.Revoked
+            });
+        await dbContext.SaveChangesAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var count = await AccessCredentialRevoker.RevokeActiveAsync(dbContext, agreement, now);
+        await dbContext.SaveChangesAsync();
+
+        Assert.Equal(1, count);
+        var c1 = await dbContext.AccessCredentials.FindAsync(921L);
+        Assert.Equal(CredentialStatusConstants.Revoked, c1!.Status);
+        Assert.Equal(now, c1.RevokedAt);
+    }
+
     [Theory]
     [InlineData("12345")] // Less than 6 digits
     [InlineData("1234567")] // More than 6 digits
