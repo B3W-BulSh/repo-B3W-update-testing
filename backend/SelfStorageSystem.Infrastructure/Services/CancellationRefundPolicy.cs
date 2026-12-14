@@ -97,7 +97,11 @@ public static class CancellationRefundPolicy
 
             var invoiceDeposit = lines.Where(l => l.LineType == InvoiceLineTypeConstants.Deposit).Sum(l => l.LineAmount ?? 0m);
             var invoiceFee = lines.Where(l => l.LineType == InvoiceLineTypeConstants.BookingFee).Sum(l => l.LineAmount ?? 0m);
-            var invoiceRent = lines.Where(l => l.LineType != InvoiceLineTypeConstants.Deposit && l.LineType != InvoiceLineTypeConstants.BookingFee)
+            // #172: the voucher is stored twice - as a negative "discount" line and as invoice.DiscountAmount.
+            // Exclude the line here so the discount is subtracted once, below.
+            var invoiceRent = lines.Where(l => l.LineType != InvoiceLineTypeConstants.Deposit
+                                            && l.LineType != InvoiceLineTypeConstants.BookingFee
+                                            && l.LineType != InvoiceLineTypeConstants.Discount)
                 .Sum(l => l.LineAmount ?? 0m);
 
             var netRent = Math.Max(0m, invoiceRent - invoice.DiscountAmount);
