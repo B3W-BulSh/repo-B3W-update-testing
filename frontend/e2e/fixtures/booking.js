@@ -13,7 +13,7 @@ export const FACILITIES = {
 export class BookingPage {
   constructor(page) {
     this.page = page;
-    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" }).first();
     this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 
@@ -62,7 +62,21 @@ export class BookingPage {
     await expect(this.page).toHaveURL(/step=details/);
     await expect(this.page.getByRole("heading", { name: "Thông tin đặt kho" })).toBeVisible();
     await expect(this.page.locator(".booking-selected-summary")).toContainText(this.facilityName(facility));
+    await this.page.getByRole("radio", { name: /Tự mang đến kho/ }).check();
     await expect(this.page.getByRole("radio", { name: /Tự mang đến kho/ })).toBeChecked();
+  }
+
+  // The "Review & payment" button is always enabled (#187 FB8). Pressing it with missing details
+  // keeps the customer on step 1 and lists what is missing.
+  get missingBanner() {
+    return this.page.locator(".booking-missing-banner");
+  }
+
+  async expectBlocked(...missing) {
+    await this.toQuote.click();
+    await expect(this.page).toHaveURL(/step=details/);
+    await expect(this.missingBanner).toBeVisible();
+    for (const item of missing) await expect(this.missingBanner).toContainText(item);
   }
 
   async chooseGoods(...categories) {
@@ -110,6 +124,8 @@ export class BookingPage {
     await expect(manifest.locator(".pc-tag")).toHaveText(mode);
     await expect(manifest.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(goods);
 
+    await manifest.getByRole("button", { name: /Tiếp tục/ }).click();
+    await expect(manifest).toContainText("2/2");
     await this.page.getByRole("button", { name: /Thông tin chính xác/ }).click();
     const amount = await this.page.locator(".pc-due output").innerText();
     await this.page.getByRole("button", { name: /^Hoàn tất$/ }).click();
@@ -131,7 +147,7 @@ export class BookingPage {
   }
 
   // Development-only SePay webhook simulation (#66: its own button, visible under `npm run dev`).
-  // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
+  // The QR page itself only polls the payment status; it never simulates.
   async simulatePaid() {
     await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
     await expect(this.page.getByRole("heading", { name: "Thanh toán thành công" })).toBeVisible();

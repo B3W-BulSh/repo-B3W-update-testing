@@ -32,7 +32,7 @@ public sealed class SelfStorageDbContextFactory : IDesignTimeDbContextFactory<Se
         var configuration = configBuilder.Build();
 
         var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=SelfStoragePRN222_Migrations;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+            ?? "Server=(localdb)\\MSSQLLocalDB;Database=GoBox_Migrations;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
 
         var optionsBuilder = new DbContextOptionsBuilder<SelfStorageDbContext>();
         optionsBuilder.UseSqlServer(connectionString, sql =>

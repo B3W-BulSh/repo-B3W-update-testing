@@ -164,8 +164,12 @@ export default function BookingGoods({ categories = [], description = "", storag
       return <span key={id}>{name}<button type="button" onClick={() => toggle(id)} aria-label={`${en ? "Remove" : "Bỏ chọn"} ${name}`}><X size={13} aria-hidden="true" /></button></span>;
     })}</div>}
     {categories.includes("other") && <label className="goods-other">{en ? "Describe other goods *" : "Mô tả hàng khác *"}
-      <textarea required aria-invalid={!!error} aria-describedby={`${popupId}-validation`} maxLength={1000} rows={3} value={description} onChange={e => onChange({ goodsDescription: e.target.value })} placeholder={en ? "What items will you store?" : "Bạn muốn gửi những món đồ gì?"} />
+      <textarea required aria-invalid={!!error} aria-describedby={`${popupId}-validation`} maxLength={1000} rows={4} value={description} onChange={e => onChange({ goodsDescription: e.target.value })} placeholder={en ? "List the specific items you will store (no weapons, drugs, explosives or illegal items)..." : "Liệt kê chi tiết các món đồ bạn muốn gửi (không bao gồm vũ khí, ma túy, chất cháy nổ hoặc hàng cấm)..."} />
       <small>{description.length}/1000</small></label>}
-    <p id={`${popupId}-validation`} aria-live="polite" className={error ? "quote-error" : "booking-hint"}>{error || (en ? "Do not store prohibited, dangerous or illegal goods." : "Không gửi hàng cấm, hàng nguy hiểm hoặc bất hợp pháp.")}</p>
+    <p id={`${popupId}-validation`} aria-live="polite" className={error ? "quote-error" : "goods-prohibited-notice"}>
+      {error || (en
+        ? "Prohibited items notice: Do NOT store narcotics/drugs, firearms/weapons, explosives, flammable or toxic chemicals, contraband, or any illegal goods."
+        : "Lưu ý hàng cấm: Tuyệt đối KHÔNG gửi ma túy, súng/vũ khí, chất cháy nổ, hóa chất độc hại, hàng lậu hoặc bất kỳ mặt hàng bất hợp pháp nào.")}
+    </p>
   </section>;
 }

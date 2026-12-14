@@ -99,8 +99,9 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await bookingPage.chooseGoods("Khác");
     await bookingPage.page.getByRole("textbox", { name: /Mô tả hàng khác/ }).fill("Một thùng chất nổ");
 
-    await expect(bookingPage.page.getByText("Mô tả có từ khóa hàng cấm. Vui lòng kiểm tra lại khai báo trước khi tiếp tục.")).toBeVisible();
-    await expect(bookingPage.toQuote).toBeDisabled();
+    const banned = "Mô tả có từ khóa hàng cấm. Vui lòng kiểm tra lại khai báo trước khi tiếp tục.";
+    await expect(bookingPage.page.getByText(banned)).toBeVisible();
+    await bookingPage.expectBlocked(banned);
   });
 
   test("chọn 'GoBox lấy tận nhà' thì không thanh toán online được và khách được dẫn sang yêu cầu tư vấn", async ({ bookingPage }) => {
@@ -115,6 +116,6 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await page.getByRole("radio", { name: /GoBox lấy tận nhà/ }).check();
     await expect(page.getByRole("textbox", { name: "Địa chỉ lấy hàng" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Yêu cầu tư vấn lấy hàng" })).toBeVisible();
-    await expect(bookingPage.toQuote).toBeDisabled();
+    await bookingPage.expectBlocked("Chọn 'Tự mang đến kho' để thanh toán trực tuyến");
   });
 });

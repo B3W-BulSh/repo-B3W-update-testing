@@ -93,6 +93,7 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
   align-items: end;
 }
 
+/* Address and minimum-size filters share the first grid column. */
 .pricing-facility-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -166,11 +167,29 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
 .pricing-address-list [data-selected] { font-weight: 650; }
 
 .pricing-filter-grid .pricing-filter-field select[data-active="true"],
-.pricing-address-control[data-active="true"] input[role="combobox"] {
+.pricing-address-control[data-active="true"] input[role="combobox"],
+.pricing-size-control[data-active="true"] input {
   background-color: #f3e9db !important;
   border-color: #91452f !important;
   color: #78392a !important;
   font-weight: 700;
+}
+.pricing-size-control {
+  position: relative;
+}
+.pricing-size-control input {
+  width: 100%;
+  padding-right: 40px;
+}
+.pricing-size-unit {
+  position: absolute;
+  inset: 0 12px 0 auto;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ct-muted, #655e54);
+  pointer-events: none;
 }
 .pricing-mode-control { position: relative; }
 .pricing-mode-control > svg {
@@ -237,6 +256,21 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
   margin: 12px 0 0;
   font-size: 13px;
   color: #655e54;
+}
+
+.pricing-card-facilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ct-text, #1c2430);
+}
+
+.pricing-card-facilities svg {
+  flex: none;
+  color: var(--ct-accent, #91452f);
 }
 
 .pricing-inline-alert {

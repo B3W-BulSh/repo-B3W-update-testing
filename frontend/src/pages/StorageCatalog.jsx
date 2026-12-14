@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
-import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, Package, Search, Snowflake, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, MapPin, Package, Snowflake, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../hooks/useAuth";
 import { useModalDialog } from "../hooks/useModalDialog";
@@ -281,21 +281,20 @@ function addressOf(facility) {
 }
 
 // Both inputs edit the same facility ID. Only the text being typed is local.
-function FacilityFilter({ field, facilities, selected, isVi, onSelect }) {
-  const byName = field === "name";
+function AddressFilter({ facilities, selected, isVi, onSelect }) {
   const [query, setQuery] = useState("");
-  const label = byName ? (isVi ? "Tên kho" : "Storage name") : (isVi ? "Địa chỉ kho" : "Storage address");
-  const all = byName ? (isVi ? "Tất cả kho" : "All locations") : (isVi ? "Tất cả địa chỉ" : "All addresses");
+  const label = isVi ? "Địa chỉ kho" : "Storage address";
+  const all = isVi ? "Tất cả địa chỉ" : "All addresses";
   const options = useMemo(() => {
     const keyword = addressSearchKey(query);
     const items = facilities
-      .filter(f => addressSearchKey(byName ? f.name : [addressOf(f), f.city].join(" ")).includes(keyword))
-      .map(f => ({ value: String(f.id), label: byName ? f.name : addressOf(f), detail: byName ? addressOf(f) : f.name }));
+      .filter(f => addressSearchKey([addressOf(f), f.city].join(" ")).includes(keyword))
+      .map(f => ({ value: String(f.id), label: addressOf(f), detail: f.name }));
     if (!keyword) items.unshift({ value: "all", label: all });
     return createListCollection({ items });
-  }, [facilities, query, byName, all]);
+  }, [facilities, query, all]);
 
-  const selectedLabel = selected ? (byName ? selected.name : addressOf(selected)) : "";
+  const selectedLabel = selected ? addressOf(selected) : "";
   return (
     <Combobox.Root className="pricing-filter-field pricing-address" collection={options}
       openOnClick inputBehavior="autohighlight" value={[selected ? String(selected.id) : "all"]}
@@ -313,10 +312,10 @@ function FacilityFilter({ field, facilities, selected, isVi, onSelect }) {
     >
       <Combobox.Label>{label}</Combobox.Label>
       <Combobox.Control className="pricing-address-control" data-active={Boolean(selected) && !query}>
-        <Combobox.Input placeholder={byName ? (isVi ? "Tìm theo tên kho" : "Search by name") : all}
+        <Combobox.Input placeholder={all}
           autoComplete="off" onFocus={event => event.target.select()} />
-        <Combobox.Trigger aria-label={byName ? (isVi ? "Tìm kho" : "Find a location") : (isVi ? "Mở danh sách địa chỉ" : "Show addresses")}>
-          {byName ? <Search size={16} /> : <ChevronDown size={16} />}
+        <Combobox.Trigger aria-label={isVi ? "Mở danh sách địa chỉ" : "Show addresses"}>
+          <ChevronDown size={16} />
         </Combobox.Trigger>
       </Combobox.Control>
       <Combobox.Positioner>
@@ -443,10 +442,14 @@ export default function StorageCatalog() {
     [offers, storageMode]
   );
 
+  const minAreaValue = Number(appliedFilters.minAreaM2 || 0);
   const cards = useMemo(() => {
-    const filtered = appliedFilters.onlyAvailable ? modeOffers.filter((o) => o.count > 0) : modeOffers;
+    let filtered = appliedFilters.onlyAvailable ? modeOffers.filter((o) => o.count > 0) : modeOffers;
+    if (minAreaValue > 0) {
+      filtered = filtered.filter((o) => Number(o.type?.areaM2 || 0) >= minAreaValue);
+    }
     return groupCatalogOffers(filtered).sort((a, b) => a.type.areaM2 - b.type.areaM2);
-  }, [modeOffers, appliedFilters.onlyAvailable]);
+  }, [modeOffers, appliedFilters.onlyAvailable, minAreaValue]);
 
   const activeFilterCount = countActivePricingFilters(appliedFilters) + Number(storageMode !== "all");
   const detailOffers = useMemo(() => {
@@ -509,10 +512,37 @@ export default function StorageCatalog() {
             <div className="pricing-filter-form">
               <div className="pricing-filter-grid">
                 <div className="pricing-facility-fields">
-                  {["address", "name"].map(field => (
-                    <FacilityFilter key={field} field={field} facilities={facilities} selected={selectedSingleFacility}
-                      isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
-                  ))}
+                  <AddressFilter facilities={facilities} selected={selectedSingleFacility}
+                    isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
+
+                  <div className="pricing-filter-field pricing-size-filter">
+                    <label htmlFor={`${fieldPrefix}-min-size`}>
+                      {isVi ? "Kích thước kho (m²)" : "Storage size (m²)"}
+                    </label>
+                    <div className="pricing-size-control" data-active={Boolean(appliedFilters.minAreaM2)}>
+                      <input
+                        id={`${fieldPrefix}-min-size`}
+                        type="number"
+                        min="0"
+                        step="any"
+                        inputMode="decimal"
+                        value={appliedFilters.minAreaM2 || ""}
+                        placeholder={isVi ? "Tối thiểu (vd: 10)" : "Min size (e.g. 10)"}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            commitFilters({ minAreaM2: "" });
+                            return;
+                          }
+                          const numVal = Number(raw);
+                          if (Number.isFinite(numVal) && numVal >= 0) {
+                            commitFilters({ minAreaM2: raw });
+                          }
+                        }}
+                      />
+                      <span className="pricing-size-unit" aria-hidden="true">m²</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="pricing-filter-field">
@@ -592,6 +622,7 @@ export default function StorageCatalog() {
                   const frozen = isFrozen(offer.type);
                   const bookable = offer.count > 0 && offer.fromRate != null;
                   const showFromPrefix = appliedFilters.facilityId === "all";
+                  const facilityNames = [...new Set((offer.facilities || [offer.facility]).filter(Boolean).map((f) => f.name).filter(Boolean))];
                   return (
                     <li key={offer.key} className="pricing-card">
                       <div className="pricing-card-image">
@@ -610,6 +641,13 @@ export default function StorageCatalog() {
                             {availabilityBadgeText(offer.count, offer.fromRate, lang)}
                           </span>
                         </div>
+
+                        {facilityNames.length > 0 && (
+                          <p className="pricing-card-facilities">
+                            <MapPin size={14} aria-hidden="true" />
+                            <span>{facilityNames.join(" · ")}</span>
+                          </p>
+                        )}
 
                         <p className="pricing-fit">{tx(TYPE_INFO[offer.type.code]?.fits || offer.type.description)}</p>
 

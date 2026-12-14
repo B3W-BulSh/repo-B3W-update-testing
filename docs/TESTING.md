@@ -4,24 +4,16 @@
 
 Chạy `git branch --show-current` và `git rev-parse --short HEAD`; ghi branch, commit, ngày giờ, trình duyệt, vai trò và cơ sở. Mỗi máy có database riêng nên dữ liệu không tự đồng bộ.
 
-## Dữ liệu demo danh mục (tùy chọn, chỉ local hoặc máy demo)
+## Dữ liệu demo GoBox
 
-DB dựng bằng `scripts/setup-local.ps1` chỉ có giá cho 5/16 cặp cơ sở × loại kho (E-69). Để mọi loại kho đều báo giá và đặt được, chạy thêm:
+Xem [hướng dẫn SQL](../database/README.md) để cài mới hoặc chuyển từ database cũ. Bộ demo có 2 cơ sở, 6 loại kho, 12 giá, 24 ô có bản đồ và voucher CHAOMUNG, CHIENTHANG.
+
+Kiểm tra chỉ đọc trên database demo hoặc chạy kiểm thử riêng trên database tạm `GoBox_Test_<GUID>`.
 
 ```powershell
-sqlcmd -S localhost -E -d SelfStoragePRN222 -I -b -i database/Demo_Catalog_Seed.sql
+sqlcmd -S localhost -E -d GoBox -I -b -W -i database/Verify_Core_Demo.sql
+powershell -ExecutionPolicy Bypass -File scripts/test-core-demo.ps1
 ```
-
-- Script thêm các mục còn thiếu: khung giá chung (`core.price_ranges`), giá theo cơ sở, 2 ô trống cho mỗi cặp cơ sở × loại kho (mã `D<loại><n>`, `HN-D<loại><n>`).
-- Thêm 2 promotion:
-  - `DEMO10`: giảm 10%, tối đa 500.000 đ, còn hạn tới 31/03/2027.
-  - `DEMOEXPIRED`: đã hết hạn, dùng để demo thông báo lỗi.
-- Chạy lại nhiều lần vẫn an toàn: dòng đã có được giữ nguyên.
-- Script dừng nếu DB không có tài khoản `@example.test`.
-- **Phải** có `-I`. Thiếu `-I` thì SQL Server báo lỗi `QUOTED_IDENTIFIER`; lỗi tương tự cũng xảy ra khi chạy tay `Local_Test_Accounts.sql`.
-- Script **không** tạo hợp đồng, hóa đơn hay ticket. Phần đó do BE 1 làm theo plan demo.
-
-Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ thêm, không sửa giá cũ).
 
 ## Tài khoản test local (`database/Local_Test_Accounts.sql`, mật khẩu `1`)
 

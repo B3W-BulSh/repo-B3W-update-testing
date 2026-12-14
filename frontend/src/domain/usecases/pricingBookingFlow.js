@@ -8,6 +8,7 @@ import { parseValidAgreementId } from "./storageEntryAccess.js";
 
 export const DEFAULT_PRICING_FILTERS = Object.freeze({
   facilityId: "all",
+  minAreaM2: "",
   startDate: "",
   durationMonths: "",
   onlyAvailable: false,
@@ -23,7 +24,6 @@ export const PRICING_DURATION_OPTIONS = Object.freeze([
 export const BOOKING_DRAFT_STORAGE_KEY = "gobox:booking-draft-v2";
 export const PENDING_BOOKING_STORAGE_KEY = "gobox:pending-booking-reservation-v1";
 export const PENDING_SELECTION_STORAGE_KEY = "gobox:pending-booking-selection-v1";
-
 export function isValidIsoDateString(value) {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
@@ -52,17 +52,27 @@ export function parseDurationMonths(raw) {
   return String(n);
 }
 
+export function parseMinAreaM2(raw) {
+  if (raw === "" || raw == null) return "";
+  const cleaned = String(raw).trim().replace(/,/g, ".");
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return "";
+  const n = Number(cleaned);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return String(n);
+}
+
 export function parsePricingFiltersFromParams(searchParams) {
   const get = (k) => (typeof searchParams?.get === "function" ? searchParams.get(k) : null);
   const rawFacility = (get("facilityId") || "").trim();
   const facilityId = rawFacility && rawFacility !== "all" ? rawFacility : "all";
+  const minAreaM2 = parseMinAreaM2(get("minSize"));
   const rawDate = (get("startDate") || "").trim();
   const startDate = isValidIsoDateString(rawDate) ? rawDate : "";
   const durationMonths = parseDurationMonths(get("months"));
   const onlyAvailable = get("available") === "true";
   const mode = ["standard", "frozen"].includes(get("mode")) ? get("mode") : "all";
   return {
-    filters: { facilityId, startDate, durationMonths, onlyAvailable },
+    filters: { facilityId, minAreaM2, startDate, durationMonths, onlyAvailable },
     mode,
   };
 }
@@ -71,6 +81,10 @@ export function writePricingFiltersToParams(currentParams, filters, mode = "all"
   const next = new URLSearchParams(currentParams);
   if (filters.facilityId && filters.facilityId !== "all") next.set("facilityId", String(filters.facilityId));
   else next.delete("facilityId");
+
+  const validMinArea = parseMinAreaM2(filters.minAreaM2);
+  if (validMinArea) next.set("minSize", validMinArea);
+  else next.delete("minSize");
 
   if (isValidIsoDateString(filters.startDate)) next.set("startDate", filters.startDate);
   else next.delete("startDate");
@@ -91,6 +105,7 @@ export function writePricingFiltersToParams(currentParams, filters, mode = "all"
 export function countActivePricingFilters(filters = DEFAULT_PRICING_FILTERS) {
   let count = 0;
   if (filters.facilityId && filters.facilityId !== "all") count += 1;
+  if (parseMinAreaM2(filters.minAreaM2)) count += 1;
   if (isValidIsoDateString(filters.startDate)) count += 1;
   if (parseDurationMonths(filters.durationMonths)) count += 1;
   if (filters.onlyAvailable) count += 1;
@@ -126,6 +141,15 @@ export function getAppliedFilterTags(filters = DEFAULT_PRICING_FILTERS, faciliti
       key: "facilityId",
       label: fac ? facilityAddressLabel(fac) : `${isEn ? "Location" : "Cơ sở"} #${filters.facilityId}`,
       removePatch: { facilityId: "all" },
+    });
+  }
+
+  const validMinArea = parseMinAreaM2(filters.minAreaM2);
+  if (validMinArea) {
+    tags.push({
+      key: "minAreaM2",
+      label: `${isEn ? "Size" : "Kích thước"}: ≥ ${validMinArea} m²`,
+      removePatch: { minAreaM2: "" },
     });
   }
 

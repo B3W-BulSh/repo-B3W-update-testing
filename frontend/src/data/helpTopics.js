@@ -111,7 +111,7 @@ export const HELP_TOPICS = [
         id: "chua-cap-nhat",
         q: "Tôi đã chuyển khoản nhưng đơn chưa được cập nhật?",
         a: [
-          "Chọn “Tôi đã chuyển khoản” để kiểm tra lại. Nếu tài khoản đã bị trừ tiền, đừng chuyển lần nữa. Gửi yêu cầu hỗ trợ kèm mã đặt chỗ và biên lai giao dịch nếu đơn vẫn chưa cập nhật.",
+          "Trang thanh toán tự cập nhật khi hệ thống nhận được tiền, thường trong vài phút. Nếu tài khoản đã bị trừ tiền, đừng chuyển lần nữa. Gửi yêu cầu hỗ trợ kèm mã đặt chỗ và biên lai giao dịch nếu đơn vẫn chưa cập nhật.",
         ],
       },
       {

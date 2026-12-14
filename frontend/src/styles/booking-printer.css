@@ -66,7 +66,19 @@
   background: linear-gradient(#292a2455,transparent);
   pointer-events: none;
 }
+/* The printed paper stays white even when the surrounding portal is dark. */
 .payment-slip {
+  color-scheme: light;
+  --ct-panel: #fff;
+  --ct-soft: #ddebe1;
+  --ct-line: #a7aba1;
+  --ct-text: #20332e;
+  --ct-muted: #36594e;
+  --ct-accent: #13564b;
+  --bk-ink: var(--ct-text);
+  --bk-muted: var(--ct-muted);
+  --bk-blue: var(--ct-accent);
+  --bk-line: var(--ct-line);
   box-sizing: border-box;
   width: var(--paper-width);
   margin: auto;
@@ -200,13 +212,13 @@
 .receipt-next {
   width: min(100%, 460px);
   margin: auto;
-  color: #514d44;
+  color: var(--ct-muted, #514d44);
   font-size: 14px;
   text-align: center;
   animation: receipt-actions .3s 2.9s both;
 }
 .receipt-next p { margin: 0; }
-.receipt-billing { display: inline-block; margin: 7px 0 14px; color: #13564b; text-decoration: underline; }
+.receipt-billing { display: inline-block; margin: 7px 0 14px; color: var(--ct-accent, #13564b); text-decoration: underline; }
 .receipt-next .qr-sub-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 @keyframes receipt-actions {
   from { visibility: hidden; opacity: 0; transform: translateY(5px); }

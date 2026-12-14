@@ -263,6 +263,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] {
 }
 
 html[data-customer-theme="dark"][data-gobox-portal] {
+  --ct-danger: #ffafb1;
   --color-ds-primary-active: #9bd3ff;
   --color-ds-primary-soft: #1a3652;
   --color-ds-navy: #184065;
@@ -292,6 +293,9 @@ html[data-customer-theme="dark"][data-gobox-portal] {
   & :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
     color: var(--ct-text); background-color: #0a1c30; border-color: var(--ct-line);
     &::placeholder { color: #aabed4; }
+  }
+  &[data-gobox-portal="customer"] .booking-page input:not([type=radio]):not([type=checkbox]) {
+    background: #0a1c30; color: var(--ct-text); border-color: var(--ct-line);
   }
   & :is(input,select,textarea) { accent-color: #84caff; }
   & .bg-white > :is(.text-\[\#b42318\],.text-\[\#d92d20\],.text-red-600), & p.text-red-600 { color: #ffafb1; }
@@ -358,6 +362,31 @@ html[data-customer-theme="dark"][data-gobox-portal] {
   & .rental-page {
     --yard-line: #729aca44; --yard-floor: #23405b;
   }
+  & .booking-page .quote-error { color: var(--ct-danger); }
+  & .rental-action-dialog {
+    & :is(.bg-blue-50\/60,.bg-blue-50\/70) { background: var(--ct-soft); }
+    & .text-blue-950 { color: var(--ct-text); }
+    & .text-blue-600 { color: #9bd3ff; }
+    & .text-emerald-700 { color: #83e4c5; }
+    & .text-amber-600 { color: var(--ct-accent); }
+  }
+  /* Keep the illustrated floor plan on paper and theme the surrounding controls. */
+  & .rental-map-dialog {
+    & :is(.rental-map-header,.rental-map-footer,.rental-map-stage,.rental-map-state:not(.is-warn,.is-error)) {
+      background: var(--ct-panel);
+      border-color: var(--ct-line);
+      color: var(--ct-text);
+    }
+    & :is(.rental-map-title-wrap h2,.rental-map-legend,.rental-map-state:not(.is-warn,.is-error) h3,.rental-map-fallback-meta dd) { color: var(--ct-text); }
+    & :is(.rental-map-subtitle,.rental-map-illustrative-note,.rental-map-state:not(.is-warn,.is-error) p,.rental-map-fallback-meta dt) { color: var(--ct-muted); }
+    & .rental-map-state-icon { color: var(--ct-accent); }
+    & :is(.rental-map-controls,.rental-map-close-btn) {
+      background: var(--ct-soft); border-color: var(--ct-line); color: var(--ct-text);
+    }
+    & .rental-map-controls button { color: var(--ct-text); }
+    & :is(.rental-map-controls button,.rental-map-close-btn):hover:not(:disabled) { background: var(--ct-bg); }
+    & .rental-map-state.is-warn .rental-map-fallback-meta :is(dt,dd) { color: #51432c; }
+  }
   & :is(.rental-info,.rental-step,.rental-action-dialog,.storage-entry-card,.storage-declare-dialog,
     .storage-declare-row,.storage-declare-select-menu,.storage-declare-select-trigger,.entry-code-cell) {
     background: var(--ct-panel); border-color: var(--ct-line); color: var(--ct-text);
@@ -378,6 +407,7 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     }
     & :is(.is-selected,.booking-duration button:hover,.goods-options button:hover,.booking-benefits .booking-two > div,
       .qr-copy-btn:hover,.qr-secondary-btn:hover) { background: var(--ct-soft); color: var(--ct-text); }
+    & .qr-waiting { background: var(--ct-soft); border-color: var(--ct-line); color: var(--ct-text); }
     & :is(.qr-instruction,.qr-muted,.qr-summary-list dt,.booking-selected-address,.booking-step-label,.booking-field label,
       .booking-service-details,.goods-summary-heading,.booking-location-info) { color: var(--ct-muted); }
     & :is(.qr-amount,.qr-summary-list dd,.booking-inline-link,.booking-change-selection,.booking-step-item.is-active .booking-step-label) { color: var(--ct-accent); }
@@ -390,7 +420,7 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     }
     & .qr-box { background: white; color-scheme: light; }
     & .qr-primary-btn { background: var(--ct-button); color: var(--ct-on-button); }
-    & .booking-backdrop { opacity: .18; }
+    & .booking-backdrop.is-qr { opacity: .18; }
   }
 }
 

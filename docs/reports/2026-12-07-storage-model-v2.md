@@ -16,7 +16,7 @@ Khách chọn cơ sở, loại bảo quản và kích thước. Không chọn m�
 
 - `database/Migration_Storage_Model_V2.sql`: thêm `storage_mode`, `size_code`, `is_bookable`; tạo STD-S/M/L và FRZ-S/M/L. Tám mã cũ ngừng bán mới, vẫn giữ active để tra cứu lịch sử. Không đổi ID/kích thước/giá/ô kho của đơn cũ.
 - `database/Local_Storage_Model_V2_Seed.sql`: chỉ local SelfStoragePRN222, thêm 6 khung giá, 12 giá theo cơ sở và 24 ô giả lập (2 ô/loại/cơ sở). Không cập nhật bản ghi đã có; chạy lại không nhân đôi. **Các ô V2 không chứng minh có thiết bị đông lạnh thực tế.**
-- `database/SelfStoragePRN222_SQLServer_CleanInstall.sql`: có ba cột mới. Cài mới vẫn chạy migration danh mục sau clean install; chỉ chạy local seed ở môi trường thử. Không chạy clean install lên DB đang có đơn.
+- `database/GoBox_SQLServer_CleanInstall.sql`: có ba cột mới. Cài mới vẫn chạy migration danh mục sau clean install; chỉ chạy local seed ở môi trường thử. Không chạy clean install lên DB đang có đơn.
 - Triển khai: sao lưu → migration SQL → BE mới → FE mới; cấu hình đơn giá và ô thực tế trước khi mở bán ở môi trường thật. SQL manual là đường triển khai của thay đổi này.
 - Backup local trước thay đổi: `C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\Backup\GoBox_before_storage_v2_20261207.bak` (COPY_ONLY, CHECKSUM).
 - Kiểm tra trước/sau và sau chạy lại migration: reservations 3 / checksum -313629904; rental_agreements 2 / -542811189; storage_units ID ≤ 6 / -62323838; facility_rates ID ≤ 5 / 612834687. Không thay đổi dữ liệu các nhóm này.
