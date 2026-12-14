@@ -178,7 +178,8 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
       <button type="button" className="proof-add" aria-invalid={proofMissing || undefined}
         aria-describedby={proofMissing ? "proof-missing" : undefined}
         disabled={busy || proofs.length>=5} onClick={() => input.current.click()}><Upload size={16}/>{busy ? text("Đang xử lý…","Processing…") : text("Tải tệp","Add files")} ({proofs.length}/5)</button>
-      {!proofs.length && !busy && (proofMissing
+      {/* A file error already says what went wrong, so the area shows one alert at a time. */}
+      {!proofs.length && !busy && (proofMissing && !error
         ? <p id="proof-missing" role="alert" className="proof-missing">{text("Chưa có chứng từ. Hãy tải lên ít nhất 1 ảnh hoặc PDF hóa đơn.","No proof uploaded yet. Add at least one receipt photo or PDF.")}</p>
         : <p>{text("Cần ít nhất 1 chứng từ.","At least one file is required.")}</p>)}
       {error && <p role="alert">{error}</p>}
