@@ -66,7 +66,12 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   await upload.setInputFiles(bad);
   await expect(page.locator(".proof-upload [role=alert]")).toContainText("Không đọc được ảnh");
   await expect(page.locator(".proof-strip img")).toHaveCount(0);
-  await expect(bookingPage.toQuote).toBeDisabled();
+  // Missing proof points the customer at the upload area, not at the value input.
+  await page.getByRole("button", { name: /^Hôm nay/ }).click();
+  await bookingPage.expectBlocked("Chứng từ giá trị hàng hóa");
+  await expect(page.locator(".proof-upload")).toHaveAttribute("data-missing", "true");
+  await expect(page.locator(".proof-upload .proof-add")).toBeFocused();
+  await expect(value).not.toHaveAttribute("aria-invalid", "true");
   const pdf = {name:"invoice.PDF", mimeType:"application/pdf", buffer:await page.pdf()};
   await upload.setInputFiles({...pdf, buffer:bad.buffer});
   await expect(page.locator(".proof-upload [role=alert]")).toContainText("PDF không hợp lệ");
@@ -162,7 +167,8 @@ test("Thông tin khách hàng đủ tương phản ở cả hai giao diện", as
   await bookingPage.goToDetails({ facility: FACILITIES.cauGiay, size: "Kho Nhỏ" });
   const inputs = page.locator(".booking-profile-grid input");
   await expect(inputs).toHaveCount(5);
-  for (const mode of ["dark", "light"]) {
+  // Light is the default theme (#187 FB1).
+  for (const mode of ["light", "dark"]) {
     await expect(page.locator("html")).toHaveAttribute("data-customer-theme", mode);
     await expectBookingBackdrop(page, mode);
     await inputs.first().fill("Khách demo");
@@ -181,7 +187,7 @@ test("Thông tin khách hàng đủ tương phản ở cả hai giao diện", as
         return (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
       }));
     })).toBeGreaterThanOrEqual(4.5);
-    if (mode === "dark") await page.getByRole("button", { name: "Chuyển sang chế độ sáng" }).click();
+    if (mode === "light") await page.getByRole("button", { name: "Chuyển sang chế độ tối" }).click();
   }
 });
 
@@ -200,27 +206,30 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   for (const [key,value] of Object.entries(fields)) await page.locator("#booking-"+key).fill(value);
   const email = page.locator("#booking-email");
   await email.fill("invalid");
-  await expect(toQuote).toBeDisabled();
+  await bookingPage.expectBlocked("Thông tin liên hệ khách hàng");
   await email.fill(fields.email);
   await toQuote.click();
   const manifest = page.locator(".pc-manifest");
   await expect(manifest).toContainText("1/2");
   await expect(manifest).not.toContainText(fields.email);
+  // Delivery describes how goods reach the unit, so it sits with the storage facts.
+  await expect(manifest).toContainText("Tự mang đến kho");
   await expect(manifest.locator(".goods-tags span").first()).toHaveCSS("color", "rgb(23, 62, 56)");
   const next = manifest.getByRole("button", { name: /Tiếp tục/ });
   await next.click();
   await expect(manifest).toContainText("2/2");
-  await expect(manifest).toContainText("Tự mang đến kho");
+  await expect(manifest).not.toContainText("Tự mang đến kho");
   await manifest.getByRole("button", { name: /Quay lại/ }).click();
   await expect(manifest).toContainText("Đồ nội thất");
   await next.click();
   const summary = page.locator(".booking-review-contact");
   await expect(summary).toBeVisible();
-  await expectBookingBackdrop(page, "dark");
-  for (const value of [fields.fullName,fields.phoneNumber,fields.email,fields.address,"••••4567"]) {
+  await expectBookingBackdrop(page, "light");
+  // The review shows the full ID/passport number so the customer can check it before paying.
+  for (const value of [fields.fullName,fields.phoneNumber,fields.email,fields.address,fields.identityNumber]) {
     await expect(summary).toContainText(value);
   }
-  await expect(summary).not.toContainText(fields.identityNumber);
+  await expect(summary).not.toContainText("••••");
   await page.locator(".pc-action").click();
   await expect(page.locator(".pc-due output")).toBeVisible();
   await page.getByRole("button", { name: "Hoàn tất", exact: true }).click();
@@ -261,8 +270,8 @@ test("Giấy QR và biên nhận đủ tương phản khi đổi giao diện", a
   await page.route("**/payments/998877/status", route => route.fulfill({
     json: { success: true, data: { paymentStatus: paid ? "Succeeded" : "Pending" } },
   }));
-  for (const mode of ["dark", "light"]) {
-    if (mode === "light") await page.getByRole("button", { name: "Chuyển sang chế độ sáng" }).click();
+  for (const mode of ["light", "dark"]) {
+    if (mode === "dark") await page.getByRole("button", { name: "Chuyển sang chế độ tối" }).click();
     for (const confirmed of [false, true]) {
       paid = confirmed;
       await page.evaluate(() => sessionStorage.setItem("gobox:qr-payment-order", JSON.stringify({
@@ -287,4 +296,22 @@ test("Giấy QR và biên nhận đủ tương phản khi đổi giao diện", a
       if (!confirmed) await expect(slip.locator(".qr-copy-cell code")).toHaveText("DH1");
     }
   }
+});
+
+test("Hóa đơn tạm tính ở bước 1 không bị thanh điều hướng che khi cuộn", async ({ bookingPage }) => {
+  const { page } = bookingPage;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await bookingPage.goToDetails({ facility: FACILITIES.thuDuc, size: "Kho Nhỏ" });
+  const invoice = page.locator(".booking-invoice");
+  await expect(invoice).toBeVisible();
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  const layout = await page.evaluate(() => {
+    const stepper = document.querySelector(".booking-stepper-sticky").getBoundingClientRect();
+    const title = document.querySelector(".booking-invoice h2").getBoundingClientRect();
+    const hit = document.elementFromPoint(title.left + 10, title.top + title.height / 2);
+    return { stepperBottom: stepper.bottom, invoiceTop: document.querySelector(".booking-invoice").getBoundingClientRect().top, titleOnTop: !!hit?.closest(".booking-invoice") };
+  });
+  expect(layout.invoiceTop).toBeGreaterThanOrEqual(layout.stepperBottom);
+  expect(layout.titleOnTop).toBe(true);
 });

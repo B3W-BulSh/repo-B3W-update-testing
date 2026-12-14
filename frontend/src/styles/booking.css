@@ -321,6 +321,7 @@
 .qr-handover-notice strong{display:block;margin-bottom:4px;color:#282828}
 .qr-handover-notice p{margin:0}
 .qr-actions{display:grid;gap:10px}
+.qr-waiting{margin:0;padding:10px 12px;border:1px dashed #c8c1b6;border-radius:8px;font-size:13px;line-height:1.5;color:#403b34;background:#fbf8f1}
 .qr-sub-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .qr-primary-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border:1px solid #282828;border-radius:5px;background:#282828;color:#fffefa;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
 .qr-primary-btn:hover:not(:disabled){background:#4e493f}

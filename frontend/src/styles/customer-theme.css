@@ -294,6 +294,9 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     color: var(--ct-text); background-color: #0a1c30; border-color: var(--ct-line);
     &::placeholder { color: #aabed4; }
   }
+  &[data-gobox-portal="customer"] .booking-page input:not([type=radio]):not([type=checkbox]) {
+    background: #0a1c30; color: var(--ct-text); border-color: var(--ct-line);
+  }
   & :is(input,select,textarea) { accent-color: #84caff; }
   & .bg-white > :is(.text-\[\#b42318\],.text-\[\#d92d20\],.text-red-600), & p.text-red-600 { color: #ffafb1; }
   & :is(.hover\:bg-\[\#f8faff\],.hover\:bg-\[\#f0f5ff\]):hover { background: var(--ct-soft); }
@@ -404,6 +407,7 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     }
     & :is(.is-selected,.booking-duration button:hover,.goods-options button:hover,.booking-benefits .booking-two > div,
       .qr-copy-btn:hover,.qr-secondary-btn:hover) { background: var(--ct-soft); color: var(--ct-text); }
+    & .qr-waiting { background: var(--ct-soft); border-color: var(--ct-line); color: var(--ct-text); }
     & :is(.qr-instruction,.qr-muted,.qr-summary-list dt,.booking-selected-address,.booking-step-label,.booking-field label,
       .booking-service-details,.goods-summary-heading,.booking-location-info) { color: var(--ct-muted); }
     & :is(.qr-amount,.qr-summary-list dd,.booking-inline-link,.booking-change-selection,.booking-step-item.is-active .booking-step-label) { color: var(--ct-accent); }
