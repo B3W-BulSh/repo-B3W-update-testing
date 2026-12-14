@@ -15,12 +15,12 @@ const publicPages = [...PUBLIC_SITE_PATHS, "/case-study", "/login", "/register",
 // Root scope also reaches dialogs rendered through createPortal(document.body).
 export default function PortalVisualTheme({ children }) {
   const [light, setLight] = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) === "light"; }
-    catch { return false; }
+    try { return localStorage.getItem(THEME_KEY) !== "dark"; }
+    catch { return true; }
   });
   useLayoutEffect(() => {
     function syncTheme(event) {
-      if (event.key === THEME_KEY) setLight(event.newValue === "light");
+      if (event.key === THEME_KEY) setLight(event.newValue !== "dark");
     }
     window.addEventListener("storage", syncTheme);
     return () => window.removeEventListener("storage", syncTheme);

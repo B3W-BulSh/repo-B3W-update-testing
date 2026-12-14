@@ -59,6 +59,12 @@ html[data-customer-theme=dark] .coverage-excess {color:#ffca86}
 .proof-upload p[role=alert] {color:#b62a1f}
 html[data-customer-theme=dark] .proof-upload p[role=alert] {color:#ffb3ac}
 .proof-upload p[role=status] {display:flex;align-items:center;gap:5px;color:var(--ct-accent)}
+/* Shown after "Review & payment" is pressed without any proof file. */
+.proof-upload[data-missing] {border-color:#b62a1f;border-style:solid;background:color-mix(in srgb,#b62a1f 6%,transparent)}
+.proof-upload > button[aria-invalid=true] {border-color:#b62a1f;color:#b62a1f}
+.proof-upload p.proof-missing {font-weight:600}
+html[data-customer-theme=dark] .proof-upload[data-missing] {border-color:#ffb3ac}
+html[data-customer-theme=dark] .proof-upload > button[aria-invalid=true] {border-color:#ffb3ac;color:#ffb3ac}
 @container (min-width:510px){
   .booking-protection .term-cards {grid-template-columns:repeat(4,minmax(0,1fr))}
 }

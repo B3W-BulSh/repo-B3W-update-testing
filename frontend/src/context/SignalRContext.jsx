@@ -2,6 +2,14 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import signalRService from "../services/signalrService";
 import { useAuth } from "./AuthContext";
 
+// SignalRProvider sits outside LanguageProvider (App.jsx), so read the language LanguageProvider
+// writes to <html lang> at the time each event arrives.
+const pick = (vi, en) => (typeof document !== "undefined" && document.documentElement.lang === "en" ? en : vi);
+const money = (amount) => pick(
+  `${Number(amount || 0).toLocaleString("vi-VN")} đ`,
+  `${Number(amount || 0).toLocaleString("en-US")} VND`
+);
+
 const SignalRContext = createContext({
   connected: false,
   joinFacility: () => {},
@@ -36,7 +44,7 @@ export function SignalRProvider({ children }) {
     const handleNotification = (data) => {
       setRecentEvent({ type: "notification", data, time: Date.now() });
       setLiveToast({
-        title: data?.title || "Thông báo mới",
+        title: data?.title || pick("Thông báo mới", "New notification"),
         message: data?.message || "",
         type: "info",
       });
@@ -48,56 +56,67 @@ export function SignalRProvider({ children }) {
       signalRService.on("PaymentPartialReceived", (data) => {
         setRecentEvent({ type: "payment_partial", data, time: Date.now() });
         setLiveToast({
-          title: "Đã nhận thanh toán một phần",
-          message: `Đã nhận ${Number(data?.paidAmount || 0).toLocaleString()} / ${Number(data?.totalAmount || 0).toLocaleString()} đ.`,
+          title: pick("Đã nhận thanh toán một phần", "Partial payment received"),
+          message: pick(
+            `Đã nhận ${money(data?.paidAmount)} / ${money(data?.totalAmount)}.`,
+            `Received ${money(data?.paidAmount)} of ${money(data?.totalAmount)}.`
+          ),
           type: "warning",
         });
       }),
       signalRService.on("PaymentSucceeded", (data) => {
         setRecentEvent({ type: "payment_succeeded", data, time: Date.now() });
         setLiveToast({
-          title: "Thanh toán thành công",
-          message: "Giao dịch VietQR đã được xác nhận.",
+          title: pick("Thanh toán thành công", "Payment successful"),
+          message: pick("Giao dịch VietQR đã được xác nhận.", "Your VietQR transfer has been confirmed."),
           type: "success",
         });
       }),
       signalRService.on("ReservationConfirmed", (data) => {
         setRecentEvent({ type: "reservation_confirmed", data, time: Date.now() });
         setLiveToast({
-          title: "Đơn đặt chỗ đã xác nhận",
-          message: data?.reservationCode ? `Đơn ${data.reservationCode} đã sẵn sàng check-in.` : "Đặt chỗ đã được xác nhận.",
+          title: pick("Đơn đặt chỗ đã xác nhận", "Booking confirmed"),
+          message: data?.reservationCode
+            ? pick(`Đơn ${data.reservationCode} đã sẵn sàng check-in.`, `Booking ${data.reservationCode} is ready for check-in.`)
+            : pick("Đặt chỗ đã được xác nhận.", "Your booking has been confirmed."),
           type: "success",
         });
       }),
       signalRService.on("TicketUpdated", (data) => {
         setRecentEvent({ type: "ticket", data, time: Date.now() });
         setLiveToast({
-          title: "Cập nhật Ticket",
-          message: data?.title ? `Ticket #${data.ticketCode || data.id}: ${data.title}` : "Một ticket vừa được cập nhật",
+          title: pick("Cập nhật Ticket", "Ticket updated"),
+          message: data?.title
+            ? `Ticket #${data.ticketCode || data.id}: ${data.title}`
+            : pick("Một ticket vừa được cập nhật", "A ticket has just been updated"),
           type: "warning",
         });
       }),
       signalRService.on("TransferRequestUpdated", (data) => {
         setRecentEvent({ type: "transfer", data, time: Date.now() });
         setLiveToast({
-          title: "Yêu cầu chuyển kho",
-          message: data?.agreementNo ? `Hợp đồng ${data.agreementNo} có thay đổi yêu cầu chuyển kho.` : "Có yêu cầu chuyển kho mới.",
+          title: pick("Yêu cầu chuyển kho", "Unit transfer request"),
+          message: data?.agreementNo
+            ? pick(`Hợp đồng ${data.agreementNo} có thay đổi yêu cầu chuyển kho.`, `The transfer request for agreement ${data.agreementNo} has changed.`)
+            : pick("Có yêu cầu chuyển kho mới.", "There is a new unit transfer request."),
           type: "info",
         });
       }),
       signalRService.on("TaskAssigned", (data) => {
         setRecentEvent({ type: "task", data, time: Date.now() });
         setLiveToast({
-          title: "Phân công công việc mới",
-          message: data?.title || "Bạn vừa được phân công một nhiệm vụ mới.",
+          title: pick("Phân công công việc mới", "New task assigned"),
+          message: data?.title || pick("Bạn vừa được phân công một nhiệm vụ mới.", "You have been assigned a new task."),
           type: "success",
         });
       }),
       signalRService.on("RefundUpdated", (data) => {
         setRecentEvent({ type: "refund", data, time: Date.now() });
         setLiveToast({
-          title: "Cập nhật hoàn cọc",
-          message: data?.status ? `Yêu cầu hoàn cọc của bạn đã chuyển sang trạng thái: ${data.status}` : "Trạng thái hoàn cọc đã thay đổi.",
+          title: pick("Cập nhật hoàn cọc", "Deposit refund updated"),
+          message: data?.status
+            ? pick(`Yêu cầu hoàn cọc của bạn đã chuyển sang trạng thái: ${data.status}`, `Your deposit refund request is now: ${data.status}`)
+            : pick("Trạng thái hoàn cọc đã thay đổi.", "Your deposit refund status has changed."),
           type: "success",
         });
       }),
@@ -150,6 +169,7 @@ export function SignalRProvider({ children }) {
             <button
               type="button"
               onClick={() => setLiveToast(null)}
+              aria-label={pick("Đóng thông báo", "Dismiss notification")}
               className="text-slate-400 hover:text-slate-600 transition -mr-1 -mt-1 p-1"
             >
               <span className="material-symbols-outlined text-[16px]">close</span>

@@ -62,19 +62,48 @@ async function prepareProof(file) {
   } finally { image.close(); canvas.width = canvas.height = 0; }
 }
 
-export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, setBusy, en}) {
+export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, setBusy, en, showMissing = false}) {
   const {formatCurrency:money} = useLanguage();
   const [error,setError] = useState("");
   const input = useRef(null);
+  const valueInputRef = useRef(null);
   const {selected, recommended, maximum} = coverageOptions(draft.declaredValue, draft.insurancePlan);
   const fullMoney = amount => en ? amount.toLocaleString("en-US")+" VND" : amount.toLocaleString("vi-VN")+" đồng";
   function changeValue(e) {
-    const declaredValue = e.target.value.replace(/\D/g,"").replace(/^0+/,"").slice(0,15);
+    const el = e.target;
+    const raw = el.value;
+    const caret = el.selectionStart ?? raw.length;
+    const digitsBeforeRaw = raw.slice(0, caret).replace(/\D/g, "");
+    const leadingZerosRemoved = raw.replace(/\D/g, "").length - raw.replace(/\D/g, "").replace(/^0+/, "").length;
+    const digitsBeforeCaret = Math.max(0, digitsBeforeRaw.length - Math.min(digitsBeforeRaw.length, leadingZerosRemoved));
+    const declaredValue = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, 15);
     const current = coverageOptions(declaredValue, draft.insurancePlan).selected;
     patch({declaredValue, insurancePlan: current?.code ?? null});
+    const formatted = declaredValue ? Number(declaredValue).toLocaleString(en ? "en-US" : "vi-VN") : "";
+    requestAnimationFrame(() => {
+      const node = valueInputRef.current;
+      if (!node || document.activeElement !== node) return;
+      let pos = 0;
+      let seen = 0;
+      while (pos < formatted.length && seen < digitsBeforeCaret) {
+        if (/\d/.test(formatted[pos])) seen++;
+        pos++;
+      }
+      node.setSelectionRange(pos, pos);
+    });
+  }
+  // Formatted values contain separators ("300,000"). Step the caret over a separator so
+  // Backspace/Delete removes the neighbouring digit instead of doing nothing.
+  function skipSeparator(e) {
+    const el = e.target;
+    const {selectionStart: start, selectionEnd: end, value: shown} = el;
+    if (start !== end || start == null) return;
+    if (e.key === "Backspace" && start > 0 && /\D/.test(shown[start - 1])) el.setSelectionRange(start - 1, start - 1);
+    else if (e.key === "Delete" && start < shown.length && /\D/.test(shown[start])) el.setSelectionRange(start + 1, start + 1);
   }
   const value = Number(draft.declaredValue);
   const text = (vi,eng) => en ? eng : vi;
+  const proofMissing = showMissing && !busy && proofs.length === 0;
   async function choose(e) {
     const files = [...e.target.files];
     e.target.value = "";
@@ -130,9 +159,9 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     <p className="plan-sum">{text("Phí bảo hiểm","Insurance")} · {draft.durationMonths} {text("tháng","months")} <b>{selected ? fullMoney(selected.fee*draft.durationMonths) : "—"}</b></p>
     <label htmlFor="stored-value">{text("Giá trị hàng gửi kho","Declared goods value")} *</label>
     <div className="proof-value">
-      <input id="stored-value" required inputMode="numeric" autoComplete="off" placeholder={text("Ví dụ 300.000","Example 300,000")}
+      <input ref={valueInputRef} id="stored-value" required inputMode="numeric" autoComplete="off" placeholder={text("Ví dụ 300.000","Example 300,000")}
         aria-describedby="coverage-feedback" aria-invalid={value > maximum}
-        value={value ? value.toLocaleString(en?"en-US":"vi-VN") : ""} onChange={changeValue}/>
+        value={value ? value.toLocaleString(en?"en-US":"vi-VN") : ""} onKeyDown={skipSeparator} onChange={changeValue}/>
       <b>₫</b>
     </div>
     <p id="coverage-feedback" aria-live="polite">
@@ -142,12 +171,17 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
         <>{text("Trần bồi thường dự kiến","Estimated coverage cap")} <b>{fullMoney(value)}</b> · {text("Theo giá trị được xác nhận và giới hạn gói.","Subject to verified value and plan limit.")}</>
       ) : text("Vui lòng chọn một gói bảo hiểm khả dụng.","Please select an available plan.")}
     </p>
-    <div className="proof-upload">
+    <div className="proof-upload" data-missing={proofMissing || undefined}>
       <b>{text("Chứng từ giá trị hàng hóa","Proof of value")} *</b>
       <p>{text("Chọn 1–5 tệp hóa đơn hoặc biên lai. Ảnh tự nén, PDF tối đa 3 MB mỗi tệp.","Choose 1–5 receipts. Images are compressed automatically. PDFs up to 3 MB each.")}</p>
       <input type="file" ref={input} className="proof-file" multiple accept={acceptProof} onChange={choose}/>
-      <button type="button" disabled={busy || proofs.length>=5} onClick={() => input.current.click()}><Upload size={16}/>{busy ? text("Đang xử lý…","Processing…") : text("Tải tệp","Add files")} ({proofs.length}/5)</button>
-      {!proofs.length && !busy && <p>{text("Cần ít nhất 1 chứng từ.","At least one file is required.")}</p>}
+      <button type="button" className="proof-add" aria-invalid={proofMissing || undefined}
+        aria-describedby={proofMissing ? "proof-missing" : undefined}
+        disabled={busy || proofs.length>=5} onClick={() => input.current.click()}><Upload size={16}/>{busy ? text("Đang xử lý…","Processing…") : text("Tải tệp","Add files")} ({proofs.length}/5)</button>
+      {/* A file error already says what went wrong, so the area shows one alert at a time. */}
+      {!proofs.length && !busy && (proofMissing && !error
+        ? <p id="proof-missing" role="alert" className="proof-missing">{text("Chưa có chứng từ. Hãy tải lên ít nhất 1 ảnh hoặc PDF hóa đơn.","No proof uploaded yet. Add at least one receipt photo or PDF.")}</p>
+        : <p>{text("Cần ít nhất 1 chứng từ.","At least one file is required.")}</p>)}
       {error && <p role="alert">{error}</p>}
       <div className="proof-strip">{proofs.map(({src,id,name},i) => <div key={id} title={name}>
         {src.startsWith("data:application/pdf") ?

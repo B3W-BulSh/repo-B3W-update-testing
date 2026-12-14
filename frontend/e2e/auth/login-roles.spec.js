@@ -7,7 +7,9 @@ test.describe("Đăng nhập theo vai trò", () => {
     test(`${account.role} đăng nhập và vào đúng dashboard ${account.dashboard}`, async ({ page }) => {
       await loginViaUi(page, account.email);
 
-      await expect(page).toHaveURL(appUrl(account.dashboard));
+      // The hand-off page calls /v1/auth/me and then reloads the app, which can take longer than the
+      // default 5 s when the Vite dev server serves several parallel workers (#202).
+      await expect(page).toHaveURL(appUrl(account.dashboard), { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: account.heading, exact: typeof account.heading === "string" }).first()).toBeVisible();
     });
   }

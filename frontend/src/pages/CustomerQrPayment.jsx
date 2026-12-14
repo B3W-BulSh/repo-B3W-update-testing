@@ -58,7 +58,6 @@ export default function CustomerQrPayment() {
   const [copied, setCopied] = useState(false);
   const [slipReturned, setSlipReturned] = useState(false);
   const [outcome, setOutcome] = useState("pending"); // pending | succeeded | reconciliation | failed | cancelled | expired
-  const [checking, setChecking] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [retryingCheckout, setRetryingCheckout] = useState(false);
@@ -129,36 +128,9 @@ export default function CustomerQrPayment() {
   };
   const retryQrImage = () => setQrAttempt({ list: qrCandidates, index: 0, failed: false });
 
-  const confirmPayment = async () => {
-    if (checking || simulating || !order?.paymentId) return;
-    setChecking(true);
-    setStatusError("");
-    try {
-      const result = await paymentApi.getPaymentStatus(order.paymentId);
-      const next = applyBackendStatus(result);
-      if (next === "pending") {
-        setStatusError(
-          isEn
-            ? "Waiting for bank transfer confirmation from backend."
-            : "Đang chờ hệ thống ghi nhận chuyển khoản. Vui lòng thử kiểm tra lại sau giây lát."
-        );
-      }
-    } catch (err) {
-      setStatusError(
-        apiErrorText(
-          err,
-          lang,
-          err?.message || (isEn ? "Could not check payment status." : "Không kiểm tra được trạng thái thanh toán.")
-        )
-      );
-    } finally {
-      setChecking(false);
-    }
-  };
-
   // Development only: simulate the SePay webhook, kept apart from the customer's status check.
   const simulateDevPayment = async () => {
-    if (!import.meta.env.DEV || checking || simulating || !order?.paymentId || !order?.invoiceId) return;
+    if (!import.meta.env.DEV || simulating || !order?.paymentId || !order?.invoiceId) return;
     setSimulating(true);
     setStatusError("");
     try {
@@ -523,9 +495,12 @@ export default function CustomerQrPayment() {
           )}
 
           <div className="qr-actions">
-            <button type="button" disabled={checking || simulating} onClick={confirmPayment} className="qr-primary-btn">
-              {checking ? (isEn ? "Checking…" : "Đang kiểm tra…") : tx("Tôi đã chuyển khoản")}
-            </button>
+            {/* The page polls the payment status every 5 s, so no manual "I have transferred" button is needed. */}
+            <p role="status" className="qr-waiting">
+              {isEn
+                ? "Waiting for the bank transfer. This page updates automatically once the payment is received."
+                : "Đang chờ chuyển khoản. Trang sẽ tự cập nhật khi hệ thống nhận được tiền."}
+            </p>
             <div className="qr-sub-actions">
               <Link to={backToReviewPath} className="qr-secondary-btn">
                 {isEn ? "Back to review" : "Quay lại kiểm tra"}
@@ -548,7 +523,7 @@ export default function CustomerQrPayment() {
                   ? "Local test only: simulate the SePay webhook without a real bank transfer."
                   : "Chỉ dùng test local: giả lập webhook SePay, không chuyển tiền ngân hàng."}
               </p>
-              <button type="button" disabled={checking || simulating} onClick={simulateDevPayment} className="qr-secondary-btn">
+              <button type="button" disabled={simulating} onClick={simulateDevPayment} className="qr-secondary-btn">
                 {simulating ? (isEn ? "Simulating…" : "Đang giả lập…") : (isEn ? "Simulate SePay (Dev)" : "Giả lập SePay (Dev)")}
               </button>
             </div>

@@ -35,6 +35,8 @@ const MARKETING_NAV = [
 function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const { user, logout, refreshUser } = useAuth();
   const { t, lang } = useLanguage();
+  const isEnglish = lang === "en";
+  const vnd = (amount) => new Intl.NumberFormat(isEnglish ? "en-US" : "vi-VN", { style: "currency", currency: "VND" }).format(amount || 0);
   const { subscribe } = useSignalR();
   const navigate = useNavigate();
   const location = useLocation();
@@ -180,7 +182,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       refreshUser?.();
       if (payload?.title || payload?.message) {
         setLiveNotice({
-          title: payload.title || "Thông báo mới",
+          title: payload.title || (document.documentElement.lang === "en" ? "New notification" : "Thông báo mới"),
           message: payload.message || "",
         });
       }
@@ -436,13 +438,13 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">lock_clock</span>
               <span>
-                CẢNH BÁO QUÁ HẠN: Bạn có {user.overdueAgreementCount || 1} hợp đồng đang quá hạn thanh toán (
-                <strong>
-                  {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
-                    user.totalOverdueRentAmount || 0
-                  )}
-                </strong>
-                ). Mã PIN mở kho đang bị tạm khóa — vui lòng thanh toán hoặc gia hạn ngay để mở lại kho.
+                {isEnglish
+                  ? `OVERDUE: ${user.overdueAgreementCount || 1} rental agreement(s) have unpaid rent (`
+                  : `CẢNH BÁO QUÁ HẠN: Bạn có ${user.overdueAgreementCount || 1} hợp đồng đang quá hạn thanh toán (`}
+                <strong>{vnd(user.totalOverdueRentAmount)}</strong>
+                {isEnglish
+                  ? "). Your unit PIN is locked. Pay or renew now to unlock your unit."
+                  : "). Mã PIN mở kho đang bị tạm khóa — vui lòng thanh toán hoặc gia hạn ngay để mở lại kho."}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -450,13 +452,13 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                 to="/customer/my-units"
                 className="rounded-md bg-white px-3 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50"
               >
-                Gia hạn / Thanh toán ngay
+                {isEnglish ? "Renew / Pay now" : "Gia hạn / Thanh toán ngay"}
               </Link>
               <Link
                 to="/customer/billing"
                 className="rounded-md border border-white/40 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
               >
-                Xem hóa đơn
+                {isEnglish ? "View invoices" : "Xem hóa đơn"}
               </Link>
             </div>
           </div>
@@ -472,20 +474,20 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">warning</span>
               <span>
-                CẢNH BÁO CÔNG NỢ: Tiền cọc sau nghiệm thu trả kho đang bị âm{" "}
-                <strong>
-                  {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
-                    user.totalNegativeDebtAmount || 0
-                  )}
-                </strong>
-                . Vui lòng thanh toán ngay để tất toán hợp đồng.
+                {isEnglish
+                  ? "OUTSTANDING BALANCE: after the move-out inspection your deposit is negative by "
+                  : "CẢNH BÁO CÔNG NỢ: Tiền cọc sau nghiệm thu trả kho đang bị âm "}
+                <strong>{vnd(user.totalNegativeDebtAmount)}</strong>
+                {isEnglish
+                  ? ". Please pay now to settle your agreement."
+                  : ". Vui lòng thanh toán ngay để tất toán hợp đồng."}
               </span>
             </div>
             <Link
               to="/customer/billing"
               className="rounded-md bg-white px-3 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-50"
             >
-              Thanh toán VietQR ngay
+              {isEnglish ? "Pay with VietQR now" : "Thanh toán VietQR ngay"}
             </Link>
           </div>
         </div>
@@ -510,14 +512,14 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                 onClick={() => setLiveNotice(null)}
                 className="rounded-md bg-amber-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700"
               >
-                Xem hóa đơn
+                {isEnglish ? "View invoices" : "Xem hóa đơn"}
               </Link>
               <button
                 type="button"
                 onClick={() => setLiveNotice(null)}
                 className="rounded-md px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-200/60"
               >
-                Đóng
+                {isEnglish ? "Dismiss" : "Đóng"}
               </button>
             </div>
           </div>
