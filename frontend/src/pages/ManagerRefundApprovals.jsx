@@ -26,6 +26,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
 import { DECISION_STATUS } from "../constants/managerConstants";
 import ProcessRefundPayoutModal from "../components/ProcessRefundPayoutModal";
+import ProtectedImage, { openProtectedFile } from "../components/ProtectedImage";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
 
 const STATUS_BADGE = {
@@ -662,15 +663,14 @@ export default function ManagerRefundApprovals() {
                       <Eye size={13} />
                       {t("common.view_proof", "Xem ảnh UNC / Biên lai")}
                     </button>
-                    <a
-                      href={refund.proofImageUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-0.5"
+                    <button
+                      type="button"
+                      onClick={() => openProtectedFile(refund.proofImageUrl)}
+                      className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-0.5 cursor-pointer"
                       title="Mở tab mới"
                     >
                       <ExternalLink size={13} />
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
@@ -868,7 +868,7 @@ export default function ManagerRefundApprovals() {
                   </button>
                 </div>
                 <div className="overflow-auto max-h-[70vh] flex justify-center">
-                  <img
+                  <ProtectedImage
                     src={previewImageModal}
                     alt="Biên lai UNC"
                     className="object-contain max-h-[70vh] w-auto rounded-lg"

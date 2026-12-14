@@ -205,7 +205,28 @@ public class MediaController : ControllerBase
             })
             .ToListAsync(cancellationToken);
 
-        var scopes = inspectionScopes.Concat(storedItemScopes).Concat(ticketScopes).ToList();
+        var refundScopes = await _dbContext.Refunds
+            .AsNoTracking()
+            .Where(r => r.ProofImageUrl != null && r.ProofImageUrl.EndsWith(relativeUrlPath))
+            .Select(r => new
+            {
+                CustomerId = r.Agreement != null
+                    ? (long?)r.Agreement.CustomerId
+                    : (long?)r.Payment.CustomerId,
+                FacilityId = r.Agreement != null
+                    ? (long?)r.Agreement.FacilityId
+                    : (long?)null,
+                UploadedBy = r.RefundApproval != null
+                    ? (long?)r.RefundApproval.DecidedBy
+                    : r.RequestedBy
+            })
+            .ToListAsync(cancellationToken);
+
+        var scopes = inspectionScopes
+            .Concat(storedItemScopes)
+            .Concat(ticketScopes)
+            .Concat(refundScopes)
+            .ToList();
         if (scopes.Count == 0)
         {
             // Unattached freshly-uploaded file: only the original uploader (path segment /u{userId}/) may access it.

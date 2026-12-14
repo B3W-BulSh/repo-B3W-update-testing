@@ -11,6 +11,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import MediaUpload from "../components/MediaUpload";
+import { openProtectedFile } from "../components/ProtectedImage";
 
 function CustomerSupport() {
   const navigate = useNavigate();
@@ -194,9 +195,13 @@ function CustomerSupport() {
                     <ul className="mt-2 w-full space-y-1.5 text-left text-xs">
                       {attachments.map((file) => (
                         <li key={file.url} className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 border border-stone-200 p-2">
-                          <a href={file.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-zinc-900 dark:text-zinc-100 underline font-medium text-xs">
+                          <button
+                            type="button"
+                            onClick={() => openProtectedFile(file.url)}
+                            className="min-w-0 truncate text-left text-zinc-900 dark:text-zinc-100 underline font-medium text-xs cursor-pointer"
+                          >
                             {file.originalName || file.fileName}
-                          </a>
+                          </button>
                           <button type="button" onClick={() => removeAttachment(file.url)} className="text-red-600 font-semibold text-xs hover:underline">
                             {t("common.delete", "Remove")}
                           </button>

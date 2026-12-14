@@ -1521,6 +1521,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         refund.Status = RefundStatusConstants.Completed;
         refund.Provider = RefundPayoutMethodConstants.Cash;
         refund.ProviderRefundId = $"CASH-{refund.Id}-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        refund.ProofImageUrl = request.ProofImageUrl?.Trim();
         refund.RefundedAt = now;
         refund.UpdatedAt = now;
 

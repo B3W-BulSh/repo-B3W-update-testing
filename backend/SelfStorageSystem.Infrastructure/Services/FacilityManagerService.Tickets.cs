@@ -1668,7 +1668,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-            string? proofImageUrl = null;
+            string? proofImageUrl = r.ProofImageUrl;
 
             string? approvalNote = note;
 
@@ -1692,7 +1692,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                         var root = doc.RootElement;
 
-                        if (root.TryGetProperty("proofImageUrl", out var p)) proofImageUrl = p.GetString();
+                        if (string.IsNullOrWhiteSpace(proofImageUrl) && root.TryGetProperty("proofImageUrl", out var p)) proofImageUrl = p.GetString();
 
                         if (root.TryGetProperty("note", out var n)) approvalNote = n.GetString();
 
@@ -1897,6 +1897,8 @@ public partial class FacilityManagerService : IFacilityManagerService
         refund.Provider = RefundPayoutMethodConstants.BankTransfer;
 
         refund.ProviderRefundId = txRef;
+
+        refund.ProofImageUrl = proofImg;
 
         refund.RefundedAt = now;
 
