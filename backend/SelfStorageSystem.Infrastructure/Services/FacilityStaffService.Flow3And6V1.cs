@@ -568,7 +568,9 @@ public partial class FacilityStaffService
                 });
                 await _dbContext.SaveChangesAsync(cancellationToken);
 
-                penInv.Status = InvoiceStatusConstants.Overdue;
+                // #164: trg_invoice_status_transition only allows draft -> open/voided. The invoice is due today, so it
+                // is open; the lifecycle worker marks it overdue after the due date (draft -> overdue threw SQL 51053).
+                penInv.Status = InvoiceStatusConstants.Open;
                 penInv.UpdatedAt = DateTimeOffset.UtcNow;
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 penaltyInvoiceId = penInv.Id;
