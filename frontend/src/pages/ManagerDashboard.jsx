@@ -41,6 +41,8 @@ import {
 } from "../components/ManagerDashboardCharts";
 import { useSmoothTabSwitch } from "../components/SmoothTabs";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
+import { GoodsSummary } from "../components/BookingGoods";
+import { parseStaffSelection, staffOptionId } from "../domain/usecases/staffAssignment";
 
 /**
  * Trang Tổng quan cơ sở cho Facility Manager (giao diện theo Home Core).
@@ -288,6 +290,14 @@ export default function ManagerDashboard() {
   const { facilityId, activeFacility, loading: facilityLoading, pendingTransferCount = 0 } = useManagerFacility();
 
   const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [] });
+  const [staffList, setStaffList] = useState([]);
+  const [staffDrafts, setStaffDrafts] = useState({});
+  const [unitDrafts, setUnitDrafts] = useState({});
+  const [swapOpenId, setSwapOpenId] = useState(null);
+  const [busyReservationId, setBusyReservationId] = useState(null);
+  const [checkInNotice, setCheckInNotice] = useState("");
+  const [checkInError, setCheckInError] = useState("");
+  const lastFacilityRef = useRef(facilityId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -330,6 +340,14 @@ export default function ManagerDashboard() {
   };
 
   const load = useCallback(async () => {
+    if (lastFacilityRef.current !== facilityId) {
+      lastFacilityRef.current = facilityId;
+      setStaffDrafts({});
+      setUnitDrafts({});
+      setSwapOpenId(null);
+      setCheckInNotice("");
+      setCheckInError("");
+    }
     if (!facilityId) {
       if (!facilityLoading) setLoading(false);
       return;
@@ -348,13 +366,28 @@ export default function ManagerDashboard() {
       managerService.getChargeProposals(facilityId),
       managerService.getRefundApprovals(facilityId),
       managerService.getFacilityCheckIns
-        ? managerService.getFacilityCheckIns(facilityId, { fromDate: from.toISOString(), toDate: to.toISOString() })
+        ? managerService.getFacilityCheckIns(facilityId, { status: "confirmed" })
         : Promise.resolve([]),
       managerService.getAgreements(facilityId, { pageSize: PAGINATION.MAX_PAGE_SIZE }),
+      managerService.getFacilityStaff
+        ? managerService.getFacilityStaff(facilityId, { pageSize: 100 })
+        : Promise.resolve({ items: [] }),
     ]);
     if (results[0].status === "rejected") {
       setError(results[0].reason?.message || t("manager.dashboard_error", "Không tải được số liệu tổng quan."));
     }
+    const checkIns = toList(settledValue(results[8], []));
+    const rawStaff = toList(settledValue(results[10], []));
+    setStaffList(rawStaff.filter((s) => String(s.status || "active").toLowerCase() === "active"));
+    setStaffDrafts((prev) => {
+      const next = { ...prev };
+      checkIns.forEach((item) => {
+        if (next[item.reservationId] === undefined) {
+          next[item.reservationId] = item.assignedStaffId ? String(item.assignedStaffId) : "";
+        }
+      });
+      return next;
+    });
     setState({
       data: settledValue(results[0], null),
       units: toList(settledValue(results[1], [])),
@@ -363,12 +396,74 @@ export default function ManagerDashboard() {
       roster: toList(settledValue(results[4], [])),
       charges: toList(settledValue(results[6], [])),
       refunds: toList(settledValue(results[7], [])),
-      checkInList: toList(settledValue(results[8], [])),
+      checkInList: checkIns,
       agreements: toList(settledValue(results[9], [])),
     });
     setUpdatedAt(new Date());
     setLoading(false);
   }, [facilityId, facilityLoading, t]);
+
+  async function handleAssignStaff(reservationId) {
+    const selection = parseStaffSelection(staffDrafts[reservationId]);
+    setCheckInError("");
+    setCheckInNotice("");
+    if (!selection.ok) {
+      setCheckInError("Không xác định được nhân viên đã chọn. Vui lòng tải lại trang và chọn lại.");
+      return;
+    }
+    setBusyReservationId(reservationId);
+    try {
+      const res = await managerService.assignCheckInStaff(reservationId, {
+        staffUserId: selection.staffUserId,
+      });
+      setStaffDrafts((prev) => ({
+        ...prev,
+        [reservationId]: res?.assignedStaffId ? String(res.assignedStaffId) : "",
+      }));
+      setCheckInNotice(
+        res?.assignedStaffName
+          ? `Đã giao đơn ${res.reservationCode} cho nhân viên ${res.assignedStaffName}.`
+          : `Đã gỡ phân công nhân viên cho đơn ${res?.reservationCode || reservationId}.`
+      );
+      await load();
+    } catch (err) {
+      setCheckInError(err?.message || "Không thể giao việc nhận kho cho nhân viên.");
+    } finally {
+      setBusyReservationId(null);
+    }
+  }
+
+  async function handleSwapUnit(item) {
+    const draft = unitDrafts[item.reservationId] || {};
+    const targetUnitId = draft.storageUnitId || item.availableBackupUnits?.[0]?.unitId;
+    if (!targetUnitId) return;
+
+    setBusyReservationId(item.reservationId);
+    setCheckInError("");
+    setCheckInNotice("");
+    try {
+      const res = await managerService.assignReservationUnit(item.reservationId, {
+        storageUnitId: Number(targetUnitId),
+        reason: draft.reason?.trim() || "Quản lý cơ sở điều phối đổi ô kho trước khi bàn giao",
+      });
+      setSwapOpenId(null);
+      setUnitDrafts((prev) => {
+        const next = { ...prev };
+        delete next[item.reservationId];
+        return next;
+      });
+      setCheckInNotice(
+        `Đã đổi ô kho đơn ${res.reservationCode}: ${res.oldUnitCode || "—"} → ${res.newUnitCode}${
+          res.customerNotifiedByEmail ? " (đã gửi email cho khách)." : "."
+        }`
+      );
+      await load();
+    } catch (err) {
+      setCheckInError(err?.message || "Không thể đổi ô kho cho đơn đặt chỗ.");
+    } finally {
+      setBusyReservationId(null);
+    }
+  }
 
   useEffect(() => {
     if (!facilityLoading && !facilityId) setLoading(false);
@@ -429,7 +524,7 @@ export default function ManagerDashboard() {
         end: c.endsAt || plus30(at),
         type: "checkin",
         title: c.customerName || c.customerFullName || "Khách hàng",
-        unit: c.unitCode || "",
+        unit: c.assignedUnitCode || c.unitCode || "",
         staff: staffName ? [{ id: c.assignedStaffId ?? staffName, name: staffName }] : [],
       });
     });
@@ -1149,6 +1244,154 @@ export default function ManagerDashboard() {
           </section>
               )}
             </div>
+          </section>
+
+          {/* 3. Việc nhận kho chờ bàn giao (FR-2-06, FR-5-14): Giao nhân viên & đổi ô kho */}
+          <section className={`${card} p-5`} aria-label="Việc nhận kho chờ bàn giao">
+            <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b border-[#e3e0d8] pb-3 dark:border-zinc-800">
+              <div>
+                <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">
+                  Việc nhận kho chờ bàn giao ({checkInList.length})
+                </h2>
+                <p className="mt-0.5 text-xs text-[#655e54] dark:text-zinc-400">
+                  Giao nhân viên phụ trách nhận kho và đổi ô kho (nếu cần) trước khi khách đến.
+                </p>
+              </div>
+              <Link to="/manager/reservations" className="text-xs font-semibold text-[#835132] hover:underline dark:text-amber-300">
+                Đơn đặt kho →
+              </Link>
+            </div>
+
+            {checkInNotice && (
+              <div className="mb-3 rounded-md border border-[#b7e1cd] bg-[#e6f4ec] px-3 py-2 text-xs font-medium text-[#027a48]">
+                {checkInNotice}
+              </div>
+            )}
+            {checkInError && (
+              <div role="alert" className="mb-3 rounded-md border border-[#f3b4ae] bg-[#fff6f5] px-3 py-2 text-xs font-medium text-[#b42318]">
+                {checkInError}
+              </div>
+            )}
+
+            {checkInList.length === 0 ? (
+              <EmptyNote>Hiện không có đơn đặt chỗ nào ở trạng thái chờ nhận kho (confirmed).</EmptyNote>
+            ) : (
+              <div className="space-y-3">
+                {checkInList.map((item) => {
+                  const isBusy = busyReservationId === item.reservationId;
+                  const isSwapOpen = swapOpenId === item.reservationId;
+                  const backupUnits = item.availableBackupUnits || [];
+                  const draftUnit = unitDrafts[item.reservationId] || {};
+                  return (
+                    <div key={item.reservationId} className="rounded-lg border border-[#d2cfc6] bg-[#f7f5ef]/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-800/40">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-[#1c1b19] dark:text-zinc-100">{item.reservationCode}</span>
+                          <Pill tone="cold">
+                            Ô {item.assignedUnitCode || "Chưa gán"} · {item.unitTypeName}
+                          </Pill>
+                          <Pill tone={item.assignedStaffName ? "ok" : "warn"}>
+                            {item.assignedStaffName ? `Staff: ${item.assignedStaffName}` : "Chưa giao Staff"}
+                          </Pill>
+                        </div>
+                        <span className="text-[#4e493f] dark:text-zinc-400">
+                          Nhận kho: <strong className="text-[#1c1b19] dark:text-zinc-200">{item.startDate}</strong> → {item.endDate}
+                        </span>
+                      </div>
+
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[#4e493f] dark:text-zinc-300">
+                        <span>
+                          Khách: <strong className="text-[#1c1b19] dark:text-zinc-100">{item.customerName}</strong> ({item.customerPhone || "—"})
+                        </span>
+                        <span className="font-semibold text-[#1c1b19] dark:text-zinc-100">{formatVnd(item.quotedTotal)}</span>
+                      </div>
+
+                      <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#deddd7] pt-2.5 dark:border-zinc-700">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={`Chọn nhân viên cho đơn ${item.reservationCode}`}
+                            value={staffDrafts[item.reservationId] ?? ""}
+                            onChange={(e) =>
+                              setStaffDrafts((prev) => ({ ...prev, [item.reservationId]: e.target.value }))
+                            }
+                            className="h-8 rounded-md border border-[#c8c1b6] bg-[#fffefa] px-2 text-xs text-[#282828] focus:border-[#835132] focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                          >
+                            <option value="">-- Chưa giao nhân viên --</option>
+                            {staffList.map((st) => (
+                              <option key={staffOptionId(st)} value={staffOptionId(st)}>
+                                {st.fullName || st.name} ({st.email})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleAssignStaff(item.reservationId)}
+                            className="h-8 rounded-md bg-[#282828] px-3 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f] disabled:opacity-50"
+                          >
+                            {isBusy ? "Đang lưu..." : "Giao việc"}
+                          </button>
+                        </div>
+
+                        {backupUnits.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSwapOpenId(isSwapOpen ? null : item.reservationId)}
+                            className="h-8 rounded-md border border-[#d6b36a] bg-[#fef0c7] px-3 text-xs font-semibold text-[#93370d] transition hover:bg-[#fde3a7]"
+                          >
+                            {isSwapOpen ? "Đóng đổi ô" : `Đổi ô kho (${backupUnits.length} ô trống)`}
+                          </button>
+                        )}
+                      </div>
+
+                      {isSwapOpen && backupUnits.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-md border border-[#ecd6a3] bg-[#fffbf0] p-2.5">
+                          <select
+                            aria-label={`Chọn ô kho thay thế cho đơn ${item.reservationCode}`}
+                            value={draftUnit.storageUnitId || String(backupUnits[0].unitId)}
+                            onChange={(e) =>
+                              setUnitDrafts((prev) => ({
+                                ...prev,
+                                [item.reservationId]: { ...prev[item.reservationId], storageUnitId: e.target.value },
+                              }))
+                            }
+                            className="h-8 rounded-md border border-[#d6b36a] bg-[#fffefa] px-2 text-xs text-[#282828] focus:border-[#835132] focus:outline-none"
+                          >
+                            {backupUnits.map((bu) => (
+                              <option key={bu.unitId} value={String(bu.unitId)}>
+                                {bu.unitCode} ({bu.unitTypeName})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={draftUnit.reason || ""}
+                            onChange={(e) =>
+                              setUnitDrafts((prev) => ({
+                                ...prev,
+                                [item.reservationId]: { ...prev[item.reservationId], reason: e.target.value },
+                              }))
+                            }
+                            placeholder="Lý do đổi ô (tùy chọn)"
+                            className="h-8 flex-1 min-w-[180px] rounded-md border border-[#d6b36a] bg-[#fffefa] px-2.5 text-xs text-[#282828] focus:border-[#835132] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleSwapUnit(item)}
+                            className="h-8 rounded-md bg-[#835132] px-3 text-xs font-semibold text-[#fffefa] transition hover:bg-[#6e432a] disabled:opacity-50"
+                          >
+                            Xác nhận đổi ô
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           <StatsModal
