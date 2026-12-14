@@ -6,6 +6,7 @@ using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -154,6 +155,18 @@ public sealed class ReservationHoldExpiryService(
                 foreach (var red in r.PromotionRedemptions.Where(p => p.Status == PromotionRedemptionStatusConstants.Reserved))
                 {
                     red.Status = PromotionRedemptionStatusConstants.Released;
+                }
+
+                var openAppointments = await dbContext.Appointments
+                    .Where(a => a.ReservationId == r.Id
+                        && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                        && a.Status != CheckInAppointmentHelper.StatusCompleted
+                        && a.Status != CheckInAppointmentHelper.StatusCancelled)
+                    .ToListAsync(cancellationToken);
+                foreach (var appt in openAppointments)
+                {
+                    appt.Status = CheckInAppointmentHelper.StatusCancelled;
+                    appt.UpdatedAt = now;
                 }
 
                 releasedCount++;

@@ -23,8 +23,10 @@ import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
 import {
   BOOKING_DRAFT_STORAGE_KEY,
+  DEFAULT_ARRIVAL_TIME,
   PENDING_BOOKING_STORAGE_KEY,
   PRICING_DURATION_OPTIONS,
+  buildArrivalTimeOptions,
   buildBookingSelectionPath,
   buildPricingReturnPath,
   getActivePendingReservation,
@@ -33,6 +35,7 @@ import {
   parseIsoDateToLocal,
   partitionGoodsForStorageMode,
   readScopedStorage,
+  resolveEffectiveArrivalTime,
   writeScopedStorage,
 } from "../domain/usecases/pricingBookingFlow";
 import BookingGoods from "../components/BookingGoods";
@@ -160,6 +163,7 @@ export default function CustomerStorageBooking() {
       pickupNote: saved?.pickupNote || "",
       durationMonths,
       date: urlDate || savedDate || undefined,
+      arrivalTime: typeof saved?.arrivalTime === "string" && saved.arrivalTime ? saved.arrivalTime : DEFAULT_ARRIVAL_TIME,
       goodsCategories: Array.isArray(saved?.goodsCategories) ? saved.goodsCategories : [],
       goodsDescription: typeof saved?.goodsDescription === "string" ? saved.goodsDescription : "",
       promoCode: typeof saved?.promoCode === "string" ? saved.promoCode : "",
@@ -246,6 +250,7 @@ export default function CustomerStorageBooking() {
           pickupNote: next.pickupNote,
           durationMonths: next.durationMonths,
           startDate: toLocalIsoDate(next.date),
+          arrivalTime: next.arrivalTime,
           goodsCategories: next.goodsCategories,
           goodsDescription: next.goodsDescription,
           promoCode: next.promoCode,
@@ -409,12 +414,23 @@ export default function CustomerStorageBooking() {
     pricingRetry,
   ]);
 
+  const arrivalTimeSlots = useMemo(
+    () => buildArrivalTimeOptions(facility?.openingTime, facility?.closingTime),
+    [facility?.openingTime, facility?.closingTime]
+  );
+  const effectiveArrivalTime = resolveEffectiveArrivalTime(
+    draft.arrivalTime,
+    facility?.openingTime,
+    facility?.closingTime
+  );
+
   const appliedCode = livePricing?.key === pricingKey ? livePricing.data.appliedPromotionCode : undefined;
   const bookingKey = JSON.stringify([
     changes?.revision,
     facility?.id,
     selectedCatalogType?.id,
     startDateIso,
+    effectiveArrivalTime,
     draft.durationMonths,
     draft.insurancePlan, draft.declaredValue, proofs.map(p => p.fingerprint),
     appliedCode || "",
@@ -622,6 +638,7 @@ export default function CustomerStorageBooking() {
         pickupNote: draft.pickupNote,
         durationMonths: draft.durationMonths,
         startDate: startDateIso,
+        arrivalTime: draft.arrivalTime,
         goodsCategories: draft.goodsCategories,
         goodsDescription: draft.goodsDescription,
         promoCode: draft.promoCode,
@@ -694,6 +711,7 @@ export default function CustomerStorageBooking() {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
+          arrivalTime: effectiveArrivalTime,
           durationMonths: Number(draft.durationMonths),
           insurancePlan: draft.insurancePlan,
           declaredValue: Number(draft.declaredValue),
@@ -726,6 +744,7 @@ export default function CustomerStorageBooking() {
       const order = buildBookingQrOrder({
         draft: {
           ...draft,
+          arrivalTime: effectiveArrivalTime,
           service: "dropoff",
           storageMode,
           duration: durationLabel,
@@ -745,6 +764,7 @@ export default function CustomerStorageBooking() {
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
+          arrivalTime: effectiveArrivalTime,
           durationMonths: Number(draft.durationMonths),
         },
       });
@@ -895,10 +915,24 @@ export default function CustomerStorageBooking() {
                     )}
                     <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
                       <BookingDate en={isEn} date={draft.date} today={today} onChange={date => patch({ date })}/>
+                      <div className="booking-arrival-field">
+                        <label htmlFor="booking-arrival-time">
+                          {isEn ? "Expected arrival time" : "Giờ đến nhận kho dự kiến"}
+                        </label>
+                        <select
+                          id="booking-arrival-time"
+                          value={effectiveArrivalTime}
+                          onChange={(e) => patch({ arrivalTime: e.target.value })}
+                        >
+                          {arrivalTimeSlots.map((slot) => (
+                            <option key={slot} value={slot}>{slot}</option>
+                          ))}
+                        </select>
+                      </div>
                       {facility.openingTime && facility.closingTime && <p className="booking-hint">
                         {isEn
-                          ? `Check-in desk hours: ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (arrive anytime during open hours)`
-                          : `Giờ quầy nhận kho: ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (bạn có thể đến bất kỳ lúc nào trong giờ mở cửa)`}
+                          ? `Check-in desk hours: ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (notified to staff; not a restricted slot)`
+                          : `Giờ quầy nhận kho: ${facility.openingTime.slice(0,5)} – ${facility.closingTime.slice(0,5)} (gửi thông báo cho nhân viên chuẩn bị, không giới hạn khung giờ)`}
                       </p>}
                       {dateAvailability.status === "loading" && (
                         <p role="status" className="booking-avail-loading">
@@ -1277,6 +1311,7 @@ export default function CustomerStorageBooking() {
                       onEditGoods={() => navigateStep("details")}
                       draft={{
                         ...draft,
+                        arrivalTime: effectiveArrivalTime,
                         contact,
                         storageMode,
                         duration: durationLabel,

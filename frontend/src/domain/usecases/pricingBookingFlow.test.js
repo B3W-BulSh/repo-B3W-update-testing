@@ -4,6 +4,7 @@ import {
   BOOKING_DRAFT_STORAGE_KEY,
   DEFAULT_PRICING_FILTERS,
   PENDING_BOOKING_STORAGE_KEY,
+  buildArrivalTimeOptions,
   buildBookingSelectionPath,
   buildPricingReturnPath,
   classifyPaymentOutcome,
@@ -16,6 +17,7 @@ import {
   parsePricingFiltersFromParams,
   partitionGoodsForStorageMode,
   readScopedStorage,
+  resolveEffectiveArrivalTime,
   writePricingFiltersToParams,
   writeScopedStorage,
 } from "./pricingBookingFlow.js";
@@ -130,5 +132,16 @@ test("booking accepts only 1, 3, 6 and 12 months", async () => {
   const {parseDurationMonths,PRICING_DURATION_OPTIONS} = await import("./pricingBookingFlow.js");
   assert.deepEqual(PRICING_DURATION_OPTIONS.map(o=>[o.months,o.percent]),[[1,0],[3,5],[6,10],[12,15]]);
   for (const n of [2,4,5,7,8,9,10,11]) assert.equal(parseDurationMonths(n),"");
+});
+
+test("buildArrivalTimeOptions and resolveEffectiveArrivalTime clamp out-of-hours slots to facility hours", () => {
+  assert.deepEqual(buildArrivalTimeOptions("08:00:00", "12:00:00"), ["08:00", "09:00", "10:00", "11:00"]);
+  assert.deepEqual(buildArrivalTimeOptions(null, null).slice(0, 3), ["07:00", "08:00", "09:00"]);
+  assert.equal(buildArrivalTimeOptions(null, null).at(-1), "20:00");
+
+  assert.equal(resolveEffectiveArrivalTime("14:00", "08:00", "20:00"), "14:00");
+  assert.equal(resolveEffectiveArrivalTime("07:00", "08:00", "20:00"), "09:00");
+  assert.equal(resolveEffectiveArrivalTime("20:00", "08:00", "19:00"), "09:00");
+  assert.equal(resolveEffectiveArrivalTime("07:00", "10:00", "18:00"), "10:00");
 });
 
