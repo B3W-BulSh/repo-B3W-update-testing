@@ -238,60 +238,6 @@ public class StaffController : ControllerBase
     }
 
     // ==========================================
-    // 🗓️ NHÓM 5: CA TRỰC & LỊCH LÀM VIỆC (Staff Shifts Schedule)
-    // ==========================================
-
-    /// <summary>
-    /// Lấy danh sách ca trực / lịch làm việc của nhân viên đang đăng nhập.
-    /// </summary>
-    [HttpGet("shifts")]
-    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<StaffShiftScheduleDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetShifts(
-        [FromQuery] long? facilityId,
-        [FromQuery] DateTimeOffset? fromDate,
-        [FromQuery] DateTimeOffset? toDate,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _staffService.GetStaffShiftsAsync(userId, facilityId, fromDate, toDate, cancellationToken);
-        return Ok(ApiResponse<IReadOnlyList<StaffShiftScheduleDto>>.Ok(result, "Staff shifts retrieved successfully."));
-    }
-
-    /// <summary>
-    /// Điểm danh vào ca trực.
-    /// </summary>
-    [HttpPost("shifts/{shiftId:long}/check-in")]
-    [ProducesResponseType(typeof(ApiResponse<StaffShiftScheduleDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckInShift(
-        [FromRoute] long shiftId,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _staffService.CheckInShiftAsync(userId, shiftId, cancellationToken);
-        return Ok(ApiResponse<StaffShiftScheduleDto>.Ok(result, "Shift checked in successfully."));
-    }
-
-    /// <summary>
-    /// Điểm danh kết thúc ca trực.
-    /// </summary>
-    [HttpPost("shifts/{shiftId:long}/check-out")]
-    [ProducesResponseType(typeof(ApiResponse<StaffShiftScheduleDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckOutShift(
-        [FromRoute] long shiftId,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _staffService.CheckOutShiftAsync(userId, shiftId, cancellationToken);
-        return Ok(ApiResponse<StaffShiftScheduleDto>.Ok(result, "Shift checked out successfully."));
-    }
-
-    // ==========================================
     // 📦 NHÓM 6: MOVE-OUTS, TASKS, RESERVATIONS & OPERATIONS
     // ==========================================
 

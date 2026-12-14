@@ -142,13 +142,6 @@ export default function StaffTaskStatus({ task, onUpdated }) {
             </SelectDropdown>
           </label>
 
-          <div className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-700">{t("staff.progress", "Tiến độ")}</span>
-            <div className="h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center font-bold text-slate-800 text-xs">
-              {derivedProgress}%
-            </div>
-          </div>
-
           <div className="flex items-center gap-2">
             <button
               type="submit"

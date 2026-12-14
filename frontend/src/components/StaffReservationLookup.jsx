@@ -1,7 +1,9 @@
+import SelectDropdown from "@/components/ui/select-dropdown";
 import CoverageReceipt from "../components/CoverageReceipt";
 import { GoodsSummary } from "./BookingGoods";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
@@ -11,23 +13,71 @@ function formatMoney(value) {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
 }
 
+function normalizeSearch(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
+
+function formatCheckInTime(item) {
+  const timeRaw = item?.expectedArrivalTime || item?.scheduledAt || item?.checkInAt;
+  if (!timeRaw) return "—";
+  const str = String(timeRaw);
+  if (/^\d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 5);
+  }
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const hh = String(parsed.getHours()).padStart(2, "0");
+    const mm = String(parsed.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+  return "—";
+}
+
+function formatCheckInDate(item) {
+  const dateRaw = item?.startDate;
+  if (!dateRaw) return "—";
+  const parts = String(dateRaw).slice(0, 10).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(dateRaw);
+}
+
+function checkInSortTimestamp(item) {
+  const raw = item?.expectedArrivalTime || item?.scheduledAt || item?.startDate;
+  if (raw) {
+    const parsed = new Date(String(raw).length === 10 ? `${raw}T09:00:00` : raw);
+    if (!Number.isNaN(parsed.getTime())) return parsed.getTime();
+  }
+  const created = new Date(item?.createdAt || 0);
+  return Number.isNaN(created.getTime()) ? 0 : created.getTime();
+}
+
+const HANDED_OVER_STATUSES = new Set(["checked_in", "converted", "completed"]);
+const RELEVANT_STATUSES = new Set(["confirmed", "pending", "checked_in", "converted", "completed"]);
+
 const DEFAULT_CHECKLIST = [
   { itemName: "Cửa và khóa điện tử", condition: "good", notes: "" },
   { itemName: "Vệ sinh và độ khô bên trong", condition: "good", notes: "" },
 ];
 
-export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete }) {
+export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete, bare = false }) {
   const { t, lang } = useLanguage();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const CHECKLIST_LABEL_EN = { "Cửa và khóa điện tử": "Door and smart lock", "Vệ sinh và độ khô bên trong": "Clean and dry inside" };
   const checklistLabel = (name) => (lang === "en" ? CHECKLIST_LABEL_EN[name] || name : name);
   const [resolvedFacilityId, setResolvedFacilityId] = useState(propFacilityId);
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [results, setResults] = useState([]);
+  const [completedIds, setCompletedIds] = useState(() => new Set());
+  const [detailTarget, setDetailTarget] = useState(null);
   const [qrData, setQrData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
-  const displayedReservations = searched ? results : reservations;
   const [error, setError] = useState("");
   const [toastMsg, setToastMsg] = useState("");
 
@@ -64,24 +114,56 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     };
   }, [propFacilityId]);
 
+  const isHandedOver = (item) => {
+    if (!item) return false;
+    const st = String(item.status || "").toLowerCase();
+    return HANDED_OVER_STATUSES.has(st) || completedIds.has(item.reservationId);
+  };
+
+  const displayedReservations = useMemo(() => {
+    const source = searched ? results : reservations;
+    const q = normalizeSearch(query);
+    return source
+      .filter((item) => {
+        const st = String(item?.status || "").toLowerCase();
+        if (!RELEVANT_STATUSES.has(st) && !completedIds.has(item?.reservationId)) return false;
+        const done = HANDED_OVER_STATUSES.has(st) || completedIds.has(item?.reservationId);
+        if (statusFilter === "pending" && done) return false;
+        if (statusFilter === "completed" && !done) return false;
+        if (!q) return true;
+        const identity = item.customerIdentityNumberMasked || item.customerIdentityMasked || item.identityNumberMasked || "";
+        return normalizeSearch([item.assignedUnitCode, item.reservationCode, item.customerName, item.customerPhone, identity].join(" ")).includes(q);
+      })
+      .sort((a, b) => {
+        const aDone = HANDED_OVER_STATUSES.has(String(a?.status || "").toLowerCase()) || completedIds.has(a?.reservationId);
+        const bDone = HANDED_OVER_STATUSES.has(String(b?.status || "").toLowerCase()) || completedIds.has(b?.reservationId);
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        const ta = checkInSortTimestamp(a);
+        const tb = checkInSortTimestamp(b);
+        if (ta !== tb) return ta - tb;
+        return Number(a.reservationId || 0) - Number(b.reservationId || 0);
+      });
+  }, [searched, results, reservations, query, statusFilter, completedIds]);
+
   // #97: closing the KYC dialog also clears its error, so it does not reappear on the page behind.
   const closeCheckIn = () => { setCheckInTarget(null); setError(""); };
 
-  // Form KYC & Bàn giao hiện dạng hộp thoại giữa màn hình (giống hộp Đăng nhập / Đăng ký):
-  // khóa cuộn trang phía sau, bấm Esc hoặc bấm ra vùng tối bên ngoài để đóng.
+  // Khóa cuộn trang phía sau khi mở hộp thoại chi tiết khách hàng hoặc form KYC & Bàn giao.
   useEffect(() => {
-    if (!checkInTarget) return undefined;
+    if (!checkInTarget && !detailTarget) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !submittingCheckIn) closeCheckIn();
+      if (e.key !== "Escape") return;
+      if (checkInTarget && !submittingCheckIn) closeCheckIn();
+      else if (detailTarget && !checkInTarget) setDetailTarget(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [checkInTarget, submittingCheckIn]);
+  }, [checkInTarget, detailTarget, submittingCheckIn]);
 
   function openCheckInForm(target) {
     setCheckInTarget(target);
@@ -97,7 +179,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   async function search(keyword = query.trim()) {
     const trimmed = String(keyword || "").trim();
     if (!trimmed) {
-      setError(L("Nhập mã đặt chỗ (RSV-...), tên, hoặc số điện thoại khách hàng.", "Enter a reservation code (RSV-...), customer name or phone number."));
+      setSearched(false);
+      setResults([]);
+      setError("");
       return;
     }
     if (!resolvedFacilityId) {
@@ -116,12 +200,12 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       const list = await staffCheckInApi.lookupReservations({
         facilityId: Number(resolvedFacilityId),
         query: trimmed,
-        status: "confirmed",
+        status: "all",
       });
       if (currentRequest !== requestId.current) return;
       setResults(list);
       if (list.length === 0) {
-        setToastMsg(L("Không tìm thấy đơn đặt chỗ đã xác nhận (confirmed) khớp từ khóa.", "No confirmed reservation matches your search."));
+        setToastMsg(L("Không tìm thấy đơn đặt chỗ khớp từ khóa.", "No reservation matches your search."));
       }
     } catch (err) {
       if (currentRequest === requestId.current) {
@@ -165,9 +249,16 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       });
 
       setCompletedCheckIn(res);
+      const handedId = checkInTarget.reservationId;
+      setCompletedIds((prev) => {
+        const next = new Set(prev);
+        next.add(handedId);
+        return next;
+      });
+      setResults((prev) => prev.map((r) => (r.reservationId === handedId ? { ...r, status: "checked_in" } : r)));
       setCheckInTarget(null);
+      setDetailTarget(null);
       setQrData(null);
-      setResults((prev) => prev.filter((r) => r.reservationId !== checkInTarget.reservationId));
       setToastMsg(L(`Check-in hoàn tất! Hợp đồng ${res.agreementNo} đang hoạt động tại kho ${res.unitCode}.`, `Check-in complete. Agreement ${res.agreementNo} is active for unit ${res.unitCode}.`));
       if (onCheckInComplete) await onCheckInComplete(res);
     } catch (err) {
@@ -182,38 +273,78 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     search(query.trim());
   }
 
-  return (
-    <section className="mt-5 rounded-[16px] border border-[#dfe7f5] bg-white p-4 shadow-[0_10px_26px_rgba(15,23,42,0.03)]">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-zinc-900">person_search</span>
-          <h2 className="text-[14px] font-bold text-slate-900">
-            {t("staff.checkin_handover", "Check-in & Bàn giao tại quầy")}
-          </h2>
-        </div>
-      </div>
+  const Wrapper = bare ? "div" : "section";
+  const wrapperClass = bare
+    ? "space-y-3"
+    : "mt-5 rounded-lg border border-[#d2cfc6] bg-[#fffefa] p-5 shadow-[0_1px_3px_rgba(40,40,40,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
 
-      <form onSubmit={submitSearch} className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="min-w-[260px] flex-1 text-xs font-semibold text-[#58657a]">
-          {L("Mã đặt chỗ (RSV-...) / Tên / SĐT khách", "Reservation code (RSV-...) / Name / Phone")}
+  return (
+    <Wrapper className={wrapperClass}>
+      {!bare && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-[#282828]">person_search</span>
+            <h2 className="text-[15px] font-bold text-[#282828] dark:text-zinc-100">
+              {t("staff.checkin_handover", "Check-in & Bàn giao tại quầy")}
+            </h2>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={submitSearch} className={`${bare ? "" : "mt-3"} flex flex-wrap items-center justify-between gap-2`}>
+        <div className="w-full sm:w-48">
+          <SelectDropdown
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e?.target?.value ?? e)}
+            className="w-full"
+          >
+            <option value="">{L("Tất cả trạng thái", "All statuses")}</option>
+            <option value="pending">{L("Chờ bàn giao", "Awaiting handover")}</option>
+            <option value="completed">{L("Đã hoàn thành", "Completed")}</option>
+          </SelectDropdown>
+        </div>
+
+        <label className="group relative flex h-9 w-full items-center rounded-full border border-[#d6d1c6] bg-[#fffefa] pl-4 pr-1.5 shadow-[0_1px_2px_rgba(28,27,25,0.06)] transition focus-within:border-[#835132] focus-within:ring-2 focus-within:ring-[#835132]/15 sm:w-80">
+          <span className="sr-only">{L("Tìm đặt chỗ", "Search reservations")}</span>
           <input
+            type="search"
             autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={L("VD: RSV-20261117-00001, SĐT hoặc tên khách", "e.g. RSV-20261117-00001, phone or customer name")}
-            className="mt-1 w-full rounded-[9px] border border-[#dfe7f5] px-3 py-2 text-sm text-[#0b1c30] outline-none focus:border-zinc-900"
+            onChange={(e) => {
+              const val = e.target.value;
+              setQuery(val);
+              if (!val.trim() && searched) {
+                setSearched(false);
+                setResults([]);
+              }
+            }}
+            placeholder={L("Tìm mã kho, tên khách, CCCD, SĐT...", "Search unit, customer, ID, phone...")}
+            className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[#1c1b19] outline-none focus:outline-none placeholder:text-[#8a8378] [&::-webkit-search-cancel-button]:hidden"
+            style={{ outline: "none", boxShadow: "none" }}
           />
-        </label>
-
-        <div className="flex gap-2">
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setSearched(false);
+                setResults([]);
+              }}
+              aria-label={L("Xóa tìm kiếm", "Clear search")}
+              className="mr-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[#6f685e] transition hover:bg-[#f1f0ea] hover:text-[#1c1b19]"
+            >
+              <X size={13} />
+            </button>
+          )}
           <button
             type="submit"
             disabled={loading}
-            className="rounded-[9px] bg-zinc-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+            aria-label={L("Tra cứu", "Search")}
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c1b19] transition hover:bg-[#f1f0ea] disabled:opacity-50"
           >
-            {loading ? t("staff_lookup.searching", "Đang tìm...") : t("staff_lookup.search_action", "Tra cứu")}
+            <Search size={16} strokeWidth={2.25} />
           </button>
-        </div>
+        </label>
       </form>
 
       {toastMsg && (
@@ -505,80 +636,210 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         document.body
       )}
 
-      {/* Lookup Reservation List */}
+      {/* Check-in Table (Manager-style single-line horizontal table) */}
       {!qrData && displayedReservations.length === 0 && !loading && (
-        <div className="mt-4 rounded-xl border border-dashed border-[#dfe7f5] bg-[#f8faff] p-5 text-center text-xs text-slate-500">
-          {searched
-            ? L("Không tìm thấy đơn nhận kho được giao cho bạn khớp từ khóa.", "No check-in assigned to you matches your search.")
+        <div className="mt-3 rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54] dark:border-zinc-700 dark:text-zinc-400">
+          {searched || query.trim() || statusFilter
+            ? L("Không tìm thấy đơn nhận kho phù hợp.", "No matching check-in reservation found.")
             : L("Chưa có đơn nhận kho nào được Quản lý cơ sở giao cho bạn.", "Your facility manager has not assigned any check-ins to you yet.")}
         </div>
       )}
 
       {!qrData && displayedReservations.length > 0 && (
-        <div className="mt-4 grid gap-3">
-          {displayedReservations.map((item) => (
-            <article key={item.reservationId} className="rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-3.5 text-xs shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <strong className="text-sm font-bold text-[#0b1c30]">{item.reservationCode}</strong>
-                  <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-zinc-900">
-                    {item.status}
-                  </span>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#deddd7] bg-[#f1f0ea] text-[11px] font-bold uppercase tracking-wider text-[#4e493f]">
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Mã kho", "Unit code")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Tên khách hàng", "Customer name")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("CCCD", "ID number")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("SĐT", "Phone")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Giờ nhận", "Check-in time")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Ngày nhận", "Check-in date")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Trạng thái", "Status")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#deddd7]">
+              {displayedReservations.map((item) => {
+                const done = isHandedOver(item);
+                const cccd = item.customerIdentityNumberMasked || item.customerIdentityMasked || item.identityNumberMasked || "—";
+                return (
+                  <tr
+                    key={item.reservationId}
+                    onClick={() => setDetailTarget(item)}
+                    className="cursor-pointer transition-colors hover:bg-[#f7f5ef]"
+                  >
+                    <td className="px-3 py-2.5 whitespace-nowrap font-mono font-semibold text-[#1c1b19]">
+                      {item.assignedUnitCode || L("Chưa gán", "Unassigned")}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-medium text-[#1c1b19]">
+                      {item.customerName || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[#4e493f]">
+                      {cccd}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-[#4e493f]">
+                      {item.customerPhone || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-[#1c1b19]">
+                      {formatCheckInTime(item)}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-[#1c1b19]">
+                      {formatCheckInDate(item)}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      {done ? (
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#b7e1cd] bg-[#e6f4ec] px-2.5 py-0.5 text-[11px] font-bold text-[#027a48]">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          {L("Đã hoàn thành", "Completed")}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#ecd6a3] bg-[#fffbf0] px-2.5 py-0.5 text-[11px] font-bold text-[#b54708]">
+                          <span className="h-2 w-2 rounded-full bg-amber-500" />
+                          {L("Chờ bàn giao", "Awaiting handover")}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Bảng nhỏ chi tiết khách hàng khi bấm vào một dòng trong bảng */}
+      {detailTarget && createPortal(
+        <div
+          className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setDetailTarget(null); }}
+          data-lenis-prevent
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="checkin-detail-title"
+            className="relative flex w-full max-w-[600px] flex-col rounded-xl border border-[#d2cfc6] bg-[#fffefa] text-[#1c1b19] shadow-[0_8px_24px_rgba(9,30,66,0.25)]"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[#e3e0d8] px-6 pb-4 pt-5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="checkin-detail-title" className="m-0 text-base font-bold text-[#1c1b19]">
+                    {detailTarget.reservationCode}
+                  </h2>
+                  {isHandedOver(detailTarget) ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#b7e1cd] bg-[#e6f4ec] px-2 py-0.5 text-[11px] font-bold text-[#027a48]">
+                      {L("Đã hoàn thành", "Completed")}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ecd6a3] bg-[#fffbf0] px-2 py-0.5 text-[11px] font-bold text-[#b54708]">
+                      {L("Chờ bàn giao", "Awaiting handover")}
+                    </span>
+                  )}
                 </div>
-                <span className="font-bold text-slate-900">{formatMoney(item.quotedTotal)}</span>
+                <p className="mt-1 text-xs text-[#655e54]">
+                  {detailTarget.customerName} · {L("Ô kho", "Unit")} <strong>{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({detailTarget.unitTypeName})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailTarget(null)}
+                aria-label={L("Đóng", "Close")}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#655e54] hover:bg-[#f1f0ea] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-3 px-6 py-4 text-xs">
+              <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-[#deddd7] bg-[#f7f5ef] p-3.5 sm:grid-cols-2">
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Mã kho", "Unit code")}:</span>
+                  <div className="font-mono font-bold text-[#1c1b19]">{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Giờ nhận", "Check-in time")}:</span>
+                  <div className="font-semibold text-[#1c1b19]">{formatCheckInTime(detailTarget)}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Ngày nhận", "Check-in date")}:</span>
+                  <div className="font-semibold text-[#1c1b19]">{formatCheckInDate(detailTarget)}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Khách hàng", "Customer")}:</span>
+                  <div className="font-semibold text-[#1c1b19]">{detailTarget.customerName || "—"}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("SĐT", "Phone")}:</span>
+                  <div className="font-semibold text-[#1c1b19]">{detailTarget.customerPhone || "—"}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("CCCD", "ID number")}:</span>
+                  <div className="font-mono font-semibold text-[#1c1b19]">
+                    {detailTarget.customerIdentityNumberMasked || detailTarget.customerIdentityMasked || detailTarget.identityNumberMasked || "—"}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Thời hạn & Tổng tiền", "Term & Total")}:</span>
+                  <div className="font-semibold text-[#1c1b19]">
+                    {detailTarget.startDate} → {detailTarget.endDate} · {formatMoney(detailTarget.quotedTotal)}
+                  </div>
+                </div>
               </div>
 
-              <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                <span className="font-semibold text-slate-800">{item.customerName}</span>
-                <span className="text-right text-slate-500">{item.customerPhone || "—"}</span>
-                <span className="text-slate-600">
-                  {L("Ô kho", "Unit")}: <strong>{item.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({item.unitTypeName})
-                </span>
-                <span className="text-right text-slate-500">
-                  {item.startDate}{item.expectedArrivalTime ? ` (${item.expectedArrivalTime})` : ""} → {item.endDate}
-                </span>
-              </div>
+              <GoodsSummary categories={detailTarget.goodsCategories} description={detailTarget.goodsDescription} />
+              <CoverageReceipt id={detailTarget.reservationId} />
+            </div>
 
-              <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
-              <CoverageReceipt id={item.reservationId}/>
-              <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#dfe7f5] pt-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-[#e3e0d8] bg-[#f7f5ef] px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailTarget;
+                  setDetailTarget(null);
+                  setIssueModalTarget({
+                    facilityId: target.facilityId || resolvedFacilityId,
+                    reservationId: target.reservationId,
+                    storageUnitId: target.assignedUnitId,
+                    unitCode: target.assignedUnitCode,
+                    customerName: target.customerName,
+                  });
+                }}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+              >
+                {L("Báo sự cố", "Report issue")}
+              </button>
+
+              {!isHandedOver(detailTarget) ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    setIssueModalTarget({
-                      facilityId: item.facilityId || resolvedFacilityId,
-                      reservationId: item.reservationId,
-                      storageUnitId: item.assignedUnitId,
-                      unitCode: item.assignedUnitCode,
-                      customerName: item.customerName,
-                    })
-                  }
-                  className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                >
-                  {L("Báo sự cố", "Report issue")}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const target = detailTarget;
+                    setDetailTarget(null);
                     openCheckInForm({
-                      reservationId: item.reservationId,
-                      reservationCode: item.reservationCode,
-                      customerName: item.customerName,
-                      unitCode: item.assignedUnitCode,
-                      unitTypeName: item.unitTypeName,
-                      identityNumberMasked: item.customerIdentityMasked || item.identityNumberMasked,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0e7b4c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0b633d]"
+                      reservationId: target.reservationId,
+                      reservationCode: target.reservationCode,
+                      customerName: target.customerName,
+                      unitCode: target.assignedUnitCode,
+                      unitTypeName: target.unitTypeName,
+                      identityNumberMasked: target.customerIdentityNumberMasked || target.customerIdentityMasked || target.identityNumberMasked,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0e7b4c] px-4 py-2 text-xs font-bold text-white hover:bg-[#0b633d] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
                   <span>{L("KYC & Bàn giao", "KYC & Handover")}</span>
                 </button>
-              </div>
-            </article>
-          ))}
-        </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#b7e1cd] bg-[#e6f4ec] px-3 py-2 text-xs font-bold text-[#027a48]">
+                  <span className="material-symbols-outlined text-[16px]">verified</span>
+                  <span>{L("Đã hoàn tất bàn giao", "Handover completed")}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       <ReportCheckInIssueModal
@@ -590,6 +851,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         }}
         isStaff
       />
-    </section>
+    </Wrapper>
   );
 }

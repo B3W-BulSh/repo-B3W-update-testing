@@ -94,12 +94,16 @@ html[data-gobox-portal="manager"] .admin-content :is(.shadow-xs,.shadow-sm,.shad
 /* Header + thanh chọn cơ sở */
 html[data-gobox-portal="manager"] .admin-topbar,
 html[data-gobox-portal="staff"] .admin-topbar { background: #fdfcf7 !important; border-bottom: 1px solid #deddd7; backdrop-filter: none; }
-html[data-gobox-portal="manager"] .admin-topbar + div { background: #fdfcf7 !important; border-color: #deddd7 !important; }
+html[data-gobox-portal="manager"] .admin-topbar + div,
+html[data-gobox-portal="staff"] .admin-topbar + div { background: #fdfcf7 !important; border-color: #deddd7 !important; }
 html[data-gobox-portal="manager"] .admin-avatar,
 html[data-gobox-portal="staff"] .admin-avatar { background: #f1f0ea; border-color: #deddd7; color: #282828; }
-html[data-gobox-portal="manager"] .admin-profile-trigger strong { color: #282828; }
-html[data-gobox-portal="manager"] .admin-profile-trigger small { color: #655e54; }
-html[data-gobox-portal="manager"] .admin-profile-menu { background: #fffefa; border-color: #deddd7; }
+html[data-gobox-portal="manager"] .admin-profile-trigger strong,
+html[data-gobox-portal="staff"] .admin-profile-trigger strong { color: #282828; }
+html[data-gobox-portal="manager"] .admin-profile-trigger small,
+html[data-gobox-portal="staff"] .admin-profile-trigger small { color: #655e54; }
+html[data-gobox-portal="manager"] .admin-profile-menu,
+html[data-gobox-portal="staff"] .admin-profile-menu { background: #fffefa; border-color: #deddd7; }
 
 /* Sidebar tối ấm #282828 như Figma */
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar { background: #282828 !important; color: #d6d1c6; }

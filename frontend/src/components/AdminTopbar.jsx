@@ -9,7 +9,7 @@ import { siteUrl } from "../config/portals";
 
 
 export default function AdminTopbar({
-  profile, pageTitle, onToggleMobileSidebar, logout }) {
+  profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
   const { t } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -100,7 +100,7 @@ export default function AdminTopbar({
                 <span className="block truncate text-[11px] text-slate-500">{profile?.email}</span>
               </div>
               <Link
-                to="/account/profile"
+                to={profilePath}
                 onClick={() => setProfileOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition border-b border-slate-100"
               >
