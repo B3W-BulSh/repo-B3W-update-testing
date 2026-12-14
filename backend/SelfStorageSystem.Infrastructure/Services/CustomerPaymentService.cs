@@ -1018,6 +1018,7 @@ public class CustomerPaymentService : ICustomerPaymentService
                 agreement.Status = RentalAgreementStatusConstants.Completed;
                 agreement.ActualEndDate ??= localToday;
                 agreement.UpdatedAt = now;
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, ct);
 
                 var moveOut = await _dbContext.MoveOutRequests
                     .FirstOrDefaultAsync(m => m.AgreementId == agreementId && m.Status != MoveOutStatusConstants.Completed && m.Status != MoveOutStatusConstants.Cancelled, ct);

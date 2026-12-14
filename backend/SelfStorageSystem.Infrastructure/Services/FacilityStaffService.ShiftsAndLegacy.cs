@@ -752,6 +752,11 @@ public partial class FacilityStaffService : IFacilityStaffService
                 throw new AppException(Error.Validation("StorageUnit.Occupied", "Kho đang được thuê/giữ chỗ. Vui lòng xử lý qua luồng Check-in hoặc Move-out."));
             }
 
+            if (normalized == StorageUnitStatusConstants.Occupied || normalized == StorageUnitStatusConstants.Reserved)
+            {
+                throw new AppException(Error.Validation("StorageUnit.InvalidTransition", "Không thể chuyển thủ công sang trạng thái đang thuê hoặc giữ chỗ."));
+            }
+
             // 2. Task Ownership Lock (Ai nhận việc người đó giữ khóa)
             var user = await _dbContext.Users
                 .Include(u => u.EmployeeProfile)

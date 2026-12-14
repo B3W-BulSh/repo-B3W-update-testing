@@ -9,6 +9,7 @@ using Moq;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Customer.Payments;
+using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Infrastructure.BackgroundJobs;
 using SelfStorageSystem.Infrastructure.Persistence;
@@ -115,5 +116,44 @@ public class TransferWebhookRegressionTests
         Assert.Equal("open", (await result.Invoices.FindAsync(1L))!.Status);
         Assert.Equal("overdue", (await result.Invoices.FindAsync(2L))!.Status);
         Assert.Equal("pending_payment", (await result.UnitTransferRequests.FindAsync(8L))!.Status);
+    }
+
+    [Fact]
+    public async Task Sweep_ShouldNotCancel_WhenTransferBecamePaidAfterLoad()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(dbName)
+            .Options;
+
+        await using var db = new SelfStorageDbContext(options);
+        var toUnit = new StorageUnit
+        {
+            Id = 50,
+            FacilityId = 1,
+            UnitTypeId = 1,
+            UnitCode = "U-50",
+            PhysicalStatus = StorageUnitStatusConstants.Reserved
+        };
+        var transfer = new UnitTransferRequest
+        {
+            Id = 50,
+            AgreementId = 1,
+            ToUnitId = 50,
+            ToUnit = toUnit,
+            Reason = "Upgrade",
+            Status = TransferRequestStatusConstants.Paid,
+            CreatedAt = DateTimeOffset.UtcNow.AddHours(-2)
+        };
+        db.StorageUnits.Add(toUnit);
+        db.UnitTransferRequests.Add(transfer);
+        await db.SaveChangesAsync();
+
+        var cancelled = await TransferExpiryWorker.TryCancelUnpaidAsync(db, 50, DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+
+        Assert.False(cancelled);
+        Assert.Equal(TransferRequestStatusConstants.Paid, transfer.Status);
+        Assert.Equal(StorageUnitStatusConstants.Reserved, toUnit.PhysicalStatus);
     }
 }
