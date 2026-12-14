@@ -77,5 +77,5 @@ Mở trình duyệt tại `http://localhost:5173` (cổng `5173` khớp cấu h�
 ## Lưu ý cấu hình & bảo mật
 
 - File `backend/SelfStorageSystem/appsettings.json` và `.env*` được `.gitignore` bỏ qua (chứa connection string, JWT secret, webhook key). Không commit secrets thật lên Git.
-- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`.
+- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`; bản preview dùng `CorsSettings.AllowedOriginPatterns` (ví dụ `https://selfstorage-*.vercel.app`). Ở môi trường Development, `localhost` và `127.0.0.1` cổng bất kỳ luôn được phép; ngoài Development thì không.
 - Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/TESTING.md](docs/TESTING.md).
