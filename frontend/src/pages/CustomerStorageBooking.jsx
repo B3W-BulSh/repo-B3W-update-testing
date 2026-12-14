@@ -154,7 +154,7 @@ export default function CustomerStorageBooking() {
     const savedMonths = saved?.durationMonths ? Number(saved.durationMonths) : null;
     const durationMonths = urlMonths || (PRICING_DURATION_OPTIONS.some(o => o.months === savedMonths) ? savedMonths : 1);
     return {
-      deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : "dropoff",
+      deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : saved?.deliveryMethod === "dropoff" ? "dropoff" : "",
       pickupAddress: saved?.pickupAddress || "",
       pickupNote: saved?.pickupNote || "",
       durationMonths,
@@ -201,6 +201,7 @@ export default function CustomerStorageBooking() {
   const termsAccepted = acceptedTerms === termsKey;
   const confirmed = goodsConfirmed && termsAccepted;
   const [dependencyNotice, setDependencyNotice] = useState("");
+  const [showMissingSummary, setShowMissingSummary] = useState(false);
 
   // Live availability check on Details step (by date + duration)
   const [dateAvailability, setDateAvailability] = useState({ status: "idle", count: null, error: "" });
@@ -319,7 +320,7 @@ export default function CustomerStorageBooking() {
 
   // Check date/duration availability while on Details step
   useEffect(() => {
-    if (!facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
+    if (!facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod === "pickup") {
       setDateAvailability({ status: "idle", count: null, error: "" });
       return undefined;
     }
@@ -522,12 +523,35 @@ export default function CustomerStorageBooking() {
   const selectedSize = selectedCatalogType
     ? {
         id: selectedCatalogType.code,
-        name: TYPE_INFO[selectedCatalogType.code]?.vi || selectedCatalogType.name,
+        name: (isEn ? TYPE_INFO[selectedCatalogType.code]?.en : TYPE_INFO[selectedCatalogType.code]?.vi) || selectedCatalogType.name,
         area: Number(selectedCatalogType.areaM2),
         volume: Number(selectedCatalogType.volumeM3),
         dimensions: `${num(selectedCatalogType.lengthM)} × ${num(selectedCatalogType.widthM)} × ${num(selectedCatalogType.heightM)} m`,
       }
     : null;
+
+  const missingItems = [];
+  if (!hasValidDate) missingItems.push(isEn ? "Rental start date" : "Ngày bắt đầu thuê");
+  if (datePeriodFull) missingItems.push(isEn ? "Selected dates have no available units" : "Ngày đã chọn đã hết chỗ");
+  if (!draft.declaredValue || Number(draft.declaredValue) <= 0 || !hasCoverage) {
+    missingItems.push(isEn ? "Declared goods value & eligible protection plan" : "Giá trị hàng gửi & gói bảo hiểm phù hợp");
+  }
+  if (proofs.length === 0) missingItems.push(isEn ? "Proof of value (1–5 files)" : "Chứng từ giá trị hàng hóa (1–5 tệp)");
+  if (goodsError) missingItems.push(goodsError);
+  if (!validContact) missingItems.push(isEn ? "Customer contact information" : "Thông tin liên hệ khách hàng");
+  if (!draft.deliveryMethod) missingItems.push(isEn ? "Delivery method" : "Cách gửi đồ");
+  else if (draft.deliveryMethod === "pickup") missingItems.push(isEn ? "Switch delivery method to Self drop-off for online payment" : "Chọn 'Tự mang đến kho' để thanh toán trực tuyến");
+  if (!goodsConfirmed) missingItems.push(isEn ? "Prohibited goods declaration checkbox" : "Cam kết không gửi hàng cấm");
+  if (!termsAccepted) missingItems.push(isEn ? "Rental and goods handling terms checkbox" : "Đồng ý điều khoản thuê kho");
+
+  const activeMonthlyRate = Number(dateAvailability.rate ?? selectedOffer?.fromRate ?? 0);
+  const selectedPlanObj = coverageOptions(draft.declaredValue, draft.insurancePlan).selected;
+  const termOption = PRICING_DURATION_OPTIONS.find(o => o.months === draft.durationMonths) || PRICING_DURATION_OPTIONS[0];
+  const estRentTotal = activeMonthlyRate > 0
+    ? Math.round(activeMonthlyRate * (1 - (termOption?.percent || 0) / 100)) * draft.durationMonths
+    : 0;
+  const estInsuranceTotal = selectedPlanObj ? selectedPlanObj.fee * draft.durationMonths : 0;
+  const estSummaryTotal = estRentTotal + estInsuranceTotal;
 
   const durationLabel = monthsToBookingDuration(draft.durationMonths);
   const canConfirm = Boolean(
@@ -726,17 +750,21 @@ export default function CustomerStorageBooking() {
     event.preventDefault();
     if (!isQuoteStep) {
       if (!validDetails) {
+        setShowMissingSummary(true);
         formRef.current?.reportValidity();
         const invalidTarget =
-          formRef.current?.querySelector(":invalid, [aria-invalid='true']") ||
+          (!hasValidDate ? formRef.current?.querySelector(".start-picker .rdp-day_button:enabled") : null) ||
+          (!protectedGoods ? formRef.current?.querySelector("#stored-value") : null) ||
           (goodsError ? formRef.current?.querySelector(".goods-trigger") : null) ||
-          (!draft.date ? formRef.current?.querySelector(".start-picker .rdp-day_button:enabled") : null);
+          formRef.current?.querySelector(":invalid, [aria-invalid='true']") ||
+          (!draft.deliveryMethod ? formRef.current?.querySelector("input[name='deliveryMethod']") : null);
         if (invalidTarget) {
-          invalidTarget.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          invalidTarget.scrollIntoView({ behavior: "smooth", block: "center" });
           invalidTarget.focus?.({ preventScroll: true });
         }
         return;
       }
+      setShowMissingSummary(false);
       navigateStep("quote");
       return;
     }
@@ -763,7 +791,7 @@ export default function CustomerStorageBooking() {
           </button>
         )}
         nextAction={!isQuoteStep && !catalogLoading && !catalogError && !invalidSelection && (
-          <button type="submit" form="booking-form" disabled={!validDetails}>
+          <button type="submit" form="booking-form" disabled={submitting}>
             {isEn ? "Review & payment" : "Kiểm tra & thanh toán"} <ArrowRight size={16} aria-hidden="true" />
           </button>
         )}
@@ -926,19 +954,27 @@ export default function CustomerStorageBooking() {
                       {changes && <button type="button" className="booking-inline-link" onClick={()=>setEdits(null)}>
                         {isEn ? "Use profile information" : "Dùng lại thông tin hồ sơ"}
                       </button>}
+                    </Panel>
+
+                    <Panel title={isEn ? "Delivery method" : "Cách gửi đồ"} icon={Package} className="booking-delivery-panel">
                       <fieldset className="booking-delivery-group">
-                        <legend>{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
+                        <legend className="sr-only">{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
                         {[
-                          ["dropoff", isEn ? "Self drop-off" : "Tự mang đến kho"],
+                          ["dropoff", isEn ? "Self drop-off at facility" : "Tự mang đến kho"],
                           ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà"],
                         ].map(([method, label]) => (
                           <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}`}>
-                            <input type="radio" name="deliveryMethod" value={method}
+                            <input type="radio" name="deliveryMethod" value={method} required
                               checked={draft.deliveryMethod === method} onChange={() => patch({ deliveryMethod: method })} />
                             {label}
                           </label>
                         ))}
                       </fieldset>
+                      {!draft.deliveryMethod && (
+                        <p className="booking-hint">
+                          {isEn ? "Please select how you will bring your items to the facility." : "Vui lòng chọn hình thức gửi đồ để tiếp tục."}
+                        </p>
+                      )}
 
                       {draft.deliveryMethod === "pickup" && (
                         <div className="booking-pickup-panel">
@@ -1037,6 +1073,35 @@ export default function CustomerStorageBooking() {
                           onAccept={()=>{setAcceptedTerms(termsKey);setTermsOpen(false);}}/>}
                       </div>
                     </Panel>
+
+                    {showMissingSummary && missingItems.length > 0 && (
+                      <div role="alert" className="booking-missing-banner">
+                        <strong>
+                          <AlertTriangle size={18} aria-hidden="true" />
+                          {isEn ? "Please complete the following required information:" : "Vui lòng hoàn thiện các thông tin bắt buộc sau:"}
+                        </strong>
+                        <ul>
+                          {missingItems.map((item) => <li key={item}>{item}</li>)}
+                        </ul>
+                      </div>
+                    )}
+
+                    {activeMonthlyRate > 0 && (
+                      <div className="booking-price-bar" aria-live="polite">
+                        <div className="booking-price-bar-meta">
+                          <small>
+                            {isEn
+                              ? `Estimated rent (${draft.durationMonths} mo) + protection (excl. deposit & fees)`
+                              : `Tạm tính tiền thuê (${draft.durationMonths} tháng) + bảo hiểm (chưa gồm cọc & phí)`}
+                          </small>
+                          <strong>{localizedMoney(estSummaryTotal)}</strong>
+                        </div>
+                        <button type="submit" className="booking-price-bar-cta" disabled={submitting}>
+                          {isEn ? "Review & payment" : "Kiểm tra & thanh toán"}
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </>
               )}

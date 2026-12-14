@@ -443,10 +443,14 @@ export default function StorageCatalog() {
     [offers, storageMode]
   );
 
+  const minAreaValue = Number(appliedFilters.minAreaM2 || 0);
   const cards = useMemo(() => {
-    const filtered = appliedFilters.onlyAvailable ? modeOffers.filter((o) => o.count > 0) : modeOffers;
+    let filtered = appliedFilters.onlyAvailable ? modeOffers.filter((o) => o.count > 0) : modeOffers;
+    if (minAreaValue > 0) {
+      filtered = filtered.filter((o) => Number(o.type?.areaM2 || 0) >= minAreaValue);
+    }
     return groupCatalogOffers(filtered).sort((a, b) => a.type.areaM2 - b.type.areaM2);
-  }, [modeOffers, appliedFilters.onlyAvailable]);
+  }, [modeOffers, appliedFilters.onlyAvailable, minAreaValue]);
 
   const activeFilterCount = countActivePricingFilters(appliedFilters) + Number(storageMode !== "all");
   const detailOffers = useMemo(() => {
@@ -509,10 +513,37 @@ export default function StorageCatalog() {
             <div className="pricing-filter-form">
               <div className="pricing-filter-grid">
                 <div className="pricing-facility-fields">
-                  {["address", "name"].map(field => (
-                    <FacilityFilter key={field} field={field} facilities={facilities} selected={selectedSingleFacility}
-                      isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
-                  ))}
+                  <FacilityFilter field="address" facilities={facilities} selected={selectedSingleFacility}
+                    isVi={isVi} onSelect={facilityId => commitFilters({ facilityId })} />
+
+                  <div className="pricing-filter-field pricing-size-filter">
+                    <label htmlFor={`${fieldPrefix}-min-size`}>
+                      {isVi ? "Kích thước kho (m²)" : "Storage size (m²)"}
+                    </label>
+                    <div className="pricing-size-control" data-active={Boolean(appliedFilters.minAreaM2)}>
+                      <input
+                        id={`${fieldPrefix}-min-size`}
+                        type="number"
+                        min="0"
+                        step="any"
+                        inputMode="decimal"
+                        value={appliedFilters.minAreaM2 || ""}
+                        placeholder={isVi ? "Tối thiểu (vd: 10)" : "Min size (e.g. 10)"}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            commitFilters({ minAreaM2: "" });
+                            return;
+                          }
+                          const numVal = Number(raw);
+                          if (Number.isFinite(numVal) && numVal >= 0) {
+                            commitFilters({ minAreaM2: raw });
+                          }
+                        }}
+                      />
+                      <span className="pricing-size-unit" aria-hidden="true">m²</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="pricing-filter-field">

@@ -66,12 +66,29 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
   const {formatCurrency:money} = useLanguage();
   const [error,setError] = useState("");
   const input = useRef(null);
+  const valueInputRef = useRef(null);
   const {selected, recommended, maximum} = coverageOptions(draft.declaredValue, draft.insurancePlan);
   const fullMoney = amount => en ? amount.toLocaleString("en-US")+" VND" : amount.toLocaleString("vi-VN")+" đồng";
   function changeValue(e) {
-    const declaredValue = e.target.value.replace(/\D/g,"").replace(/^0+/,"").slice(0,15);
+    const el = e.target;
+    const raw = el.value;
+    const caret = el.selectionStart ?? raw.length;
+    const digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, "").length;
+    const declaredValue = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, 15);
     const current = coverageOptions(declaredValue, draft.insurancePlan).selected;
     patch({declaredValue, insurancePlan: current?.code ?? null});
+    const formatted = declaredValue ? Number(declaredValue).toLocaleString(en ? "en-US" : "vi-VN") : "";
+    requestAnimationFrame(() => {
+      const node = valueInputRef.current;
+      if (!node || document.activeElement !== node) return;
+      let pos = 0;
+      let seen = 0;
+      while (pos < formatted.length && seen < digitsBeforeCaret) {
+        if (/\d/.test(formatted[pos])) seen++;
+        pos++;
+      }
+      node.setSelectionRange(pos, pos);
+    });
   }
   const value = Number(draft.declaredValue);
   const text = (vi,eng) => en ? eng : vi;
@@ -130,7 +147,7 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     <p className="plan-sum">{text("Phí bảo hiểm","Insurance")} · {draft.durationMonths} {text("tháng","months")} <b>{selected ? fullMoney(selected.fee*draft.durationMonths) : "—"}</b></p>
     <label htmlFor="stored-value">{text("Giá trị hàng gửi kho","Declared goods value")} *</label>
     <div className="proof-value">
-      <input id="stored-value" required inputMode="numeric" autoComplete="off" placeholder={text("Ví dụ 300.000","Example 300,000")}
+      <input ref={valueInputRef} id="stored-value" required inputMode="numeric" autoComplete="off" placeholder={text("Ví dụ 300.000","Example 300,000")}
         aria-describedby="coverage-feedback" aria-invalid={value > maximum}
         value={value ? value.toLocaleString(en?"en-US":"vi-VN") : ""} onChange={changeValue}/>
       <b>₫</b>

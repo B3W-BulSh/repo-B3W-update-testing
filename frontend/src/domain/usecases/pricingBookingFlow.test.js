@@ -46,10 +46,11 @@ test("pricing filter badge count and tags ignore default values and reflect non-
 });
 
 test("pricing filter URL serialization round-trips cleanly and drops defaults", () => {
-  const applied = { facilityId: "1", startDate: "2026-12-25", durationMonths: "6", onlyAvailable: true };
+  const applied = { facilityId: "1", minAreaM2: "10", startDate: "2026-12-25", durationMonths: "6", onlyAvailable: true };
   const params = writePricingFiltersToParams(new URLSearchParams("foo=bar"), applied, "frozen");
   assert.equal(params.get("foo"), "bar");
   assert.equal(params.get("facilityId"), "1");
+  assert.equal(params.get("minSize"), "10");
   assert.equal(params.get("startDate"), "2026-12-25");
   assert.equal(params.get("months"), "6");
   assert.equal(params.get("available"), "true");

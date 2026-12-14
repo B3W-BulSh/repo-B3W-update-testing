@@ -166,11 +166,29 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
 .pricing-address-list [data-selected] { font-weight: 650; }
 
 .pricing-filter-grid .pricing-filter-field select[data-active="true"],
-.pricing-address-control[data-active="true"] input[role="combobox"] {
+.pricing-address-control[data-active="true"] input[role="combobox"],
+.pricing-size-control[data-active="true"] input {
   background-color: #f3e9db !important;
   border-color: #91452f !important;
   color: #78392a !important;
   font-weight: 700;
+}
+.pricing-size-control {
+  position: relative;
+}
+.pricing-size-control input {
+  width: 100%;
+  padding-right: 40px;
+}
+.pricing-size-unit {
+  position: absolute;
+  inset: 0 12px 0 auto;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ct-muted, #655e54);
+  pointer-events: none;
 }
 .pricing-mode-control { position: relative; }
 .pricing-mode-control > svg {
