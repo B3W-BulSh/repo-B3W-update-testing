@@ -1,208 +1,43 @@
-import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Briefcase, CheckCircle2, Eye, EyeOff, KeyRound, Lock } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
-import authApi from "../services/api/authApi";
-import mediaService from "../api/mediaService";
 import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
-
-const unwrap = (res) => res?.data ?? res;
+import { useAccountProfile } from "../hooks/useAccountProfile";
+import { usePasswordChange } from "../hooks/usePasswordChange";
 
 export default function StaffProfilePanel() {
-  const { user, updateAvatar, updateUser, refreshUser } = useAuth();
   const { lang } = useLanguage();
   const isVi = lang === "vi";
 
-  const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({
-    fullName: "",
-    phoneNumber: "",
-    identityNumber: "",
-    address: "",
-  });
-  const [avatarUrl, setAvatarUrl] = useState(() => {
-    const saved = user?.id ? localStorage.getItem(`storage_user_avatar_${user.id}`) : null;
-    return saved || user?.avatarUrl || "";
-  });
-  const [saving, setSaving] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [showPresets, setShowPresets] = useState(false);
-  const [msg, setMsg] = useState({ type: "", text: "" });
-
-  const [pwForm, setPwForm] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmNewPassword: "",
-  });
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [showConfirmPw, setShowConfirmPw] = useState(false);
-  const [savingPw, setSavingPw] = useState(false);
-  const [pwMsg, setPwMsg] = useState({ type: "", text: "" });
-
-  const fileInputRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    authApi
-      .getProfile()
-      .then((res) => {
-        if (cancelled) return;
-        const p = unwrap(res);
-        setProfile(p);
-        setForm({
-          fullName: p.fullName || user?.fullName || "",
-          phoneNumber: p.phoneNumber || user?.phoneNumber || "",
-          identityNumber: p.identityNumber || "",
-          address: p.address || "",
-        });
-        const savedAvatar = user?.id ? localStorage.getItem(`storage_user_avatar_${user.id}`) : null;
-        if (savedAvatar) setAvatarUrl(savedAvatar);
-        else if (user?.avatarUrl) setAvatarUrl(user.avatarUrl);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setMsg({
-          type: "error",
-          text: err?.message || (isVi ? "Không tải được hồ sơ." : "Unable to load profile."),
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, user?.fullName, user?.phoneNumber, user?.avatarUrl, isVi]);
-
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setMsg({ type: "error", text: isVi ? "Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)." : "Please select an image file." });
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setMsg({ type: "error", text: isVi ? "Dung lượng ảnh tối đa là 5MB." : "Image must be smaller than 5MB." });
-      return;
-    }
-
-    setUploadingAvatar(true);
-    setMsg({ type: "", text: "" });
-
-    try {
-      let finalUrl = "";
-      try {
-        const uploadRes = await mediaService.upload(file);
-        if (uploadRes?.url) finalUrl = uploadRes.url;
-      } catch {
-        finalUrl = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (evt) => resolve(evt.target.result);
-          reader.readAsDataURL(file);
-        });
-      }
-
-      if (finalUrl) {
-        setAvatarUrl(finalUrl);
-        updateAvatar?.(finalUrl);
-        setMsg({ type: "ok", text: isVi ? "Ảnh đại diện đã được cập nhật ngay lập tức!" : "Avatar updated successfully!" });
-      }
-    } catch (err) {
-      setMsg({ type: "error", text: err?.message || (isVi ? "Lỗi tải ảnh đại diện." : "Failed to upload avatar.") });
-    } finally {
-      setUploadingAvatar(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const handleSelectPreset = (url) => {
-    setAvatarUrl(url);
-    updateAvatar?.(url);
-    setShowPresets(false);
-    setMsg({ type: "ok", text: isVi ? "Ảnh đại diện đã được cập nhật ngay lập tức!" : "Avatar updated successfully!" });
-  };
-
-  const handleRemoveAvatar = () => {
-    setAvatarUrl("");
-    updateAvatar?.("");
-    setMsg({ type: "ok", text: isVi ? "Đã gỡ ảnh đại diện." : "Avatar removed." });
-  };
-
-  const submitProfile = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setMsg({ type: "", text: "" });
-    try {
-      const payload = {
-        fullName: form.fullName,
-        phoneNumber: form.phoneNumber,
-        address: form.address,
-        identityNumber: form.identityNumber,
-        emergencyContactName: profile?.emergencyContactName || "",
-        emergencyContactPhone: profile?.emergencyContactPhone || "",
-        companyName: null,
-        taxId: null,
-        invoiceAddress: null,
-      };
-
-      const p = unwrap(await authApi.updateProfile(payload));
-      setProfile(p);
-      if (updateUser) {
-        updateUser({
-          fullName: profile?.fullName || form.fullName,
-          phoneNumber: form.phoneNumber,
-          avatarUrl: avatarUrl || null,
-        });
-      }
-      if (refreshUser) await refreshUser();
-      setMsg({ type: "ok", text: isVi ? "Lưu thông tin hồ sơ thành công!" : "Profile updated successfully!" });
-    } catch (err) {
-      setMsg({ type: "error", text: err?.message || (isVi ? "Cập nhật thất bại." : "Failed to update profile.") });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitChangePassword = async (e) => {
-    e.preventDefault();
-    setPwMsg({ type: "", text: "" });
-
-    if (!pwForm.currentPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Vui lòng nhập mật khẩu hiện tại." : "Please enter your current password." });
-      return;
-    }
-    if (!pwForm.newPassword || pwForm.newPassword.length < 6) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu mới phải có ít nhất 6 ký tự." : "New password must be at least 6 characters." });
-      return;
-    }
-    if (pwForm.newPassword !== pwForm.confirmNewPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu xác nhận không khớp với mật khẩu mới." : "Password confirmation does not match." });
-      return;
-    }
-    if (pwForm.newPassword === pwForm.currentPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu mới không được trùng với mật khẩu hiện tại." : "New password cannot be the same as current password." });
-      return;
-    }
-
-    setSavingPw(true);
-    try {
-      await authApi.changePassword({
-        currentPassword: pwForm.currentPassword,
-        newPassword: pwForm.newPassword,
-        confirmNewPassword: pwForm.confirmNewPassword,
-      });
-      setPwMsg({ type: "ok", text: isVi ? "Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn." : "Password changed successfully!" });
-      setPwForm({ currentPassword: "", newPassword: "", confirmNewPassword: "" });
-    } catch (err) {
-      setPwMsg({
-        type: "error",
-        text: err?.message || (isVi ? "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại." : "Failed to change password."),
-      });
-    } finally {
-      setSavingPw(false);
-    }
-  };
+  const {
+    user,
+    profile,
+    form,
+    setForm,
+    avatarUrl,
+    saving,
+    uploadingAvatar,
+    showPresets,
+    setShowPresets,
+    msg,
+    fileInputRef,
+    handleFileUpload,
+    handleSelectPreset,
+    handleRemoveAvatar,
+    submitProfile,
+  } = useAccountProfile({ isEmployee: true, allowVat: false, isVi });
+  const {
+    pwForm,
+    setPwForm,
+    showCurrentPw,
+    setShowCurrentPw,
+    showNewPw,
+    setShowNewPw,
+    showConfirmPw,
+    setShowConfirmPw,
+    savingPw,
+    pwMsg,
+    submitChangePassword,
+  } = usePasswordChange(isVi);
 
   const userInitial = (form.fullName || profile?.fullName || user?.fullName || profile?.email || user?.email || "S")
     .trim()
@@ -332,7 +167,7 @@ export default function StaffProfilePanel() {
                 {isVi ? "Mã nhân sự nội bộ" : "Employee Code"}
               </span>
               <span className="font-mono font-bold text-[#1c1b19] mt-0.5 block">
-                {profile?.employeeCode || "STF-TD-001"}
+                {profile?.employeeCode || "—"}
               </span>
             </div>
 
@@ -403,7 +238,8 @@ export default function StaffProfilePanel() {
                   <input
                     className={staffInputStyle}
                     disabled
-                    value={profile.identityNumber || "079198007777"}
+                    value={profile.identityNumber || ""}
+                    placeholder={isVi ? "Chưa cập nhật" : "Not set"}
                   />
                 </label>
 
