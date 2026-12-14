@@ -49,11 +49,11 @@ Ngày 14/12/2026 · Nhánh `codex/customer-booking-billing` · [Issue #167](http
 | Sau #167, dotnet test ngoài Quarantine, gồm SQL | 647/647 đạt, thêm 6 test báo cáo và bổ sung kiểm tra SQL vào BookingTermsLiveSqlTests |
 | FE trước và sau #167 | 120/120 đạt, build thành công. Lint 235 cảnh báo, 0 lỗi. Còn cảnh báo import động và nullable ở BE |
 | #167, API | Chạy hai vai trò bằng SqlServerWebFactory trên DB local, tắt hosted services và mock email. Hai phản hồi revenueKpi trùng nhau |
-| #167, Chrome | 2/2 đạt. Đăng nhập qua UI thật và phát lại phần revenueKpi đã chụp từ API kiểm thử vì cổng 51283 vẫn chạy bản cũ. Cần chạy lại trực tiếp khi API được cập nhật |
+| #167, Chrome | 2/2 đạt khi phát lại dữ liệu. Đã chạy lại trực tiếp 2/2 đạt trên API f5e12a7 tại localhost:51283 và Vite 5173, không đặt REVENUE_CAPTURE. Admin 1440 px và BOM 390 px, kiểm tra ba kỳ trong 9,1 giây. API trả 12.000 đồng doanh thu, 8.000 đồng cọc đang giữ. |
 
 ## Sáu ca Quarantine chạy riêng sau gộp
 
-Cả hai nhánh đã đánh dấu sáu ca này trước khi gộp. Không sửa assert hoặc nhãn test. Chưa chạy lại từng ca trên hai commit gốc trong lượt này.
+Cả hai nhánh đã đánh dấu sáu ca này trước khi gộp. Không sửa assert hoặc nhãn test. Đã lấy lại origin/dev và kiểm tra SHA từ remote ngày 14/12/2026. Trên bản xuất riêng của fed5983, cả sáu ca vẫn tái hiện cùng kết quả. Năm ca chạy trực tiếp. Bản Git sạch thiếu appsettings.json nên ca Cum1 được chạy lại qua SqlServerWebFactory với cấu hình mẫu, khóa kiểm thử và SQL Server tạm, giữ nguyên phương thức test. Log local ở .local/dev-isolated.log và .local/live167.log.
 
 | Ca | Kết quả quan sát |
 |---|---|
@@ -80,3 +80,11 @@ npx playwright test admin/revenue.spec.js --workers=1
 ```
 
 Trước demo, kiểm tra thủ công cả hai vai trò, tháng có hoàn lớn hơn thu, biên giao tháng, trạng thái chờ hoàn và đối chiếu hóa đơn liên quan. Chưa xác nhận CI từ xa.
+
+## Đối chiếu trước khi gửi PR vào dev
+
+Đã mở [#177](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/177) và [#178](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/178). Xem [phân loại sáu ca Quarantine](2026-12-14-quarantine-triage.md).
+
+- Backend Release trên bản xuất sạch f5e12a7 với cấu hình mẫu, lọc như CI và thu coverage. Đạt 635/635, không gồm LiveSql và Quarantine.
+- Frontend cài bằng npm ci, lint 235 cảnh báo và 0 lỗi, unit 120/120 và build đạt. Cần có cả backend vì test khai báo hàng đọc StoredItemConstants.cs.
+- Branch policy chỉ kích hoạt cho PR vào main. Kiểm tra local bằng chính đoạn Bash trong workflow và biến môi trường tương ứng. Chấp nhận dev và hotfix/demo cùng repo. Từ chối nhánh tính năng và dev từ fork. PR này vào dev nên không kích hoạt workflow đó.
