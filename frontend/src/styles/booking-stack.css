@@ -119,6 +119,47 @@ html[data-customer-theme="light"] .booking-storage .rdp-weekday {background:var(
 .booking-customer input:is([type=radio],[type=checkbox]) {
   flex:none;width:17px;height:17px;margin:0;accent-color:var(--ct-button);cursor:pointer;
 }
+.booking-timeslots {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ct-line);
+}
+.booking-timeslots-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ct-text);
+}
+.booking-timeslot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+.booking-timeslot-btn {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ct-line);
+  background: var(--ct-bg);
+  color: var(--ct-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.booking-timeslot-btn:hover {
+  border-color: var(--ct-accent);
+}
+.booking-timeslot-btn.is-selected {
+  border-color: var(--ct-accent);
+  background: color-mix(in srgb, var(--ct-accent) 12%, var(--ct-panel));
+  color: var(--ct-accent);
+  box-shadow: 0 0 0 1px var(--ct-accent);
+}
 .booking-consents {
   display:grid;gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid var(--ct-line);
   font-size:14px;line-height:1.6;

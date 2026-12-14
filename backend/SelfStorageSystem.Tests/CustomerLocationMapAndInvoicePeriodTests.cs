@@ -496,4 +496,128 @@ public class CustomerLocationMapAndInvoicePeriodTests
         Assert.Null(unassigned.AssignedUnitId);
         Assert.Empty(unassigned.Units);
     }
+
+    [Fact]
+    public async Task GetUnitLocationMapAsync_UsesSavedUnitMapPositions_Without12UnitRestriction()
+    {
+        using var db = CreateDb();
+        var now = DateTimeOffset.UtcNow;
+
+        var facility = new Facility
+        {
+            Id = 3,
+            Code = "HCM-TD",
+            Name = "Gobox 1",
+            AddressLine = "01 Vo Van Ngan",
+            City = "Ho Chi Minh City",
+            Timezone = "Asia/Ho_Chi_Minh",
+            Status = FacilityStatusConstants.Active,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var zoneA = new FacilityArea
+        {
+            Id = 301,
+            FacilityId = 3,
+            Code = "F1-ZA",
+            Name = "Floor 1 - Zone A",
+            AreaType = "zone",
+            DisplayOrder = 1,
+            MapMetadata = "{}",
+            IsActive = true
+        };
+        var zoneB = new FacilityArea
+        {
+            Id = 302,
+            FacilityId = 3,
+            Code = "F1-ZB",
+            Name = "Floor 1 - Zone B",
+            AreaType = "zone",
+            DisplayOrder = 2,
+            MapMetadata = "{}",
+            IsActive = true
+        };
+        var unitType = new UnitType
+        {
+            Id = 30,
+            Code = "STD-S",
+            Name = "Small",
+            LengthM = 2m,
+            WidthM = 2m,
+            HeightM = 2.5m,
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        var units = new[]
+        {
+            new StorageUnit { Id = 3001, FacilityId = 3, AreaId = 301, UnitTypeId = 30, UnitCode = "Gobox1-A1", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = true, CreatedAt = now, UpdatedAt = now },
+            new StorageUnit { Id = 3002, FacilityId = 3, AreaId = 301, UnitTypeId = 30, UnitCode = "Gobox1-A2", PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = true, CreatedAt = now, UpdatedAt = now },
+            new StorageUnit { Id = 3003, FacilityId = 3, AreaId = 301, UnitTypeId = 30, UnitCode = "Gobox1-COLD-A1", PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = true, CreatedAt = now, UpdatedAt = now },
+            new StorageUnit { Id = 3004, FacilityId = 3, AreaId = 301, UnitTypeId = 30, UnitCode = "Gobox1-COLD-A2", PhysicalStatus = StorageUnitStatusConstants.Reserved, IsListed = true, CreatedAt = now, UpdatedAt = now },
+            new StorageUnit { Id = 3005, FacilityId = 3, AreaId = 301, UnitTypeId = 30, UnitCode = "Gobox1-HIDDEN", PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = false, CreatedAt = now, UpdatedAt = now },
+            new StorageUnit { Id = 3006, FacilityId = 3, AreaId = 302, UnitTypeId = 30, UnitCode = "Gobox1-B1", PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = true, CreatedAt = now, UpdatedAt = now }
+        };
+
+        db.Facilities.Add(facility);
+        db.FacilityAreas.AddRange(zoneA, zoneB);
+        db.UnitTypes.Add(unitType);
+        db.StorageUnits.AddRange(units);
+        db.UnitMapPositions.AddRange(
+            new UnitMapPosition { UnitId = 3001, AreaId = 301, X = 5m, Y = 5m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" },
+            new UnitMapPosition { UnitId = 3002, AreaId = 301, X = 32m, Y = 5m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" },
+            new UnitMapPosition { UnitId = 3003, AreaId = 301, X = 5m, Y = 26m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" },
+            new UnitMapPosition { UnitId = 3004, AreaId = 301, X = 32m, Y = 26m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" },
+            new UnitMapPosition { UnitId = 3005, AreaId = 301, X = 59m, Y = 5m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" },
+            new UnitMapPosition { UnitId = 3006, AreaId = 302, X = 5m, Y = 5m, Width = 22m, Height = 16m, RotationDegrees = 0, Metadata = "{}" });
+
+        var agreement = new RentalAgreement
+        {
+            Id = 503,
+            AgreementNo = "AGR-503",
+            CustomerId = 88,
+            FacilityId = 3,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(3)),
+            MonthlyRateSnapshot = 2_000_000m,
+            DepositSnapshot = 2_000_000m,
+            Status = RentalAgreementStatusConstants.Active,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        db.RentalAgreements.Add(agreement);
+        db.UnitAllocations.Add(new UnitAllocation
+        {
+            Id = 603,
+            AgreementId = 503,
+            StorageUnitId = 3003,
+            AllocationKind = AllocationKindConstants.Rental,
+            AllocationStartDate = agreement.StartDate,
+            AllocationEndDate = agreement.EndDate,
+            Status = AllocationStatusConstants.Active,
+            CreatedAt = now
+        });
+        await db.SaveChangesAsync();
+
+        var service = CreateRentalService(db);
+        var map = await service.GetUnitLocationMapAsync(customerId: 88, agreementId: 503);
+
+        Assert.True(map.HasAssignedUnit);
+        Assert.True(map.HasMapLayout);
+        Assert.False(map.IsIllustrative);
+        Assert.Null(map.LayoutIssueCode);
+        Assert.Equal(4, map.ActualUnitCount);
+        Assert.Equal(4, map.ExpectedUnitCount);
+        Assert.Equal(4, map.Units.Count);
+        Assert.DoesNotContain(map.Units, u => u.UnitCode == "Gobox1-HIDDEN");
+        Assert.DoesNotContain(map.Units, u => u.UnitCode == "Gobox1-B1");
+
+        var mine = Assert.Single(map.Units, u => u.IsCustomerUnit);
+        Assert.Equal(3003L, mine.UnitId);
+        Assert.Equal(5m, mine.X);
+        Assert.Equal(26m, mine.Y);
+        Assert.Equal(22m, mine.Width);
+        Assert.Equal(16m, mine.Height);
+    }
 }

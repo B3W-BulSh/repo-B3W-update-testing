@@ -846,6 +846,64 @@ public partial class CustomerRentalService
             return dto;
         }
 
+        if (assignedUnit.AreaId.HasValue)
+        {
+            var areaPositions = await _dbContext.UnitMapPositions
+                .AsNoTracking()
+                .Where(p => p.AreaId == assignedUnit.AreaId.Value
+                            && p.Unit.FacilityId == agreement.FacilityId
+                            && p.Unit.IsListed)
+                .OrderBy(p => p.Y)
+                .ThenBy(p => p.X)
+                .ThenBy(p => p.Unit.UnitCode)
+                .ThenBy(p => p.UnitId)
+                .Select(p => new
+                {
+                    p.UnitId,
+                    p.Unit.UnitCode,
+                    p.X,
+                    p.Y,
+                    p.Width,
+                    p.Height,
+                    p.RotationDegrees
+                })
+                .ToListAsync(cancellationToken);
+
+            if (areaPositions.Count > 0)
+            {
+                dto.IsIllustrative = false;
+                dto.Rows = 0;
+                dto.Columns = 0;
+                dto.ActualUnitCount = areaPositions.Count;
+                dto.ExpectedUnitCount = areaPositions.Count;
+
+                if (!areaPositions.Any(p => p.UnitId == assignedUnit.Id))
+                {
+                    dto.LayoutIssueCode = "assigned_unit_not_in_facility_map";
+                    return dto;
+                }
+
+                dto.Units = areaPositions
+                    .Select(p => new CustomerUnitMapSlotDto
+                    {
+                        UnitId = p.UnitId,
+                        UnitCode = p.UnitCode,
+                        X = p.X,
+                        Y = p.Y,
+                        Width = p.Width,
+                        Height = p.Height,
+                        RotationDegrees = p.RotationDegrees,
+                        IsCustomerUnit = p.UnitId == assignedUnit.Id
+                    })
+                    .ToList();
+
+                dto.HasMapLayout = true;
+                dto.LayoutIssueCode = null;
+                return dto;
+            }
+        }
+
+        // Fallback when the area has no saved unit_map_positions:
         // Load all listed units in the agreement's facility regardless of occupancy/rental status
         // so the 3x4 illustrative grid stays completely stable across customers and status transitions.
         var rawUnits = await _dbContext.StorageUnits
@@ -886,7 +944,7 @@ public partial class CustomerRentalService
             .ToList();
 
         dto.HasMapLayout = true;
-        dto.LayoutIssueCode = null;
+        dto.LayoutIssueCode = "missing_map_positions";
         return dto;
     }
 }

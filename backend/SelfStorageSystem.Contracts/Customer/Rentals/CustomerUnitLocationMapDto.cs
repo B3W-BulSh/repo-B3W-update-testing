@@ -1,9 +1,10 @@
 namespace SelfStorageSystem.Contracts.Customer.Rentals;
 
 /// <summary>
-/// Read-only, privacy-sanitized 3x4 illustrative facility diagram data for locating a customer's own rented unit.
-/// Displays unit codes for the facility's canonical listed units without exposing other tenants, rental statuses,
-/// PINs, maintenance notes, or management-only metadata.
+/// Read-only, privacy-sanitized facility diagram data for locating a customer's own rented unit.
+/// Uses saved <c>unit_map_positions</c> coordinates for the assigned unit's area when available,
+/// falling back to the 3x4 illustrative facility diagram when no position data exists.
+/// Displays unit codes without exposing other tenants, rental statuses, PINs, or management metadata.
 /// </summary>
 public sealed class CustomerUnitLocationMapDto
 {
@@ -37,5 +38,10 @@ public sealed class CustomerUnitMapSlotDto
     public string UnitCode { get; set; } = string.Empty;
     public int RowIndex { get; set; }
     public int ColIndex { get; set; }
+    public decimal? X { get; set; }
+    public decimal? Y { get; set; }
+    public decimal? Width { get; set; }
+    public decimal? Height { get; set; }
+    public decimal RotationDegrees { get; set; }
     public bool IsCustomerUnit { get; set; }
 }

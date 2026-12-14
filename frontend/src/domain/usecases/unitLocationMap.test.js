@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ILLUSTRATIVE_UNIT_COUNT,
   ISO_CONFIG,
+  buildCoordinateSlots,
   buildIllustrativeSlots,
   classifyUnitLocationState,
   formatCustomerUnitTooltip,
@@ -109,4 +110,33 @@ test("buildIllustrativeSlots produces 12 equal-sized isometric bays with cold cl
 test("formatCustomerUnitTooltip formats Vietnamese and English labels cleanly", () => {
   assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "vi"), "Kho của bạn · Gobox1-COLD-C2");
   assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "en"), "Your unit · Gobox1-COLD-C2");
+});
+
+test("coordinate map supports non-12 unit counts and preserves saved x/y layout", () => {
+  const units = [
+    { unitId: 1, unitCode: "Gobox1-A1", x: 5, y: 5, width: 22, height: 16, isCustomerUnit: false },
+    { unitId: 2, unitCode: "Gobox1-A2", x: 32, y: 5, width: 22, height: 16, isCustomerUnit: false },
+    { unitId: 3, unitCode: "Gobox1-COLD-A1", x: 5, y: 26, width: 22, height: 16, isCustomerUnit: true },
+  ];
+
+  assert.equal(
+    classifyUnitLocationState({
+      hasAssignedUnit: true,
+      hasMapLayout: true,
+      isIllustrative: false,
+      expectedUnitCount: 3,
+      actualUnitCount: 3,
+      units,
+    }),
+    "ready"
+  );
+
+  const { slots, viewWidth, viewHeight } = buildCoordinateSlots(units);
+  assert.equal(slots.length, 3);
+  assert.ok(slots[0].centerY < slots[2].centerY);
+  assert.ok(slots[0].centerX < slots[1].centerX);
+  for (const s of slots) {
+    assert.ok(s.centerX > 0 && s.centerX < viewWidth);
+    assert.ok(s.centerY > 0 && s.centerY < viewHeight);
+  }
 });

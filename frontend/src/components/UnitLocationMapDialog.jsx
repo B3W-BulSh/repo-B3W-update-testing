@@ -8,6 +8,7 @@ import FacilityIsometricMap from "./FacilityIsometricMap";
 import {
   ILLUSTRATIVE_UNIT_COUNT,
   ISO_CONFIG,
+  buildCoordinateSlots,
   buildIllustrativeSlots,
   classifyUnitLocationState,
   formatCustomerUnitTooltip,
@@ -16,6 +17,123 @@ import {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.25;
 const ZOOM_STEP = 0.25;
+
+function FacilityCoordinateMap({
+  facilityTitle,
+  areaLabel,
+  slots,
+  customerSlot,
+  tooltipText,
+  showTooltip,
+  pinnedTooltip,
+  onHoverChange,
+  onFocusChange,
+  onTogglePin,
+  scaledWidth,
+  scaledHeight,
+}) {
+  const { viewWidth, viewHeight } = ISO_CONFIG;
+  const pillW = Math.min(viewWidth - 40, Math.max(186, tooltipText.length * 7.6 + 28));
+  const tipX = customerSlot
+    ? Math.max(20 + pillW / 2, Math.min(viewWidth - 20 - pillW / 2, customerSlot.centerX))
+    : viewWidth / 2;
+  const tipY = customerSlot ? Math.max(18, customerSlot.sy - 44) : 24;
+
+  return (
+    <svg
+      className="rental-map-svg"
+      width={scaledWidth}
+      height={scaledHeight}
+      viewBox={`0 0 ${viewWidth} ${viewHeight}`}
+      role="img"
+      aria-label={`${facilityTitle} — ${tooltipText}`}
+    >
+      <rect x="24" y="24" width={viewWidth - 48} height={viewHeight - 48} rx="14" fill="#f4efe4" stroke="#b9ab94" strokeWidth="1.5" />
+      {areaLabel && (
+        <text x="44" y="54" fontSize="13" fontWeight="700" fill="#5e5344">
+          {areaLabel}
+        </text>
+      )}
+      {slots.map((slot) => {
+        const fill = slot.isCustomerUnit ? "#fde8e8" : slot.isCold ? "#d4e7f2" : "#e3d6bf";
+        const stroke = slot.isCustomerUnit ? "#c9372c" : slot.isCold ? "#5f869e" : "#95836b";
+        const textColor = slot.isCustomerUnit ? "#9f241b" : slot.isCold ? "#244c63" : "#403b34";
+        const transform = slot.rotationDegrees
+          ? `rotate(${slot.rotationDegrees} ${slot.centerX} ${slot.centerY})`
+          : undefined;
+        const fontSize = Math.max(10, Math.min(13, Math.floor(slot.sw / 8)));
+        const common = (
+          <>
+            <rect
+              x={slot.sx}
+              y={slot.sy}
+              width={slot.sw}
+              height={slot.sh}
+              rx="8"
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={slot.isCustomerUnit ? 2.6 : 1.5}
+            />
+            <text
+              x={slot.centerX}
+              y={slot.centerY + 4}
+              textAnchor="middle"
+              fontSize={fontSize}
+              fontWeight={slot.isCustomerUnit ? "700" : "600"}
+              fill={textColor}
+            >
+              {slot.unitCode}
+            </text>
+          </>
+        );
+
+        if (slot.isCustomerUnit) {
+          return (
+            <g
+              key={slot.unitId}
+              className="iso-bay iso-bay-mine"
+              transform={transform}
+              role="button"
+              tabIndex={0}
+              aria-label={tooltipText}
+              aria-pressed={pinnedTooltip}
+              data-testid="map-customer-unit"
+              data-unit-id={slot.unitId}
+              onMouseEnter={() => onHoverChange(true)}
+              onMouseLeave={() => onHoverChange(false)}
+              onFocus={() => onFocusChange(true)}
+              onBlur={() => onFocusChange(false)}
+              onClick={onTogglePin}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onTogglePin();
+                }
+              }}
+            >
+              {common}
+            </g>
+          );
+        }
+
+        return (
+          <g key={slot.unitId} transform={transform} data-testid="map-other-unit" data-unit-id={slot.unitId}>
+            {common}
+          </g>
+        );
+      })}
+
+      {showTooltip && customerSlot && (
+        <g className="rental-map-tooltip" pointerEvents="none" data-testid="map-unit-tooltip">
+          <rect x={tipX - pillW / 2} y={tipY} width={pillW} height="30" rx="15" fill="#9f241b" />
+          <text x={tipX} y={tipY + 19} textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#ffffff">
+            {tooltipText}
+          </text>
+        </g>
+      )}
+    </svg>
+  );
+}
 
 export default function UnitLocationMapDialog({
   agreementId,
@@ -96,11 +214,16 @@ export default function UnitLocationMapDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agreementId, reloadToken]);
 
+  const isCoordinateMap = mapData?.isIllustrative === false;
   const viewState = useMemo(() => classifyUnitLocationState(mapData), [mapData]);
-  const slots = useMemo(
-    () => (viewState === "ready" ? buildIllustrativeSlots(mapData?.units) : []),
-    [viewState, mapData?.units]
+  const coordinateLayout = useMemo(
+    () => (viewState === "ready" && isCoordinateMap ? buildCoordinateSlots(mapData?.units) : null),
+    [viewState, isCoordinateMap, mapData?.units]
   );
+  const slots = useMemo(() => {
+    if (viewState !== "ready") return [];
+    return isCoordinateMap ? coordinateLayout?.slots || [] : buildIllustrativeSlots(mapData?.units);
+  }, [viewState, isCoordinateMap, coordinateLayout, mapData?.units]);
   const customerSlot = useMemo(() => slots.find((s) => s.isCustomerUnit) || null, [slots]);
 
   const tooltipText = useMemo(
@@ -294,8 +417,12 @@ export default function UnitLocationMapDialog({
             <h3>{text("Chưa xác định được ô kho trên sơ đồ cơ sở", "Unit could not be matched on the facility diagram")}</h3>
             <p>
               {text(
-                "Ô kho thuộc hợp đồng này không nằm trong danh sách 12 ô đang hiển thị của cơ sở nên hệ thống không đánh dấu ngẫu nhiên.",
-                "The unit assigned to this agreement is not in the facility's 12 displayed units, so no cell is highlighted."
+                isCoordinateMap
+                  ? "Ô kho thuộc hợp đồng này chưa có vị trí trên bản đồ mặt bằng của khu vực."
+                  : "Ô kho thuộc hợp đồng này không nằm trong danh sách 12 ô đang hiển thị của cơ sở nên hệ thống không đánh dấu ngẫu nhiên.",
+                isCoordinateMap
+                  ? "The unit assigned to this agreement does not have a saved position on this area's floor map."
+                  : "The unit assigned to this agreement is not in the facility's 12 displayed units, so no cell is highlighted."
               )}
             </p>
             <dl className="rental-map-fallback-meta">
@@ -319,22 +446,43 @@ export default function UnitLocationMapDialog({
                 className="rental-map-viewport"
                 data-lenis-prevent
                 role="region"
-                aria-label={text(`Mô hình minh họa cơ sở ${facilityTitle}`, `${facilityTitle} illustrative model`)}
+                aria-label={
+                  isCoordinateMap
+                    ? text(`Bản đồ vị trí cơ sở ${facilityTitle}`, `${facilityTitle} floor map`)
+                    : text(`Mô hình minh họa cơ sở ${facilityTitle}`, `${facilityTitle} illustrative model`)
+                }
               >
-                <FacilityIsometricMap
-                  facilityTitle={facilityTitle}
-                  slots={slots}
-                  customerSlot={customerSlot}
-                  tooltipText={tooltipText}
-                  showTooltip={showTooltip}
-                  pinnedTooltip={pinnedTooltip}
-                  onHoverChange={setHovered}
-                  onFocusChange={setFocused}
-                  onTogglePin={() => setPinnedTooltip((v) => !v)}
-                  scaledWidth={scaledWidth}
-                  scaledHeight={scaledHeight}
-                  lang={lang}
-                />
+                {isCoordinateMap ? (
+                  <FacilityCoordinateMap
+                    facilityTitle={facilityTitle}
+                    areaLabel={[mapData?.parentAreaName, mapData?.assignedAreaName || mapData?.assignedAreaCode].filter(Boolean).join(" · ")}
+                    slots={slots}
+                    customerSlot={customerSlot}
+                    tooltipText={tooltipText}
+                    showTooltip={showTooltip}
+                    pinnedTooltip={pinnedTooltip}
+                    onHoverChange={setHovered}
+                    onFocusChange={setFocused}
+                    onTogglePin={() => setPinnedTooltip((v) => !v)}
+                    scaledWidth={scaledWidth}
+                    scaledHeight={scaledHeight}
+                  />
+                ) : (
+                  <FacilityIsometricMap
+                    facilityTitle={facilityTitle}
+                    slots={slots}
+                    customerSlot={customerSlot}
+                    tooltipText={tooltipText}
+                    showTooltip={showTooltip}
+                    pinnedTooltip={pinnedTooltip}
+                    onHoverChange={setHovered}
+                    onFocusChange={setFocused}
+                    onTogglePin={() => setPinnedTooltip((v) => !v)}
+                    scaledWidth={scaledWidth}
+                    scaledHeight={scaledHeight}
+                    lang={lang}
+                  />
+                )}
               </div>
             </div>
 
@@ -355,9 +503,11 @@ export default function UnitLocationMapDialog({
                   {text("Kho đông lạnh", "Cold storage")}
                 </span>
               </div>
-              <span className="rental-map-illustrative-note">
-                {text("Sơ đồ minh họa", "Illustrative diagram")}
-              </span>
+              {!isCoordinateMap && (
+                <span className="rental-map-illustrative-note">
+                  {text("Sơ đồ minh họa", "Illustrative diagram")}
+                </span>
+              )}
               <span className="sr-only" aria-live="polite">
                 {showTooltip ? tooltipText : ""}
               </span>

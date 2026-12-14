@@ -35,8 +35,34 @@ export function classifyUnitLocationState(data) {
   if (!data) return "count_mismatch";
   if (!data.hasAssignedUnit) return "unassigned";
 
-  const expected = Number(data.expectedUnitCount) || ILLUSTRATIVE_UNIT_COUNT;
   const units = Array.isArray(data.units) ? data.units : [];
+
+  if (data.isIllustrative === false) {
+    if (!data.hasMapLayout || units.length === 0) {
+      return "not_in_map";
+    }
+
+    const validCoords = units.every(
+      (u) =>
+        Number.isFinite(Number(u?.x)) &&
+        Number.isFinite(Number(u?.y)) &&
+        Number(u?.width) > 0 &&
+        Number(u?.height) > 0
+    );
+    if (!validCoords) {
+      return "not_in_map";
+    }
+
+    const uniqueIds = new Set(units.map((u) => Number(u?.unitId)).filter((id) => Number.isInteger(id) && id > 0));
+    if (uniqueIds.size !== units.length) {
+      return "not_in_map";
+    }
+
+    const customerMatches = units.filter((u) => Boolean(u?.isCustomerUnit));
+    return customerMatches.length === 1 ? "ready" : "not_in_map";
+  }
+
+  const expected = Number(data.expectedUnitCount) || ILLUSTRATIVE_UNIT_COUNT;
   const actual = Number.isFinite(Number(data.actualUnitCount)) ? Number(data.actualUnitCount) : units.length;
 
   if (data.layoutIssueCode === "unit_count_mismatch" || actual !== expected) {
@@ -59,6 +85,58 @@ export function classifyUnitLocationState(data) {
   }
 
   return "ready";
+}
+
+export function buildCoordinateSlots(units = []) {
+  if (!Array.isArray(units) || units.length === 0) {
+    return { slots: [], viewWidth: ISO_CONFIG.viewWidth, viewHeight: ISO_CONFIG.viewHeight };
+  }
+
+  const raw = units.map((u) => ({
+    unitId: Number(u.unitId),
+    unitCode: String(u.unitCode || "").trim(),
+    isCold: isColdUnitCode(u.unitCode),
+    isCustomerUnit: Boolean(u.isCustomerUnit),
+    x: Number(u.x),
+    y: Number(u.y),
+    width: Math.max(1, Number(u.width) || 22),
+    height: Math.max(1, Number(u.height) || 16),
+    rotationDegrees: Number(u.rotationDegrees) || 0,
+  }));
+
+  const minX = Math.min(...raw.map((u) => u.x));
+  const minY = Math.min(...raw.map((u) => u.y));
+  const maxX = Math.max(...raw.map((u) => u.x + u.width));
+  const maxY = Math.max(...raw.map((u) => u.y + u.height));
+
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+  const viewWidth = ISO_CONFIG.viewWidth;
+  const viewHeight = ISO_CONFIG.viewHeight;
+  const padX = 72;
+  const padTop = 86;
+  const padBottom = 56;
+  const scale = Math.min((viewWidth - padX * 2) / spanX, (viewHeight - padTop - padBottom) / spanY);
+  const offsetX = (viewWidth - spanX * scale) / 2 - minX * scale;
+  const offsetY = padTop + (viewHeight - padTop - padBottom - spanY * scale) / 2 - minY * scale;
+
+  const slots = raw.map((u) => {
+    const sx = Number((u.x * scale + offsetX).toFixed(2));
+    const sy = Number((u.y * scale + offsetY).toFixed(2));
+    const sw = Number((u.width * scale).toFixed(2));
+    const sh = Number((u.height * scale).toFixed(2));
+    return {
+      ...u,
+      sx,
+      sy,
+      sw,
+      sh,
+      centerX: Number((sx + sw / 2).toFixed(2)),
+      centerY: Number((sy + sh / 2).toFixed(2)),
+    };
+  });
+
+  return { slots, viewWidth, viewHeight };
 }
 
 export function buildIllustrativeSlots(units = []) {

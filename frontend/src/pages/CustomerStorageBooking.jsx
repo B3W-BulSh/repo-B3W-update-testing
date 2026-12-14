@@ -58,6 +58,24 @@ import {
 import "../styles/booking.css";
 import "../styles/booking-stack.css";
 
+function buildCheckInTimeSlots(openingTime, closingTime) {
+  const parseHour = (val, fallback) => {
+    const match = typeof val === "string" ? val.match(/^(\d{1,2}):(\d{2})/) : null;
+    if (!match) return fallback;
+    const h = Number(match[1]);
+    return Number.isInteger(h) && h >= 0 && h <= 24 ? h : fallback;
+  };
+  const openH = parseHour(openingTime, 7);
+  const closeH = Math.max(openH + 2, parseHour(closingTime, 21));
+  const fmt = (h) => `${String(h).padStart(2, "0")}:00`;
+  const slots = [];
+  for (let h = openH; h < closeH; h += 2) {
+    const end = Math.min(h + 2, closeH);
+    if (end > h) slots.push(`${fmt(h)} - ${fmt(end)}`);
+  }
+  return slots;
+}
+
 function Panel({ title, icon: Icon, children, className = "" }) {
   return (
     <section className={`booking-panel ${className}`.trim()}>
@@ -159,6 +177,7 @@ export default function CustomerStorageBooking() {
       pickupNote: saved?.pickupNote || "",
       durationMonths,
       date: urlDate || savedDate || undefined,
+      checkInTimeSlot: typeof saved?.checkInTimeSlot === "string" ? saved.checkInTimeSlot : "",
       goodsCategories: Array.isArray(saved?.goodsCategories) ? saved.goodsCategories : [],
       goodsDescription: typeof saved?.goodsDescription === "string" ? saved.goodsDescription : "",
       promoCode: typeof saved?.promoCode === "string" ? saved.promoCode : "",
@@ -237,6 +256,7 @@ export default function CustomerStorageBooking() {
           pickupNote: next.pickupNote,
           durationMonths: next.durationMonths,
           startDate: toLocalIsoDate(next.date),
+          checkInTimeSlot: next.checkInTimeSlot,
           goodsCategories: next.goodsCategories,
           goodsDescription: next.goodsDescription,
           promoCode: next.promoCode,
@@ -825,9 +845,41 @@ export default function CustomerStorageBooking() {
                     )}
                     <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
                       <BookingDate en={isEn} date={draft.date} today={today} onChange={date => patch({ date })}/>
-                      {facility.openingTime && facility.closingTime && <p className="booking-hint">
-                        {isEn ? "Check-in" : "Giờ nhận kho"} · {facility.openingTime.slice(0,5)} – {facility.closingTime.slice(0,5)}
-                      </p>}
+                      {(() => {
+                        const timeSlots = buildCheckInTimeSlots(facility.openingTime, facility.closingTime);
+                        const selectedSlot = timeSlots.includes(draft.checkInTimeSlot) ? draft.checkInTimeSlot : timeSlots[0] || "";
+                        return (
+                          <div className="booking-timeslots">
+                            <div className="booking-timeslots-head">
+                              <span id="checkin-slot-label">
+                                {isEn ? "Preferred check-in time slot" : "Khung giờ nhận kho dự kiến"}
+                              </span>
+                              {facility.openingTime && facility.closingTime && (
+                                <small className="booking-hint">
+                                  {isEn ? "Open" : "Mở cửa"} {facility.openingTime.slice(0, 5)} – {facility.closingTime.slice(0, 5)}
+                                </small>
+                              )}
+                            </div>
+                            <div className="booking-timeslot-grid" role="radiogroup" aria-labelledby="checkin-slot-label">
+                              {timeSlots.map((slot) => {
+                                const active = selectedSlot === slot;
+                                return (
+                                  <button
+                                    key={slot}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    className={`booking-timeslot-btn${active ? " is-selected" : ""}`}
+                                    onClick={() => patch({ checkInTimeSlot: slot })}
+                                  >
+                                    {slot}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                       {dateAvailability.status === "loading" && (
                         <p role="status" className="booking-avail-loading">
                           {isEn ? "Checking unit availability for selected dates…" : "Đang kiểm tra chỗ trống cho ngày đã chọn…"}
