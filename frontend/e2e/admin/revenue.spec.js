@@ -1,15 +1,14 @@
 import { readFileSync } from "node:fs";
-import { test, expect, loginViaUi } from "../fixtures/index.js";
+import { test, expect, signInViaApi } from "../fixtures/index.js";
 import { ROLE_ACCOUNTS } from "../fixtures/accounts.js";
 import { appUrl } from "../fixtures/env.js";
 
 for (const portal of ["admin", "ops"]) {
-  test(`Đối chiếu doanh thu ${portal} với API theo cả ba kỳ`, async ({ page }) => {
+  test(`Đối chiếu doanh thu ${portal} với API theo cả ba kỳ`, async ({ page, request }) => {
     const account = ROLE_ACCOUNTS.find(item => item.dashboard === `/${portal}/dashboard`);
     const mobile = portal === "ops";
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 920 });
-    await loginViaUi(page, account.email);
-    await expect(page).toHaveURL(appUrl(account.dashboard));
+    await signInViaApi(page, request, account.email, account.dashboard);
     const endpoint = "**/api/admin/dashboard/overview";
     // Optional replay when the dev server is on an older API version.
     if (process.env.REVENUE_CAPTURE) {
@@ -21,6 +20,9 @@ for (const portal of ["admin", "ops"]) {
         await route.fulfill({ response, json });
       });
     }
+    // The dashboard calls the same endpoint. Let its request finish first, or waitForResponse can pick it
+    // up and its body is gone once the page navigates to /revenue (#202).
+    await page.waitForLoadState("networkidle");
     const pending = page.waitForResponse(endpoint);
     await page.goto(appUrl(`/${portal}/revenue`));
     const { data: { revenueKpi: kpi } } = await (await pending).json();

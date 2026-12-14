@@ -18,11 +18,31 @@ export async function apiLogin(request, email, password = TEST_PASSWORD) {
   return (await res.json()).data.accessToken;
 }
 
+// Sign in without the UI: store the same session AuthHandoff stores (accessToken + currentUser from
+// /v1/auth/me) on the app origin, then open the dashboard. Tests that are not about the login screen
+// use this, so parallel workers do not all load /home and /auth-handoff on the Vite dev server (#202).
+// The login screen itself stays covered by e2e/auth/login-roles.spec.js.
+export async function signInViaApi(page, request, email, dashboard) {
+  const token = await apiLogin(request, email);
+  const me = await request.get(`${API_URL}/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(me, `GET /v1/auth/me for ${email}`).toBeOK();
+  const user = JSON.stringify((await me.json()).data);
+  const appHost = new URL(appUrl("/")).host;
+  await page.addInitScript(({ appHost, token, user }) => {
+    if (location.host !== appHost || localStorage.getItem("accessToken")) return;
+    for (const store of [localStorage, sessionStorage]) {
+      store.setItem("accessToken", token);
+      store.setItem("currentUser", user);
+    }
+  }, { appHost, token, user });
+  await page.goto(appUrl(dashboard));
+  await expect(page).toHaveURL(appUrl(dashboard));
+}
+
 export const test = base.extend({
   // Customer already signed in and on the app dashboard.
-  customerPage: async ({ page }, provide) => {
-    await loginViaUi(page, CUSTOMER.email);
-    await expect(page).toHaveURL(appUrl(CUSTOMER.dashboard));
+  customerPage: async ({ page, request }, provide) => {
+    await signInViaApi(page, request, CUSTOMER.email, CUSTOMER.dashboard);
     await provide(page);
   },
 
