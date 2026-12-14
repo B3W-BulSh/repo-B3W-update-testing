@@ -478,9 +478,21 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
     private static readonly string MasterConnectionString =
         "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True;";
 
+    // Temp DB names are exactly this prefix + 32 hex chars. Only names of that shape are ever dropped.
+    private const string TempDbPrefix = "SelfStorageTest_";
+    private static readonly Regex TempDbNamePattern = new($"^{TempDbPrefix}[0-9a-f]{{32}}$", RegexOptions.CultureInvariant);
+
+    // A run killed mid-way (Ctrl+C, closed terminal, stopped test host) never reaches DisposeAsync,
+    // so its temp DBs stay on the server (#194). Each run sweeps those once, before creating its own.
+    // 30 minutes is far longer than a LiveSql run (~10 s), so a concurrent run's DBs are never touched.
+    internal static readonly TimeSpan StaleTempDbAge = TimeSpan.FromMinutes(30);
+    private static readonly Lazy<Task> StaleSweep = new(() => DropStaleTempDatabasesAsync(StaleTempDbAge));
+
     public async Task InitializeAsync()
     {
-        TempDbName = $"SelfStorageTest_{Guid.NewGuid():N}";
+        await StaleSweep.Value;
+
+        TempDbName = $"{TempDbPrefix}{Guid.NewGuid():N}";
         ConnectionString = $"Server=localhost;Database={TempDbName};Trusted_Connection=True;TrustServerCertificate=True;";
 
         var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
@@ -543,25 +555,81 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         if (string.IsNullOrEmpty(TempDbName)) return;
-        try
+
+        Exception? last = null;
+        for (var attempt = 1; attempt <= 3; attempt++)
         {
-            SqlConnection.ClearAllPools();
-            await using var conn = new SqlConnection(MasterConnectionString);
+            try
+            {
+                SqlConnection.ClearAllPools();
+                await DropTempDatabaseAsync(TempDbName);
+                return;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                await Task.Delay(TimeSpan.FromSeconds(attempt));
+            }
+        }
+
+        // Do not fail the test run over cleanup, but never hide it either (#194).
+        // The next run's stale sweep removes the DB once it is older than StaleTempDbAge.
+        Console.Error.WriteLine($"[LiveSql] Could not drop temp database {TempDbName}: {last?.Message}");
+    }
+
+    internal static async Task<int> DropStaleTempDatabasesAsync(TimeSpan olderThan, Func<string, bool>? include = null)
+    {
+        var stale = new List<string>();
+        await using (var conn = new SqlConnection(MasterConnectionString))
+        {
             await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"""
-                IF DB_ID(N'{TempDbName}') IS NOT NULL
-                BEGIN
-                    ALTER DATABASE [{TempDbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                    DROP DATABASE [{TempDbName}];
-                END;
+            cmd.CommandText = """
+                SELECT name FROM sys.databases
+                WHERE name LIKE @prefix + '%' AND create_date < DATEADD(SECOND, -@ageSeconds, GETDATE());
                 """;
-            await cmd.ExecuteNonQueryAsync();
+            cmd.Parameters.AddWithValue("@prefix", TempDbPrefix.Replace("_", "[_]"));
+            cmd.Parameters.AddWithValue("@ageSeconds", (int)olderThan.TotalSeconds);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var name = reader.GetString(0);
+                if (TempDbNamePattern.IsMatch(name) && (include == null || include(name))) stale.Add(name);
+            }
         }
-        catch
+
+        var dropped = 0;
+        foreach (var name in stale)
         {
-            // Best-effort cleanup of temp database
+            try
+            {
+                await DropTempDatabaseAsync(name);
+                dropped++;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveSql] Could not drop stale temp database {name}: {ex.Message}");
+            }
         }
+        return dropped;
+    }
+
+    private static async Task DropTempDatabaseAsync(string name)
+    {
+        if (!TempDbNamePattern.IsMatch(name))
+            throw new InvalidOperationException($"Refusing to drop non-temp database '{name}'.");
+
+        await using var conn = new SqlConnection(MasterConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            IF DB_ID(N'{name}') IS NOT NULL
+            BEGIN
+                ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                DROP DATABASE [{name}];
+            END;
+            """;
+        await cmd.ExecuteNonQueryAsync();
     }
 }
 
