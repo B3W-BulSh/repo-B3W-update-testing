@@ -1737,7 +1737,10 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 }
 
-                catch { }
+                catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+                {
+                    _logger.LogWarning(ex, "Refund {RefundId}: approval reason is not valid payout JSON.", r.Id);
+                }
 
             }
 
@@ -1763,7 +1766,10 @@ public partial class FacilityManagerService : IFacilityManagerService
                         }
                     }
                 }
-                catch { }
+                catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+                {
+                    _logger.LogWarning(ex, "Refund {RefundId}: cash payout audit log has invalid JSON.", r.Id);
+                }
             }
 
 

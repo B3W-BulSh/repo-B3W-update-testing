@@ -4,6 +4,7 @@ import InspectionFormModal from "./InspectionFormModal";
 import { useAuth } from "../context/AuthContext";
 import STORAGE_KEYS from "../constants/storageKeys";
 import staffRentalApi from "../services/api/staffRentalApi";
+import MediaUpload from "./MediaUpload";
 
 export default function MoveOutInspection({ moveOut, onCompleted }) {
   const { t } = useLanguage();
@@ -15,6 +16,9 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
   const [cashPaid, setCashPaid] = useState(false);
   const [confirmingCash, setConfirmingCash] = useState(false);
   const [cashError, setCashError] = useState("");
+  // Optional photo of the signed cash receipt, stored with the payout audit log (#177).
+  const [cashProof, setCashProof] = useState(null);
+  const [cashProofUploading, setCashProofUploading] = useState(false);
 
   const lockKey = STORAGE_KEYS.getMoveOutLockKey(moveOut.id);
   const currentUserId = user?.id || user?.userId || user?.employeeId;
@@ -67,6 +71,7 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
       const refundId = moveOut.refundId || moveOut.id;
       await staffRentalApi.counterCashPayout(refundId, {
         notes: "Nhân viên xác nhận chi trả tiền mặt tại quầy cho khách hàng.",
+        ...(cashProof?.url ? { proofImageUrl: cashProof.url } : {}),
       });
       setCashPaid(true);
       setConfirmingCash(false);
@@ -182,10 +187,39 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
                 <p className="font-semibold">
                   Xác nhận đã chi {refundAmt.toLocaleString("vi-VN")} đ tiền mặt cho khách?
                 </p>
+                <div className="space-y-1">
+                  <p className="text-[11px] text-amber-900">Ảnh biên nhận chi tiền có chữ ký của khách (không bắt buộc)</p>
+                  {cashProof ? (
+                    <div className="flex items-center gap-2">
+                      <a href={cashProof.url} target="_blank" rel="noreferrer" className="max-w-[220px] truncate font-semibold underline">
+                        {cashProof.name}
+                      </a>
+                      <button
+                        type="button"
+                        disabled={cashPaying}
+                        onClick={() => setCashProof(null)}
+                        className="text-[11px] font-semibold text-red-700 hover:underline disabled:opacity-50"
+                      >
+                        Xóa ảnh
+                      </button>
+                    </div>
+                  ) : (
+                    <MediaUpload
+                      label="Tải ảnh biên nhận"
+                      accept="image/*"
+                      disabled={cashPaying}
+                      onUploadingChange={setCashProofUploading}
+                      onUploaded={(uploaded) => {
+                        const url = uploaded?.url || (typeof uploaded === "string" ? uploaded : null);
+                        if (url) setCashProof({ url, name: uploaded?.originalName || uploaded?.fileName || "Ảnh biên nhận" });
+                      }}
+                    />
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={cashPaying}
+                    disabled={cashPaying || cashProofUploading}
                     onClick={handleConfirmCash}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
                   >
@@ -195,7 +229,7 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
                   <button
                     type="button"
                     disabled={cashPaying}
-                    onClick={() => setConfirmingCash(false)}
+                    onClick={() => { setConfirmingCash(false); setCashProof(null); }}
                     className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
                   >
                     Hủy
