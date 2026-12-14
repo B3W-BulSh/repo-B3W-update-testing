@@ -98,6 +98,7 @@ export default function BookingQuote({
 }) {
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isEn = lang === "en";
+  const planName = draft.insurancePlan === "PREMIUM" ? (isEn?"Premium":"Cao cấp") : draft.insurancePlan === "ADVANCED" ? (isEn?"Advanced":"Nâng cao") : (isEn?"Basic":"Cơ bản");
   const editHandler = onEditGoods || onEditDetails;
   const [entry, setEntry] = useState("");
   const [checking, setChecking] = useState(false);
@@ -120,6 +121,20 @@ export default function BookingQuote({
   }
 
   const [stage, setStage] = useState("details");
+  const screen = useRef(null);
+  const reviewNavigation = useRef(false);
+  function showReview(page) {
+    reviewNavigation.current = true;
+    setStage(page);
+  }
+  useLayoutEffect(() => {
+    if (stage === "offer") return;
+    screen.current.scrollTop = 0;
+    if (reviewNavigation.current) {
+      screen.current.querySelector("h2")?.focus({ preventScroll: true });
+      reviewNavigation.current = false;
+    }
+  }, [stage]);
   const [finish, setFinish] = useState("idle");
   const busy = checking || finish !== "idle";
   useEffect(() => {
@@ -151,30 +166,53 @@ export default function BookingQuote({
     <div className="pc-station">
       <div className="pc-case">
         <div className="pc-rim" aria-hidden="true"><b>GoBox</b><i /></div>
-        <div className="pc-screen">
-        {stage === "details" && <section ref={typingRoot} className="pc-manifest">
-          <small>{isEn ? "Selected storage" : "Kho đã chọn"}</small>
-          <h2>{facility?.name}</h2>
+        <div className="pc-screen" ref={screen}>
+        {stage === "details" && <section key="details" ref={typingRoot} className="pc-manifest pc-storage-review">
+          <div className="pc-review-title">
+            <h2 tabIndex={-1}>{facility?.name}</h2>
+            <span>{isEn ? "Storage" : "Kho đã chọn"} · 1/2</span>
+          </div>
           <dl className="pc-facts">
-            <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name}</dd></div>
+            <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name ? tx(size.name) : null}</dd></div>
             <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
-            <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area} m²`}</dd></div>
-            <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
+            <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area}\u00a0m²`}</dd></div>
+            <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")}{draft.arrivalTime ? ` (${draft.arrivalTime})` : ""} · {tx(draft.duration)}</dd></div>
             <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
+            <div><dt>{isEn ? "Protection" : "Bảo hiểm"}</dt><dd>{planName}</dd></div>
+            <div><dt>{isEn ? "Delivery" : "Cách gửi đồ"}</dt><dd>{draft.deliveryMethod === "pickup"
+              ? (isEn ? "GoBox home pickup" : "GoBox lấy tận nhà")
+              : (isEn ? "Self drop-off" : "Tự mang đến kho")}</dd></div>
           </dl>
-          {draft.contact && <dl className="pc-facts booking-review-contact">
-            <div><dt>{isEn ? "Customer" : "Khách hàng"}</dt><dd>{draft.contact.fullName}</dd></div>
-            <div><dt>{isEn ? "Contact" : "Liên hệ"}</dt><dd>{draft.contact.phoneNumber} · {draft.contact.email}</dd></div>
-            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>••••{draft.contact.identityNumber.slice(-4)}</dd></div>
-            <div><dt>{isEn ? "Customer address" : "Địa chỉ khách hàng"}</dt><dd>{draft.contact.address}</dd></div>
-          </dl>}
           <GoodsSummary
             embedded
             categories={draft.goodsCategories}
             description={draft.goodsDescription}
             onEdit={editHandler}
           />
-          <button className="pc-action" type="button" onClick={() => { setProgress(0); setStage("loading"); }}>{isEn ? "Confirm details" : "Thông tin chính xác"} →</button>
+          <div className="pc-manifest-actions">
+            <button className="pc-action" type="button" onClick={() => showReview("contact")}>
+              {isEn ? "Continue" : "Tiếp tục"} →
+            </button>
+          </div>
+        </section>}
+        {stage === "contact" && <section key="contact" className="pc-manifest pc-customer-review">
+          <div className="pc-review-title">
+            <h2 tabIndex={-1}>{isEn ? "Customer information" : "Thông tin khách hàng"}</h2>
+            <span>{isEn ? "Customer" : "Khách hàng"} · 2/2</span>
+          </div>
+          <dl className="pc-facts booking-review-contact">
+            <div><dt>{isEn ? "Full name" : "Họ và tên"}</dt><dd>{draft.contact.fullName}</dd></div>
+            <div><dt>{isEn ? "Phone" : "Số điện thoại"}</dt><dd>{draft.contact.phoneNumber}</dd></div>
+            <div><dt>Email</dt><dd>{draft.contact.email}</dd></div>
+            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>{draft.contact.identityNumber}</dd></div>
+            <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{draft.contact.address}</dd></div>
+          </dl>
+          <div className="pc-manifest-actions">
+            <button className="pc-back" type="button" onClick={() => showReview("details")}>← {isEn ? "Back" : "Quay lại"}</button>
+            <button className="pc-action" type="button" onClick={() => { setProgress(0); setStage("loading"); }}>
+              {isEn ? "Confirm details" : "Thông tin chính xác"} →
+            </button>
+          </div>
         </section>}
         {stage === "loading" && <section className="pc-loading" role="status"><span>{isEn ? "Preparing your quote" : "Đang lập báo giá"}</span><strong>{progress}%</strong><progress value={progress} max="100" /></section>}
         {(stage === "prices" || stage === "offer") && quote && (
@@ -182,7 +220,7 @@ export default function BookingQuote({
             <dl ref={stage === "prices" ? typingRoot : null} className="pc-costs">
               <div><dt>{isEn ? "Storage rent" : "Tiền thuê kho"} · {quote.months} {isEn ? (quote.months === 1 ? "month" : "months") : "tháng"}</dt><dd>{localizedMoney(quote.storage)}</dd></div>
               {quote.termDiscount > 0 && <div className="pc-saving"><dt>{isEn ? "Term savings" : "Ưu đãi kỳ thuê"} · {quote.months} {isEn ? "months" : "tháng"}</dt><dd>−{localizedMoney(quote.termDiscount)}</dd></div>}
-              <div><dt>{isEn ? "Protection" : "Bảo hiểm"} · {draft.insurancePlan === "PREMIUM" ? (isEn?"Premium":"Cao cấp") : draft.insurancePlan === "ADVANCED" ? (isEn?"Advanced":"Nâng cao") : (isEn?"Basic":"Cơ bản")}</dt><dd>{localizedMoney(quote.insurance)}</dd></div>
+              <div><dt>{isEn ? "Protection" : "Bảo hiểm"} · {planName}</dt><dd>{localizedMoney(quote.insurance)}</dd></div>
               {quote.bookingFee > 0 && <div><dt>{isEn ? "Booking fee" : "Phí đặt chỗ"}</dt><dd>{localizedMoney(quote.bookingFee)}</dd></div>}
               <div><dt>{isEn ? "Refundable deposit" : "Tiền cọc"}</dt><dd>{localizedMoney(quote.deposit)}</dd></div>
               <div><dt>VAT{quote.vatRatePercent > 0 && ` (${quote.vatRatePercent}%)`}</dt><dd>{localizedMoney(quote.tax)}</dd></div>
@@ -260,10 +298,9 @@ export default function BookingQuote({
             </label>
           </div>
 
-          {applied && <p className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
-            <span>{applied} · −{localizedMoney(quote.discount)}</span>
+          <p className="mt-3 text-right text-sm">
             <strong>{isEn ? "Due now" : "Cần thanh toán"} · {localizedMoney(quote.firstPayment)}</strong>
-          </p>}
+          </p>
           <div className="quote-checkin-reminder" role="note">
             <ShieldCheck size={18} aria-hidden="true" />
             <p>

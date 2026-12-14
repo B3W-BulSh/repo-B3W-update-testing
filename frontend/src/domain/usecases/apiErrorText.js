@@ -79,6 +79,26 @@ const TEXT = {
     "Ô kho đã hết chỗ cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác.",
     "No units are available for your selected dates. Please adjust your dates or choose another unit.",
   ],
+  "Booking.Term": () => [
+    "Kỳ hạn thuê chỉ hỗ trợ 1, 3, 6 hoặc 12 tháng.",
+    "Rental duration only supports 1, 3, 6, or 12 months.",
+  ],
+  "Booking.Plan": () => [
+    "Gói bảo hiểm đã chọn không hợp lệ.",
+    "The selected insurance plan is invalid.",
+  ],
+  "Booking.Value": () => [
+    "Giá trị hàng gửi phải là số nguyên dương (VND).",
+    "Declared goods value must be a positive whole VND amount.",
+  ],
+  "Booking.CoverageLimit": () => [
+    "Giá trị hàng vượt mức bảo hiểm tối đa của gói đã chọn.",
+    "Declared goods value exceeds the maximum coverage of the selected plan.",
+  ],
+  "Booking.Evidence": () => [
+    "Vui lòng tải lên 1–5 chứng từ JPEG (tối đa 600 KiB) hoặc PDF (tối đa 3 MB).",
+    "Please upload 1–5 JPEG (max 600 KiB) or PDF (max 3 MB) proof files.",
+  ],
   "Rental.IncorrectPin": () => ["Mã PIN mở khóa không chính xác. Vui lòng kiểm tra lại.", "Incorrect PIN. Please check and try again."],
   "StoredItem.ProhibitedItemDetected": () => [
     "Không được gửi hàng nguy hiểm, dễ cháy, dễ nổ hoặc hàng cấm. Vui lòng kiểm tra lại tên và mô tả món đồ.",

@@ -4,6 +4,7 @@ import {
   BOOKING_DRAFT_STORAGE_KEY,
   DEFAULT_PRICING_FILTERS,
   PENDING_BOOKING_STORAGE_KEY,
+  buildArrivalTimeOptions,
   buildBookingSelectionPath,
   buildPricingReturnPath,
   classifyPaymentOutcome,
@@ -16,6 +17,7 @@ import {
   parsePricingFiltersFromParams,
   partitionGoodsForStorageMode,
   readScopedStorage,
+  resolveEffectiveArrivalTime,
   writePricingFiltersToParams,
   writeScopedStorage,
 } from "./pricingBookingFlow.js";
@@ -46,10 +48,11 @@ test("pricing filter badge count and tags ignore default values and reflect non-
 });
 
 test("pricing filter URL serialization round-trips cleanly and drops defaults", () => {
-  const applied = { facilityId: "1", startDate: "2026-12-25", durationMonths: "6", onlyAvailable: true };
+  const applied = { facilityId: "1", minAreaM2: "10", startDate: "2026-12-25", durationMonths: "6", onlyAvailable: true };
   const params = writePricingFiltersToParams(new URLSearchParams("foo=bar"), applied, "frozen");
   assert.equal(params.get("foo"), "bar");
   assert.equal(params.get("facilityId"), "1");
+  assert.equal(params.get("minSize"), "10");
   assert.equal(params.get("startDate"), "2026-12-25");
   assert.equal(params.get("months"), "6");
   assert.equal(params.get("available"), "true");
@@ -130,3 +133,15 @@ test("booking accepts only 1, 3, 6 and 12 months", async () => {
   assert.deepEqual(PRICING_DURATION_OPTIONS.map(o=>[o.months,o.percent]),[[1,0],[3,5],[6,10],[12,15]]);
   for (const n of [2,4,5,7,8,9,10,11]) assert.equal(parseDurationMonths(n),"");
 });
+
+test("buildArrivalTimeOptions and resolveEffectiveArrivalTime clamp out-of-hours slots to facility hours", () => {
+  assert.deepEqual(buildArrivalTimeOptions("08:00:00", "12:00:00"), ["08:00", "09:00", "10:00", "11:00"]);
+  assert.deepEqual(buildArrivalTimeOptions(null, null).slice(0, 3), ["07:00", "08:00", "09:00"]);
+  assert.equal(buildArrivalTimeOptions(null, null).at(-1), "20:00");
+
+  assert.equal(resolveEffectiveArrivalTime("14:00", "08:00", "20:00"), "14:00");
+  assert.equal(resolveEffectiveArrivalTime("07:00", "08:00", "20:00"), "09:00");
+  assert.equal(resolveEffectiveArrivalTime("20:00", "08:00", "19:00"), "09:00");
+  assert.equal(resolveEffectiveArrivalTime("07:00", "10:00", "18:00"), "10:00");
+});
+

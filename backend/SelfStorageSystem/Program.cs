@@ -8,6 +8,7 @@ using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Filters;
 using SelfStorageSystem.Infrastructure.Extensions;
 using SelfStorageSystem.Middlewares;
+using SelfStorageSystem.Services;
 using System.Diagnostics;
 using System.Text;
 
@@ -165,47 +166,17 @@ var corsSettings = builder.Configuration
     .GetSection(CorsSettings.SectionName)
     .Get<CorsSettings>() ?? new CorsSettings();
 
+// #168: only configured origins (and patterns) outside Development; localhost only in Development.
+var corsOriginPolicy = new CorsOriginPolicy(corsSettings, builder.Environment.IsDevelopment());
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(CorsSettings.PolicyName, policy =>
     {
-        if (corsSettings.AllowedOrigins.Length > 0)
-        {
-            policy.SetIsOriginAllowed(origin =>
-                  {
-                      if (corsSettings.AllowedOrigins.Any(o => string.Equals(o.TrimEnd('/'), origin.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)))
-                          return true;
-                      if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                      {
-                          return uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)
-                              || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-                              || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
-                      }
-                      return false;
-                  })
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials();
-        }
-        else if (builder.Environment.IsDevelopment())
-        {
-            policy.SetIsOriginAllowed(origin =>
-            {
-                if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                {
-                    return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
-                }
-                return false;
-            })
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
-        }
-        else
-        {
-            throw new InvalidOperationException("CORS AllowedOrigins must be configured for non-development environments.");
-        }
+        policy.SetIsOriginAllowed(corsOriginPolicy.IsAllowed)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
 

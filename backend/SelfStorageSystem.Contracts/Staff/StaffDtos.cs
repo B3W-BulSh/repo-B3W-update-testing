@@ -175,6 +175,8 @@ public record StaffReservationSummaryDto(
     public long? AssignedStaffId { get; init; }
     public string? AssignedStaffName { get; init; }
     public DateTimeOffset? AssignedAt { get; init; }
+    public string? ExpectedArrivalTime { get; init; }
+    public DateTimeOffset? AppointmentStartsAt { get; init; }
 }
 
 public record StaffTransferSummaryDto(
@@ -344,6 +346,8 @@ public record StaffReservationLookupDto(
     public long? AssignedStaffId { get; init; }
     public string? AssignedStaffName { get; init; }
     public DateTimeOffset? AssignedAt { get; init; }
+    public string? ExpectedArrivalTime { get; init; }
+    public DateTimeOffset? AppointmentStartsAt { get; init; }
 }
 
 public record AssignUnitToReservationRequest(

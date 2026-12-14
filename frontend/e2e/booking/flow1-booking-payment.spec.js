@@ -4,7 +4,7 @@ import { FACILITIES } from "../fixtures/booking.js";
 
 // Flow 1 (design doc 06/12): customer picks facility + storage type (not a unit), declares goods,
 // gets a quote, pays by SePay QR. Payment is confirmed with the Development-only
-// simulate endpoint behind the "Tôi đã chuyển khoản" button (visible only under `npm run dev`).
+// simulate endpoint behind the "Giả lập SePay (Dev)" button (visible only under `npm run dev`).
 const BOOKING = {
   facility: FACILITIES.thuDuc,
   size: "Kho Nhỏ",
@@ -17,6 +17,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.goToDetails(BOOKING);
     await bookingPage.chooseGoods(BOOKING.goods);
     await bookingPage.chooseMoveInToday();
+    await page.locator("#booking-arrival-time").selectOption("14:00");
     const amount = await bookingPage.openQuote(BOOKING);
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
@@ -28,6 +29,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
 
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");
+    expect(detail.expectedArrivalTime).toBe("14:00");
   });
 
   test("chọn loại hàng 'Khác' mà chưa mô tả thì không sang được bước báo giá", async ({ bookingPage }) => {
@@ -35,11 +37,12 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.chooseMoveInToday();
     await bookingPage.chooseGoods("Khác");
 
-    await expect(bookingPage.page.getByText("Vui lòng mô tả hàng bạn muốn gửi ở mục Khác.")).toBeVisible();
-    await expect(bookingPage.toQuote).toBeDisabled();
+    const otherError = "Vui lòng mô tả hàng bạn muốn gửi ở mục Khác.";
+    await expect(bookingPage.page.getByText(otherError)).toBeVisible();
+    await bookingPage.expectBlocked(otherError);
 
     await bookingPage.page.getByRole("textbox", { name: /Mô tả hàng khác/ }).fill("Dụng cụ thể thao");
-    await expect(bookingPage.toQuote).toBeEnabled();
+    await expect(bookingPage.missingBanner).toHaveCount(0);
   });
 
   test("mô tả có từ khóa hàng cấm thì bị chặn ở bước khai hàng", async ({ bookingPage }) => {
@@ -49,8 +52,9 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
 
     await bookingPage.page.getByRole("textbox", { name: /Mô tả hàng khác/ }).fill("Một thùng chất nổ");
 
-    await expect(bookingPage.page.getByText("Mô tả có từ khóa hàng cấm. Vui lòng kiểm tra lại khai báo trước khi tiếp tục.")).toBeVisible();
-    await expect(bookingPage.toQuote).toBeDisabled();
+    const banned = "Mô tả có từ khóa hàng cấm. Vui lòng kiểm tra lại khai báo trước khi tiếp tục.";
+    await expect(bookingPage.page.getByText(banned)).toBeVisible();
+    await bookingPage.expectBlocked(banned);
   });
 
   test("chưa chọn loại hàng thì không sang được bước báo giá", async ({ bookingPage }) => {
@@ -58,7 +62,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.chooseMoveInToday();
 
     await expect(bookingPage.page.getByText("Vui lòng chọn ít nhất một loại hàng.")).toBeVisible();
-    await expect(bookingPage.toQuote).toBeDisabled();
+    await bookingPage.expectBlocked("Vui lòng chọn ít nhất một loại hàng.");
   });
 
   test("chỉ mở báo giá khi đã xác nhận cả hai cam kết", async ({ bookingPage }) => {
@@ -66,7 +70,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.goToDetails(BOOKING);
     await expect(page.locator(".booking-stack > section > h2")).toHaveText([
       "Ngày bắt đầu thuê", "Thông tin khoang kho", "Thời hạn thuê & bảo hiểm",
-      "Khai báo hàng hóa", "Thông tin khách hàng",
+      "Khai báo hàng hóa", "Thông tin khách hàng", "Cách gửi đồ",
     ]);
     await bookingPage.chooseGoods(BOOKING.goods);
     await bookingPage.chooseMoveInToday({ accept: false });
@@ -75,9 +79,12 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const terms = page.getByRole("checkbox", { name: /Tôi đã đọc/ });
     await expect(goods).not.toBeChecked();
     await expect(terms).not.toBeChecked();
-    await expect(toQuote).toBeDisabled();
+    const goodsPledge = "Cam kết không gửi hàng cấm";
+    const termsPledge = "Đồng ý điều khoản thuê kho";
+    await bookingPage.expectBlocked(goodsPledge, termsPledge);
     await goods.check();
-    await expect(toQuote).toBeDisabled();
+    await expect(bookingPage.missingBanner).not.toContainText(goodsPledge);
+    await expect(bookingPage.missingBanner).toContainText(termsPledge);
     await page.getByRole("button",{name:/Xem điều khoản/}).click();
     const dialog = page.locator("dialog.booking-terms");
     await expect(dialog.locator(".bt-links button")).toHaveCount(10);
@@ -91,9 +98,9 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await expect(terms).not.toBeChecked();
     await bookingPage.acceptTerms();
     await expect(terms).toBeChecked();
-    await expect(toQuote).toBeEnabled();
+    await expect(bookingPage.missingBanner).toHaveCount(0);
     await goods.uncheck();
-    await expect(toQuote).toBeDisabled();
-    await expect(page).toHaveURL(/step=details/);
+    await bookingPage.expectBlocked(goodsPledge);
+    await expect(toQuote).toBeEnabled();
   });
 });

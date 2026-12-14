@@ -40,6 +40,12 @@ public class CreateReservationRequest
     [Required(ErrorMessage = "Start date (startDate) is required.")]
     public DateOnly StartDate { get; set; }
 
+    /// <summary>
+    /// Optional expected check-in arrival time in HH:mm (FR-2-01; defaults to 09:00).
+    /// </summary>
+    [MaxLength(10)]
+    public string? ArrivalTime { get; set; }
+
     [Required(ErrorMessage = "Rental duration in months (durationMonths) is required.")]
     [Range(1, 12, ErrorMessage = "Rental duration must be between 1 and 12 months as per BR-RSV-02.")]
     public int DurationMonths { get; set; }

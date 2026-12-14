@@ -1,11 +1,11 @@
--- Local demo only. Run after the V2 catalog and facility rates are seeded.
+-- Local demo only. Run after the V2 catalog is seeded.
 -- First payment before discounts (no VAT in the demo): rent + deposit + booking fee.
 -- Keep old rate IDs and amounts for existing reservations and agreements.
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
 
-IF DB_NAME() <> 'SelfStoragePRN222' OR NOT EXISTS (
+IF DB_NAME() <> 'GoBox' OR NOT EXISTS (
     SELECT 1 FROM core.users WHERE email = 'customer.one@example.test'
 ) THROW 51000, 'Expected the local GoBox demo database.', 1;
 
@@ -25,6 +25,15 @@ WHERE u.is_bookable = 1;
 
 IF (SELECT COUNT(*) FROM @units) <> 6
     THROW 51001, 'Expected all six V2 bookable unit types.', 1;
+
+-- Install missing pairs directly at the demo price. Do not fabricate old price periods.
+DECLARE @ops bigint = (SELECT id FROM core.users WHERE email='operations@example.test');
+DECLARE @manager bigint = (SELECT id FROM core.users WHERE email='manager.hcm@example.test');
+IF @ops IS NULL OR @manager IS NULL THROW 51004, 'Missing demo accounts.', 1;
+
+INSERT INTO core.price_ranges(unit_type_id,min_monthly_rate,max_monthly_rate,valid_from,created_by)
+SELECT u.id,u.rent,u.rent,@today,@ops FROM @units u
+WHERE NOT EXISTS (SELECT 1 FROM core.price_ranges WITH (UPDLOCK,HOLDLOCK) WHERE unit_type_id=u.id);
 
 DECLARE @ranges TABLE (id bigint PRIMARY KEY, unit_id bigint, creator bigint);
 INSERT INTO @ranges
@@ -56,6 +65,13 @@ SELECT u.id, u.rent, u.rent, @today, a.creator FROM @ranges a JOIN @units u ON u
 INSERT INTO core.facility_rates (facility_id, unit_type_id, monthly_rate, deposit_amount, booking_fee, valid_from, created_by)
 SELECT a.facility_id, u.id, u.rent, u.deposit, u.fee, @today, a.creator
 FROM @rates a JOIN @units u ON u.id = a.unit_id;
+
+INSERT INTO core.facility_rates(facility_id,unit_type_id,monthly_rate,deposit_amount,booking_fee,valid_from,created_by)
+SELECT f.id,u.id,u.rent,u.deposit,u.fee,@today,@manager
+FROM core.facilities f CROSS JOIN @units u
+WHERE f.code IN ('HCM-TD','HN-CG') AND NOT EXISTS (
+    SELECT 1 FROM core.facility_rates WITH (UPDLOCK,HOLDLOCK) WHERE facility_id=f.id AND unit_type_id=u.id
+);
 
 IF EXISTS (
     SELECT 1 FROM core.facilities f CROSS JOIN @units u
