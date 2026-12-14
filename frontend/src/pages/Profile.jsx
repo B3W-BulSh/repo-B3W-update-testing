@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import Header from "../components/Header";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -76,6 +76,7 @@ export default function Profile() {
   const isStaff = hasAnyRole(userRoles, STAFF_ROLES);
   const isOperations = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
   const isEmployee = isAdmin || isOperations || isManager || isStaff;
+  const isStaffOnly = isStaff && !isAdmin && !isManager && !isOperations;
   const customer = !isEmployee && hasAnyRole(userRoles, CUSTOMER_ROLES);
   const avatar = useCustomerAvatar(avatarUrl);
 
@@ -314,6 +315,10 @@ export default function Profile() {
     .trim()
     .charAt(0)
     .toUpperCase();
+
+  if (isStaffOnly) {
+    return <Navigate to="/staff/dashboard?tab=profile" replace />;
+  }
 
   return (
     <div className={customer ? "night-dashboard customer-profile" : "min-h-screen bg-[#f8faff] text-[#0b1c30]"}>
