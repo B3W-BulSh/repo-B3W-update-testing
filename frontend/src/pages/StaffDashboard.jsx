@@ -18,10 +18,6 @@ import "../styles/admin-tasks.css";
 
 import StaffWeeklyTimetable from "../components/StaffWeeklyTimetable";
 
-import staffShiftService from "../api/staffShiftService";
-
-import { SHIFT_KIND_INFO, classifyShift, dayKey, formatShiftTime, shiftStatus, utcDayKey } from "../domain/usecases/staffWeekTimetable";
-
 import StaffReservationLookup from "../components/StaffReservationLookup";
 
 import StaffMoveOutTab from "../components/StaffMoveOutTab";
@@ -187,29 +183,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
   const requestId = useRef(0);
 
-  // Lịch làm việc của nhân viên (dùng cho trang Lịch làm việc, lời chào và menu trái)
-  const [myShifts, setMyShifts] = useState([]);
-  const [shiftsLoading, setShiftsLoading] = useState(true);
-  const [shiftsError, setShiftsError] = useState("");
-
-  const loadMyShifts = async () => {
-    setShiftsLoading(true);
-    setShiftsError("");
-    try {
-      const data = await staffShiftService.getMyShifts(selectedFacilityId ? { facilityId: selectedFacilityId } : {});
-      setMyShifts(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setShiftsError(err?.message || (lang === "en" ? "Unable to load the work schedule." : "Không thể tải lịch làm việc."));
-    } finally {
-      setShiftsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadMyShifts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFacilityId]);
-
 
 
   // Fetch all real-time operational data from backend
@@ -338,8 +311,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
     if (t === "ticket" || t === "task" || t === "notification" || t === "unit" || t === "reservation_confirmed") {
       loadDashboardData(selectedFacilityId);
     }
-    // #100: FM assigning a shift sends TaskAssigned; refresh the work schedule as the old StaffShiftSchedule did.
-    if (t === "task") loadMyShifts();
   }, [recentEvent, selectedFacilityId]);
 
 
@@ -698,35 +669,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
   const displayName = user?.fullName || user?.name || user?.email?.split("@")[0] || L("Nhân viên", "Staff");
 
-  const todayKeyStr = dayKey(new Date());
-
-  const shiftSummaryText = useMemo(() => {
-    if (shiftsLoading) return L("Đang tải lịch làm việc...", "Loading your schedule...");
-    const sorted = [...myShifts].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
-    const kindName = (s) => {
-      const info = SHIFT_KIND_INFO[classifyShift(s)];
-      return L(info.vi, info.en);
-    };
-    const range = (s) => `${formatShiftTime(s.startsAt)} – ${formatShiftTime(s.endsAt)}`;
-    const dateLabel = (s) => {
-      const d = new Date(s.startsAt);
-      return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    };
-    const today = sorted.filter((s) => utcDayKey(s.startsAt) === todayKeyStr);
-    if (today.length > 0) {
-      const s = today[0];
-      const status = shiftStatus(s);
-      if (status === "current") return L(`Bạn đang trong ${kindName(s).toLowerCase()} (${range(s)}).`, `You are on the ${kindName(s).toLowerCase()} (${range(s)}).`);
-      return L(`Hôm nay bạn có ${kindName(s).toLowerCase()}, ${range(s)}.`, `Today you have the ${kindName(s).toLowerCase()}, ${range(s)}.`);
-    }
-    const next = sorted.find((s) => shiftStatus(s) === "upcoming");
-    if (next) return L(`Hôm nay bạn không có ca trực. Ca tiếp theo: ${kindName(next)} ngày ${dateLabel(next)}, ${range(next)}.`, `No shift today. Next: ${kindName(next)} on ${dateLabel(next)}, ${range(next)}.`);
-    const last = [...sorted].reverse().find((s) => shiftStatus(s) === "past");
-    if (last) return L(`Hôm nay bạn không có ca trực. Ca gần nhất: ${kindName(last)} ngày ${dateLabel(last)}, ${range(last)}.`, `No shift today. Last: ${kindName(last)} on ${dateLabel(last)}, ${range(last)}.`);
-    return L("Hôm nay bạn không có ca trực.", "You have no shift today.");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myShifts, shiftsLoading, lang, todayKeyStr]);
-
 
   const filteredIncidents = useMemo(() => {
     if (incidentFilter === "active") return activeTickets;
@@ -737,7 +679,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
   const kpiCards = [
     { id: "checkin", tab: "checkin", icon: ClipboardCheck, label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, valueClass: "!text-[#835132]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
     { id: "moveout", tab: "moveout", icon: PackageCheck, label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, valueClass: "!text-[#91452f]", sub: L("ô chờ kiểm tra", "units to inspect") },
-    { id: "tasks", tab: null, overviewTab: "tasks", icon: Ticket, label: L("Nhiệm vụ trong ca", "Shift tasks"), value: pendingTasks, valueClass: "", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
+    { id: "tasks", tab: null, overviewTab: "tasks", icon: Ticket, label: L("Nhiệm vụ cần làm", "Tasks to do"), value: pendingTasks, valueClass: "", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
     { id: "units", tab: "units", icon: Activity, label: L("Tỷ lệ lấp đầy", "Occupancy rate"), value: `${occupancyRate}%`, valueClass: "", showBar: true, sub: L(`${vacantUnits} / ${totalUnits} ô còn trống`, `${vacantUnits} / ${totalUnits} units available`) },
   ];
 
@@ -829,7 +771,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                   </h1>
                   <p className="mt-1 text-[12.5px] text-[#4e493f] dark:text-zinc-400">
                     {L("Đây là tình hình hoạt động của cơ sở hôm nay.", "Here's what's happening at your facility today.")}
-                    {shiftSummaryText ? <span className="ml-1.5 text-[#655e54] dark:text-zinc-400">· {shiftSummaryText}</span> : null}
                   </p>
                 </div>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -837,9 +778,8 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                     type="button"
                     onClick={() => {
                       if (selectedFacilityId) loadDashboardData(selectedFacilityId);
-                      loadMyShifts();
                     }}
-                    disabled={loadingMetrics && shiftsLoading}
+                    disabled={loadingMetrics}
                     className="inline-flex items-center gap-1.5 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3 py-2 text-xs font-semibold text-[#282828] transition hover:bg-[#f1f0ea] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                   >
                     <RefreshCw size={14} className={loadingMetrics ? "animate-spin" : ""} aria-hidden="true" />
@@ -1117,15 +1057,12 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                 {activeTab === "profile" && <StaffProfilePanel />}
                 {activeTab === "shifts" && (
                   <StaffWeeklyTimetable
-                    shifts={myShifts}
                     tasks={tasks}
                     reservations={reservations}
                     moveOuts={moveOuts}
                     tickets={myAssignedTickets}
-                    loading={shiftsLoading || loadingMetrics}
-                    error={shiftsError}
+                    loading={loadingMetrics}
                     onReload={() => {
-                      loadMyShifts();
                       if (selectedFacilityId) loadDashboardData(selectedFacilityId);
                     }}
                     onNavigateTab={(tab) => setActiveTab(tab)}

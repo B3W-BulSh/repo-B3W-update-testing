@@ -95,7 +95,6 @@ function InfoRow({ label, value, mono = false }) {
 }
 
 export default function StaffWeeklyTimetable({
-  shifts = [],
   tasks = [],
   reservations = [],
   moveOuts = [],
@@ -152,13 +151,12 @@ export default function StaffWeeklyTimetable({
     () =>
       buildCalendarEvents({
         weekStart,
-        shifts,
         tasks,
         reservations,
         moveOuts,
         tickets,
       }),
-    [weekStart, shifts, tasks, reservations, moveOuts, tickets]
+    [weekStart, tasks, reservations, moveOuts, tickets]
   );
 
   const dayHeaders = lang === "en"
@@ -385,8 +383,8 @@ export default function StaffWeeklyTimetable({
 
         <p className="m-0 text-[12.5px] text-[#655e54]">
           {L(
-            "Lịch ca do Quản lý cơ sở xếp; các đầu việc trên lưới đồng bộ từ nhiệm vụ, nhận kho, trả kho và ticket được giao.",
-            "Shifts are scheduled by your facility manager; job blocks sync from your assigned tasks, check-ins, move-outs, and tickets."
+            "Lịch công việc đồng bộ từ nhiệm vụ được giao, nhận kho, trả kho và sự cố. Nhân viên làm theo giờ mở quầy của cơ sở.",
+            "The job calendar syncs from your assigned tasks, check-ins, move-outs and tickets. Staff work during the facility's desk hours."
           )}
         </p>
       </section>
