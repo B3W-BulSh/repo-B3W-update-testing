@@ -1517,15 +1517,22 @@ public partial class FacilityStaffService : IFacilityStaffService
             (refund.Status != RefundStatusConstants.Approved && refund.Status != RefundStatusConstants.PendingCounterPayout))
             throw AppException.FromError(StaffErrors.RefundNotApproved);
 
-        var receiptRef = request.ReceiptReference?.Trim();
-        if (string.IsNullOrWhiteSpace(receiptRef) || receiptRef.Length > 100)
+        var receiptRef = string.IsNullOrWhiteSpace(request.ReceiptReference)
+            ? $"CASH-{refund.Id}"
+            : request.ReceiptReference.Trim();
+        if (receiptRef.Length > 100)
             throw AppException.FromError(StaffErrors.RefundReceiptReferenceRequired);
 
         var proofImg = request.ProofImageUrl?.Trim();
-        if (!string.IsNullOrEmpty(proofImg) &&
-            (!Uri.TryCreate(proofImg, UriKind.Absolute, out var proofUri) ||
-             (proofUri.Scheme != Uri.UriSchemeHttps && proofUri.Scheme != Uri.UriSchemeHttp)))
-            throw AppException.FromError(StaffErrors.RefundProofInvalid);
+        if (!string.IsNullOrEmpty(proofImg))
+        {
+            var isRelativeUpload = proofImg.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)
+                && !proofImg.Contains("..", StringComparison.Ordinal);
+            var isHttpUrl = Uri.TryCreate(proofImg, UriKind.Absolute, out var proofUri)
+                && (proofUri.Scheme == Uri.UriSchemeHttps || proofUri.Scheme == Uri.UriSchemeHttp);
+            if (!isRelativeUpload && !isHttpUrl)
+                throw AppException.FromError(StaffErrors.RefundProofInvalid);
+        }
 
         var now = DateTimeOffset.UtcNow;
         await using var tx = _dbContext.Database.CurrentTransaction == null

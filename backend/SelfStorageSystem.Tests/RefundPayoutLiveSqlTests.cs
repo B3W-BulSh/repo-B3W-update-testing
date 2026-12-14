@@ -320,8 +320,8 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             expectedDecidedBy = approval.DecidedBy;
         }
 
-        // 4. Missing receiptReference -> 422 UnprocessableEntity, DB unchanged
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = " " })).StatusCode);
+        // 4. Too-long receiptReference (>100 chars) -> 422 UnprocessableEntity, DB unchanged
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new { receiptReference = new string('R', 101) })).StatusCode);
 
         // 5. Invalid proofImageUrl -> 422 UnprocessableEntity, DB unchanged
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await staff.PostAsJsonAsync(endpoint, new {

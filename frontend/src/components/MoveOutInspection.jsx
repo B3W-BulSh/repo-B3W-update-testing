@@ -113,15 +113,10 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
                 <span>Đã chi trả tiền mặt tại quầy</span>
               </span>
             ) : (
-              <button
-                type="button"
-                disabled={cashPaying}
-                onClick={handleConfirmCash}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]">payments</span>
-                <span>{cashPaying ? "Đang xử lý..." : "Xác nhận trả tiền mặt tại quầy"}</span>
-              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                <span className="material-symbols-outlined text-[16px] text-amber-600">hourglass_top</span>
+                <span>Chờ FM duyệt hoàn tiền mặt</span>
+              </span>
             )
           ) : (
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
@@ -157,6 +152,8 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
     const isCash = moveOut.refundMethod === "cash" || moveOut.payoutMethod === "cash";
     const refundAmt = Number(moveOut.refundAmount ?? moveOut.depositAmount ?? 0);
     const isAlreadyPaid = Boolean(cashPaid || moveOut.payoutStatus === "completed" || moveOut.refundedAt);
+    const isApprovedForCashPayout =
+      moveOut.payoutStatus === "approved" || moveOut.payoutStatus === "pending_counter_payout";
 
     if (refundAmt <= 0) {
       return (
@@ -177,7 +174,7 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
               <span className="material-symbols-outlined text-[16px] text-emerald-600">payments</span>
               <span>Đã chi trả tiền mặt tại quầy</span>
             </span>
-          ) : (
+          ) : isApprovedForCashPayout ? (
             <button
               type="button"
               disabled={cashPaying}
@@ -187,6 +184,11 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
               <span className="material-symbols-outlined text-[16px]">payments</span>
               <span>{cashPaying ? "Đang xử lý..." : "Xác nhận trả tiền mặt tại quầy"}</span>
             </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800">
+              <span className="material-symbols-outlined text-[16px] text-amber-600">hourglass_top</span>
+              <span>Chờ FM duyệt hoàn tiền mặt</span>
+            </span>
           )
         ) : isAlreadyPaid ? (
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">

@@ -323,6 +323,56 @@ public class Phase3Group2Flow3And6HttpTests
     }
 
     [Fact]
+    public async Task CounterCashPayout_FrontendNotesOnlyPayload_DefaultsReceiptReferenceAfterFmApproval()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var authClient = factory.CreateClient();
+        var custToken = await LoginAsync(authClient, "cust1@test.local");
+        var staffToken = await LoginAsync(authClient, "staff1@test.local");
+        var mgrToken = await LoginAsync(authClient, "mgr1@test.local");
+
+        var (agrId, _, _) = await CreateActiveCheckedInAgreementAsync(
+            factory, 10, custToken, staffToken, storageUnitId: 101, startDate: today, durationMonths: 3);
+
+        var cust = factory.CreateClient();
+        cust.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var moveOutResp = await cust.PostAsJsonAsync($"/api/v1/rentals/{agrId}/move-out", new RequestMoveOutRequest(today.AddDays(10), "Move out"));
+        Assert.Equal(HttpStatusCode.Created, moveOutResp.StatusCode);
+        var moveOut = (await moveOutResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
+
+        var staff = factory.CreateClient();
+        staff.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        var inspectResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
+            OverallCondition: "good", Summary: "Clean", DamageItems: []));
+        Assert.Equal(HttpStatusCode.OK, inspectResp.StatusCode);
+        var inspected = (await inspectResp.Content.ReadFromJsonAsync<ApiResponse<InspectMoveOutResultDto>>(JsonOpts))!.Data!;
+        Assert.NotNull(inspected.RefundId);
+
+        var mgr = factory.CreateClient();
+        mgr.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var approveResp = await mgr.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
+        {
+            decision = "approved",
+            reason = "Approved"
+        });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
+        // Exact payload sent by MoveOutInspection.jsx (notes only, no receiptReference)
+        var payoutResp = await staff.PostAsJsonAsync($"/api/v1/staff/refunds/{inspected.RefundId}/counter-cash-payout", new
+        {
+            notes = "Nhân viên xác nhận chi trả tiền mặt tại quầy cho khách hàng."
+        });
+        Assert.Equal(HttpStatusCode.OK, payoutResp.StatusCode);
+        var payout = (await payoutResp.Content.ReadFromJsonAsync<ApiResponse<StaffCounterCashPayoutResultDto>>(JsonOpts))!.Data!;
+        Assert.Equal("completed", payout.Status);
+        Assert.Equal($"CASH-{inspected.RefundId}", payout.ReceiptReference);
+    }
+
+    [Fact]
     public async Task Flow6_LifecycleWorker_LateFeeIdempotency_OverdueLock_RenewalWebhookUnlock_AndLiquidation()
     {
         await using var factory = new Phase3Group1WebFactory();
