@@ -1379,6 +1379,17 @@ public class CustomerPaymentService : ICustomerPaymentService
                 reservation.ConfirmedAt = now;
                 reservation.UpdatedAt = now;
 
+                var scheduledAppts = await _dbContext.Appointments
+                    .Where(a => a.ReservationId == reservation.Id
+                        && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                        && a.Status == CheckInAppointmentHelper.StatusScheduled)
+                    .ToListAsync(cancellationToken);
+                foreach (var appt in scheduledAppts)
+                {
+                    appt.Status = CheckInAppointmentHelper.StatusConfirmed;
+                    appt.UpdatedAt = now;
+                }
+
                 var redemptions = await _dbContext.PromotionRedemptions
                     .Where(pr => pr.ReservationId == reservation.Id && pr.Status == PromotionRedemptionStatusConstants.Reserved)
                     .ToListAsync(cancellationToken);

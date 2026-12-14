@@ -26,7 +26,9 @@ public sealed record ManagerCheckInReservationDto(
     DateTimeOffset? AssignedAt,
     string[] GoodsCategories,
     string? GoodsDescription,
-    List<BackupStorageUnitDto> AvailableBackupUnits
+    List<BackupStorageUnitDto> AvailableBackupUnits,
+    string? ExpectedArrivalTime = null,
+    DateTimeOffset? AppointmentStartsAt = null
 );
 
 public sealed record ManagerAssignCheckInStaffRequest(

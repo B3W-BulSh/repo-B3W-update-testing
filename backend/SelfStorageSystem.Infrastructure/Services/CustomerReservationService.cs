@@ -83,6 +83,9 @@ public class CustomerReservationService : ICustomerReservationService
             .FirstOrDefaultAsync(f => f.Id == request.FacilityId && f.Status == FacilityStatusConstants.Active, cancellationToken)
             ?? throw AppException.FromError(ReservationErrors.FacilityNotFound);
 
+        var arrivalTime = CheckInAppointmentHelper.ResolveAndValidateArrivalTime(request.ArrivalTime, facility);
+        var appointmentStartsAt = CheckInAppointmentHelper.BuildStartsAt(request.StartDate, arrivalTime, facility.Timezone);
+
         var unitType = await _dbContext.UnitTypes
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == request.UnitTypeId && u.IsActive && u.IsBookable, cancellationToken)
@@ -197,6 +200,19 @@ public class CustomerReservationService : ICustomerReservationService
                 AllocationEndDate = endDate,
                 Status = AllocationStatusConstants.Active,
                 CreatedAt = nowOffset
+            });
+
+            _dbContext.Appointments.Add(new Appointment
+            {
+                FacilityId = reservation.FacilityId,
+                ReservationId = reservation.Id,
+                AgreementId = null,
+                AppointmentType = CheckInAppointmentHelper.AppointmentTypeCheckIn,
+                StartsAt = appointmentStartsAt,
+                EndsAt = appointmentStartsAt.AddHours(1),
+                Status = CheckInAppointmentHelper.StatusScheduled,
+                CreatedAt = nowOffset,
+                UpdatedAt = nowOffset
             });
 
             if (!string.Equals(selectedUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
@@ -366,7 +382,9 @@ public class CustomerReservationService : ICustomerReservationService
                 UnitId = selectedUnit.Id,
                 UnitCode = selectedUnit.UnitCode,
                 FacilityName = facility.Name,
-                UnitTypeName = unitType.Name
+                UnitTypeName = unitType.Name,
+                ExpectedArrivalTime = arrivalTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                AppointmentStartsAt = appointmentStartsAt
             };
         }
         catch (DbUpdateConcurrencyException ex)
@@ -466,6 +484,7 @@ public class CustomerReservationService : ICustomerReservationService
                 .ThenInclude(pr => pr.Promotion)
             .Include(r => r.Invoices)
                 .ThenInclude(i => i.InvoiceLines)
+            .Include(r => r.Appointments)
             .Include(r => r.RentalAgreement)
             .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
             ?? throw AppException.FromError(ReservationErrors.NotFound);
@@ -479,6 +498,8 @@ public class CustomerReservationService : ICustomerReservationService
 
         // D13/D16 (#52): no check-in QR.
         string? checkInQrToken = null;
+
+        var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(reservation.Appointments, reservation.Facility?.Timezone);
 
         return new ReservationDetailDto
         {
@@ -494,6 +515,8 @@ public class CustomerReservationService : ICustomerReservationService
             UnitCode = reservation.UnitAllocation?.StorageUnit?.UnitCode,
             StartDate = reservation.StartDate,
             EndDate = reservation.EndDate,
+            ExpectedArrivalTime = expectedArrivalTime,
+            AppointmentStartsAt = appointmentStartsAt,
             MonthlyRateSnapshot = reservation.MonthlyRateSnapshot,
             DepositSnapshot = reservation.DepositSnapshot,
             BookingFeeSnapshot = reservation.BookingFeeSnapshot,
@@ -778,6 +801,18 @@ public class CustomerReservationService : ICustomerReservationService
             });
         }
 
+        var appointments = await _dbContext.Appointments
+            .Where(a => a.ReservationId == reservation.Id
+                && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                && a.Status != CheckInAppointmentHelper.StatusCompleted
+                && a.Status != CheckInAppointmentHelper.StatusCancelled)
+            .ToListAsync(cancellationToken);
+        foreach (var appt in appointments)
+        {
+            appt.Status = CheckInAppointmentHelper.StatusCancelled;
+            appt.UpdatedAt = now;
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation(ReservationLogMessages.CancelledByCustomer, reservation.ReservationCode, customerId);
 
@@ -889,6 +924,7 @@ public class CustomerReservationService : ICustomerReservationService
             .Include(r => r.UnitAllocation)
                 .ThenInclude(ua => ua!.StorageUnit)
             .Include(r => r.Invoices)
+            .Include(r => r.Appointments)
             .Where(r => r.CustomerId == customerId);
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -900,6 +936,7 @@ public class CustomerReservationService : ICustomerReservationService
     private static ReservationSummaryDto MapReservationSummary(Reservation r, DateTimeOffset now)
     {
         var invoice = r.Invoices.OrderByDescending(i => i.CreatedAt).FirstOrDefault();
+        var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(r.Appointments, r.Facility?.Timezone);
         return new ReservationSummaryDto
         {
             GoodsCategories = r.GoodsCategories,
@@ -914,6 +951,8 @@ public class CustomerReservationService : ICustomerReservationService
             UnitCode = r.UnitAllocation?.StorageUnit?.UnitCode,
             StartDate = r.StartDate,
             EndDate = r.EndDate,
+            ExpectedArrivalTime = expectedArrivalTime,
+            AppointmentStartsAt = appointmentStartsAt,
             MonthlyRateSnapshot = r.MonthlyRateSnapshot,
             DepositSnapshot = r.DepositSnapshot,
             QuotedTotal = r.QuotedTotal,
@@ -975,10 +1014,12 @@ public class CustomerReservationService : ICustomerReservationService
             .Include(x => x.UnitType)
             .Include(x => x.UnitAllocation).ThenInclude(ua => ua!.StorageUnit)
             .Include(x => x.Invoices)
+            .Include(x => x.Appointments)
             .FirstOrDefaultAsync(x => x.Id == reservationId, ct);
 
         if (r == null) return null;
         var invoice = r.Invoices.OrderByDescending(i => i.CreatedAt).FirstOrDefault();
+        var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(r.Appointments, r.Facility?.Timezone);
         var now = DateTimeOffset.UtcNow;
 
         return new CreateReservationResponse
@@ -1000,7 +1041,9 @@ public class CustomerReservationService : ICustomerReservationService
             UnitId = r.UnitAllocation?.StorageUnitId,
             UnitCode = r.UnitAllocation?.StorageUnit?.UnitCode,
             FacilityName = r.Facility.Name,
-            UnitTypeName = r.UnitType.Name
+            UnitTypeName = r.UnitType.Name,
+            ExpectedArrivalTime = expectedArrivalTime,
+            AppointmentStartsAt = appointmentStartsAt
         };
     }
 
