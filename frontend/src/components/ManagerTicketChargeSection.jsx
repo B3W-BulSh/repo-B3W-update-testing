@@ -1,6 +1,5 @@
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import managerTicketService from "../api/managerTicketService";
 import managerService from "../api/managerCoreService";
 
@@ -84,12 +83,6 @@ export default function ManagerTicketChargeSection({
           <span className="material-symbols-outlined text-[17px] text-slate-400">payments</span>
           <span>Phụ phí phát sinh: <strong>{t("tickets.no_charge_proposals", "Không có đề xuất phụ phí")}</strong> </span>
         </div>
-        <Link
-          to="/manager/charge-proposals"
-          className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
-        >
-          Trang duyệt phụ phí cơ sở →
-        </Link>
       </div>
     );
   }
@@ -101,12 +94,6 @@ export default function ManagerTicketChargeSection({
           <span className="material-symbols-outlined text-[17px] text-amber-600">receipt_long</span>
           <span>Đề xuất thu phụ phí hư hại / bồi thường ({proposals.length})</span>
         </span>
-        <Link
-          to="/manager/charge-proposals"
-          className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
-        >
-          Mở trang quản lý phụ phí →
-        </Link>
       </div>
 
       {notice && (

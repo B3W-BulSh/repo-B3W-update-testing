@@ -20,6 +20,16 @@ export const BUSINESS_CONFIG = Object.freeze({
     MAX_FILE_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB
     ALLOWED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif"],
   }),
+
+  // Manager Dashboard thresholds (ngưỡng cảnh báo & mục tiêu hiển thị trên trang Tổng quan)
+  MANAGER_DASHBOARD: Object.freeze({
+    OCCUPANCY_TARGET_RATE: 85, // % mục tiêu lấp đầy của cơ sở
+    UNIT_TYPE_ALERT_RATE: 90, // % lấp đầy của một loại kho để cảnh báo "sắp hết ô"
+    EXPIRING_SOON_DAYS: 7, // hợp đồng hết hạn trong N ngày được coi là gấp
+    EXPIRING_WINDOW_DAYS: 30,
+    LONG_OVERDUE_DAYS: 30, // nợ quá N ngày đưa vào cảnh báo
+    TOP_LIST_SIZE: 5,
+  }),
 });
 
 export default BUSINESS_CONFIG;

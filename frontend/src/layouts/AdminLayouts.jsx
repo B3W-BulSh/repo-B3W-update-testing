@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
@@ -8,6 +8,14 @@ import "../styles/admin.css";
 import "../styles/admin-reference.css";
 import "../styles/admin-tasks.css";
 import FacilitySwitcher from "../components/FacilitySwitcher";
+
+function ContentLoading() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+      <span className="material-symbols-outlined animate-spin text-[28px] text-[#835132]" aria-hidden="true">progress_activity</span>
+    </div>
+  );
+}
 
 function ManagementShell() {
   const {
@@ -32,8 +40,8 @@ function ManagementShell() {
         (item.to !== "/admin/dashboard" && pathname.startsWith(item.to))
     )?.id;
 
-  // Hiển thị thanh FacilitySwitcher khi đang ở các trang Manager để quản lý kho
-  const isManagerRoute = pathname.startsWith("/manager/");
+  // Trang Manager không hiện thanh "Facility" nữa (cơ sở được phân công tự chọn trong ManagerFacilityContext).
+  // Chỉ trang giá của Ops vẫn cần chọn cơ sở.
 
   return (
     <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
@@ -54,9 +62,14 @@ function ManagementShell() {
           logout={logout}
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
         />
-        {(isManagerRoute || pathname === "/ops/pricing") && <FacilitySwitcher />}
+        {pathname === "/ops/pricing" && <FacilitySwitcher />}
         <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
-          <Outlet />
+          {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
+          <div key={pathname} className="gb-page-in">
+            <Suspense fallback={<ContentLoading />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </main>
       </div>
     </div>

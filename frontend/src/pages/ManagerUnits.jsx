@@ -2,14 +2,19 @@ import SelectDropdown from "@/components/ui/select-dropdown";
 import CustomCombobox from "@/components/ui/CustomCombobox";
 import { useLanguage } from "../context/LanguageContext";
 import { formatVnd } from "../lib/utils";
-import { X, Trash2, GripVertical, Check, Image as ImageIcon, Upload } from "lucide-react";
+import { X, Trash2, GripVertical, Check, Image as ImageIcon, Upload, Search } from "lucide-react";
 import { useEffect, useMemo, useState, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import managerService from "../api/managerCoreService";
 import apiClient from "../api/apiClient";
 import facilityService from "../api/facilityService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { UNIT_PHYSICAL_STATUS_OPTIONS as STATUS_OPTIONS } from "../constants/managerConstants";
 import PAGINATION from "../constants/pagination";
+import StaffAvatar from "../components/StaffAvatar";
+import { TabMark, useSmoothTabSwitch, useTabMark } from "../components/SmoothTabs";
+import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
 
 const STATUS_VI_MAP = {
   available: "Khả dụng",
@@ -301,6 +306,24 @@ function parseNotesAndImage(rawNotes, fallbackImageUrl = "") {
   return { notes: rawNotes, imageUrl: fallbackImageUrl || "" };
 }
 
+// Bỏ dấu tiếng Việt để tìm kiếm ("nguyen" khớp "Nguyễn")
+const normalizeSearch = (v = "") =>
+  String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+
+// Kho lạnh hay kho thường (giống trang Tổng quan)
+function isColdUnit(unit) {
+  const text = `${unit?.storageCategory || ""} ${unit?.categoryName || ""} ${unit?.unitTypeName || ""} ${unit?.unitCode || ""}`.toLowerCase();
+  return /cold|frozen|frz|chill|lạnh|lanh|thủy hải sản/.test(text);
+}
+
+// dd/mm/yyyy
+function formatDmy(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+}
+
 export default function ManagerUnits() {
   const { t, translateStatus, lang } = useLanguage();
   const isVi = lang === "vi";
@@ -311,11 +334,39 @@ export default function ManagerUnits() {
 
   // --- Units tab state ---
   const [units, setUnits] = useState([]);
+  // Người thuê + thời gian thuê (từ hợp đồng) và người phụ trách (từ lịch giao việc), theo mã ô kho
+  const [tenantByUnit, setTenantByUnit] = useState({});
+  const [ownerByUnit, setOwnerByUnit] = useState({});
   const [unitTypes, setUnitTypes] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
-  const [search, setSearch] = useState("");
+  // Nhận từ khoá từ ô tìm kiếm chung trên header (?q=...)
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") || "";
+  const [search, setSearch] = useState(urlQuery);
+  // Tab: khối trắng trượt + cuộn mượt lên đầu trang khi đổi tab
+  const [tabsRef, tabMark] = useTabMark(tab);
+  const { switchTab } = useSmoothTabSwitch();
+  const unitRows = useRowHighlight([units, search, statusFilter, tab]);
+  useEffect(() => {
+    if (urlQuery) {
+      setTab("units");
+      setSearch(urlQuery);
+    }
+  }, [urlQuery]);
   const [showUnitForm, setShowUnitForm] = useState(false);
+  // Khóa cuộn trang phía sau khi đang mở khung thêm / sửa ô kho
+  useEffect(() => {
+    if (!showUnitForm) return undefined;
+    const lenis = window.__goboxLenis;
+    lenis?.stop?.();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      lenis?.start?.();
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showUnitForm]);
   const [pricingConfig, setPricingConfig] = useState({ pricePerSquareMeter: 100, categories: DEFAULT_SYSTEM_CATEGORIES });
   useEffect(() => {
     apiClient
@@ -365,7 +416,6 @@ export default function ManagerUnits() {
     try {
       const page = await managerService.getUnits(facilityId, {
         status: statusFilter || undefined,
-        search: search || undefined,
         pageSize: PAGINATION.MAX_PAGE_SIZE,
       });
       setUnits(page?.items ?? []);
@@ -375,6 +425,54 @@ export default function ManagerUnits() {
       setLoadingUnits(false);
     }
   }
+
+  async function loadUnitPeople() {
+    if (!facilityId) return;
+    const from = new Date();
+    from.setDate(from.getDate() - 60);
+    const to = new Date();
+    to.setDate(to.getDate() + 60);
+    const [agRes, rosterRes] = await Promise.allSettled([
+      managerService.getAgreements(facilityId, { pageSize: PAGINATION.MAX_PAGE_SIZE }),
+      managerService.getShiftRoster(facilityId, { fromDate: from.toISOString(), toDate: to.toISOString() }),
+    ]);
+    if (agRes.status === "fulfilled") {
+      const list = Array.isArray(agRes.value) ? agRes.value : agRes.value?.items ?? [];
+      const map = {};
+      list.forEach((a) => {
+        if (["terminated", "cancelled", "completed", "closed"].includes(String(a.status || "").toLowerCase())) return;
+        const key = a.unitCode;
+        if (!key) return;
+        if (!map[key] || new Date(a.startDate) > new Date(map[key].startDate)) map[key] = a;
+      });
+      setTenantByUnit(map);
+    }
+    if (rosterRes.status === "fulfilled") {
+      // Tên việc dạng "Dọn dẹp · A-101, B-102" (trang Lịch làm việc) → người được giao gần nhất phụ trách ô đó
+      const list = Array.isArray(rosterRes.value) ? rosterRes.value : rosterRes.value?.items ?? [];
+      const map = {};
+      list
+        .slice()
+        .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+        .forEach((r) => {
+          const part = String(r.shiftName || "").split("·")[1];
+          if (!part || !r.employeeName) return;
+          part
+            .split(",")
+            .map((c) => c.trim().split(" ")[0])
+            .filter(Boolean)
+            .forEach((code) => {
+              map[code] = r.employeeName;
+            });
+        });
+      setOwnerByUnit(map);
+    }
+  }
+
+  useEffect(() => {
+    loadUnitPeople();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facilityId]);
 
   async function loadLayout() {
     if (!facilityId) {
@@ -861,33 +959,45 @@ export default function ManagerUnits() {
     return mapPositions.find((pos) => pos.unitId === selectedMapUnitId) || null;
   }, [mapPositions, selectedMapUnitId]);
 
+  // Lọc ngay khi gõ: mã kho, loại kho, kích thước, người thuê, người phụ trách
+  const visibleUnits = useMemo(() => {
+    const q = normalizeSearch(search);
+    if (!q) return units;
+    return units.filter((u) =>
+      normalizeSearch(
+        [u.unitCode, isColdUnit(u) ? "kho lanh" : "kho thuong", u.unitTypeName, tenantByUnit[u.unitCode]?.customerName, ownerByUnit[u.unitCode]].join(" ")
+      ).includes(q)
+    );
+  }, [units, search, tenantByUnit, ownerByUnit]);
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[20px] font-bold">{t("manager.units", "Quản lý ô kho & Mặt bằng")}</h1>
-        <div className="flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60">
+        <div className="flex flex-wrap items-center gap-2">
+        <div ref={tabsRef} className="relative flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60">
+          <TabMark mark={tabMark} color="#ffffff" className="rounded-lg shadow-xs" />
           <button
             type="button"
-            onClick={() => setTab("units")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-              tab === "units"
-                ? "bg-white text-slate-900 font-semibold shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            data-tab="units"
+            onClick={() => tab === "units" || switchTab(() => setTab("units"))}
+            className={`relative z-[3] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors duration-300 cursor-pointer ${
+              tab === "units" ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             {t("manager.unit_list", "Danh sách ô kho")}
           </button>
           <button
             type="button"
-            onClick={() => setTab("layout")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-              tab === "layout"
-                ? "bg-white text-slate-900 font-semibold shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            data-tab="layout"
+            onClick={() => tab === "layout" || switchTab(() => setTab("layout"))}
+            className={`relative z-[3] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors duration-300 cursor-pointer ${
+              tab === "layout" ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             {t("manager.floor_plan", "Bản đồ mặt bằng")}
           </button>
+        </div>
         </div>
       </div>
 
@@ -907,13 +1017,6 @@ export default function ManagerUnits() {
         <div className="mt-4 rounded-2xl border border-[#dfe7f5] bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onBlur={loadUnits}
-                placeholder={isVi ? "Tìm mã kho..." : "Search unit code..."}
-                className="rounded-xl border border-[#dfe7f5] px-3 py-1.5 text-xs outline-none focus:border-zinc-400"
-              />
               <SelectDropdown
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
@@ -927,44 +1030,71 @@ export default function ManagerUnits() {
                 ))}
               </SelectDropdown>
             </div>
+            <label className="group relative flex h-9 w-full items-center rounded-full border border-[#d6d1c6] bg-[#fffefa] pl-4 pr-1.5 shadow-[0_1px_2px_rgba(28,27,25,0.06)] transition focus-within:border-[#835132] focus-within:ring-2 focus-within:ring-[#835132]/15 sm:w-72">
+              <span className="sr-only">{isVi ? "Tìm ô kho" : "Search units"}</span>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={isVi ? "Tìm tên kho, loại kho, người thuê..." : "Search unit, type, tenant..."}
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[#1c1b19] outline-none focus:outline-none placeholder:text-[#8a8378] [&::-webkit-search-cancel-button]:hidden"
+                style={{ outline: "none", boxShadow: "none" }}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label={isVi ? "Xóa tìm kiếm" : "Clear search"}
+                  className="mr-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[#6f685e] transition hover:bg-[#f1f0ea] hover:text-[#1c1b19]"
+                >
+                  <X size={13} />
+                </button>
+              )}
+              <span className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c1b19]" aria-hidden="true">
+                <Search size={16} strokeWidth={2.25} />
+              </span>
+            </label>
           </div>
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div ref={unitRows.wrapRef} onClick={unitRows.onClick} className="relative mt-3 overflow-x-auto">
+            <RowHighlight rect={unitRows.rect} />
+            <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-3.5 py-2.5 w-[11%]">{t("common.unit", isVi ? "Mã kho" : "Unit")}</th>
-                  <th className="px-3.5 py-2.5 w-[14%]">{t("table.type", isVi ? "Loại kho" : "Type")}</th>
-                  <th className="px-3.5 py-2.5 w-[15%]">{t("table.size", isVi ? "Kích thước" : "Size")}</th>
-                  <th className="px-3.5 py-2.5 w-[14%] text-right font-bold text-blue-700">
-                    {isVi ? "Giá thuê / tháng" : "Monthly Rate"}
-                  </th>
-                  <th className="px-3.5 py-2.5 w-[13%]">{t("table.zone", isVi ? "Khu vực / Tầng" : "Zone / Floor")}</th>
-                  <th className="px-3.5 py-2.5 w-[15%]">{t("common.status", isVi ? "Trạng thái" : "Status")}</th>
-                  <th className="px-3.5 py-2.5 w-[10%]">{isVi ? "Hiển thị" : "Listed"}</th>
-                  <th className="px-3.5 py-2.5 w-[12%] text-right">{t("manager.actions", isVi ? "Thao tác" : "Actions")}</th>
+                  <th className="px-3 py-2.5">{t("table.type", isVi ? "Loại kho" : "Type")}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Mã kho" : "Unit code"}</th>
+                  <th className="px-3 py-2.5">{t("table.size", isVi ? "Kích thước" : "Size")}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Người thuê" : "Tenant"}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Số điện thoại" : "Phone"}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Phụ trách" : "In charge"}</th>
+                  <th className="px-3 py-2.5 text-right">{isVi ? "Giá / tháng" : "Monthly rate"}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Thời gian thuê" : "Rental period"}</th>
+                  <th className="px-3 py-2.5">{t("common.status", isVi ? "Trạng thái" : "Status")}</th>
+                  <th className="px-3 py-2.5">{isVi ? "Hiển thị" : "Listed"}</th>
+                  <th className="px-3 py-2.5 text-right">{t("manager.actions", isVi ? "Thao tác" : "Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loadingUnits ? (
                   <tr>
-                    <td colSpan={8} className="py-6 text-center text-slate-400">
+                    <td colSpan={11} className="py-6 text-center text-slate-400">
                       {t("manager.loading_units", isVi ? "Đang tải danh sách ô kho..." : "Loading storage units...")}
                     </td>
                   </tr>
-                ) : units.length === 0 ? (
+                ) : visibleUnits.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-6 text-center text-slate-400">
+                    <td colSpan={11} className="py-6 text-center text-slate-400">
                       {t("manager.no_units_found", isVi ? "Không tìm thấy ô kho nào." : "No storage units found.")}
                     </td>
                   </tr>
                 ) : (
-                  units.map((unit) => {
+                  visibleUnits.map((unit) => {
                     const displayCategory = getDisplayCategoryName(unit);
                     const len = Number(unit.customLengthM ?? unit.lengthM ?? 2);
                     const wid = Number(unit.customWidthM ?? unit.widthM ?? 1.5);
                     const area = Number(unit.customAreaM2 ?? unit.areaM2 ?? (len * wid).toFixed(2));
-                    const displaySize = `${len}m × ${wid}m (${area} m²)`;
+                    const displaySize = `${area} m²`;
+                    const cold = isColdUnit(unit);
 
                     const matchedCat = (pricingConfig.categories || []).find(
                       (c) => c.name?.toLowerCase() === displayCategory.toLowerCase()
@@ -973,22 +1103,33 @@ export default function ManagerUnits() {
                     const basePerSqm = Number(unit.basePricePerSqm ?? pricingConfig.pricePerSquareMeter ?? 100);
                     const calculatedPrice = Number(unit.customMonthlyRate || (area * basePerSqm + surcharge));
 
+                    const tenant = tenantByUnit[unit.unitCode];
+                    const owner = ownerByUnit[unit.unitCode];
+
                     return (
                     <tr key={unit.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-3.5 py-2.5 font-bold text-slate-900">{unit.unitCode}</td>
-                      <td className="px-3.5 py-2.5 font-semibold text-slate-800" title={displayCategory}>
-                        <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-800">
-                          {displayCategory}
+                      <td className="px-3 py-2.5" title={unit.unitTypeName || displayCategory}>
+                        <span className={`inline-flex items-center whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${cold ? "bg-[#e7f4fc] text-[#12629f]" : "bg-[#f3e9db] text-[#835132]"}`}>
+                          {cold ? (isVi ? "Kho lạnh" : "Cold") : (isVi ? "Kho thường" : "Standard")}
                         </span>
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 font-mono text-[11px]" title={displaySize}>{displaySize}</td>
-                      <td className="px-3.5 py-2.5 text-right font-mono text-xs font-bold text-blue-600">
-                        {formatVnd(calculatedPrice)}
+                      <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{unit.unitCode}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-700 text-[11.5px]" title={displaySize}>{displaySize}</td>
+                      <td className="px-3 py-2.5 text-[12.5px] text-[#1c1b19]">{tenant?.customerName || ""}</td>
+                      <td className="px-3 py-2.5 text-[12.5px] text-[#4e493f]">{tenant?.customerPhone || (tenant ? "—" : "")}</td>
+                      <td className="px-3 py-2.5">
+                        {owner && (
+                          <span className="inline-flex max-w-full items-center gap-2.5 whitespace-nowrap" title={owner}>
+                            <StaffAvatar name={owner} />
+                            <span className="truncate text-[13px] font-medium text-[#1c1b19]">{owner}</span>
+                          </span>
+                        )}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-600">
-                        <span className="font-semibold text-slate-800">{unit.zoneLabel || "A"}</span> / {isVi ? "Tầng" : "Floor"} {unit.floorLabel || "1"}
+                      <td className="px-3 py-2.5 whitespace-nowrap text-right text-xs font-bold text-[#91452f]">{formatVnd(calculatedPrice)}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-[12px] text-[#1c1b19]">
+                        {tenant ? `${formatDmy(tenant.startDate)}-${formatDmy(tenant.endDate)}` : ""}
                       </td>
-                      <td className="px-3.5 py-2.5">
+                      <td className="px-3 py-2.5">
                         <SelectDropdown
                           value={unit.physicalStatus}
                           options={unitStatusOptions}
@@ -1009,7 +1150,8 @@ export default function ManagerUnits() {
                           </span>
                         </label>
                       </td>
-                      <td className="px-3.5 py-2.5 text-right space-x-1.5">
+                      <td className="px-3.5 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditUnit(unit)}
@@ -1026,6 +1168,7 @@ export default function ManagerUnits() {
                           <Trash2 size={12} />
                           <span>{t("common.delete", isVi ? "Xóa" : "Delete")}</span>
                         </button>
+                        </div>
                       </td>
                     </tr>
                     );
@@ -1304,8 +1447,8 @@ export default function ManagerUnits() {
       )}
 
       {/* MODAL: CREATE FROM DROP / EDIT UNIT */}
-      {showUnitForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+      {showUnitForm && createPortal(
+        <div data-lenis-prevent className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto overscroll-contain">
           <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <form onSubmit={submitUnit}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
@@ -1561,7 +1704,8 @@ export default function ManagerUnits() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

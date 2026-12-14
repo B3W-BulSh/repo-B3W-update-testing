@@ -18,6 +18,14 @@ export default function SmoothScroll({ children }) {
       wheelMultiplier: 1.0,
       touchMultiplier: 1.5,
       infinite: false,
+      // Để vùng cuộn riêng (danh sách chọn, bảng nổi, khung có thanh cuộn) tự cuộn bằng chuột,
+      // thay vì Lenis giữ lại và cuộn cả trang.
+      prevent: (node) => {
+        if (!(node instanceof Element) || node === document.documentElement || node === document.body) return false;
+        if (node.matches('[role="listbox"], [role="dialog"], [data-lenis-prevent]')) return true;
+        const { overflowY } = window.getComputedStyle(node);
+        return (overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight + 1;
+      },
     });
 
     lenisRef.current = lenis;

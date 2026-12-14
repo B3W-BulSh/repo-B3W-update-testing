@@ -10,7 +10,7 @@ import { siteUrl } from "../config/portals";
 
 export default function AdminTopbar({
   profile, pageTitle, onToggleMobileSidebar, logout }) {
-  const { t, formatDate } = useLanguage();
+  const { t } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
   const triggerRef = useRef(null);
@@ -53,23 +53,12 @@ export default function AdminTopbar({
           <Link to="/admin/dashboard" className="reference-brand">
             <BrandLogo />
           </Link>
-        ) : (
-          <div className="flex min-w-0 items-center">
-            <h1 className="truncate text-sm font-bold text-slate-800">
-              {pageTitle || "Management Console"}
-            </h1>
-          </div>
-        )}
+        ) : null}
       </div>
 
       {profile?.isAdmin && <span className="admin-current-task">{pageTitle}</span>}
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        {!profile?.isAdmin && (
-          <span className="hidden text-xs font-medium text-slate-500 xl:inline">
-            {formatDate(new Date(), { dateStyle: "long" })}
-          </span>
-        )}
 
         {/* Central Language Switcher [ VIE | ENG ] */}
 
@@ -99,9 +88,10 @@ export default function AdminTopbar({
             </span>
             <span className="hidden text-left sm:block">
               <strong>{profile?.name || "Account"}</strong>
-              <small>{profile?.role || "Administrator"}</small>
+              {/* Cổng Manager: chỉ hiện tên, không hiện chức vụ và mũi tên */}
+              {profile?.isAdmin && <small>{profile?.role || "Administrator"}</small>}
             </span>
-            <ChevronDown size={14} className="text-slate-400" />
+            {profile?.isAdmin && <ChevronDown size={14} className="text-slate-400" />}
           </button>
           {profileOpen && (
             <div id="admin-profile-menu" className="admin-profile-menu">

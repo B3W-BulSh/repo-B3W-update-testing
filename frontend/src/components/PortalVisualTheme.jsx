@@ -42,7 +42,9 @@ export default function PortalVisualTheme({ children }) {
   const help = pathname === "/help" || pathname.startsWith("/help/");
   const customerPage = pathname.startsWith("/customer/") || ((isStorageRoute || help || profile) && isCustomerOnly);
   const theme = customerPage ? "customer"
-    : pathname.startsWith("/staff/") || (profile && hasAnyRole(roles, STAFF_ROLES)) ? "staff" : null;
+    : pathname.startsWith("/staff/") || (profile && hasAnyRole(roles, STAFF_ROLES)) ? "staff"
+    // Manager console: Home Core theo bản Figma (màu ấm, sidebar #282828)
+    : pathname.startsWith("/manager/") ? "manager" : null;
   // Public pages share customer typography without inheriting portal colors.
   const customerType = publicPages.includes(pathname) || pathname.startsWith("/help/") ||
     isStorageRoute || pathname.startsWith("/customer/") || (profile && isCustomerOnly);
