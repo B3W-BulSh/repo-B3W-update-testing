@@ -27,6 +27,9 @@
 }
 .booking-stack .booking-panel > h2 svg {color: var(--ct-accent)}
 .booking-stack .booking-hint {margin: 6px 0;color:var(--ct-muted)}
+.booking-arrival-field {margin:12px 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.booking-arrival-field label {font-size:14px;font-weight:650;color:var(--ct-text);margin:0}
+.booking-arrival-field select {padding:8px 12px;border-radius:8px;border:1px solid var(--ct-line);background:var(--ct-bg);color:var(--ct-text);font-size:14px;font-weight:600}
 html[data-customer-theme] .booking-storage .booking-backdrop {
   display:block;
   background:var(--ct-depot) center / cover no-repeat;

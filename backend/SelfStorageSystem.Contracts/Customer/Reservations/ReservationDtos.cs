@@ -21,6 +21,8 @@ public class CreateReservationResponse
     public string? UnitCode { get; set; }
     public string FacilityName { get; set; } = string.Empty;
     public string UnitTypeName { get; set; } = string.Empty;
+    public string? ExpectedArrivalTime { get; set; }
+    public DateTimeOffset? AppointmentStartsAt { get; set; }
 }
 
 /// <summary>#152: RefundAmount / RefundPercent are what the cancellation created (0 when nothing was paid).</summary>
@@ -60,6 +62,8 @@ public class ReservationSummaryDto
     public string? UnitCode { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public string? ExpectedArrivalTime { get; set; }
+    public DateTimeOffset? AppointmentStartsAt { get; set; }
     public decimal MonthlyRateSnapshot { get; set; }
     public decimal DepositSnapshot { get; set; }
     public decimal QuotedTotal { get; set; }

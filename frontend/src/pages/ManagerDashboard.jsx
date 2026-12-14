@@ -515,7 +515,7 @@ export default function ManagerDashboard() {
     const plus30 = (v) => new Date(new Date(v).getTime() + 30 * 60 * 1000).toISOString();
     const items = [];
     checkInList.forEach((c, i) => {
-      const at = c.scheduledAt || c.checkInAt || c.appointmentAt || c.expectedCheckInAt || c.startDate || c.startsAt;
+      const at = c.appointmentStartsAt || c.scheduledAt || c.checkInAt || c.appointmentAt || c.expectedCheckInAt || c.startDate || c.startsAt;
       if (!at || !isToday(at)) return;
       const staffName = c.assignedStaffName || c.staffName || c.assignedEmployeeName;
       items.push({
@@ -1295,7 +1295,7 @@ export default function ManagerDashboard() {
                           </Pill>
                         </div>
                         <span className="text-[#4e493f] dark:text-zinc-400">
-                          Nhận kho: <strong className="text-[#1c1b19] dark:text-zinc-200">{item.startDate}</strong> → {item.endDate}
+                          Nhận kho: <strong className="text-[#1c1b19] dark:text-zinc-200">{item.startDate}{item.expectedArrivalTime ? ` (${item.expectedArrivalTime})` : ""}</strong> → {item.endDate}
                         </span>
                       </div>
 

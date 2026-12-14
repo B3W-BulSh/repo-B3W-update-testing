@@ -33,6 +33,7 @@ public partial class FacilityStaffService
             .Include(r => r.UnitType)
             .Include(r => r.AssignedStaff)
             .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .Include(r => r.Appointments)
             .Where(r => r.FacilityId == targetFacilityId);
 
         if (!isManagerOrAdmin)
@@ -82,6 +83,8 @@ public partial class FacilityStaffService
                     u.PhysicalStatus))
                 .ToList();
 
+            var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(r.Appointments, r.Facility?.Timezone);
+
             return new StaffReservationLookupDto(
                 r.Id,
                 r.ReservationCode,
@@ -107,7 +110,9 @@ public partial class FacilityStaffService
                 GoodsDescription = r.GoodsDescription,
                 AssignedStaffId = r.AssignedStaffId,
                 AssignedStaffName = r.AssignedStaff?.FullName,
-                AssignedAt = r.AssignedAt
+                AssignedAt = r.AssignedAt,
+                ExpectedArrivalTime = expectedArrivalTime,
+                AppointmentStartsAt = appointmentStartsAt
             };
         }).ToList();
     }
@@ -534,9 +539,23 @@ public partial class FacilityStaffService
                 ChangedAt = now
             });
 
-            // 5. Convert reservation
+            // 5. Convert reservation & complete its check-in appointment (FR-2-01 / #199)
             reservation.Status = ReservationStatusConstants.Converted;
             reservation.UpdatedAt = now;
+
+            var checkInAppointments = await _dbContext.Appointments
+                .Where(a => a.ReservationId == reservation.Id
+                    && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                    && a.Status != CheckInAppointmentHelper.StatusCompleted
+                    && a.Status != CheckInAppointmentHelper.StatusCancelled)
+                .ToListAsync(cancellationToken);
+            foreach (var appt in checkInAppointments)
+            {
+                appt.Status = CheckInAppointmentHelper.StatusCompleted;
+                appt.AssignedStaffId ??= employeeUserId;
+                appt.UpdatedAt = now;
+            }
+
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             // 6. Check-in inspection + items

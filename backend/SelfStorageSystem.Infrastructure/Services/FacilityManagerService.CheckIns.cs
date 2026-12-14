@@ -9,6 +9,7 @@ using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Enums;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
@@ -35,6 +36,7 @@ public partial class FacilityManagerService
             .Include(r => r.UnitType)
             .Include(r => r.AssignedStaff)
             .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .Include(r => r.Appointments)
             .Where(r => r.FacilityId == facilityId);
 
         if (normalizedStatus != "all")
@@ -76,6 +78,8 @@ public partial class FacilityManagerService
                     u.PhysicalStatus))
                 .ToList();
 
+            var (expectedArrivalTime, appointmentStartsAt) = CheckInAppointmentHelper.ExtractCheckInArrival(r.Appointments, r.Facility?.Timezone);
+
             return new ManagerCheckInReservationDto(
                 r.Id,
                 r.ReservationCode,
@@ -100,7 +104,9 @@ public partial class FacilityManagerService
                 r.AssignedAt,
                 r.GoodsCategories,
                 r.GoodsDescription,
-                backupUnits);
+                backupUnits,
+                expectedArrivalTime,
+                appointmentStartsAt);
         }).ToList();
     }
 
@@ -180,6 +186,19 @@ public partial class FacilityManagerService
         }
 
         reservation.UpdatedAt = now;
+
+        var checkInAppointments = await _dbContext.Appointments
+            .Where(a => a.ReservationId == reservation.Id
+                && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                && a.Status != CheckInAppointmentHelper.StatusCompleted
+                && a.Status != CheckInAppointmentHelper.StatusCancelled)
+            .ToListAsync(cancellationToken);
+        foreach (var appt in checkInAppointments)
+        {
+            appt.AssignedStaffId = reservation.AssignedStaffId;
+            appt.UpdatedAt = now;
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         if (_realtimeNotifier != null && request.StaffUserId.HasValue)

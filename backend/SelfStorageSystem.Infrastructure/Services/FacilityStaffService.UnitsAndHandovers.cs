@@ -730,6 +730,22 @@ public partial class FacilityStaffService : IFacilityStaffService
             agreement.CheckedInAt = now;
             agreement.UpdatedAt = now;
 
+            if (agreement.ReservationId > 0)
+            {
+                var checkInAppts = await _dbContext.Appointments
+                    .Where(a => a.ReservationId == agreement.ReservationId
+                        && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                        && a.Status != CheckInAppointmentHelper.StatusCompleted
+                        && a.Status != CheckInAppointmentHelper.StatusCancelled)
+                    .ToListAsync(cancellationToken);
+                foreach (var appt in checkInAppts)
+                {
+                    appt.Status = CheckInAppointmentHelper.StatusCompleted;
+                    appt.AssignedStaffId ??= employeeUserId;
+                    appt.UpdatedAt = now;
+                }
+            }
+
             UnitAllocation? alloc = null;
             if (unit != null)
             {

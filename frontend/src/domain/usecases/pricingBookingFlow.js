@@ -21,6 +21,26 @@ export const PRICING_DURATION_OPTIONS = Object.freeze([
   { months: 12, percent: 15, vi: "12 tháng", en: "12 months" },
 ]);
 
+export const DEFAULT_ARRIVAL_TIME = "09:00";
+
+// FR-2-01 / #199: expected arrival slots from openingTime to 1 hour before closingTime (hourly).
+export function buildArrivalTimeOptions(openingTime, closingTime) {
+  const parseHour = (raw, fallback) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(raw || "").trim());
+    if (!m) return fallback;
+    const h = Number(m[1]);
+    return Number.isInteger(h) && h >= 0 && h <= 23 ? h : fallback;
+  };
+  const openH = parseHour(openingTime, 7);
+  const closeH = parseHour(closingTime, 21);
+  const lastH = Math.max(openH, closeH - 1);
+  const slots = [];
+  for (let h = openH; h <= lastH; h += 1) {
+    slots.push(`${String(h).padStart(2, "0")}:00`);
+  }
+  return slots.length ? slots : [DEFAULT_ARRIVAL_TIME];
+}
+
 export const BOOKING_DRAFT_STORAGE_KEY = "gobox:booking-draft-v2";
 export const PENDING_BOOKING_STORAGE_KEY = "gobox:pending-booking-reservation-v1";
 export const PENDING_SELECTION_STORAGE_KEY = "gobox:pending-booking-selection-v1";

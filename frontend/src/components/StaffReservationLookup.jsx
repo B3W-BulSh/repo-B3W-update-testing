@@ -535,7 +535,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   {L("Ô kho", "Unit")}: <strong>{item.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({item.unitTypeName})
                 </span>
                 <span className="text-right text-slate-500">
-                  {item.startDate} → {item.endDate}
+                  {item.startDate}{item.expectedArrivalTime ? ` (${item.expectedArrivalTime})` : ""} → {item.endDate}
                 </span>
               </div>
 
