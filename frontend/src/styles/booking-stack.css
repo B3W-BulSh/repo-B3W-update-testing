@@ -27,11 +27,11 @@
 }
 .booking-stack .booking-panel > h2 svg {color: var(--ct-accent)}
 .booking-stack .booking-hint {margin: 6px 0;color:var(--ct-muted)}
-html[data-customer-theme="light"] .booking-storage .booking-backdrop {
+html[data-customer-theme] .booking-storage .booking-backdrop {
   display:block;
   background:var(--ct-depot) center / cover no-repeat;
 }
-html[data-customer-theme="light"] .booking-storage .booking-backdrop-art {display:none}
+html[data-customer-theme] .booking-storage .booking-backdrop-art {display:none}
 html[data-customer-theme="light"] .booking-storage .booking-main h1 {
   color:var(--ct-text);
   text-shadow:0 1px 6px white;
@@ -97,6 +97,11 @@ html[data-customer-theme="light"] .booking-storage .rdp-weekday {background:var(
 .booking-profile-grid > div:last-child {grid-column:1/-1}
 .booking-profile-grid label,.booking-customer legend {font-size:14px;font-weight:650;margin-bottom:6px}
 .booking-profile-grid label {display:block}
+.booking-profile-grid input:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color:var(--ct-text);
+  box-shadow:inset 0 0 0 100px var(--ct-bg);
+  caret-color:var(--ct-text);
+}
 .booking-profile-grid input:focus {outline:2px solid var(--ct-accent);outline-offset:1px}
 .booking-contact-note {font-size:14px;color:var(--ct-muted)}
 .booking-profile-grid small {color:var(--ct-accent)}

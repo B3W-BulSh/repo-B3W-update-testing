@@ -5,7 +5,7 @@
 | Mã | E-69 (xem [ERROR_STATUS](../../ERROR_STATUS.md)) |
 | Mức độ (impact) | Trung bình: không hỏng code, nhưng demo dễ chọn trúng lựa chọn báo lỗi hoặc trang trống |
 | Ưu tiên (urgency) | P1 trước demo 08/12 (cần trước code freeze 12:00 ngày 07/12) |
-| Phần | Dữ liệu: `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` (seed), kịch bản demo |
+| Phần | Dữ liệu: `database/GoBox_SQLServer_CleanInstall.sql` (seed), kịch bản demo |
 | Tần suất | Luôn luôn trên DB dựng bằng `scripts/setup-local.ps1` |
 | Tìm thấy | 05/12/2026, phiên 1 của [charter trước demo](../exploratory/2026-12-05-pre-demo-smoke.md) |
 

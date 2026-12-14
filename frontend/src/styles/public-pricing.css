@@ -93,12 +93,6 @@ html:not([data-customer-theme]) .gobox-pricing-page::before {
   align-items: end;
 }
 
-.pricing-facility-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  min-width: 0;
-}
 .pricing-filter-field {
   display: grid;
   gap: 6px;
@@ -808,8 +802,7 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
   }
-  .pricing-facility-fields, .pricing-filter-grid > .pricing-filter-field { grid-column: 1 / -1; }
-  .pricing-facility-fields { gap: 10px; }
+  .pricing-filter-grid > .pricing-filter-field { grid-column: 1 / -1; }
   .pricing-filter-grid .pricing-reset { padding-inline: 12px; }
   .pricing-available-filter { white-space: normal; }
   .pricing-available-filter input { flex-shrink: 0; }
@@ -871,8 +864,4 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
   border-color: #dfc7ac;
   background: #f3e9db;
   color: #835132;
-}
-
-@media (max-width: 520px) {
-  .pricing-facility-fields { grid-template-columns: minmax(0, 1fr); }
 }
