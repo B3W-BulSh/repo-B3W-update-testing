@@ -1277,6 +1277,10 @@ public partial class FacilityStaffService : IFacilityStaffService
                 : RentalAgreementStatusConstants.Completed;
         }
         agreement.UpdatedAt = now;
+        if (agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Terminated)
+        {
+            await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, agreement, now, cancellationToken);
+        }
 
         var moveOut = agreement.MoveOutRequest ?? await _dbContext.MoveOutRequests
             .FirstOrDefaultAsync(m => m.AgreementId == agreement.Id && m.Status != MoveOutStatusConstants.Completed && m.Status != MoveOutStatusConstants.Cancelled, cancellationToken)
@@ -1552,6 +1556,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
         refund.Agreement.DepositBalance = 0m;
         refund.Agreement.UpdatedAt = now;
+        await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, refund.Agreement, now, cancellationToken);
 
         if (refund.Agreement.MoveOutRequest != null)
         {

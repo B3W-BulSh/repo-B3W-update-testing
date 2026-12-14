@@ -738,13 +738,17 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
         // 4. Must be checked in
-
         if (agreement.CheckedInAt == null)
-
         {
-
             throw AppException.FromError(RentalErrors.AgreementNotCheckedIn);
+        }
 
+        if (agreement.Status is not (RentalAgreementStatusConstants.Active
+            or RentalAgreementStatusConstants.ExpiringSoon
+            or RentalAgreementStatusConstants.Overdue
+            or RentalAgreementStatusConstants.MoveOutScheduled))
+        {
+            throw AppException.FromError(RentalErrors.AgreementNotActive);
         }
 
 
