@@ -173,12 +173,15 @@ export default function BookingQuote({
             <span>{isEn ? "Storage" : "Kho đã chọn"} · 1/2</span>
           </div>
           <dl className="pc-facts">
-            <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name}</dd></div>
+            <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name ? tx(size.name) : null}</dd></div>
             <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
             <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area}\u00a0m²`}</dd></div>
             <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")} · {tx(draft.duration)}</dd></div>
             <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
             <div><dt>{isEn ? "Protection" : "Bảo hiểm"}</dt><dd>{planName}</dd></div>
+            <div><dt>{isEn ? "Delivery" : "Cách gửi đồ"}</dt><dd>{draft.deliveryMethod === "pickup"
+              ? (isEn ? "GoBox home pickup" : "GoBox lấy tận nhà")
+              : (isEn ? "Self drop-off" : "Tự mang đến kho")}</dd></div>
           </dl>
           <GoodsSummary
             embedded
@@ -201,11 +204,8 @@ export default function BookingQuote({
             <div><dt>{isEn ? "Full name" : "Họ và tên"}</dt><dd>{draft.contact.fullName}</dd></div>
             <div><dt>{isEn ? "Phone" : "Số điện thoại"}</dt><dd>{draft.contact.phoneNumber}</dd></div>
             <div><dt>Email</dt><dd>{draft.contact.email}</dd></div>
-            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>••••{draft.contact.identityNumber.slice(-4)}</dd></div>
+            <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>{draft.contact.identityNumber}</dd></div>
             <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{draft.contact.address}</dd></div>
-            <div><dt>{isEn ? "Delivery" : "Cách gửi đồ"}</dt><dd>{draft.deliveryMethod === "pickup"
-              ? (isEn ? "GoBox home pickup" : "GoBox lấy tận nhà")
-              : (isEn ? "Self drop-off" : "Tự mang đến kho")}</dd></div>
           </dl>
           <div className="pc-manifest-actions">
             <button className="pc-back" type="button" onClick={() => showReview("details")}>← {isEn ? "Back" : "Quay lại"}</button>

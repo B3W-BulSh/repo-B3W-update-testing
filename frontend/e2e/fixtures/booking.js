@@ -134,7 +134,7 @@ export class BookingPage {
   }
 
   // Development-only SePay webhook simulation (#66: its own button, visible under `npm run dev`).
-  // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
+  // The QR page itself only polls the payment status; it never simulates.
   async simulatePaid() {
     await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
     await expect(this.page.getByRole("heading", { name: "Thanh toán thành công" })).toBeVisible();

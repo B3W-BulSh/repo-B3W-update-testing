@@ -4,7 +4,7 @@ import { FACILITIES } from "../fixtures/booking.js";
 
 // Flow 1 (design doc 06/12): customer picks facility + storage type (not a unit), declares goods,
 // gets a quote, pays by SePay QR. Payment is confirmed with the Development-only
-// simulate endpoint behind the "Tôi đã chuyển khoản" button (visible only under `npm run dev`).
+// simulate endpoint behind the "Giả lập SePay (Dev)" button (visible only under `npm run dev`).
 const BOOKING = {
   facility: FACILITIES.thuDuc,
   size: "Kho Nhỏ",

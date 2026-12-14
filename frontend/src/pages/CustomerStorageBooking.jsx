@@ -38,6 +38,7 @@ import {
 import BookingGoods from "../components/BookingGoods";
 import BookingTerms from "../components/BookingTerms";
 import BookingQuote from "../components/BookingQuote";
+import BookingInvoicePreview from "../components/BookingInvoicePreview";
 import BookingStepper from "../components/BookingStepper";
 import BookingBackdrop from "../components/BookingBackdrop";
 import ZaloLogo from "../components/ZaloLogo";
@@ -500,6 +501,36 @@ export default function CustomerStorageBooking() {
 
     return () => { active = false; };
   }, [isQuoteStep, termsOpen, hasCoverage, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, pricingKey, lang, isEn, ownerUserId, draft.insurancePlan]);
+  // Step 1 order summary: backend quote for the current date/term/plan, refreshed as the form changes.
+  const [previewPricing, setPreviewPricing] = useState(null);
+  const previewKey = JSON.stringify([facility?.id, selectedCatalogType?.id, startDateIso, draft.durationMonths, draft.insurancePlan]);
+  const canPreview = !isQuoteStep && hasCoverage && hasValidDate && Boolean(facility && selectedCatalogType && startDateIso);
+  useEffect(() => {
+    if (!canPreview) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      catalogApi
+        .getPricingQuote({
+          facilityId: Number(facility.id),
+          unitTypeId: Number(selectedCatalogType.id),
+          startDate: startDateIso,
+          durationMonths: Number(draft.durationMonths),
+          insurancePlan: draft.insurancePlan,
+        })
+        .then((data) => { if (active) setPreviewPricing({ key: previewKey, data }); })
+        .catch((err) => {
+          if (active) setPreviewPricing({
+            key: previewKey,
+            error: apiErrorText(err, lang, isEn ? "Could not load the price." : "Không tải được giá."),
+          });
+        });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPreview, previewKey, lang]);
+  const previewCurrent = canPreview && previewPricing?.key === previewKey ? previewPricing : null;
+  const previewQuote = previewCurrent?.data ? getLiveBookingQuote(previewCurrent.data) : null;
+  const previewLoading = canPreview && !previewCurrent;
 
   // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
   if (!selection) {
@@ -508,6 +539,7 @@ export default function CustomerStorageBooking() {
 
   const liveQuote = (isQuoteStep || termsOpen) && !pricingError && livePricing?.key === pricingKey ? livePricing.data : null;
   const quote = liveQuote ? getLiveBookingQuote(liveQuote) : null;
+
 
   async function changePromotion(code) {
     const seq = quoteSeqRef.current;
@@ -761,7 +793,9 @@ export default function CustomerStorageBooking() {
         formRef.current?.reportValidity();
         const invalidTarget =
           (!hasValidDate ? formRef.current?.querySelector(".start-picker .rdp-day_button:enabled") : null) ||
-          (!protectedGoods ? formRef.current?.querySelector("#stored-value") : null) ||
+          // Point at the field that is actually wrong: the value/plan, or the missing proof files.
+          (!(Number(draft.declaredValue) > 0) || !hasCoverage ? formRef.current?.querySelector("#stored-value") : null) ||
+          (proofs.length === 0 ? formRef.current?.querySelector(".proof-upload .proof-add") : null) ||
           (goodsError ? formRef.current?.querySelector(".goods-trigger") : null) ||
           formRef.current?.querySelector(":invalid, [aria-invalid='true']") ||
           (!draft.deliveryMethod ? formRef.current?.querySelector("input[name='deliveryMethod']") : null);
@@ -851,6 +885,7 @@ export default function CustomerStorageBooking() {
             <form ref={formRef} id="booking-form" onSubmit={handleSubmit} noValidate>
               {!isQuoteStep && (
                 <>
+                  <div className="booking-details-layout">
                   <div className="booking-details booking-stack">
                     {dependencyNotice && (
                       <div role="status" className="booking-dependency-notice">
@@ -930,7 +965,8 @@ export default function CustomerStorageBooking() {
 
                     <Panel title={isEn ? "Rental term & protection" : "Thời hạn thuê & bảo hiểm"} icon={Clock}>
                       <BookingProtection draft={draft} patch={patch} en={isEn} rate={dateAvailability.rate ?? selectedOffer.fromRate}
-                        proofs={proofs} setProofs={setProofs} busy={compressing} setBusy={setCompressing}/>
+                        proofs={proofs} setProofs={setProofs} busy={compressing} setBusy={setCompressing}
+                        showMissing={showMissingSummary}/>
                     </Panel>
 
                     <BookingGoods
@@ -1099,11 +1135,13 @@ export default function CustomerStorageBooking() {
                       <div className="booking-price-bar" aria-live="polite">
                         <div className="booking-price-bar-meta">
                           <small>
-                            {isEn
-                              ? `Estimated rent (${draft.durationMonths} mo) + protection (excl. deposit & fees)`
-                              : `Tạm tính tiền thuê (${draft.durationMonths} tháng) + bảo hiểm (chưa gồm cọc & phí)`}
+                            {previewQuote
+                              ? (isEn ? "Due now (rent, protection, deposit & fees)" : "Cần thanh toán lần đầu (thuê, bảo hiểm, cọc & phí)")
+                              : isEn
+                                ? `Estimated rent (${draft.durationMonths} mo) + protection (excl. deposit & fees)`
+                                : `Tạm tính tiền thuê (${draft.durationMonths} tháng) + bảo hiểm (chưa gồm cọc & phí)`}
                           </small>
-                          <strong>{localizedMoney(estSummaryTotal)}</strong>
+                          <strong>{localizedMoney(previewQuote ? previewQuote.firstPayment : estSummaryTotal)}</strong>
                         </div>
                         <button type="submit" className="booking-price-bar-cta" disabled={submitting}>
                           {isEn ? "Review & payment" : "Kiểm tra & thanh toán"}
@@ -1111,6 +1149,21 @@ export default function CustomerStorageBooking() {
                         </button>
                       </div>
                     )}
+                  </div>
+                  <BookingInvoicePreview
+                    isEn={isEn}
+                    money={localizedMoney}
+                    facilityName={facility.name}
+                    unitLabel={[selectedSize?.name ? tx(selectedSize.name) : null, `${num(selectedCatalogType.areaM2)} m²`].filter(Boolean).join(" · ")}
+                    date={hasValidDate ? draft.date : null}
+                    months={draft.durationMonths}
+                    insurancePlan={hasCoverage ? draft.insurancePlan : null}
+                    declaredValue={draft.declaredValue}
+                    quote={previewQuote}
+                    loading={previewLoading}
+                    error={previewCurrent?.error}
+                    estimate={{ rent: estRentTotal, insurance: estInsuranceTotal }}
+                  />
                   </div>
                 </>
               )}
