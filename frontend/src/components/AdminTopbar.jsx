@@ -7,6 +7,7 @@ import CustomerThemeButton from "./CustomerThemeButton";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { siteUrl } from "../config/portals";
+import ProtectedImage from "./ProtectedImage";
 
 export default function AdminTopbar({
   children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
@@ -87,7 +88,7 @@ export default function AdminTopbar({
           >
             <span className="admin-avatar overflow-hidden flex items-center justify-center">
               {profile?.avatarUrl ? (
-                <img src={profile.avatarUrl} alt="Avatar" className="h-full w-full object-cover rounded-full" />
+                <ProtectedImage src={profile.avatarUrl} alt="Avatar" className="h-full w-full object-cover rounded-full" />
               ) : (
                 initial
               )}

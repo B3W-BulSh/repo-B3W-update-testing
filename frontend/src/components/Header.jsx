@@ -17,6 +17,7 @@ import AuthMenu from "./auth/AuthMenu";
 import "../styles/start-booking.css";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, getDefaultRouteForUser, hasAnyRole } from "../constants/roles";
 import { activeCustomerNavKey } from "../domain/usecases/storageEntryAccess";
+import ProtectedImage from "./ProtectedImage";
 
 const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", icon: House },
@@ -294,7 +295,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
               >
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ds-navy text-[13px] font-bold text-white overflow-hidden">
                   {avatar.url ? (
-                    <img src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
+                    <ProtectedImage src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
                   ) : (
                     isCorePortal ? <CircleUserRound size={26} strokeWidth={1.7} aria-hidden="true" /> : (user.fullName || user.email || "U").charAt(0).toUpperCase()
                   )}

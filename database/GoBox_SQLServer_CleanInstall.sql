@@ -1055,6 +1055,7 @@ CREATE TABLE [core].refunds (
     reason nvarchar(255) NOT NULL,
     provider nvarchar(255) NOT NULL,
     provider_refund_id nvarchar(255),
+    proof_image_url nvarchar(500),
     idempotency_key nvarchar(255) NOT NULL UNIQUE,
     status nvarchar(255) NOT NULL DEFAULT 'requested'
         CHECK (status IN (

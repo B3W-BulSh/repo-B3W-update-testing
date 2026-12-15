@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import STORAGE_KEYS from "../constants/storageKeys";
 import staffRentalApi from "../services/api/staffRentalApi";
 import MediaUpload from "./MediaUpload";
+import { openProtectedFile } from "./ProtectedImage";
 
 export default function MoveOutInspection({ moveOut, onCompleted }) {
   const { t } = useLanguage();
@@ -191,9 +192,13 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
                   <p className="text-[11px] text-amber-900">Ảnh biên nhận chi tiền có chữ ký của khách (không bắt buộc)</p>
                   {cashProof ? (
                     <div className="flex items-center gap-2">
-                      <a href={cashProof.url} target="_blank" rel="noreferrer" className="max-w-[220px] truncate font-semibold underline">
+                      <button
+                        type="button"
+                        onClick={() => openProtectedFile(cashProof.url)}
+                        className="max-w-[220px] truncate font-semibold underline text-left"
+                      >
                         {cashProof.name}
-                      </a>
+                      </button>
                       <button
                         type="button"
                         disabled={cashPaying}

@@ -24,6 +24,8 @@ public partial class Refund
 
     public string? ProviderRefundId { get; set; }
 
+    public string? ProofImageUrl { get; set; }
+
     public string IdempotencyKey { get; set; } = null!;
 
     public string Status { get; set; } = null!;

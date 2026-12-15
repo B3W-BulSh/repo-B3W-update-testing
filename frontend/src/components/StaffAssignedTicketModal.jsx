@@ -4,6 +4,7 @@ import staffSupportService from "../api/staffSupportService";
 import StaffTicketReply from "./StaffTicketReply";
 import StaffTicketCharge from "./StaffTicketCharge";
 import MediaUpload from "./MediaUpload";
+import ProtectedImage from "./ProtectedImage";
 
 function formatDate(val) {
   if (!val) return "—";
@@ -304,7 +305,7 @@ export default function StaffAssignedTicketModal({ ticket, isOpen, onClose, onSu
                       <div className="flex flex-wrap gap-2 mt-2">
                         {evidenceUrls.map((url, idx) => (
                           <div key={idx} className="relative group">
-                            <img
+                            <ProtectedImage
                               src={url}
                               alt="Proof"
                               className="h-14 w-14 object-cover rounded-lg border border-slate-200"
@@ -375,7 +376,7 @@ export default function StaffAssignedTicketModal({ ticket, isOpen, onClose, onSu
                       <div className="flex flex-wrap gap-2 mt-2">
                         {evidenceUrls.map((url, idx) => (
                           <div key={idx} className="relative group">
-                            <img
+                            <ProtectedImage
                               src={url}
                               alt="Proof"
                               className="h-14 w-14 object-cover rounded-lg border border-slate-200"

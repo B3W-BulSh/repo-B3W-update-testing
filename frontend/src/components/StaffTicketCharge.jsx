@@ -2,6 +2,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useId, useRef, useState } from "react";
 import staffSupportService from "../api/staffSupportService";
 import mediaService from "../api/mediaService";
+import ProtectedImage from "./ProtectedImage";
 
 function formatCurrency(val) {
   if (val == null || isNaN(val)) return "0 ₫";
@@ -158,7 +159,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
               </label>
               {photoUrl && (
                 <div className="flex items-center gap-2">
-                  <img src={photoUrl} alt="Bằng chứng" className="h-8 w-8 rounded object-cover border border-slate-300" />
+                  <ProtectedImage src={photoUrl} alt="Bằng chứng" className="h-8 w-8 rounded object-cover border border-slate-300" />
                   <span className="text-[11px] text-emerald-700 font-medium">✓ Đã tải ảnh lên</span>
                   <button
                     type="button"

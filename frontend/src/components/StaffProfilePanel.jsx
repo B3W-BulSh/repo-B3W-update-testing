@@ -3,6 +3,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
 import { useAccountProfile } from "../hooks/useAccountProfile";
 import { usePasswordChange } from "../hooks/usePasswordChange";
+import ProtectedImage from "./ProtectedImage";
 
 export default function StaffProfilePanel() {
   const { lang } = useLanguage();
@@ -56,7 +57,7 @@ export default function StaffProfilePanel() {
             <div className="relative shrink-0">
               <div className="h-16 w-16 rounded-full border-2 border-[#d2cfc6] overflow-hidden bg-[#282828] text-[#fffefa] flex items-center justify-center text-xl font-bold shadow-xs">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  <ProtectedImage src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
                 ) : (
                   userInitial
                 )}

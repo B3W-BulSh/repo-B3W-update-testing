@@ -5,4 +5,5 @@ public sealed record MediaUploadInput(
     string ContentType,
     long Length,
     Stream Content,
-    string? PublicBaseUrl = null);
+    string? PublicBaseUrl = null,
+    long? UploaderUserId = null);
