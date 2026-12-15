@@ -28,6 +28,24 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   await expect(page.locator(".term-cards b")).toHaveText(["1 tháng", "3 tháng", "6 tháng", /12 tháng/]);
   await page.locator(".term-cards button").nth(2).click();
   const plans = page.locator(".plan-cards button");
+  const proof = page.locator(".proof-upload");
+  await expect(proof).toHaveAttribute("data-state", "default");
+  await expect(proof.getByRole("alert")).toHaveCount(0);
+  const premiumName = plans.nth(2).locator("b > span");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(premiumName).toHaveCSS("animation-name", "premium-lettering");
+  await expect(premiumName).toHaveCSS("animation-iteration-count", "infinite");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(premiumName).toHaveCSS("animation-name", "none");
+  await expect(premiumName).toHaveCSS("color", "rgb(232, 206, 150)");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const plan of await plans.all()) {
+    await plan.click();
+    await expect(plan).toHaveAttribute("aria-pressed", "true");
+    await expect(plan.locator(".plan-check")).toBeVisible();
+    await expect(page.locator(".plan-check")).toHaveCount(1);
+  }
+  await plans.first().click();
   const total = page.locator(".plan-sum b");
   const cap = page.locator(".booking-protection p[aria-live] b");
   const value = page.locator("#stored-value");
@@ -65,6 +83,7 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   const upload = page.locator(".proof-file");
   await upload.setInputFiles(Array.from({ length: 6 }, (_, i) => ({ ...bad, name: i + ".png" })));
   await expect(page.locator(".proof-upload [role=alert]")).toContainText("tối đa 5 tệp");
+  await expect(proof).toHaveAttribute("data-state", "error");
   await upload.setInputFiles(bad);
   await expect(page.locator(".proof-upload [role=alert]")).toContainText("Không đọc được ảnh");
   await expect(page.locator(".proof-strip img")).toHaveCount(0);
@@ -85,6 +104,9 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
     ...["jpg","jpeg"].map(ext => ({name:"receipt."+ext,mimeType:"image/jpeg",buffer:jpg}))]);
   // Images are compressed one by one on a canvas; wait for the upload to finish before counting (#202).
   await expect(page.getByRole("button", { name: /Đang xử lý/ })).toHaveCount(0, { timeout: 20_000 });
+  await expect(proof).toHaveAttribute("data-state", "success");
+  await expect(proof.getByRole("status")).toContainText("4/5");
+  await expect(proof.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".proof-strip img")).toHaveCount(3);
   await expect(page.locator(".proof-pdf")).toHaveAttribute("download", "invoice.PDF");
   await page.getByRole("button",{name:"Xóa tệp 1"}).click();
@@ -92,16 +114,20 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("Điều khoản trên điện thoại ở hai chế độ màu", async ({ bookingPage }) => {
+test("Điều khoản trên điện thoại khi hệ thống dùng màu sáng hoặc tối", async ({ bookingPage }) => {
   const { page } = bookingPage;
   await bookingPage.goToDetails({ facility: FACILITIES.cauGiay, size: "Kho Nhỏ" });
   await bookingPage.chooseMoveInToday({ accept: false });
-  for (const mode of ["dark","light"]) {
-    if (await page.locator("html").getAttribute("data-customer-theme") !== mode) {
-      await page.getByRole("button",{name:/Chuyển sang chế độ/}).click();
-    }
-    await expect(page.locator("html")).toHaveAttribute("data-customer-theme",mode);
+  const confirmation = page.locator(".start-picker .rdp-footer");
+  await expect(confirmation).toHaveAttribute("aria-live", "polite");
+  await expect(confirmation.locator(".selected-date-value")).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+  for (const colorScheme of ["dark","light"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator(".dashboard-theme")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-customer-theme", "light");
     await page.setViewportSize({width:390,height:844});
+    await expect(bookingPage.toQuote).toHaveCount(1);
+    await expect(bookingPage.toQuote).toBeInViewport();
     await page.locator(".bt-open").click();
     const dialog = page.locator("dialog.booking-terms");
     await expect(dialog.locator(".bt-summary dl")).toBeVisible();
@@ -158,23 +184,23 @@ test("Khách xem chính sách ở footer Home mà không cần đăng nhập", a
   await expect(link).toBeFocused();
 });
 
-async function expectBookingBackdrop(page, mode) {
-  const backdrop = page.locator(".booking-storage .booking-backdrop");
-  await expect(backdrop).toBeVisible();
-  await expect(backdrop).toHaveCSS("opacity", "1");
-  await expect(backdrop).toHaveCSS("background-image", mode === "dark" ? /night-depot/ : /day-depot/);
-  await expect(backdrop.locator(".booking-backdrop-art:visible")).toHaveCount(0);
+async function expectBookingBackdrop(page) {
+  const pageRoot = page.locator(".booking-storage");
+  await expect(pageRoot).toHaveCSS("background-color", "rgb(253, 252, 247)");
+  await expect(pageRoot).toHaveCSS("background-image", "none");
+  await expect(pageRoot.locator(".booking-backdrop")).toHaveCount(0);
 }
 
-test("Thông tin khách hàng đủ tương phản ở cả hai giao diện", async ({ bookingPage }) => {
+test("Thông tin khách hàng đủ tương phản ở cả hai chế độ màu hệ thống", async ({ bookingPage }) => {
   const { page } = bookingPage;
   await bookingPage.goToDetails({ facility: FACILITIES.cauGiay, size: "Kho Nhỏ" });
   const inputs = page.locator(".booking-profile-grid input");
   await expect(inputs).toHaveCount(5);
-  // Light is the default theme (#187 FB1).
-  for (const mode of ["light", "dark"]) {
-    await expect(page.locator("html")).toHaveAttribute("data-customer-theme", mode);
-    await expectBookingBackdrop(page, mode);
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator(".dashboard-theme")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-customer-theme", "light");
+    await expectBookingBackdrop(page);
     await inputs.first().fill("Khách demo");
     await expect.poll(() => inputs.evaluateAll(fields => {
       function luminance(rgb) {
@@ -191,7 +217,6 @@ test("Thông tin khách hàng đủ tương phản ở cả hai giao diện", as
         return (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
       }));
     })).toBeGreaterThanOrEqual(4.5);
-    if (mode === "light") await page.getByRole("button", { name: "Chuyển sang chế độ tối" }).click();
   }
 });
 
@@ -213,12 +238,13 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await bookingPage.expectBlocked("Thông tin liên hệ khách hàng");
   await email.fill(fields.email);
   await toQuote.click();
+  await expect(page.locator(".pc-case, .pc-screen, .pc-keyboard")).toHaveCount(0);
   const manifest = page.locator(".pc-manifest");
   await expect(manifest).toContainText("1/2");
   await expect(manifest).not.toContainText(fields.email);
   // Delivery describes how goods reach the unit, so it sits with the storage facts.
   await expect(manifest).toContainText("Tự mang đến kho");
-  await expect(manifest.locator(".goods-tags span").first()).toHaveCSS("color", "rgb(23, 62, 56)");
+  await expect(manifest.locator(".goods-tags span").first()).toHaveCSS("color", "rgb(40, 40, 40)");
   const next = manifest.getByRole("button", { name: /Tiếp tục/ });
   await next.click();
   await expect(manifest).toContainText("2/2");
@@ -228,7 +254,7 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await next.click();
   const summary = page.locator(".booking-review-contact");
   await expect(summary).toBeVisible();
-  await expectBookingBackdrop(page, "light");
+  await expectBookingBackdrop(page);
   // The review shows the full ID/passport number so the customer can check it before paying.
   for (const value of [fields.fullName,fields.phoneNumber,fields.email,fields.address,fields.identityNumber]) {
     await expect(summary).toContainText(value);
@@ -237,9 +263,9 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await page.locator(".pc-action").click();
   await expect(page.locator(".pc-due output")).toBeVisible();
   await page.getByRole("button", { name: "Hoàn tất", exact: true }).click();
-  const method = page.locator(".pc-screen .quote-card");
-  await expect(method.locator("h2")).toHaveCSS("color", "rgb(23, 62, 56)");
-  await expect(method.locator(".quote-method-option strong")).toHaveCSS("color", "rgb(23, 62, 56)");
+  const method = page.locator(".booking-review .quote-card");
+  await expect(method.locator("h2")).toHaveCSS("color", "rgb(40, 40, 40)");
+  await expect(method.locator(".quote-method-option strong")).toHaveCSS("color", "rgb(40, 40, 40)");
   await expect(method).toContainText("Cần thanh toán");
   await page.goBack();
   await expect(name).toHaveValue(fields.fullName);
@@ -269,13 +295,14 @@ test("Kho trống có ảnh và liên kết thuê kho", async ({ customerPage: p
   await expect(page).toHaveURL(/\/storage/);
 });
 
-test("Giấy QR và biên nhận đủ tương phản khi đổi giao diện", async ({ customerPage: page }) => {
+test("Giấy QR và biên nhận đủ tương phản khi đổi màu hệ thống", async ({ customerPage: page }) => {
   let paid = false;
   await page.route("**/payments/998877/status", route => route.fulfill({
     json: { success: true, data: { paymentStatus: paid ? "Succeeded" : "Pending" } },
   }));
-  for (const mode of ["light", "dark"]) {
-    if (mode === "dark") await page.getByRole("button", { name: "Chuyển sang chế độ tối" }).click();
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator(".dashboard-theme")).toHaveCount(0);
     for (const confirmed of [false, true]) {
       paid = confirmed;
       await page.evaluate(() => sessionStorage.setItem("gobox:qr-payment-order", JSON.stringify({
@@ -283,7 +310,7 @@ test("Giấy QR và biên nhận đủ tương phản khi đổi giao diện", a
         amount: 4500, facility: "GoBox", duration: "1 tháng",
       })));
       await page.goto(appUrl("/customer/qr-payment"));
-      await expect(page.locator("html")).toHaveAttribute("data-customer-theme", mode);
+      await expect(page.locator("html")).toHaveAttribute("data-customer-theme", "light");
       const slip = page.locator(confirmed ? ".confirmed-slip" : ".transfer-slip");
       await expect(slip).toBeVisible();
       // Both receipt variants have white paper, independent of the surrounding theme.
@@ -306,6 +333,8 @@ test("Hóa đơn tạm tính ở bước 1 không bị thanh điều hướng ch
   const { page } = bookingPage;
   await page.setViewportSize({ width: 1280, height: 720 });
   await bookingPage.goToDetails({ facility: FACILITIES.thuDuc, size: "Kho Nhỏ" });
+  await expect(bookingPage.toQuote).toHaveCount(1);
+  await expect(bookingPage.toQuote).toBeInViewport();
   const invoice = page.locator(".booking-invoice");
   await expect(invoice).toBeVisible();
   await page.mouse.wheel(0, 1500);

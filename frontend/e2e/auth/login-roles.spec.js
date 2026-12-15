@@ -5,12 +5,19 @@ import { appUrl } from "../fixtures/env.js";
 test.describe("Đăng nhập theo vai trò", () => {
   for (const account of ROLE_ACCOUNTS) {
     test(`${account.role} đăng nhập và vào đúng dashboard ${account.dashboard}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript(() => {
+        localStorage.setItem("gobox.dashboard.theme", "dark");
+        localStorage.setItem("gobox.manager.theme", "dark");
+      });
       await loginViaUi(page, account.email);
 
       // The hand-off page calls /v1/auth/me and then reloads the app, which can take longer than the
       // default 5 s when the Vite dev server serves several parallel workers (#202).
       await expect(page).toHaveURL(appUrl(account.dashboard), { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: account.heading, exact: typeof account.heading === "string" }).first()).toBeVisible();
+      await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+      await expect(page.locator('.dashboard-theme, [data-customer-theme="dark"], [data-manager-theme="dark"]')).toHaveCount(0);
     });
   }
 

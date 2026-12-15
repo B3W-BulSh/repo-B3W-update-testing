@@ -4,11 +4,11 @@ import rentalService from "../api/customerRentalService";
 import AuthorizedMembersPanel from "./AuthorizedMembersPanel";
 import { canFetchAccessCredentials } from "../domain/usecases/storageEntryAccess";
 
-export default function RentalAccessPanel({ unit }) {
+export default function RentalAccessPanel({ unit, initialTab = "pin" }) {
   const { lang } = useLanguage();
   const text = (vi, en) => lang === "en" ? en : vi;
   const id = unit.agreementId;
-  const [tab, setTab] = useState("pin");
+  const [tab, setTab] = useState(initialTab);
   const [detail, setDetail] = useState(null);
   const [credentials, setCredentials] = useState(null);
   const [members, setMembers] = useState([]);

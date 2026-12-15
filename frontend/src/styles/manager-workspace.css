@@ -11,7 +11,7 @@ html[data-manager-theme] .fm-shell.admin-shell:not(.admin-task-shell) {
     min-height:var(--fm-bar); height:var(--fm-bar); background:var(--fm-paper)!important;
     border-color:var(--fm-line); padding:0 clamp(14px,2vw,36px);
   }
-  & .admin-topbar :is(.dashboard-theme,.gobox-language-trigger,.admin-icon-button) {
+  & .admin-topbar :is(.gobox-language-trigger,.admin-icon-button) {
     background:var(--fm-paper); border:1px solid var(--fm-line); border-radius:50%;
     color:var(--fm-ink); width:38px; height:38px;
   }

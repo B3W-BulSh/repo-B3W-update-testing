@@ -11,7 +11,6 @@ import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
-import CustomerThemeButton from "./CustomerThemeButton";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import AuthMenu from "./auth/AuthMenu";
 import "../styles/start-booking.css";
@@ -270,7 +269,6 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             </a>
           )}
 
-          {isCustomerPortal && <CustomerThemeButton />}
           {isMarketing || isCorePortal ? <FlagLanguageSwitcher /> : <LanguageSwitcher className="mx-1" />}
 
           {isMarketing ? (

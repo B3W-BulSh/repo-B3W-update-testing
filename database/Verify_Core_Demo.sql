@@ -3,7 +3,7 @@ SET NOCOUNT ON;
 DECLARE @today date=CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
 IF (SELECT COUNT(*) FROM core.facilities)<>2
  OR (SELECT COUNT(*) FROM core.facilities WHERE status='active' AND
-    ((code='HCM-TD' AND name=N'Gobox 1') OR (code='HN-CG' AND name=N'Gobox 2')))<>2
+    ((code='HCM-TD' AND name=N'Kho Lê Lợi - Chi nhánh Thủ Đức') OR (code='HN-CG' AND name=N'Kho Ngô Quyền - Chi nhánh Hà Nội')))<>2
  OR (SELECT COUNT(*) FROM core.unit_types WHERE is_bookable=1 AND is_active=1)<>6
  OR (SELECT COUNT(*) FROM core.unit_types WHERE code IN ('STD-S','STD-M','STD-L','FRZ-S','FRZ-M','FRZ-L')
        AND is_active=1 AND is_bookable=1)<>6

@@ -43,7 +43,6 @@ import BookingTerms from "../components/BookingTerms";
 import BookingQuote from "../components/BookingQuote";
 import BookingInvoicePreview from "../components/BookingInvoicePreview";
 import BookingStepper from "../components/BookingStepper";
-import BookingBackdrop from "../components/BookingBackdrop";
 import ZaloLogo from "../components/ZaloLogo";
 import Header from "../components/Header";
 import { coverageOptions } from "../domain/usecases/bookingProtection";
@@ -606,7 +605,6 @@ export default function CustomerStorageBooking() {
     ? Math.round(activeMonthlyRate * (1 - (termOption?.percent || 0) / 100)) * draft.durationMonths
     : 0;
   const estInsuranceTotal = selectedPlanObj ? selectedPlanObj.fee * draft.durationMonths : 0;
-  const estSummaryTotal = estRentTotal + estInsuranceTotal;
 
   const durationLabel = monthsToBookingDuration(draft.durationMonths);
   const canConfirm = Boolean(
@@ -838,7 +836,6 @@ export default function CustomerStorageBooking() {
 
   return (
     <div className="booking-page booking-top-controls booking-storage">
-      <BookingBackdrop variant="booking" />
       <Header active="rent" />
       <BookingStepper
         backAction={!catalogLoading && !catalogError && !invalidSelection && (
@@ -1162,25 +1159,6 @@ export default function CustomerStorageBooking() {
                         <ul>
                           {missingItems.map((item) => <li key={item}>{item}</li>)}
                         </ul>
-                      </div>
-                    )}
-
-                    {activeMonthlyRate > 0 && (
-                      <div className="booking-price-bar" aria-live="polite">
-                        <div className="booking-price-bar-meta">
-                          <small>
-                            {previewQuote
-                              ? (isEn ? "Due now (rent, protection, deposit & fees)" : "Cần thanh toán lần đầu (thuê, bảo hiểm, cọc & phí)")
-                              : isEn
-                                ? `Estimated rent (${draft.durationMonths} mo) + protection (excl. deposit & fees)`
-                                : `Tạm tính tiền thuê (${draft.durationMonths} tháng) + bảo hiểm (chưa gồm cọc & phí)`}
-                          </small>
-                          <strong>{localizedMoney(previewQuote ? previewQuote.firstPayment : estSummaryTotal)}</strong>
-                        </div>
-                        <button type="submit" className="booking-price-bar-cta" disabled={submitting}>
-                          {isEn ? "Review & payment" : "Kiểm tra & thanh toán"}
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </button>
                       </div>
                     )}
                   </div>

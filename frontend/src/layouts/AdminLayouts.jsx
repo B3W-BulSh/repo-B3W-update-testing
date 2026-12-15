@@ -1,6 +1,5 @@
-import { useContext, Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { CustomerThemeContext } from "../context/CustomerThemeContext";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import { useManagementShell } from "../hooks/useManagementShell";
@@ -28,7 +27,6 @@ function ManagementShell({ children }) {
     logout,
   } = useManagementShell();
 
-  const theme = useContext(CustomerThemeContext);
   const { pathname } = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
@@ -75,7 +73,7 @@ function ManagementShell({ children }) {
         {pathname === "/ops/pricing" && <FacilitySwitcher />}
         <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
-          <div key={pathname} className={theme?.light === false ? "gb-page-in dark" : "gb-page-in"}>
+          <div key={pathname} className="gb-page-in">
             <Suspense fallback={<ContentLoading />}>
               {children ?? <Outlet />}
             </Suspense>

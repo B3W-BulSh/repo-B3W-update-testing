@@ -1,3 +1,4 @@
+import UnitMapPin from "./UnitMapPin";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -6,6 +7,7 @@ import "../styles/warehouse-orbit.css";
 
 export default function WarehouseOrbit({
   slots,
+  showPin = false,
   onSelect,
   onTogglePin,
   lang,
@@ -63,7 +65,8 @@ export default function WarehouseOrbit({
       if (!frame && !disposed) frame = requestAnimationFrame(draw);
     }
     const gateLabel = el.querySelector(".orbit-gate");
-    const { scene, targets, gate, highlight, dispose } = warehouseScene(latest.current.slots, requestRender);
+    const { scene, targets, gate, highlight, dispose } = warehouseScene(latest.current.slots, requestRender,
+      getComputedStyle(el).getPropertyValue("--unit-selected").trim() || undefined);
     const labels = Array.from(el.querySelectorAll("[data-unit-id]"));
     const ray = new THREE.Raycaster();
     const meshes = targets.flatMap((item) => item.bounds);
@@ -106,7 +109,11 @@ export default function WarehouseOrbit({
             occupied.some((p) => Math.abs(x - p.x) < w + p.w + 2 && Math.abs(y - p.y) < 22);
           label.style.visibility = hide ? "hidden" : "visible";
           label.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
-          if (!hide) occupied.push({ x, y, w });
+          if (!hide) {
+            occupied.push({ x, y, w });
+            const pin = label.querySelector(".unit-map-pin");
+            if (pin) occupied.push({ x, y: y - (label.offsetHeight + pin.clientHeight) / 2, w: pin.clientWidth / 2 });
+          }
         });
 
       // Keep the entrance legible when a rotation projects it behind a unit label.
@@ -160,7 +167,7 @@ export default function WarehouseOrbit({
       if (!e.buttons && e.pointerType === "mouse") {
         const id = pick(e);
         canvas.style.cursor =
-          id && (latest.current.onSelect || id === latest.current.selected) ? "pointer" : "grab";
+          id && (latest.current.onSelect ? latest.current.slots.some(s => s.unitId === id && s.selectable !== false) : id === latest.current.selected) ? "pointer" : "grab";
       }
     }
     function up(e) {
@@ -244,7 +251,7 @@ export default function WarehouseOrbit({
   return (
     <div className="warehouse-orbit" ref={root} data-lenis-prevent>
       {slots.map((s) => {
-        const active = !!onSelect || s.isCustomerUnit;
+        const active = (onSelect && s.selectable !== false) || s.isCustomerUnit;
         const Tag = active ? "button" : "span";
         return (
           <Tag
@@ -253,7 +260,7 @@ export default function WarehouseOrbit({
             aria-label={s.label || s.unitCode}
             aria-pressed={active ? s.isCustomerUnit : undefined}
             data-testid={
-              onSelect ? "manager-map-unit" : s.isCustomerUnit ? "map-customer-unit" : "map-other-unit"
+              onSelect && s.selectable == null ? "manager-map-unit" : s.isCustomerUnit ? "map-customer-unit" : "map-other-unit"
             }
             data-dim={s.dim || undefined}
             data-model={s.model}
@@ -279,13 +286,14 @@ export default function WarehouseOrbit({
                 : undefined
             }
           >
+            {showPin && s.isCustomerUnit && <UnitMapPin />}
             {s.statusColor && <i style={{ background: s.statusColor }} />}
             {s.isCustomerUnit && tooltip ? (
               tooltip
             ) : (
               <>
                 {s.isCold && "❄ "}
-                {s.unitCode.replace(/^Gobox\d+-(COLD-)?/i, "")}
+                {s.shortName ?? s.unitCode.replace(/^Gobox\d+-(COLD-)?/i, "")}
               </>
             )}
           </Tag>

@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/index.js";
+import { appUrl } from "../fixtures/env.js";
 import { CUSTOMER } from "../fixtures/accounts.js";
 import { FACILITIES } from "../fixtures/booking.js";
 
@@ -30,6 +31,19 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");
     expect(detail.expectedArrivalTime).toBe("14:00");
+
+    // Before handover the unit is still held by the reservation (FR-1-04).
+    await page.goto(appUrl("/customer/my-units"));
+    await page.locator(".mu-sites button").filter({ hasText: reservation.facilityName }).click();
+    const position = reservation.unitCode.split("-").at(-1);
+    const name = "GoBox - " + position;
+    await page.locator(".mu-table").getByRole("button", { name, exact: true }).click();
+    await expect(page.locator(".mu-selected > header h2")).toHaveText(name);
+    await expect(page.locator(".mu-actions .mu-enter")).toHaveCount(0);
+    const map = page.locator(".mu-scene");
+    await expect(map.locator(".orbit-plate, .iso-bay-label")).toHaveCount(12);
+    await expect(map.locator(".orbit-selected, .iso-bay-label.is-mine")).toContainText(position);
+    await expect(map.locator(".orbit-plate, .iso-bay-label").filter({ hasText: "A1-C" })).toHaveCount(1);
   });
 
   test("chọn loại hàng 'Khác' mà chưa mô tả thì không sang được bước báo giá", async ({ bookingPage }) => {

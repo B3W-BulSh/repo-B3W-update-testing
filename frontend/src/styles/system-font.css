@@ -11,8 +11,8 @@ html[data-customer-type] {
   --font-weight-black: 700;
 }
 
-/* Preserve the original metrics inside the booking computer and printed slip. */
-html[data-customer-type] :is(.pc-station, .slip-printer) {
+/* Preserve the original metrics inside the printed slip. */
+html[data-customer-type] .slip-printer {
   --gobox-system-font: var(--gobox-native-font);
   --font-weight-extrabold: 800;
   --font-weight-black: 900;

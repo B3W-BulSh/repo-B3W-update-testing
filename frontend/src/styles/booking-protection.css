@@ -9,7 +9,6 @@
 .start-picker .rdp-month_grid {table-layout:fixed}
 .start-picker .rdp-day_button {margin:auto;font-size:16px}
 .start-picker .rdp-day_button:enabled:hover {outline:1px solid var(--ct-accent)}
-.start-picker .rdp-footer {text-align:center;font-weight:650;color:var(--ct-accent);margin-top:8px}
 .booking-protection {container-type:inline-size; color:var(--ct-text); font-size:14px}
 .booking-protection :is(.term-cards,.plan-cards) {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px;padding-top:10px;
@@ -20,11 +19,11 @@
   border:1px solid var(--ct-line);color:var(--ct-text);background:var(--ct-panel);
   border-radius:11px;transition:background .18s,border-color .18s,box-shadow .18s;
 }
-.booking-protection :is(.term-cards,.plan-cards) button:hover {border-color:var(--ct-accent)}
-.booking-protection :is(.term-cards,.plan-cards) button[aria-pressed=true] {
+.booking-protection .term-cards button:hover {border-color:var(--ct-accent)}
+.booking-protection .term-cards button[aria-pressed=true] {
   border-color:var(--ct-accent);background:var(--ct-soft);box-shadow:inset 0 -2px var(--ct-accent);
 }
-.booking-protection :is(strong,button[aria-pressed=true] b) {color:var(--ct-accent)}
+.booking-protection .term-cards :is(strong,button[aria-pressed=true] b) {color:var(--ct-accent)}
 .booking-protection :is(small,p) {font-size:12px;color:var(--ct-muted);line-height:1.45}
 .booking-protection strong {font-size:13px}
 .sale-ticker {
@@ -34,37 +33,59 @@
 .sale-ticker.popular {background:#ffac46;color:#482300}
 .sale-ticker span {display:block;line-height:21px}
 @media(prefers-reduced-motion:no-preference){
+  .plan-badge { animation: coverage-in .2s ease-out; }
+  @keyframes coverage-in { from { opacity: 0; transform: translateY(4px); } }
   .term-cards button:is(:hover,[aria-pressed=true]) .sale-ticker span {animation:sale-slide .45s ease-out}
   @keyframes sale-slide {to{transform:translateY(-100%)}}
 }
 .booking-protection h3 {border-top:1px solid var(--ct-line);padding-top:18px;margin:19px 0 5px;font-weight:750;display:flex;align-items:center;gap:7px;font-size:16px}
-.booking-protection .plan-cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.booking-protection .plan-cards {grid-auto-rows:1fr;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .booking-protection .plan-cards button {padding:10px 7px;font-size:13px}
 .booking-protection .plan-cards small {font-size:11px}
-.booking-protection .plan-sum {margin-top:9px;display:flex;justify-content:space-between;color:var(--ct-accent)}
 .booking-page .booking-protection label {margin-top:17px;font-weight:700;font-size:14px}
 .coverage-excess {display:block;margin-top:4px;font-weight:650;color:#a33b0a}
 html[data-customer-theme=dark] .coverage-excess {color:#ffca86}
 .proof-value {position:relative}
 .booking-page .booking-protection .proof-value input#stored-value {padding:10px 32px 10px 12px;margin:7px 0;background:var(--ct-bg);border-color:var(--ct-line);color:var(--ct-text)}
 .proof-value b {position:absolute;right:14px;top:50%;transform:translateY(-50%)}
-.proof-upload {margin-top:15px;border:1px dashed var(--ct-accent);border-radius:11px;padding:13px;background:color-mix(in srgb,var(--ct-soft) 65%,transparent)}
-.proof-upload p {margin:4px 0}
-.booking-page .proof-upload input.proof-file {display:none!important}
-.proof-upload > button {display:flex;align-items:center;gap:7px;margin:9px 0 5px;border:1px solid var(--ct-line);padding:7px 12px;border-radius:8px;background:var(--ct-panel);color:var(--ct-accent);font-weight:700}
+.proof-upload {
+  margin-top: 15px;
+  border: 1px solid #d8d4cc;
+  border-radius: 11px;
+  padding: 13px;
+  background: #f7f6f2;
+  color: #262626;
+}
+.proof-upload[data-state="success"] { background: #f0f7f2; border-color: #b8d8c3; }
+.proof-upload[data-state="error"] { background: #fdf1f0; border-color: #b42318; }
+.proof-upload p { margin: 4px 0; color: #77736c; }
+.proof-upload p[role="alert"] { color: #b42318; font-weight: 600; overflow-wrap: anywhere; }
+.proof-upload p[role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #2d6a4f;
+}
+.booking-page .proof-upload input.proof-file { display: none !important; }
+.proof-upload .proof-add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 9px 0 5px;
+  border: 1px solid currentColor;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--ct-panel);
+  color: #93472f;
+  font-weight: 700;
+}
+.proof-upload .proof-add svg, .proof-upload [role="status"] svg { color: inherit; }
+.proof-strip:empty { display: none; }
 .proof-strip {display:flex;flex-wrap:wrap;gap:8px}
 .proof-strip > div {width:53px;position:relative;margin-top:7px}
 .proof-strip img {width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
 .proof-strip button {position:absolute;right:-4px;top:-5px;border-radius:50%;padding:3px;color:white;background:#15273e}
-.proof-upload p[role=alert] {color:#b62a1f}
-html[data-customer-theme=dark] .proof-upload p[role=alert] {color:#ffb3ac}
-.proof-upload p[role=status] {display:flex;align-items:center;gap:5px;color:var(--ct-accent)}
-/* Shown after "Review & payment" is pressed without any proof file. */
-.proof-upload[data-missing] {border-color:#b62a1f;border-style:solid;background:color-mix(in srgb,#b62a1f 6%,transparent)}
-.proof-upload > button[aria-invalid=true] {border-color:#b62a1f;color:#b62a1f}
-.proof-upload p.proof-missing {font-weight:600}
-html[data-customer-theme=dark] .proof-upload[data-missing] {border-color:#ffb3ac}
-html[data-customer-theme=dark] .proof-upload > button[aria-invalid=true] {border-color:#ffb3ac;color:#ffb3ac}
 @container (min-width:510px){
   .booking-protection .term-cards {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -77,34 +98,10 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
 .booking-protection .term-cards button small {margin-block:1px}
 .booking-protection .term-cards button strong {overflow-wrap:anywhere}
 
-.booking-protection .plan-cards button.is-recommended {
-  border-color:var(--ct-accent);
-  outline:2px solid color-mix(in srgb,var(--ct-accent) 24%,transparent);
-}
 .booking-protection .plan-cards .plan-badge {
   position:absolute;top:-11px;right:10px;padding:3px 9px;
   border-radius:14px;font-size:11px;font-weight:750;
   color:#fff;background:#087451;
-}
-.booking-protection .plan-cards button[aria-pressed=true]::after {
-  content:"✓";position:absolute;right:10px;bottom:9px;
-  color:var(--ct-accent);font-size:16px;font-weight:800;
-}
-.booking-protection .plan-cards button .plan-limit {padding-right:15px}
-.booking-protection .plan-cards button:disabled {
-  background:#17191d;border-color:#353941;box-shadow:none;cursor:not-allowed;opacity:1;
-  color:#c4cad1;
-}
-.booking-protection .plan-cards button:disabled :is(b,strong,small) {color:#c4cad1}
-.booking-protection .plan-cards button:disabled small:first-of-type {color:white;font-weight:700}
-@media(prefers-reduced-motion:no-preference) {
-  .booking-protection .plan-cards button {transition:background-color .26s ease,border-color .26s ease,box-shadow .2s ease}
-  .booking-protection .plan-cards button :is(b,strong,small) {transition:color .22s ease}
-  .plan-badge {animation:coverage-in .2s ease-out}
-  @keyframes coverage-in {from{opacity:0;transform:translateY(4px)}}
-}
-@media(prefers-reduced-motion:reduce) {
-  .booking-protection .plan-cards button {transition:none}
 }
 @container (max-width:600px) {
   .booking-stack .booking-protection .plan-cards {grid-template-columns:1fr;gap:16px;padding-top:16px}
@@ -114,8 +111,196 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
   }
   .booking-protection .plan-cards button .plan-limit {grid-column:1/-1;grid-row:2}
   .booking-protection .plan-cards button small:first-of-type {grid-column:1/-1;grid-row:3}
-  .booking-protection .plan-cards button strong {font-size:13px}
 }
 
-.proof-upload p[role=alert] {overflow-wrap:anywhere}
 .proof-pdf {display:grid;place-items:center;aspect-ratio:1;border-radius:6px;background:var(--ct-panel);color:var(--ct-accent);border:1px solid var(--ct-line);font-weight:700}
+
+/* Share the active tier palette with the fee summary. */
+.booking-protection .plan-cards button,
+.booking-protection .plan-sum {
+  --plan-title: #262626;
+  --plan-price: #2d6a4f;
+  --plan-limit: #2d6a4f;
+  --plan-muted: #626262;
+  --plan-ring: #2d6a4f;
+  --check-ink: white;
+  --plan-shadow: 0 0 0 transparent;
+  border-color: #d8d4cc;
+  background: #fcfbf8;
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out, border-color 200ms ease-out;
+}
+.booking-protection :is(.plan-sum, .plan-cards button)[data-plan="ADVANCED"] {
+  --plan-title: #294b65;
+  --plan-price: #93472f;
+  --plan-muted: #626d75;
+  background: linear-gradient(135deg, #f0f5f9 0%, #e7eff5 50%, #d7e4ef 100%);
+  border-color: #b5c8d8;
+}
+.booking-protection :is(.plan-sum, .plan-cards button)[data-plan="PREMIUM"] {
+  --plan-title: #e8ce96;
+  --plan-price: #fff;
+  --plan-limit: #e8ce96;
+  --plan-muted: #bbc9dc;
+  --plan-ring: #e8ce96;
+  --check-ink: #111b30;
+  background: linear-gradient(135deg, #111b30 0%, #293f60 50%, #111b30 100%);
+  border-color: #b89a5e;
+}
+.plan-cards button[data-plan] > b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 21px;
+  font-weight: 800;
+  color: var(--plan-title);
+}
+.plan-cards button[data-plan] > b svg { flex: none; color: inherit; }
+.booking-protection .plan-cards button > strong {
+  color: var(--plan-price);
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.booking-protection .plan-cards button small { color: var(--plan-muted); }
+.plan-cards .plan-limit { padding-right: 24px; }
+.plan-cards .plan-limit span {
+  color: var(--plan-limit);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.booking-protection .plan-cards button:disabled {
+  --plan-title: #595f64;
+  --plan-price: #595f64;
+  --plan-limit: #595f64;
+  --plan-muted: #595f64;
+  background: #efefed;
+  border-color: #d8d4cc;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.booking-protection .plan-cards button[aria-pressed="true"] {
+  border-color: var(--plan-ring);
+  box-shadow: inset 0 0 0 1px var(--plan-ring), var(--plan-shadow);
+}
+.plan-cards .plan-check {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  padding: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--plan-ring);
+  color: var(--check-ink);
+  pointer-events: none;
+}
+.booking-protection :is(.plan-cards button, .proof-add):focus-visible {
+  outline: 3px solid #294b65;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .booking-protection .plan-cards button:enabled:hover {
+    --plan-shadow: 0 5px 14px #13254318;
+    @media (prefers-reduced-motion: no-preference) { transform: translateY(-2px); }
+  }
+  .booking-protection .plan-cards button:enabled:hover[aria-pressed="false"] {
+    box-shadow: var(--plan-shadow);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plan-cards .plan-check { animation: plan-confirm 200ms ease-out; }
+  .plan-cards [data-plan="PREMIUM"][aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 42%, #fff5d914, transparent 58%) 100% 0 / 300% 100%;
+    animation: plan-shine 850ms ease-out;
+  }
+}
+@keyframes plan-confirm {
+  from { opacity: 0; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes plan-shine {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-protection .plan-cards button { transition: none; }
+}
+@container (max-width: 600px) {
+  .plan-cards button[data-plan] > b { justify-content: flex-start; }
+  .booking-protection .plan-cards button > strong { font-size: 16px; }
+}
+
+.booking-protection .plan-sum {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 11px;
+  color: var(--plan-title);
+  font-size: 16px;
+  font-weight: 700;
+}
+.plan-sum small { display: block; color: var(--plan-muted); font-size: 13px; font-weight: 500; }
+.plan-sum b { color: var(--plan-price); font-size: 20px; font-variant-numeric: tabular-nums; }
+@container (max-width: 420px) {
+  .booking-protection .plan-sum { grid-template-columns: auto 1fr; }
+  .plan-sum b { grid-column: 2; }
+}
+
+/* Keep the continuous glint inside the Premium name, away from the amounts. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) {
+    .plan-cards button[data-plan="PREMIUM"]:enabled > b > span {
+      position: relative;
+      background: linear-gradient(110deg, var(--plan-title) 30%, #fffdf5 46% 52%, var(--plan-title) 68%)
+        100% 0 / 240% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: premium-lettering 3.6s linear infinite;
+    }
+    .plan-cards button[data-plan="PREMIUM"]:enabled > b > span::before,
+    .plan-cards button[data-plan="PREMIUM"]:enabled > b > span::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      width: 8px;
+      height: 8px;
+      background: #fffdf5;
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+      animation: premium-glint 3.6s ease-in-out infinite;
+    }
+    .plan-cards button[data-plan="PREMIUM"]:enabled > b > span::before {
+      top: -3px;
+      right: -5px;
+      animation-delay: -1.8s;
+    }
+    .plan-cards button[data-plan="PREMIUM"]:enabled > b > span::after {
+      left: 18%;
+      bottom: -3px;
+      width: 6px;
+      height: 6px;
+      background: var(--plan-title);
+      animation-delay: -.6s;
+    }
+  }
+}
+@keyframes premium-lettering {
+  to { background-position: 0 0; }
+}
+@keyframes premium-glint {
+  0%, 42%, 100% { opacity: 0; transform: scale(.25); }
+  21% { opacity: 1; transform: scale(1); }
+}

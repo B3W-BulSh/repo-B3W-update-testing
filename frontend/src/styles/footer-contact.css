@@ -78,3 +78,33 @@ footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a,butto
   .footer-contact-bar > *::before, .footer-contact-bar > *::after,
   footer:is(.ds-footer, .gobox-auth-page-footer) .footer-contact-bar > :is(a,button) svg { transition: none; }
 }
+
+.footer-company-location {
+  max-width: 340px;
+  margin-top: 18px;
+  font-style: normal;
+}
+.ds-footer .footer-company-location a {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ds-footer .footer-company-location a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ds-footer .footer-company-location a svg {
+  flex: none;
+  margin-top: 2px;
+  color: inherit !important;
+}
+.footer-company-location iframe {
+  display: block;
+  width: 100%;
+  height: 170px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 6px;
+}

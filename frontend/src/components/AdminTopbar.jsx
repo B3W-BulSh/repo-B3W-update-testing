@@ -3,7 +3,6 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
-import CustomerThemeButton from "./CustomerThemeButton";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { siteUrl } from "../config/portals";
@@ -65,7 +64,6 @@ export default function AdminTopbar({
 
         {managerView ? (
           <>
-            <CustomerThemeButton />
             <FlagLanguageSwitcher />
           </>
         ) : <LanguageSwitcher className="mx-1" />}

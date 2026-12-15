@@ -814,6 +814,19 @@ public partial class CustomerRentalService
             .FirstOrDefault();
 
         var assignedUnit = activeAlloc?.StorageUnit;
+        // Before check-in the allocation can still belong to the reservation, as in GetMyRentals.
+        if (assignedUnit == null && agreement.ReservationId > 0)
+        {
+            var reserved = await _dbContext.UnitAllocations.AsNoTracking()
+                .Where(a => a.ReservationId == agreement.ReservationId
+                    && a.Reservation!.CustomerId == customerId
+                    && a.Reservation.FacilityId == agreement.FacilityId
+                    && a.AgreementId == null && a.Status == AllocationStatusConstants.Active
+                    && a.StorageUnit.FacilityId == agreement.FacilityId)
+                .Include(a => a.StorageUnit).ThenInclude(u => u.Area).ThenInclude(ar => ar!.ParentArea)
+                .FirstOrDefaultAsync(cancellationToken);
+            assignedUnit = reserved?.StorageUnit;
+        }
 
         var dto = new CustomerUnitLocationMapDto
         {

@@ -39,17 +39,6 @@ html[data-customer-theme="dark"] .booking-goods .goods-options label.is-selected
   background: var(--ct-soft, #234468);
   color: var(--ct-text, #f2f7ff);
 }
-html[data-customer-theme="dark"] .booking-goods .goods-search input[type="search"] {
-  background: var(--ct-panel, #11263e);
-  color: var(--ct-text, #f2f7ff);
-  border-color: var(--ct-line, #36526f);
-}
-html[data-customer-theme="dark"] .booking-goods .goods-done { color: var(--ct-accent, #ffe0a3); }
-html[data-customer-theme="dark"] .booking-goods .goods-selected span {
-  background: var(--ct-soft, #1b3652);
-  color: var(--ct-text, #f2f7ff);
-  border-color: var(--ct-line, #36526f);
-}
 .goods-prohibited-notice {
   margin-top: 12px;
   padding: 12px 14px;
@@ -59,11 +48,6 @@ html[data-customer-theme="dark"] .booking-goods .goods-selected span {
   color: #92400e;
   font-size: 13.5px;
   line-height: 1.5;
-}
-html[data-customer-theme="dark"] .goods-prohibited-notice {
-  background: #3b2a12;
-  border-color: #d97706;
-  color: #fde68a;
 }
 
 .goods-trigger:focus-visible, .goods-done:focus-visible, .goods-selected button:focus-visible { outline: 2px solid #06f; outline-offset: 2px; }

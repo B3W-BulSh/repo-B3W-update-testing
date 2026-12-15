@@ -2614,9 +2614,9 @@ INSERT INTO [core].facilities (
 )
 
 VALUES
-    (1, 'HCM-TD', 'Gobox 1', '01 Vo Van Ngan', 'Thu Duc City', 'Ho Chi Minh City',
+    (1, 'HCM-TD', N'Kho Lê Lợi - Chi nhánh Thủ Đức', '01 Vo Van Ngan', 'Thu Duc City', 'Ho Chi Minh City',
      10.850700, 106.771900, CONVERT(time, '07:00'), CONVERT(time, '21:00'), 'active'),
-    (2, 'HN-CG', 'Gobox 2', '10 Tran Thai Tong', 'Cau Giay', 'Ha Noi',
+    (2, 'HN-CG', N'Kho Ngô Quyền - Chi nhánh Hà Nội', '10 Tran Thai Tong', 'Cau Giay', 'Ha Noi',
      21.033300, 105.787500, CONVERT(time, '07:00'), CONVERT(time, '21:00'), 'active');
 
 SET IDENTITY_INSERT [core].[facilities] OFF;

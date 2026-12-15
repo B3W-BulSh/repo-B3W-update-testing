@@ -15,7 +15,6 @@ import { apiErrorText } from "../domain/usecases/apiErrorText";
 import { useCustomerText } from "../hooks/useCustomerText";
 import Header from "../components/Header";
 import BookingStepper from "../components/BookingStepper";
-import BookingBackdrop from "../components/BookingBackdrop";
 import paymentApi from "../services/api/paymentApi";
 import reservationApi from "../services/api/reservationApi";
 import { SEPAY_ORDER_STORAGE_KEY, resolveOrderQrCandidates } from "../constants/sepayConfig";
@@ -348,6 +347,7 @@ export default function CustomerQrPayment() {
     body = (
       <div className={paid ? "qr-layout is-paid" : "qr-layout"}>
         <div className="slip-printer">
+          <div className="slip-roll" aria-hidden="true" />
           <div className="slip-housing">
             <div className="slip-controls">
               <span className="slip-brand" aria-hidden="true">GoBox</span>
@@ -535,7 +535,6 @@ export default function CustomerQrPayment() {
 
   return (
     <div className="booking-page booking-page-qr">
-      <BookingBackdrop variant="qr" />
       <Header active="rent" />
       <BookingStepper completed={paid} currentStep={stepperStep} lang={lang} />
       <main className="booking-main qr-page-main">

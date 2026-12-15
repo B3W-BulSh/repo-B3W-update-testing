@@ -17,12 +17,12 @@ html[data-manager-theme] .admin-shell:not(.admin-task-shell) {
     height: 68px; min-height: 68px;
     background: var(--ct-bar) !important;
     border-color: var(--ct-line);
-    & :is(.dashboard-theme,.gobox-language-trigger) {
+    & .gobox-language-trigger {
       display: grid; place-items: center; width: 42px; height: 40px; cursor: pointer;
       border: 1px solid var(--ct-line); border-radius: 8px;
       background: var(--ct-panel); color: var(--ct-accent);
     }
-    & :is(.dashboard-theme,.gobox-language-trigger):hover { background: var(--ct-soft); border-color: var(--ct-accent); }
+    & .gobox-language-trigger:hover { background: var(--ct-soft); border-color: var(--ct-accent); }
     & .admin-avatar {
       width: 34px; height: 34px; border-radius: 50%; background: var(--ct-button);
       color: var(--ct-on-button); font-weight: 750;
@@ -41,7 +41,7 @@ html[data-manager-theme] .admin-shell:not(.admin-task-shell) {
     & :focus-visible { outline: 2px solid var(--ct-accent); outline-offset: 3px; }
   }
   & #admin-content:has(.manager-profile) {
-    background: var(--ct-depot) center / cover no-repeat fixed !important;
+    background: var(--g5-bg) !important;
   }
   & .manager-profile-body {
     width: min(100%, 740px); margin-inline: auto; display: grid; gap: 24px;
@@ -83,26 +83,5 @@ html[data-manager-theme] .admin-shell:not(.admin-task-shell) {
   @media (max-width: 639px) {
     & .manager-profile-body input.text-xs { font-size: 16px; }
     & .profile-avatar { padding-inline: 10px; }
-  }
-}
-html[data-manager-theme="dark"] .admin-shell:not(.admin-task-shell) {
-  & .admin-content {
-    --color-zinc-950: var(--ct-bg);
-    --color-zinc-900: var(--ct-panel);
-    --color-zinc-800: var(--ct-soft);
-    --color-zinc-700: var(--ct-line);
-    --color-zinc-400: var(--ct-muted);
-    --color-zinc-100: var(--ct-text);
-    --color-emerald-700: #7ce1b6;
-    & [role="tab"][data-active] { color: var(--ct-muted); }
-    & [role="tab"][data-active=true] { color: var(--ct-accent); }
-    & [class~="!text-[#91452f]"] { color: var(--ct-accent) !important; }
-    & [class~="!text-[#c70036]"] { color: #ff99aa !important; }
-    --color-blue-700: #ffe0a3;
-    & :is(.bg-white,[class*="bg-[#fffefa]"]) { background-color: var(--ct-panel); }
-    & [class*="bg-[#f1f0ea]"] { background-color: var(--ct-bg); }
-    & [class*="bg-[#f7f5ef]"] { background-color: var(--ct-soft); }
-    & :is([class*="text-[#282828]"],[class*="text-[#0b1c30]"],.text-zinc-900) { color: var(--ct-text); }
-    & :is([class*="text-[#655e54]"],.text-zinc-500,.text-zinc-600) { color: var(--ct-muted); }
   }
 }

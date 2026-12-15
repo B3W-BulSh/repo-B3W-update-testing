@@ -1,5 +1,6 @@
+import AnimatedSelectedDate from "./AnimatedSelectedDate";
 import { useRef, useState } from "react";
-import { ShieldCheck, Upload, X, CheckCircle2 } from "lucide-react";
+import { Check, Crown, Gem, ShieldCheck, Upload, X, CheckCircle2 } from "lucide-react";
 import { Calendar } from "./ui/Calendar";
 import { PRICING_DURATION_OPTIONS } from "../domain/usecases/pricingBookingFlow";
 import { useLanguage } from "../context/LanguageContext";
@@ -10,7 +11,8 @@ export function BookingDate({ date, today, onChange, en }) {
   return <div className="start-picker">
     <Calendar mode="single" required selected={date} defaultMonth={date || today}
       onSelect={onChange} disabled={{before:today}} startMonth={today} today={today}
-      footer={date ? (en ? "Selected date: " : "Ngày đã chọn: ") + date.toLocaleDateString("en-GB") : null}/>
+      footer={<AnimatedSelectedDate label={en ? "Selected date:" : "Ngày đã chọn:"}
+        value={date?.toLocaleDateString("en-GB")} />} />
   </div>;
 }
 
@@ -64,7 +66,7 @@ async function prepareProof(file) {
 
 export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, setBusy, en, showMissing = false}) {
   const {formatCurrency:money} = useLanguage();
-  const [error,setError] = useState("");
+  const [fileErrors, setFileErrors] = useState([]);
   const input = useRef(null);
   const valueInputRef = useRef(null);
   const {selected, recommended, maximum} = coverageOptions(draft.declaredValue, draft.insurancePlan);
@@ -103,15 +105,27 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
   }
   const value = Number(draft.declaredValue);
   const text = (vi,eng) => en ? eng : vi;
+  const PlanIcon = selected?.code === "PREMIUM" ? Crown : selected?.code === "ADVANCED" ? Gem : ShieldCheck;
   const proofMissing = showMissing && !busy && proofs.length === 0;
+  const fileError = fileErrors.map(({ name, reason }) => {
+    if (reason === "count") return text("Chỉ chọn tối đa 5 tệp.", "Select up to five files.");
+    const message = reason === "pdfSize" ? text("PDF vượt quá 3 MB.", "PDF exceeds 3 MB.") :
+      reason === "pdfFormat" ? text("PDF không hợp lệ.", "Invalid PDF.") :
+      text("Không đọc được ảnh. Hãy thử JPG hoặc PNG.", "Cannot read image. Try JPG or PNG.");
+    return name + " — " + message;
+  }).join(" · ");
+  const proofError = fileError || (proofMissing
+    ? text("Chưa có chứng từ. Hãy tải lên ít nhất 1 ảnh hoặc PDF hóa đơn.", "No proof uploaded yet. Add at least one receipt photo or PDF.")
+    : "");
+  const proofState = proofError ? "error" : proofs.length && !busy ? "success" : "default";
   async function choose(e) {
     const files = [...e.target.files];
     e.target.value = "";
     if (!files.length || busy) return;
     if (files.length+proofs.length>5) {
-      setError(text("Chỉ chọn tối đa 5 tệp.","Select up to five files.")); return;
+      setFileErrors([{ reason: "count" }]); return;
     }
-    setError("");
+    setFileErrors([]);
     setBusy(true);
     try {
       for (const file of files) {
@@ -119,10 +133,7 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
           const proof = await prepareProof(file);
           setProofs(old => [...old,proof]);
         } catch (err) {
-          const reason = err.message === "pdfSize" ? text("PDF vượt quá 3 MB.","PDF exceeds 3 MB.") :
-            err.message === "pdfFormat" ? text("PDF không hợp lệ.","Invalid PDF.") :
-            text("Không đọc được ảnh. Hãy thử JPG hoặc PNG.","Cannot read image. Try JPG or PNG.");
-          setError(previous => [previous, file.name + " — " + reason].filter(Boolean).join(" · "));
+          setFileErrors(previous => [...previous, { name: file.name, reason: err.message }]);
         }
       }
     } finally { setBusy(false); }
@@ -144,19 +155,31 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
         const unavailable = value > plan.limit;
         const suggested = recommended?.code === plan.code;
         return (
-          <button key={plan.code} type="button" disabled={unavailable}
+          <button key={plan.code} data-plan={plan.code} type="button" disabled={unavailable}
             className={suggested ? "is-recommended" : undefined}
             aria-pressed={selected?.code === plan.code} onClick={() => patch({insurancePlan:plan.code})}>
-            <b>{text(plan.vi,plan.en)}</b>
+            <b>
+              <span>{text(plan.vi,plan.en)}</span>
+              {plan.code === "PREMIUM" && <Crown size={18} aria-hidden="true" />}
+              {plan.code === "ADVANCED" && <Gem size={15} aria-hidden="true" />}
+            </b>
+            {selected?.code === plan.code && <Check className="plan-check" size={18} strokeWidth={3} aria-hidden="true" />}
             {suggested && <span className="plan-badge">{text("Đề xuất","Recommended")}</span>}
             <strong>{plan.fee ? fullMoney(plan.fee) : text("Miễn phí","Free")}</strong>
             <small>{unavailable ? text("Không khả dụng","Unavailable") : plan.fee ? text("mỗi tháng","per month") : text("Có sẵn","Included")}</small>
-            <small className="plan-limit">{text("Tối đa ","Up to ")}{fullMoney(plan.limit)}</small>
+            <small className="plan-limit">{text("Tối đa ","Up to ")}<span>{fullMoney(plan.limit)}</span></small>
           </button>
         );
       })}
     </div>
-    <p className="plan-sum">{text("Phí bảo hiểm","Insurance")} · {draft.durationMonths} {text("tháng","months")} <b>{selected ? fullMoney(selected.fee*draft.durationMonths) : "—"}</b></p>
+    <div className="plan-sum" data-plan={selected?.code} role="status" aria-atomic="true">
+      <PlanIcon size={21} aria-hidden="true" />
+      <div>
+        <span>{selected ? text("Bảo hiểm " + selected.vi, selected.en + " protection") : text("Chưa chọn gói bảo hiểm", "No plan selected")}</span>
+        <small>{text("Tổng phí", "Total fee")} · {draft.durationMonths} {text("tháng", draft.durationMonths === 1 ? "month" : "months")}</small>
+      </div>
+      <b>{selected ? fullMoney(selected.fee * draft.durationMonths) : "—"}</b>
+    </div>
     <label htmlFor="stored-value">{text("Giá trị hàng gửi kho","Declared goods value")} *</label>
     <div className="proof-value">
       <input ref={valueInputRef} id="stored-value" required inputMode="numeric" autoComplete="off" placeholder={text("Ví dụ 300.000","Example 300,000")}
@@ -171,25 +194,23 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
         <>{text("Trần bồi thường dự kiến","Estimated coverage cap")} <b>{fullMoney(value)}</b> · {text("Theo giá trị được xác nhận và giới hạn gói.","Subject to verified value and plan limit.")}</>
       ) : text("Vui lòng chọn một gói bảo hiểm khả dụng.","Please select an available plan.")}
     </p>
-    <div className="proof-upload" data-missing={proofMissing || undefined}>
+    <div className="proof-upload" data-state={proofState} data-missing={proofMissing || undefined}>
       <b>{text("Chứng từ giá trị hàng hóa","Proof of value")} *</b>
-      <p>{text("Chọn 1–5 tệp hóa đơn hoặc biên lai. Ảnh tự nén, PDF tối đa 3 MB mỗi tệp.","Choose 1–5 receipts. Images are compressed automatically. PDFs up to 3 MB each.")}</p>
+      <p id="proof-instructions">{text("Chọn 1–5 tệp hóa đơn hoặc biên lai. Ảnh tự nén, PDF tối đa 3 MB mỗi tệp.","Choose 1–5 receipts. Images are compressed automatically. PDFs up to 3 MB each.")}</p>
       <input type="file" ref={input} className="proof-file" multiple accept={acceptProof} onChange={choose}/>
-      <button type="button" className="proof-add" aria-invalid={proofMissing || undefined}
-        aria-describedby={proofMissing ? "proof-missing" : undefined}
+      <button type="button" className="proof-add" aria-invalid={proofError ? true : undefined}
+        aria-describedby={proofError ? "proof-instructions proof-error" : "proof-instructions"}
         disabled={busy || proofs.length>=5} onClick={() => input.current.click()}><Upload size={16}/>{busy ? text("Đang xử lý…","Processing…") : text("Tải tệp","Add files")} ({proofs.length}/5)</button>
-      {/* A file error already says what went wrong, so the area shows one alert at a time. */}
-      {!proofs.length && !busy && (proofMissing && !error
-        ? <p id="proof-missing" role="alert" className="proof-missing">{text("Chưa có chứng từ. Hãy tải lên ít nhất 1 ảnh hoặc PDF hóa đơn.","No proof uploaded yet. Add at least one receipt photo or PDF.")}</p>
-        : <p>{text("Cần ít nhất 1 chứng từ.","At least one file is required.")}</p>)}
-      {error && <p role="alert">{error}</p>}
+      {proofError && <p id="proof-error" role="alert">{proofError}</p>}
       <div className="proof-strip">{proofs.map(({src,id,name},i) => <div key={id} title={name}>
         {src.startsWith("data:application/pdf") ?
           <a className="proof-pdf" download={name} href={src} aria-label={name}>PDF</a> :
           <img src={src} alt={text("Chứng từ ","Receipt ")+(i+1)}/>}
-        <button type="button" aria-label={text("Xóa tệp ","Remove file ")+(i+1)} onClick={() => {setError("");setProofs(old => old.filter(p => p.id!==id));}}><X size={14}/></button>
+        <button type="button" aria-label={text("Xóa tệp ","Remove file ")+(i+1)} onClick={() => {setFileErrors([]);setProofs(old => old.filter(p => p.id!==id));}}><X size={14}/></button>
       </div>)}</div>
-      {proofs.length>0 && !busy && <p role="status"><CheckCircle2 size={14}/> {text("Chứng từ đã sẵn sàng","Files ready")}</p>}
+      {proofState === "success" && <p role="status"><CheckCircle2 size={16} aria-hidden="true"/>
+        {text("Chứng từ đã sẵn sàng", "Files ready")} ({proofs.length}/5)
+      </p>}
     </div>
   </div>;
 }

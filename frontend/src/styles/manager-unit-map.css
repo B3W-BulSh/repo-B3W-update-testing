@@ -108,9 +108,6 @@ html[data-manager-theme] .unit-map {
     filter: brightness(0.9);
   }
 }
-html[data-manager-theme="dark"] .unit-map .unit-viewport:has(.warehouse-orbit) {
-  background: radial-gradient(ellipse, #304860, #101f31);
-}
 html[data-manager-theme] dialog.unit-info {
   width: min(590px, 94vw);
   max-height: 90dvh;

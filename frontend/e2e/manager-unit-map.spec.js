@@ -4,6 +4,7 @@ import { appUrl } from "./fixtures/env.js";
 
 async function openMap(page) {
   const manager = ROLE_ACCOUNTS.find((a) => a.dashboard === "/manager/dashboard");
+  await page.emulateMedia({ colorScheme: "dark" });
   await loginViaUi(page, manager.email);
   await expect(page).toHaveURL(appUrl(manager.dashboard), { timeout: 30000 });
   await page.locator(".fm-sections a").nth(1).click();
@@ -60,7 +61,7 @@ test("Orbit a single map and inspect models without writing demo data", async ({
   await expect(tools.nth(2)).toBeEnabled();
   await tools.nth(4).click();
   await expect.poll(async () => Math.abs((await last.boundingBox()).x - before.x)).toBeLessThan(2);
-  await page.locator(".dashboard-theme").click();
+  await expect(page.locator(".dashboard-theme")).toHaveCount(0);
   for (const bay of await bays.all()) {
     await bay.click();
     const label = await bay.getAttribute("aria-label");

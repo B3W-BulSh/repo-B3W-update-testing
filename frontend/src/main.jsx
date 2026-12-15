@@ -9,10 +9,14 @@ import './styles/public-vietnamese-font.css'
 import './styles/system-font.css'
 import App from './App.jsx'
 
-// The shared shell starts light. PortalVisualTheme scopes customer colors to customer routes.
+// All portals use the light palette regardless of system preferences.
 document.documentElement.classList.remove('dark');
 document.documentElement.style.colorScheme = 'light';
-try { localStorage.removeItem('theme'); } catch { /* Storage may be disabled. */ }
+try {
+  localStorage.removeItem('theme');
+  localStorage.removeItem('gobox.dashboard.theme');
+  localStorage.removeItem('gobox.manager.theme');
+} catch { /* Storage may be disabled. */ }
 
 // After a redeploy, an open tab asks for old lazy chunks that no longer exist: reload to pick up the new build.
 // Guarded so a genuinely broken chunk cannot cause a reload loop.

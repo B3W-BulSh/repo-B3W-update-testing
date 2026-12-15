@@ -13,7 +13,7 @@ export const FACILITIES = {
 export class BookingPage {
   constructor(page) {
     this.page = page;
-    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" }).first();
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán", exact: true });
     this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 

@@ -8,7 +8,7 @@ import FacilityIsometricMap from "./FacilityIsometricMap";
 import {
   ILLUSTRATIVE_UNIT_COUNT,
   ISO_CONFIG,
-  buildIllustrativeSlots,
+  buildCustomerSlots,
   classifyUnitLocationState,
   formatCustomerUnitTooltip,
 } from "../domain/usecases/unitLocationMap";
@@ -103,7 +103,7 @@ export default function UnitLocationMapDialog({
 
   const viewState = useMemo(() => classifyUnitLocationState(mapData), [mapData]);
   const slots = useMemo(
-    () => (viewState === "ready" ? buildIllustrativeSlots(mapData?.units, turns) : []),
+    () => (viewState === "ready" ? buildCustomerSlots(mapData?.units, turns) : []),
     [viewState, mapData?.units, turns]
   );
   const customerSlot = useMemo(() => slots.find((s) => s.isCustomerUnit) || null, [slots]);
@@ -331,7 +331,7 @@ export default function UnitLocationMapDialog({
                 aria-label={text(`Mô hình minh họa cơ sở ${facilityTitle}`, `${facilityTitle} illustrative model`)}
               >
                 {!flat ? <Suspense fallback={null}>
-                  <WarehouseOrbit {...{slots,lang,zoom,setZoom,turns,reset,focus}}
+                  <WarehouseOrbit showPin {...{slots,lang,zoom,setZoom,turns,reset,focus}}
                     tooltip={pinnedTooltip ? tooltipText : ""}
                     onTogglePin={() => setPinnedTooltip(v => !v)}
                     fallback={() => {setZoom(1); setFlat(true);}} />

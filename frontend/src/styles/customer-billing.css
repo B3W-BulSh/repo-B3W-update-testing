@@ -3,9 +3,6 @@
   min-height:75vh; color:var(--ct-text); font-size:15px;
   --blue:#1162a4; --green:#087457; --amber:#934e04; --red:#b73034;
 }
-html[data-customer-theme="dark"] .billing-hub {
-  --blue:#93ceff; --green:#7fe4bc; --amber:#ffdb95; --red:#ffaaaa;
-}
 .billing-hub h1 {font-size:clamp(24px,2.4vw,32px);font-weight:750;letter-spacing:-.03em}
 .billing-hub h2 {font-size:19px;font-weight:700}
 .bill-row,.bill-tabs,.bill-controls,.bill-pages,.bill-controls label {

@@ -45,8 +45,8 @@ test("Manager dashboard shows facility data, interactive schedule and navigation
   await expect(page.locator(".fm-plot, .fm-range")).toHaveCount(0);
   const dates = await page.locator(".fm-day time").evaluateAll(nodes => nodes.map(n => n.dateTime));
   expect(dates).toEqual([...new Set(dates)].sort());
-  await page.locator(".dashboard-theme").click();
-  await expect(page.locator("html")).toHaveAttribute("data-manager-theme", "dark");
+  await expect(page.locator(".dashboard-theme")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-manager-theme", "light");
   for (const width of [1280, 1024, 820, 390, 360]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

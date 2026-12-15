@@ -1,3 +1,4 @@
+import BookingCostBreakdown from "./BookingCostBreakdown";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "../styles/booking-terminal.css";
 import { useCustomerText } from "../hooks/useCustomerText";
@@ -9,10 +10,10 @@ import { apiErrorText } from "../domain/usecases/apiErrorText";
 // Mask the untyped text without changing line breaks or screen-reader content.
 function useTerminalTyping(stage, lang, setStage) {
   const typingRoot = useRef(null);
-  const played = useRef(false);
+  const played = useRef(new Set());
   useLayoutEffect(() => {
     const root = typingRoot.current;
-    if (!root || (stage === "details" && played.current)) return;
+    if (!root || played.current.has(stage)) return;
     const typingPrices = stage === "prices";
     if (!CSS.highlights || !Intl.Segmenter ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -55,7 +56,7 @@ function useTerminalTyping(stage, lang, setStage) {
       if (cursor === letters.length) {
         clear();
         if (typingPrices) setStage("offer");
-        else played.current = true;
+        else played.current.add(stage);
         return;
       }
       const rect = letters[cursor].range.getClientRects()[0];
@@ -121,7 +122,7 @@ export default function BookingQuote({
   }
 
   const [stage, setStage] = useState("details");
-  const screen = useRef(null);
+  const review = useRef(null);
   const reviewNavigation = useRef(false);
   function showReview(page) {
     reviewNavigation.current = true;
@@ -129,9 +130,11 @@ export default function BookingQuote({
   }
   useLayoutEffect(() => {
     if (stage === "offer") return;
-    screen.current.scrollTop = 0;
+    if (review.current.getBoundingClientRect().top < 0) {
+      review.current.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     if (reviewNavigation.current) {
-      screen.current.querySelector("h2")?.focus({ preventScroll: true });
+      review.current.querySelector("h2")?.focus({ preventScroll: true });
       reviewNavigation.current = false;
     }
   }, [stage]);
@@ -151,22 +154,8 @@ export default function BookingQuote({
   }, [finish]);
 
   const typingRoot = useTerminalTyping(stage, lang, setStage);
-  const [progress, setProgress] = useState(0);
-  useEffect(() => {
-    if (stage !== "loading") return;
-    const start = performance.now();
-    const interval = window.setInterval(() => {
-      const elapsed = performance.now() - start;
-      setProgress(Math.min(100, Math.floor(elapsed / 23)));
-      if (elapsed >= 2450) setStage("prices");
-    }, 50);
-    return () => window.clearInterval(interval);
-  }, [stage]);
   return (
-    <div className="pc-station">
-      <div className="pc-case">
-        <div className="pc-rim" aria-hidden="true"><b>GoBox</b><i /></div>
-        <div className="pc-screen" ref={screen}>
+    <div className="booking-review" ref={review}>
         {stage === "details" && <section key="details" ref={typingRoot} className="pc-manifest pc-storage-review">
           <div className="pc-review-title">
             <h2 tabIndex={-1}>{facility?.name}</h2>
@@ -195,7 +184,7 @@ export default function BookingQuote({
             </button>
           </div>
         </section>}
-        {stage === "contact" && <section key="contact" className="pc-manifest pc-customer-review">
+        {stage === "contact" && <section key="contact" ref={typingRoot} className="pc-manifest pc-customer-review">
           <div className="pc-review-title">
             <h2 tabIndex={-1}>{isEn ? "Customer information" : "Thông tin khách hàng"}</h2>
             <span>{isEn ? "Customer" : "Khách hàng"} · 2/2</span>
@@ -209,15 +198,15 @@ export default function BookingQuote({
           </dl>
           <div className="pc-manifest-actions">
             <button className="pc-back" type="button" onClick={() => showReview("details")}>← {isEn ? "Back" : "Quay lại"}</button>
-            <button className="pc-action" type="button" onClick={() => { setProgress(0); setStage("loading"); }}>
+            <button className="pc-action" type="button" onClick={() => setStage("prices")}>
               {isEn ? "Confirm details" : "Thông tin chính xác"} →
             </button>
           </div>
         </section>}
-        {stage === "loading" && <section className="pc-loading" role="status"><span>{isEn ? "Preparing your quote" : "Đang lập báo giá"}</span><strong>{progress}%</strong><progress value={progress} max="100" /></section>}
         {(stage === "prices" || stage === "offer") && quote && (
           <section className="pc-prices" aria-label={isEn ? "Quote" : "Báo giá"}>
-            <dl ref={stage === "prices" ? typingRoot : null} className="pc-costs">
+            <BookingCostBreakdown isEn={isEn} total={localizedMoney(quote.total)}
+              typingRoot={stage === "prices" ? typingRoot : null} disabled={stage === "prices"}>
               <div><dt>{isEn ? "Storage rent" : "Tiền thuê kho"} · {quote.months} {isEn ? (quote.months === 1 ? "month" : "months") : "tháng"}</dt><dd>{localizedMoney(quote.storage)}</dd></div>
               {quote.termDiscount > 0 && <div className="pc-saving"><dt>{isEn ? "Term savings" : "Ưu đãi kỳ thuê"} · {quote.months} {isEn ? "months" : "tháng"}</dt><dd>−{localizedMoney(quote.termDiscount)}</dd></div>}
               <div><dt>{isEn ? "Protection" : "Bảo hiểm"} · {planName}</dt><dd>{localizedMoney(quote.insurance)}</dd></div>
@@ -225,8 +214,7 @@ export default function BookingQuote({
               <div><dt>{isEn ? "Refundable deposit" : "Tiền cọc"}</dt><dd>{localizedMoney(quote.deposit)}</dd></div>
               <div><dt>VAT{quote.vatRatePercent > 0 && ` (${quote.vatRatePercent}%)`}</dt><dd>{localizedMoney(quote.tax)}</dd></div>
               {quote.discount > 0 && <div className="pc-saving"><dt>{isEn ? "First-period discount" : "Giảm giá kỳ đầu"}</dt><dd>−{localizedMoney(quote.discount)}</dd></div>}
-              <div className="pc-sum"><dt>{isEn ? "Contract total" : "Tổng hợp đồng"}</dt><dd>{localizedMoney(quote.total)}</dd></div>
-            </dl>
+            </BookingCostBreakdown>
             {stage === "offer" && <>
               <section className="pc-deal">
                 <div className="pc-due">
@@ -234,7 +222,6 @@ export default function BookingQuote({
                   <output>{localizedMoney(quote.firstPayment)}</output>
                 </div>
                 {quote.monthlyDiscount > 0 && <p>{isEn ? "Rent after discount" : "Tiền thuê sau ưu đãi"} · {localizedMoney(quote.baseMonthlyRate - quote.monthlyDiscount)}/{isEn ? "month" : "tháng"}</p>}
-                {quote.insurance > 0 && <p>{isEn ? "Includes full-term protection" : "Đã gồm phí bảo hiểm cả kỳ"} · {localizedMoney(quote.insurance)}</p>}
                 {quote.months > 1 && <p>{isEn ? "Remaining months are billed 7 days before each due date." : "Các tháng sau xuất hóa đơn trước hạn 7 ngày."}</p>}
                 <div className="pc-code">
                   <label htmlFor="booking-discount"><Tag size={14} aria-hidden="true" />{isEn ? "Discount code" : "Mã giảm giá"}</label>
@@ -316,9 +303,6 @@ export default function BookingQuote({
             {paymentAction}
           </div>
         </Card>}
-        </div>
-      </div>
-      <div className="pc-keyboard" aria-hidden="true"><i /><i /><i /></div>
     </div>
   );
 }

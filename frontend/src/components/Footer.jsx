@@ -1,6 +1,6 @@
 import BookingTerms from "./BookingTerms";
 import { useState } from "react";
-import { Phone, Mail, Clock3 } from "lucide-react";
+import { Phone, Mail, Clock3, MapPin } from "lucide-react";
 import fptLogo from "../assets/brand/fpt-university.png";
 import "../styles/footer-contact.css";
 import { useLanguage } from "../context/LanguageContext";
@@ -13,6 +13,27 @@ import { SUPPORT_EMAIL, SUPPORT_HOTLINE } from "../constants/brand";
 
 const SUPPORT_PHONE = SUPPORT_HOTLINE.replace(/\s/g, "");
 const FACEBOOK_URL = "https://www.facebook.com/zaris.01/";
+
+const COMPANY_ADDRESS = "299 Liên Phường, phường Phú Hữu, Quận 9, TP. Hồ Chí Minh";
+const mapQuery = encodeURIComponent(COMPANY_ADDRESS + ", Việt Nam");
+
+function CompanyLocation({ label }) {
+  return (
+    <address className="footer-company-location">
+      <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+        target="_blank" rel="noopener noreferrer"
+        title={label("Mở trong Google Maps", "Open in Google Maps")}>
+        <MapPin size={18} aria-hidden="true" />
+        {label(COMPANY_ADDRESS, "299 Liên Phường, Phú Hữu Ward, District 9, Ho Chi Minh City")}
+      </a>
+      <iframe
+        title={label("Bản đồ địa chỉ công ty GoBox", "GoBox company location")}
+        src={`https://maps.google.com/maps?q=${mapQuery}&hl=${label("vi", "en")}&z=16&output=embed`}
+        loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
+      />
+    </address>
+  );
+}
 
 export function FooterContact({ label, compact = false }) {
   const [showHours, setShowHours] = useState(false);
@@ -40,6 +61,7 @@ export function FooterContact({ label, compact = false }) {
           <Clock3 aria-hidden="true" />
         </button>
       </div>
+      {!compact && <CompanyLocation label={label} />}
     </div>
   );
 }

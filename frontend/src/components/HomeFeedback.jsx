@@ -11,8 +11,8 @@ function CustomerFeedbackQuote({ label }) {
       {label(" xứng đáng tới từng xu.", " — worth every penny.")}
     </blockquote>
     <figcaption className="gobox-feedback-attribution">
-      <strong>Chu Nguyên Chương</strong>
-      <span>Co-Founder Đại Minh Company</span>
+      <strong>Nguyễn Ngọc Hân</strong>
+      <span>{label("Giám đốc Công ty TNHH Cây Thị", "Director of Cây Thị Co., Ltd.")}</span>
     </figcaption>
   </figure>;
 }

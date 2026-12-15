@@ -6,7 +6,7 @@ import RentalAccessPanel from "./RentalAccessPanel";
 import MoveOutRequest from "./MoveOutRequest";
 import UnitTransferRequest from "./UnitTransferRequest";
 
-export default function RentalActionDialog({ action, unit, onClose }) {
+export default function RentalActionDialog({ action, unit, onClose, initialTab }) {
   const dialog = useRef(null);
   const titleId = useId();
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function RentalActionDialog({ action, unit, onClose }) {
       </header>
       <div className="rental-dialog-content">
         {returning && <p className="rental-dialog-intro">{text("Chọn ngày trả kho và tài khoản nhận cọc. Tiền hoàn sẽ được xác định sau khi nhân viên kiểm tra kho và đối soát các khoản cần thanh toán.", "Choose your move-out date and refund account. The final refund is determined after the storage inspection and settlement of outstanding charges.")}</p>}
-        {action === "access" ? <RentalAccessPanel key={unit.agreementId} unit={unit} /> : returning
+        {action === "access" ? <RentalAccessPanel initialTab={initialTab} key={unit.agreementId} unit={unit} /> : returning
           ? <MoveOutRequest rental={unit.rawRental} agreementId={unit.agreementId} embedded portalContainerRef={dialog} />
           : <UnitTransferRequest agreementId={unit.agreementId} facilityId={unit.facilityId} currentFacilityName={unit.facilityName} embedded portalContainerRef={dialog} />}
       </div>
