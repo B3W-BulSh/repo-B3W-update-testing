@@ -25,17 +25,20 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
             throw AppException.FromError(TicketErrors.FacilityNotFound);
 
         var effectiveStorageUnitId = request.StorageUnitId;
+        RentalAgreement? agreement = null;
         if (request.AgreementId.HasValue)
         {
-            var agreementValid = await _dbContext.RentalAgreements
-                .AnyAsync(a => a.Id == request.AgreementId && a.CustomerId == customerId && a.FacilityId == request.FacilityId, cancellationToken);
-            if (!agreementValid)
-                throw AppException.FromError(TicketErrors.AgreementNotFound);
+            agreement = await _dbContext.RentalAgreements
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == request.AgreementId && a.CustomerId == customerId && a.FacilityId == request.FacilityId, cancellationToken)
+                ?? throw AppException.FromError(TicketErrors.AgreementNotFound);
 
             if (!effectiveStorageUnitId.HasValue)
             {
                 effectiveStorageUnitId = await _dbContext.UnitAllocations
-                    .Where(ua => ua.AgreementId == request.AgreementId.Value && ua.Status == AllocationStatusConstants.Active)
+                    .Where(ua => ua.Status == AllocationStatusConstants.Active &&
+                        (ua.AgreementId == request.AgreementId.Value ||
+                         (agreement.ReservationId > 0 && ua.ReservationId == agreement.ReservationId)))
                     .Select(ua => (long?)ua.StorageUnitId)
                     .FirstOrDefaultAsync(cancellationToken);
             }
@@ -49,12 +52,21 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
                 throw AppException.FromError(TicketErrors.StorageUnitNotFound);
         }
 
-        if (request.AgreementId.HasValue && effectiveStorageUnitId.HasValue)
+        long? persistedStorageUnitId = effectiveStorageUnitId;
+        if (agreement is not null && effectiveStorageUnitId.HasValue)
         {
-            var unitBelongsToAgreement = await _dbContext.UnitAllocations
-                .AnyAsync(ua => ua.AgreementId == request.AgreementId.Value && ua.StorageUnitId == effectiveStorageUnitId.Value, cancellationToken);
-            if (!unitBelongsToAgreement)
-                throw AppException.FromError(TicketErrors.StorageUnitNotBelongToAgreement);
+            var hasAgreementAlloc = await _dbContext.UnitAllocations
+                .AnyAsync(ua => ua.StorageUnitId == effectiveStorageUnitId.Value && ua.AgreementId == agreement.Id, cancellationToken);
+            if (!hasAgreementAlloc)
+            {
+                var hasReservationAlloc = agreement.ReservationId > 0 && await _dbContext.UnitAllocations
+                    .AnyAsync(ua => ua.StorageUnitId == effectiveStorageUnitId.Value && ua.ReservationId == agreement.ReservationId, cancellationToken);
+                if (!hasReservationAlloc)
+                    throw AppException.FromError(TicketErrors.StorageUnitNotBelongToAgreement);
+                // Pre-check-in Draft agreements only have a reservation_hold allocation (AgreementId is null),
+                // which SQL trigger trg_support_tickets_validate_scope rejects if both AgreementId and StorageUnitId are set.
+                persistedStorageUnitId = null;
+            }
         }
 
         var category = request.Category?.ToLowerInvariant() ?? string.Empty;
@@ -76,7 +88,7 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
             CustomerId = customerId,
             FacilityId = request.FacilityId,
             AgreementId = request.AgreementId,
-            StorageUnitId = effectiveStorageUnitId,
+            StorageUnitId = persistedStorageUnitId,
             Category = category,
             Priority = priority,
             Subject = request.Subject,

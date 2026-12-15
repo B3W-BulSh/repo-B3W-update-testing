@@ -1069,4 +1069,157 @@ public class BusinessOperationsServiceTests
     {
         Assert.Equal(expected, DepositPolicyReader.ParseMonths(content));
     }
+
+    [Fact]
+    public async Task CreateAndClosePriceRange_ShouldVersionCleanly_AndIncludeRangeInOutsideRangeError()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        db.PriceRanges.RemoveRange(db.PriceRanges);
+        var today = PolicyVersionHelper.GetBusinessToday();
+        db.PriceRanges.Add(new PriceRange
+        {
+            UnitTypeId = 1,
+            MinMonthlyRate = 2_000m,
+            MaxMonthlyRate = 2_000m,
+            ValidFrom = today.AddDays(-5),
+            ValidTo = null,
+            CreatedBy = ActorId,
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var service = new BusinessOperationsService(db);
+
+        // 1. Out-of-range error includes effective min/max
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.UpsertRateAsync(new OperationsUpsertRateRequest
+        {
+            FacilityId = 1,
+            UnitTypeId = 1,
+            MonthlyRate = 5_000m,
+            BookingFee = 0m,
+            ValidFrom = today,
+            ReplaceCurrentRate = true
+        }, ActorId));
+        Assert.Equal(OperationsErrors.PriceOutsideRange.Code, ErrorCode(ex));
+        Assert.Contains("2,000", ex.Message);
+
+        // 2. Creating a new range closes the previous one at today and allows the new rate
+        var created = await service.CreatePriceRangeAsync(new OperationsCreatePriceRangeRequest
+        {
+            UnitTypeId = 1,
+            MinMonthlyRate = 2_000m,
+            MaxMonthlyRate = 10_000m,
+            ValidFrom = today,
+            ReplaceCurrentRange = true
+        }, ActorId);
+        Assert.Equal(10_000m, created.MaxMonthlyRate);
+        Assert.Null(created.ValidTo);
+
+        var list = await service.GetPriceRangesAsync(1, null);
+        Assert.Equal(2, list.Count);
+        Assert.Equal(today, list.Single(r => r.Id != created.Id).ValidTo);
+
+        var rate = await service.UpsertRateAsync(new OperationsUpsertRateRequest
+        {
+            FacilityId = 1,
+            UnitTypeId = 1,
+            MonthlyRate = 5_000m,
+            BookingFee = 0m,
+            ValidFrom = today,
+            ReplaceCurrentRate = true
+        }, ActorId);
+        Assert.Equal(5_000m, rate.MonthlyRate);
+
+        // 3. Closing a range sets ValidTo without modifying historical Min/Max/ValidFrom
+        var tomorrow = today.AddDays(1);
+        var closed = await service.ClosePriceRangeAsync(created.Id, new OperationsClosePriceRangeRequest { ValidTo = tomorrow }, ActorId);
+        Assert.Equal(tomorrow, closed.ValidTo);
+        Assert.Equal(2_000m, closed.MinMonthlyRate);
+        Assert.Equal(10_000m, closed.MaxMonthlyRate);
+    }
+
+    // #219 / PR #228: "Đóng" on a range that started today stops it from tomorrow;
+    // on a range that has not started it cancels the range; it never strands facility rates.
+    [Fact]
+    public async Task ClosePriceRange_WithoutDate_StopsActiveFromTomorrow_CancelsFuture_AndProtectsRates()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        db.PriceRanges.RemoveRange(db.PriceRanges);
+        db.FacilityRates.RemoveRange(db.FacilityRates);
+        var today = PolicyVersionHelper.GetBusinessToday();
+        PriceRange Range(DateOnly from, DateOnly? to = null) => new()
+        {
+            UnitTypeId = 1, MinMonthlyRate = 1_000m, MaxMonthlyRate = 9_000m,
+            ValidFrom = from, ValidTo = to, CreatedBy = ActorId, CreatedAt = DateTimeOffset.UtcNow
+        };
+        var startedToday = Range(today, today.AddDays(10));
+        var future = Range(today.AddDays(10), today.AddDays(20));
+        var futureWithRate = Range(today.AddDays(20));
+        db.PriceRanges.AddRange(startedToday, future, futureWithRate);
+        db.FacilityRates.Add(new FacilityRate
+        {
+            FacilityId = 1, UnitTypeId = 1, MonthlyRate = 5_000m, DepositAmount = 5_000m, BookingFee = 0m,
+            ValidFrom = today.AddDays(25), CreatedBy = ActorId
+        });
+        await db.SaveChangesAsync();
+        var service = new BusinessOperationsService(db);
+
+        // 1. Started today: still applies today, stops from tomorrow.
+        var closed = await service.ClosePriceRangeAsync(startedToday.Id, null, ActorId);
+        Assert.Equal(today.AddDays(1), closed.ValidTo);
+
+        // 2. Closing it again is rejected: it already ends tomorrow.
+        var again = await Assert.ThrowsAsync<AppValidationException>(
+            () => service.ClosePriceRangeAsync(startedToday.Id, null, ActorId));
+        Assert.Equal(OperationsErrors.PriceRangeCloseInvalid.Code, ErrorCode(again));
+
+        // 3. Not started: cancelled (removed) with a DELETE audit row keeping the old values.
+        var cancelled = await service.ClosePriceRangeAsync(future.Id, new OperationsClosePriceRangeRequest(), ActorId);
+        Assert.Equal(future.Id, cancelled.Id);
+        Assert.False(await db.PriceRanges.AnyAsync(p => p.Id == future.Id));
+        var audit = await db.AuditLogs.SingleAsync(a => a.EntityType == nameof(PriceRange) &&
+            a.EntityId == future.Id.ToString() && a.Action == AuditActionConstants.Delete);
+        Assert.Contains("9000", audit.OldValues);
+
+        // 4. A facility rate starts inside the future range: cancelling would strand it, so 409.
+        var blocked = await Assert.ThrowsAsync<AppConflictException>(
+            () => service.ClosePriceRangeAsync(futureWithRate.Id, null, ActorId));
+        Assert.Equal(OperationsErrors.PriceRangeHasRates.Code, ErrorCode(blocked));
+        Assert.True(await db.PriceRanges.AnyAsync(p => p.Id == futureWithRate.Id));
+    }
+
+    // Cancelling a scheduled replacement gives the previous range its old end back (no gap without a range).
+    [Fact]
+    public async Task ClosePriceRange_CancellingScheduledReplacement_ReopensPreviousRange()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        db.PriceRanges.RemoveRange(db.PriceRanges);
+        db.FacilityRates.RemoveRange(db.FacilityRates);
+        var today = PolicyVersionHelper.GetBusinessToday();
+        var current = new PriceRange
+        {
+            UnitTypeId = 1, MinMonthlyRate = 1_000m, MaxMonthlyRate = 9_000m,
+            ValidFrom = today.AddDays(-30), CreatedBy = ActorId, CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.PriceRanges.Add(current);
+        await db.SaveChangesAsync();
+        var service = new BusinessOperationsService(db);
+
+        var scheduled = await service.CreatePriceRangeAsync(new OperationsCreatePriceRangeRequest
+        {
+            UnitTypeId = 1, MinMonthlyRate = 2_000m, MaxMonthlyRate = 8_000m,
+            ValidFrom = today.AddDays(40), ReplaceCurrentRange = true
+        }, ActorId);
+        Assert.Equal(today.AddDays(40), (await db.PriceRanges.SingleAsync(p => p.Id == current.Id)).ValidTo);
+
+        await service.ClosePriceRangeAsync(scheduled.Id, null, ActorId);
+
+        var ranges = await service.GetPriceRangesAsync(1, null);
+        var only = Assert.Single(ranges);
+        Assert.Equal(current.Id, only.Id);
+        Assert.Null(only.ValidTo);
+    }
 }

@@ -392,4 +392,48 @@ public class CustomerSupportTicketServiceTests
         Assert.NotNull(created);
         Assert.Equal(50L, created.StorageUnitId);
     }
+
+    [Fact]
+    public async Task CreateTicket_PreCheckInAgreementWithReservationHold_Succeeds()
+    {
+        await using var db = CreateInMemoryDbContext();
+        db.Facilities.Add(new Facility
+        {
+            Id = 1, Code = "FAC-01", Name = "Facility 1", AddressLine = "123 Street",
+            City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = FacilityStatusConstants.Active
+        });
+        db.StorageUnits.Add(new StorageUnit
+        {
+            Id = 50, FacilityId = 1, UnitCode = "U-50", PhysicalStatus = "reserved"
+        });
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 10, AgreementNo = "AGR-DRAFT", CustomerId = 100, FacilityId = 1,
+            ReservationId = 77, Status = RentalAgreementStatusConstants.Draft
+        });
+        db.UnitAllocations.Add(new UnitAllocation
+        {
+            Id = 99, ReservationId = 77, AgreementId = null, StorageUnitId = 50,
+            AllocationKind = AllocationKindConstants.ReservationHold,
+            Status = AllocationStatusConstants.Active
+        });
+        await db.SaveChangesAsync();
+
+        var service = new CustomerSupportTicketService(db);
+        var result = await service.CreateTicketAsync(100, new CreateSupportTicketRequest(
+            FacilityId: 1,
+            AgreementId: 10,
+            StorageUnitId: 50,
+            Category: TicketCategoryConstants.Access,
+            Priority: TicketPriorityConstants.Normal,
+            Subject: "Pre check-in question",
+            Description: "Need help before check-in"
+        ));
+
+        Assert.NotNull(result);
+        var created = await db.SupportTickets.FindAsync(result.Id);
+        Assert.NotNull(created);
+        Assert.Equal(10L, created!.AgreementId);
+        Assert.Null(created.StorageUnitId);
+    }
 }

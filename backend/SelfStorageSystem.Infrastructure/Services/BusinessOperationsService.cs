@@ -78,10 +78,22 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                     r.FacilityRateId == existing.Id && r.StartDate >= request.ValidTo.Value, ct)))
                 throw AppException.FromError(OperationsErrors.RateInUse);
         }
-        if (!await db.PriceRanges.AnyAsync(p => p.UnitTypeId == request.UnitTypeId &&
-            p.ValidFrom <= request.ValidFrom && (p.ValidTo == null || p.ValidTo > request.ValidFrom) &&
-            p.MinMonthlyRate <= request.MonthlyRate && p.MaxMonthlyRate >= request.MonthlyRate, ct))
-            throw AppException.FromError(OperationsErrors.PriceOutsideRange);
+        var effectiveRange = await db.PriceRanges
+            .AsNoTracking()
+            .Where(p => p.UnitTypeId == request.UnitTypeId &&
+                p.ValidFrom <= request.ValidFrom && (p.ValidTo == null || p.ValidTo > request.ValidFrom))
+            .OrderByDescending(p => p.ValidFrom)
+            .FirstOrDefaultAsync(ct);
+        if (effectiveRange is null ||
+            request.MonthlyRate < effectiveRange.MinMonthlyRate ||
+            request.MonthlyRate > effectiveRange.MaxMonthlyRate)
+        {
+            var detail = effectiveRange is null
+                ? "Chưa có khung giá hiệu lực cho loại kho này vào ngày áp dụng."
+                : $"Tiền thuê tháng phải nằm trong khung giá hiệu lực ({effectiveRange.MinMonthlyRate:N0} - {effectiveRange.MaxMonthlyRate:N0} đ).";
+            throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation(
+                OperationsErrors.PriceOutsideRange.Code, detail));
+        }
 
         await using var replaceTransaction = replaceCurrent && db.Database.IsSqlServer() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(ct)
@@ -472,7 +484,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
     }
 
     private async Task SaveWithAuditAsync(long actorUserId, string entityType, string entityId,
-        string? oldValues, object newValues, CancellationToken ct)
+        string? oldValues, object newValues, CancellationToken ct, string? action = null)
     {
         if (entityId.Length > 255) entityId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entityId)));
         // A single SaveChanges makes the configuration change and its audit record atomic.
@@ -480,7 +492,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         {
             ActorUserId = actorUserId, EntitySchema = AdminConstants.DefaultAuditSchema,
             EntityType = entityType, EntityId = entityId,
-            Action = oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update,
+            Action = action ?? (oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update),
             OldValues = oldValues, NewValues = JsonSerializer.Serialize(newValues), OccurredAt = DateTimeOffset.UtcNow
         });
         try { await db.SaveChangesAsync(ct); }
@@ -808,6 +820,152 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         var items = await rows.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PagedResult<TDto>(items.Select(map).ToList(), total, pageNumber, pageSize);
     }
+
+    public async Task<IReadOnlyList<OperationsPriceRangeDto>> GetPriceRangesAsync(
+        long? unitTypeId = null, DateOnly? effectiveOn = null, CancellationToken ct = default)
+    {
+        var rows = db.PriceRanges.AsNoTracking().Include(p => p.UnitType).AsQueryable();
+        if (unitTypeId.HasValue) rows = rows.Where(p => p.UnitTypeId == unitTypeId.Value);
+        if (effectiveOn.HasValue)
+            rows = rows.Where(p => p.ValidFrom <= effectiveOn.Value && (p.ValidTo == null || p.ValidTo > effectiveOn.Value));
+        var items = await rows
+            .OrderBy(p => p.UnitTypeId)
+            .ThenByDescending(p => p.ValidFrom)
+            .ThenByDescending(p => p.Id)
+            .ToListAsync(ct);
+        return items.Select(MapPriceRange).ToList();
+    }
+
+    public async Task<OperationsPriceRangeDto> CreatePriceRangeAsync(
+        OperationsCreatePriceRangeRequest request, long actorUserId, CancellationToken ct = default)
+    {
+        var today = PolicyVersionHelper.GetBusinessToday();
+        if (request.MinMonthlyRate < 0 || request.MaxMonthlyRate < request.MinMonthlyRate ||
+            request.ValidFrom == default || request.ValidFrom < today)
+            throw AppException.FromError(OperationsErrors.PriceRangeInvalid);
+
+        await EnsureActorAsync(actorUserId, ct);
+        var unitType = await db.UnitTypes.FirstOrDefaultAsync(t => t.Id == request.UnitTypeId && t.IsActive, ct)
+            ?? throw AppException.FromError(OperationsErrors.UnitTypeNotFound);
+
+        await using var tx = request.ReplaceCurrentRange && db.Database.IsSqlServer() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+
+        if (request.ReplaceCurrentRange)
+        {
+            if (await db.PriceRanges.AnyAsync(p => p.UnitTypeId == request.UnitTypeId && p.ValidFrom >= request.ValidFrom, ct))
+                throw AppException.FromError(OperationsErrors.PriceRangeOverlap);
+
+            var current = await db.PriceRanges
+                .Where(p => p.UnitTypeId == request.UnitTypeId &&
+                            p.ValidFrom < request.ValidFrom && (p.ValidTo == null || p.ValidTo > request.ValidFrom))
+                .ToListAsync(ct);
+            foreach (var existing in current)
+            {
+                existing.UnitType = unitType;
+                var before = JsonSerializer.Serialize(MapPriceRange(existing));
+                existing.ValidTo = request.ValidFrom;
+                await SaveWithAuditAsync(actorUserId, nameof(PriceRange), existing.Id.ToString(), before, MapPriceRange(existing), ct);
+            }
+        }
+        else if (await db.PriceRanges.AnyAsync(p => p.UnitTypeId == request.UnitTypeId &&
+            (p.ValidTo == null || p.ValidTo > request.ValidFrom), ct))
+        {
+            throw AppException.FromError(OperationsErrors.PriceRangeOverlap);
+        }
+
+        var range = new PriceRange
+        {
+            UnitTypeId = unitType.Id,
+            UnitType = unitType,
+            MinMonthlyRate = request.MinMonthlyRate,
+            MaxMonthlyRate = request.MaxMonthlyRate,
+            ValidFrom = request.ValidFrom,
+            ValidTo = null,
+            CreatedBy = actorUserId,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.PriceRanges.Add(range);
+        await SaveWithAuditAsync(actorUserId, nameof(PriceRange), $"{range.UnitTypeId}:{range.ValidFrom:yyyy-MM-dd}", null, MapPriceRange(range), ct);
+        if (tx is not null)
+            await tx.CommitAsync(ct);
+        return MapPriceRange(range);
+    }
+
+    public async Task<OperationsPriceRangeDto> ClosePriceRangeAsync(
+        long id, OperationsClosePriceRangeRequest? request, long actorUserId, CancellationToken ct = default)
+    {
+        await EnsureActorAsync(actorUserId, ct);
+        var range = await db.PriceRanges.Include(p => p.UnitType).FirstOrDefaultAsync(p => p.Id == id, ct)
+            ?? throw AppException.FromError(OperationsErrors.PriceRangeNotFound);
+
+        var today = PolicyVersionHelper.GetBusinessToday();
+        var before = JsonSerializer.Serialize(MapPriceRange(range));
+
+        // #219: closing a range that has not started yet cancels it. The schema requires valid_to > valid_from,
+        // so a range that never applied is removed; the audit row keeps its values.
+        if (request?.ValidTo is null && range.ValidFrom > today)
+        {
+            await EnsureNoRatesUnderRangeFromAsync(range, range.ValidFrom, ct);
+            var cancelled = MapPriceRange(range);
+            await using var tx = db.Database.IsSqlServer() && db.Database.CurrentTransaction is null
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            // Remove first: the SQL trigger rejects overlapping ranges, so the previous range is extended afterwards.
+            var reopenUntil = range.ValidTo;
+            var previous = await db.PriceRanges.Include(p => p.UnitType)
+                .FirstOrDefaultAsync(p => p.UnitTypeId == range.UnitTypeId && p.ValidTo == range.ValidFrom, ct);
+            db.PriceRanges.Remove(range);
+            await SaveWithAuditAsync(actorUserId, nameof(PriceRange), range.Id.ToString(), before,
+                new { Cancelled = true }, ct, AuditActionConstants.Delete);
+
+            // Undo the replacement: the range that CreatePriceRange ended at this start date runs on again.
+            if (previous is not null)
+            {
+                var previousBefore = JsonSerializer.Serialize(MapPriceRange(previous));
+                previous.ValidTo = reopenUntil;
+                await SaveWithAuditAsync(actorUserId, nameof(PriceRange), previous.Id.ToString(), previousBefore,
+                    MapPriceRange(previous), ct);
+            }
+            if (tx is not null)
+                await tx.CommitAsync(ct);
+            return cancelled;
+        }
+
+        // Default: the range still applies today and stops from tomorrow.
+        var closeDate = request?.ValidTo ?? today.AddDays(1);
+        if (closeDate < today || closeDate <= range.ValidFrom || (range.ValidTo.HasValue && closeDate >= range.ValidTo.Value))
+            throw AppException.FromError(OperationsErrors.PriceRangeCloseInvalid);
+        await EnsureNoRatesUnderRangeFromAsync(range, closeDate, ct);
+
+        range.ValidTo = closeDate;
+        await SaveWithAuditAsync(actorUserId, nameof(PriceRange), range.Id.ToString(), before, MapPriceRange(range), ct);
+        return MapPriceRange(range);
+    }
+
+    // A facility rate starting on or after `from` inside this range would be left without a range.
+    private async Task EnsureNoRatesUnderRangeFromAsync(PriceRange range, DateOnly from, CancellationToken ct)
+    {
+        if (await db.FacilityRates.AnyAsync(r => r.UnitTypeId == range.UnitTypeId && r.ValidFrom >= from &&
+                r.ValidFrom >= range.ValidFrom && (range.ValidTo == null || r.ValidFrom < range.ValidTo), ct))
+            throw AppException.FromError(OperationsErrors.PriceRangeHasRates);
+    }
+
+    private static OperationsPriceRangeDto MapPriceRange(PriceRange p) => new()
+    {
+        Id = p.Id,
+        UnitTypeId = p.UnitTypeId,
+        UnitTypeCode = p.UnitType?.Code ?? string.Empty,
+        UnitTypeName = p.UnitType?.Name ?? string.Empty,
+        MinMonthlyRate = p.MinMonthlyRate,
+        MaxMonthlyRate = p.MaxMonthlyRate,
+        ValidFrom = p.ValidFrom,
+        ValidTo = p.ValidTo,
+        CreatedBy = p.CreatedBy,
+        CreatedAt = p.CreatedAt
+    };
 
     private static OperationsRateDto MapRate(FacilityRate rate) => new()
     {

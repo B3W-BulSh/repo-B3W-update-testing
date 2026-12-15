@@ -8,6 +8,9 @@ public interface IBusinessOperationsService
     Task<PagedResult<OperationsRateDto>> GetRatesAsync(OperationsRateQueryParameters query, CancellationToken cancellationToken = default);
     Task<OperationsRateDto> UpsertRateAsync(OperationsUpsertRateRequest request, long actorUserId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<OperationsRateDto>> BulkUpsertRatesAsync(BulkUpsertRatesRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<OperationsPriceRangeDto>> GetPriceRangesAsync(long? unitTypeId = null, DateOnly? effectiveOn = null, CancellationToken cancellationToken = default);
+    Task<OperationsPriceRangeDto> CreatePriceRangeAsync(OperationsCreatePriceRangeRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<OperationsPriceRangeDto> ClosePriceRangeAsync(long id, OperationsClosePriceRangeRequest? request, long actorUserId, CancellationToken cancellationToken = default);
     Task<PagedResult<OperationsFeeDto>> GetFeesAsync(OperationsFeeQueryParameters query, CancellationToken cancellationToken = default);
     Task<OperationsFeeDto> UpsertFeeAsync(OperationsUpsertFeeRequest request, long actorUserId, CancellationToken cancellationToken = default);
     Task<PagedResult<OperationsPromotionDto>> GetPromotionsAsync(OperationsPromotionQueryParameters query, CancellationToken cancellationToken = default);

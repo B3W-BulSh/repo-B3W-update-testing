@@ -18,6 +18,11 @@ public static class OperationsErrors
     public static readonly Error RateReplaceInvalid = Error.Validation("Operations.RateReplaceInvalid", "Giá mới phải bắt đầu từ hôm nay trở đi và không đặt ngày kết thúc; nó áp dụng tới khi có giá khác thay thế.");
     public static readonly Error RateInUse = Error.Conflict("Operations.RateInUse", "A rate referenced by a reservation cannot be changed; create a new rate period instead.");
     public static readonly Error PriceOutsideRange = Error.Validation("Operations.PriceOutsideRange", "The monthly rate must fall within an effective price range for this unit type.");
+    public static readonly Error PriceRangeNotFound = Error.NotFound("Operations.PriceRangeNotFound", "The price range was not found.");
+    public static readonly Error PriceRangeOverlap = Error.Conflict("Operations.PriceRangeOverlap", "A price range already exists for this unit type and overlapping effective period.");
+    public static readonly Error PriceRangeInvalid = Error.Validation("Operations.PriceRangeInvalid", "Khung giá mới phải có giá tối thiểu <= giá tối đa, không âm, và ngày bắt đầu từ hôm nay trở đi.");
+    public static readonly Error PriceRangeCloseInvalid = Error.Validation("Operations.PriceRangeCloseInvalid", "Ngày đóng khung giá phải từ hôm nay trở đi, sau ngày bắt đầu và trước ngày kết thúc hiện tại.");
+    public static readonly Error PriceRangeHasRates = Error.Conflict("Operations.PriceRangeHasRates", "Đã có giá cơ sở bắt đầu trong khoảng sẽ bị đóng của khung giá này. Hãy đổi hoặc gỡ các giá đó trước.");
     public static readonly Error DuplicatePromotionCode = Error.Conflict("Operations.DuplicatePromotionCode", "A promotion with this code already exists.");
     public static readonly Error DuplicateFacilityCode = Error.Conflict("Operations.DuplicateFacilityCode", "A facility with this code already exists.");
     public static readonly Error InvalidTimezone = Error.Validation("Operations.InvalidTimezone", "Timezone must be a valid time zone identifier.");

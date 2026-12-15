@@ -641,6 +641,55 @@ public class ManagerController : ControllerBase
         return Ok(ApiResponse<PagedResult<OperationsRateDto>>.Ok(result, "Retrieved facility rates successfully."));
     }
 
+    [HttpGet("pricing/price-ranges")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<OperationsPriceRangeDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPriceRanges(
+        [FromQuery] long? unitTypeId,
+        [FromQuery] DateOnly? effectiveOn,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUser(out _, out _))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        var result = await _operationsService.GetPriceRangesAsync(unitTypeId, effectiveOn, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<OperationsPriceRangeDto>>.Ok(result, "Retrieved price ranges successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpPost("pricing/price-ranges")]
+    [ProducesResponseType(typeof(ApiResponse<OperationsPriceRangeDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreatePriceRange(
+        [FromBody] OperationsCreatePriceRangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        if (!isSystemAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền quản lý khung giá."));
+
+        var result = await _operationsService.CreatePriceRangeAsync(request, userId, cancellationToken);
+        return Ok(ApiResponse<OperationsPriceRangeDto>.Ok(result, "Price range created successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpPost("pricing/price-ranges/{id:long}/close")]
+    [ProducesResponseType(typeof(ApiResponse<OperationsPriceRangeDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ClosePriceRange(
+        [FromRoute] long id,
+        [FromBody] OperationsClosePriceRangeRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        if (!isSystemAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền quản lý khung giá."));
+
+        var result = await _operationsService.ClosePriceRangeAsync(id, request, userId, cancellationToken);
+        return Ok(ApiResponse<OperationsPriceRangeDto>.Ok(result, "Price range closed successfully."));
+    }
+
     /// <summary>
     /// Cap nhat / thiet lap bieu gia thue moi cho loai kho tai co so.
     /// Chi danh rieng cho system_administrator (Manager chi co quyen xem GET).

@@ -175,3 +175,51 @@ public class BulkRateItemRequest
 
     public decimal BookingFee { get; set; }
 }
+
+public class OperationsPriceRangeDto
+{
+    public long Id { get; set; }
+    public long UnitTypeId { get; set; }
+    public string UnitTypeCode { get; set; } = string.Empty;
+    public string UnitTypeName { get; set; } = string.Empty;
+    public decimal MinMonthlyRate { get; set; }
+    public decimal MaxMonthlyRate { get; set; }
+    public DateOnly ValidFrom { get; set; }
+    public DateOnly? ValidTo { get; set; }
+    public long? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class OperationsCreatePriceRangeRequest : IValidatableObject
+{
+    [Range(OperationsConstants.MinEntityId, long.MaxValue)]
+    public long UnitTypeId { get; set; }
+
+    [Range(typeof(decimal), OperationsConstants.MinMoneyText, OperationsConstants.MaxMoneyText, ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public decimal MinMonthlyRate { get; set; }
+
+    [Range(typeof(decimal), OperationsConstants.MinMoneyText, OperationsConstants.MaxMoneyText, ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public decimal MaxMonthlyRate { get; set; }
+
+    public DateOnly ValidFrom { get; set; }
+
+    /// <summary>When true, closes any currently effective/open range for this unit type at ValidFrom.</summary>
+    public bool ReplaceCurrentRange { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ValidFrom == default)
+            yield return new ValidationResult("ValidFrom is required.", new[] { nameof(ValidFrom) });
+        if (MaxMonthlyRate < MinMonthlyRate)
+            yield return new ValidationResult("MaxMonthlyRate must be greater than or equal to MinMonthlyRate.", new[] { nameof(MaxMonthlyRate) });
+        if (decimal.Round(MinMonthlyRate, OperationsConstants.MoneyDecimalPlaces) != MinMonthlyRate)
+            yield return new ValidationResult("MinMonthlyRate must use at most two decimal places.", new[] { nameof(MinMonthlyRate) });
+        if (decimal.Round(MaxMonthlyRate, OperationsConstants.MoneyDecimalPlaces) != MaxMonthlyRate)
+            yield return new ValidationResult("MaxMonthlyRate must use at most two decimal places.", new[] { nameof(MaxMonthlyRate) });
+    }
+}
+
+public class OperationsClosePriceRangeRequest
+{
+    public DateOnly? ValidTo { get; set; }
+}

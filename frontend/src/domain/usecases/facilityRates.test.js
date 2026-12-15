@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReplaceRatePayload, rateErrorText, rateRangeLabel, rateState } from "./facilityRates.js";
+import {
+  buildCreatePriceRangePayload,
+  buildReplaceRatePayload,
+  findEffectivePriceRange,
+  rateErrorText,
+  rateRangeLabel,
+  rateState,
+} from "./facilityRates.js";
 
 const today = "2026-12-13";
 const form = { unitTypeId: "1", monthlyRate: "1000000", depositAmount: "", bookingFee: "50000", validFrom: "2026-12-14" };
@@ -50,4 +57,19 @@ test("rateErrorText translates the backend codes and falls back to the server me
   assert.match(rateErrorText(apiError("Operations.RateOverlap", "x")), /giá hẹn/);
   assert.equal(rateErrorText(apiError("Other.Code", "Server said no")), "Server said no");
   assert.equal(rateErrorText({}, "fallback"), "fallback");
+});
+
+test("buildReplaceRatePayload blocks rates outside effective price range with min/max", () => {
+  const ranges = [{ unitTypeId: 1, minMonthlyRate: 2000, maxMonthlyRate: 500000, validFrom: "2026-12-01", validTo: null }];
+  assert.ok(findEffectivePriceRange(ranges, 1, "2026-12-14"));
+  const out = buildReplaceRatePayload(form, { facilityId: 2, today, priceRanges: ranges });
+  assert.match(out.error, /2\.000|2,000/);
+  assert.match(out.error, /500\.000|500,000/);
+});
+
+test("buildCreatePriceRangePayload validates range bounds and start date", () => {
+  assert.match(buildCreatePriceRangePayload({ unitTypeId: "1", minMonthlyRate: "5000", maxMonthlyRate: "2000", validFrom: today }, { today }).error, /tối đa/);
+  const ok = buildCreatePriceRangePayload({ unitTypeId: "1", minMonthlyRate: "2000", maxMonthlyRate: "2000000", validFrom: today }, { today });
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.payload.replaceCurrentRange, true);
 });

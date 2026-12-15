@@ -10,16 +10,16 @@ IF DB_NAME() <> 'GoBox' OR NOT EXISTS (
 ) THROW 51000, 'Expected the local GoBox demo database.', 1;
 
 DECLARE @today date = CONVERT(date, SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
-DECLARE @prices TABLE (code varchar(10) PRIMARY KEY, rent int, deposit int, fee int);
+DECLARE @prices TABLE (code varchar(10) PRIMARY KEY, rent int, max_rent int, deposit int, fee int);
 INSERT INTO @prices VALUES
-    ('STD-S', 2000, 2000, 1000), ('FRZ-S', 2000, 2000, 1000),
-    ('STD-M', 2500, 2500, 1000), ('FRZ-M', 2500, 2500, 1000),
-    ('STD-L', 3000, 3000, 1000), ('FRZ-L', 3000, 3000, 1000);
+    ('STD-S', 2000, 2000000, 2000, 1000), ('FRZ-S', 2000, 2500000, 2000, 1000),
+    ('STD-M', 2500, 3500000, 2500, 1000), ('FRZ-M', 2500, 4000000, 2500, 1000),
+    ('STD-L', 3000, 5000000, 3000, 1000), ('FRZ-L', 3000, 6000000, 3000, 1000);
 
 BEGIN TRANSACTION;
-DECLARE @units TABLE (id bigint PRIMARY KEY, rent int, deposit int, fee int);
+DECLARE @units TABLE (id bigint PRIMARY KEY, rent int, max_rent int, deposit int, fee int);
 INSERT INTO @units
-SELECT u.id, p.rent, p.deposit, p.fee
+SELECT u.id, p.rent, p.max_rent, p.deposit, p.fee
 FROM core.unit_types u JOIN @prices p ON p.code = u.code
 WHERE u.is_bookable = 1;
 
@@ -32,7 +32,7 @@ DECLARE @manager bigint = (SELECT id FROM core.users WHERE email='manager.hcm@ex
 IF @ops IS NULL OR @manager IS NULL THROW 51004, 'Missing demo accounts.', 1;
 
 INSERT INTO core.price_ranges(unit_type_id,min_monthly_rate,max_monthly_rate,valid_from,created_by)
-SELECT u.id,u.rent,u.rent,@today,@ops FROM @units u
+SELECT u.id,u.rent,u.max_rent,@today,@ops FROM @units u
 WHERE NOT EXISTS (SELECT 1 FROM core.price_ranges WITH (UPDLOCK,HOLDLOCK) WHERE unit_type_id=u.id);
 
 DECLARE @ranges TABLE (id bigint PRIMARY KEY, unit_id bigint, creator bigint);
@@ -41,7 +41,7 @@ SELECT p.id, p.unit_type_id, p.created_by
 FROM core.price_ranges p WITH (UPDLOCK, HOLDLOCK)
 JOIN @units u ON u.id = p.unit_type_id
 WHERE p.valid_from <= @today AND p.valid_to IS NULL
-  AND (p.min_monthly_rate <> u.rent OR p.max_monthly_rate <> u.rent);
+  AND (p.min_monthly_rate <> u.rent OR p.max_monthly_rate <> u.max_rent);
 
 DECLARE @rates TABLE (id bigint PRIMARY KEY, facility_id bigint, unit_id bigint, creator bigint);
 INSERT INTO @rates
@@ -60,7 +60,7 @@ UPDATE r SET valid_to = @today FROM core.facility_rates r JOIN @rates a ON a.id 
 UPDATE p SET valid_to = @today FROM core.price_ranges p JOIN @ranges a ON a.id = p.id;
 
 INSERT INTO core.price_ranges (unit_type_id, min_monthly_rate, max_monthly_rate, valid_from, created_by)
-SELECT u.id, u.rent, u.rent, @today, a.creator FROM @ranges a JOIN @units u ON u.id = a.unit_id;
+SELECT u.id, u.rent, u.max_rent, @today, a.creator FROM @ranges a JOIN @units u ON u.id = a.unit_id;
 
 INSERT INTO core.facility_rates (facility_id, unit_type_id, monthly_rate, deposit_amount, booking_fee, valid_from, created_by)
 SELECT a.facility_id, u.id, u.rent, u.deposit, u.fee, @today, a.creator
