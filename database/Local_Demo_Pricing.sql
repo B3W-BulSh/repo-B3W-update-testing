@@ -43,6 +43,19 @@ JOIN @units u ON u.id = p.unit_type_id
 WHERE p.valid_from <= @today AND p.valid_to IS NULL
   AND (p.min_monthly_rate <> u.rent OR p.max_monthly_rate <> u.max_rent);
 
+-- #235: a demo range installed earlier today (before #228) only needs its new upper bound.
+-- It cannot be closed today (valid_to > valid_from), so update it in place.
+UPDATE p SET max_monthly_rate = u.max_rent
+FROM core.price_ranges p
+JOIN @ranges a ON a.id = p.id
+JOIN @units u ON u.id = a.unit_id
+WHERE p.valid_from = @today AND p.min_monthly_rate = u.rent;
+
+DELETE a FROM @ranges a
+JOIN core.price_ranges p ON p.id = a.id
+JOIN @units u ON u.id = a.unit_id
+WHERE p.min_monthly_rate = u.rent AND p.max_monthly_rate = u.max_rent;
+
 DECLARE @rates TABLE (id bigint PRIMARY KEY, facility_id bigint, unit_id bigint, creator bigint);
 INSERT INTO @rates
 SELECT r.id, r.facility_id, r.unit_type_id, r.created_by
