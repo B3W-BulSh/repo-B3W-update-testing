@@ -78,17 +78,12 @@ function Tags({ x, t }) {
 function category(v, t) {
   return (
     {
-      unit: t("Ô kho", "Unit"),
-      stored_item: t("Hàng lưu kho", "Stored goods"),
-      access: t("Ra vào / ổ khóa", "Access"),
-      cleaning: t("Vệ sinh", "Cleaning"),
-      maintenance: t("Bảo trì", "Maintenance"),
-      incident: t("Sự cố", "Incident"),
+      unit: t("Sự cố ô kho / cơ sở", "Unit or facility issue"),
+      access: t("Khóa / ra vào / an ninh", "Lock, access or security"),
+      stored_item: t("Hàng hóa (hư hỏng, mất)", "Stored goods (damage, loss)"),
       payment: t("Thanh toán", "Payment"),
-      security: t("An ninh", "Security"),
+      maintenance: t("Bảo trì / vệ sinh", "Maintenance or cleaning"),
       other: t("Khác", "Other"),
-      goods_damage: t("Hư hại hàng hóa", "Goods damage"),
-      goods_loss: t("Mất hàng", "Goods loss"),
     }[v?.toLowerCase()] || v
   );
 }

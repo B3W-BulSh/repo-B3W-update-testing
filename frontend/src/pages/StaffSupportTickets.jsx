@@ -19,9 +19,12 @@ export default function StaffSupportTickets() {
 
   const CATEGORY_PILLS = [
     { key: "", label: t("common.all", "Tất cả") },
-    { key: "cleaning", label: t("tickets.category_cleaning", "Vệ sinh") },
-    { key: "maintenance", label: t("tickets.category_maintenance", "Bảo trì") },
-    { key: "damage", label: t("tickets.category_damage", "Sự cố") },
+    { key: "unit", label: t("tickets.category_unit", "Ô kho / cơ sở") },
+    { key: "access", label: t("tickets.category_access", "Ra vào / an ninh") },
+    { key: "stored_item", label: t("tickets.category_stored_item", "Hàng hóa") },
+    { key: "payment", label: t("tickets.category_payment", "Thanh toán") },
+    { key: "maintenance", label: t("tickets.category_maintenance", "Bảo trì / vệ sinh") },
+    { key: "other", label: t("tickets.category_other", "Khác") },
   ];
 
   const STATUS_PILLS = [

@@ -95,13 +95,21 @@ export default function CreateTicket({ facilityId, staff, t, close, done }) {
           <div className="ib-pair">
             <label>
               {t("Loại yêu cầu", "Category")}
-              <select name="category">
-                <option value="incident">{t("Sự cố", "Incident")}</option>
-                <option value="maintenance">
-                  {t("Bảo trì", "Maintenance")}
+              <select name="category" defaultValue="unit">
+                <option value="unit">
+                  {t("Sự cố ô kho / cơ sở", "Unit or facility issue")}
                 </option>
-                <option value="cleaning">{t("Vệ sinh", "Cleaning")}</option>
-                <option value="access">{t("Ra vào", "Access")}</option>
+                <option value="access">
+                  {t("Khóa / ra vào / an ninh", "Lock, access or security")}
+                </option>
+                <option value="stored_item">
+                  {t("Hàng hóa (hư hỏng, mất)", "Stored goods (damage, loss)")}
+                </option>
+                <option value="payment">{t("Thanh toán", "Payment")}</option>
+                <option value="maintenance">
+                  {t("Bảo trì / vệ sinh", "Maintenance or cleaning")}
+                </option>
+                <option value="other">{t("Khác", "Other")}</option>
               </select>
             </label>
             <label>
