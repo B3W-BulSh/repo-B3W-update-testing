@@ -586,6 +586,77 @@ public class ManagerRound2Tests
         Assert.Equal(ManagerErrors.TicketAgreementMismatch.Code, ex.Error.Code);
     }
 
+    private static StorageUnit NewTicketUnit(long id, long facilityId) => new()
+    {
+        Id = id,
+        FacilityId = facilityId,
+        UnitCode = $"U-{id}",
+        PhysicalStatus = "rented",
+        IsListed = true,
+        CreatedAt = DateTimeOffset.UtcNow,
+        UpdatedAt = DateTimeOffset.UtcNow
+    };
+
+    private static UnitAllocation NewTicketAllocation(long id, long agreementId, long unitId) => new()
+    {
+        Id = id,
+        AgreementId = agreementId,
+        StorageUnitId = unitId,
+        AllocationKind = "primary",
+        AllocationStartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)),
+        AllocationEndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(2)),
+        Status = AllocationStatusConstants.Active,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+
+    [Fact]
+    public async Task CreateTicket_UnitOfAnotherFacility_ThrowsTicketUnitMismatch()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9002L, 2L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9002L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(ManagerErrors.TicketUnitMismatch.Code, ex.Error.Code);
+        Assert.Empty(db.SupportTickets);
+    }
+
+    [Fact]
+    public async Task CreateTicket_UnitNotAllocatedToAgreement_ThrowsStorageUnitNotBelongToAgreement()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9001L, 1L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9001L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(TicketErrors.StorageUnitNotBelongToAgreement.Code, ex.Error.Code);
+        Assert.Empty(db.SupportTickets);
+    }
+
+    [Fact]
+    public async Task CreateTicket_UnitAllocatedToAgreement_Succeeds()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9001L, 1L));
+        db.UnitAllocations.Add(NewTicketAllocation(9101L, 801L, 9001L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9001L;
+
+        var ticket = await service.CreateTicketAsync(request, 10L, false);
+
+        var saved = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        Assert.Equal(9001L, saved.StorageUnitId);
+        Assert.Equal(801L, saved.AgreementId);
+    }
+
     [Fact]
     public async Task CreateTicket_ValidAgreementRequest_Succeeds()
     {
