@@ -69,6 +69,9 @@ public class TransferAllocationStartLiveSqlTests : IClassFixture<SqlServerCleanI
             staffId = await scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>().Users
                 .Where(u => u.Email == "staff.hcm@example.test").Select(u => u.Id).SingleAsync();
         await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{resId}/assign-staff", new { staffUserId = staffId }));
+        // #225 (FR-2-04): handover only on the start date during desk hours. Check in on that day,
+        // then return to the real clock so the transfer below still happens before the agreement starts (#216).
+        app.Desk.Set(agreementStart, 11);
         var confirmed = await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = resId,
@@ -85,6 +88,7 @@ public class TransferAllocationStartLiveSqlTests : IClassFixture<SqlServerCleanI
             }
         }));
         var agreementId = confirmed.GetProperty("agreementId").GetInt64();
+        app.Desk.Now = DateTimeOffset.UtcNow;
 
         // Upgrade to unit type 2 (higher rate => pending_payment invoice).
         var transfer = await Read(await customer.PostAsJsonAsync($"/api/customer/rentals/{agreementId}/transfer-request", new
