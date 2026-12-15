@@ -22,7 +22,8 @@ export async function openProtectedFile(url) {
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }
-  const win = window.open("", "_blank", "noopener,noreferrer");
+  const win = window.open("", "_blank");
+  if (win) win.opener = null;
   try {
     const blob = await apiClient.get(resolveUploadRequestUrl(url), {
       baseURL: "",
