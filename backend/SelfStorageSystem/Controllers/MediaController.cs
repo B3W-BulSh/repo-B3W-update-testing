@@ -103,6 +103,9 @@ public class MediaController : ControllerBase
         }
     }
 
+    // Anonymous is allowed only so that catalog unit images (storage_units.image_url) stay public;
+    // every other file still needs a signed-in user with access (401 when anonymous, 403 otherwise).
+    [AllowAnonymous]
     [HttpGet("/uploads/{*filePath}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -132,8 +135,15 @@ public class MediaController : ControllerBase
         if (!physicalPath.StartsWith(uploadsPrefix, StringComparison.OrdinalIgnoreCase))
             return BadRequest();
 
-        if (!await CanAccessUploadAsync($"/uploads/{normalizedRelative}", cancellationToken))
-            return Forbid();
+        var relativeUrlPath = $"/uploads/{normalizedRelative}";
+        if (!await IsCatalogUnitImageAsync(relativeUrlPath, cancellationToken))
+        {
+            if (User.Identity?.IsAuthenticated != true)
+                return Challenge();
+
+            if (!await CanAccessUploadAsync(relativeUrlPath, cancellationToken))
+                return Forbid();
+        }
 
         if (!System.IO.File.Exists(physicalPath))
             return NotFound();
@@ -150,6 +160,11 @@ public class MediaController : ControllerBase
         return long.TryParse(claim, out var userId) ? userId : null;
     }
 
+    private Task<bool> IsCatalogUnitImageAsync(string relativeUrlPath, CancellationToken cancellationToken)
+        => _dbContext.StorageUnits
+            .AsNoTracking()
+            .AnyAsync(u => u.ImageUrl != null && u.ImageUrl.EndsWith(relativeUrlPath), cancellationToken);
+
     private async Task<bool> CanAccessUploadAsync(string relativeUrlPath, CancellationToken cancellationToken)
     {
         if (User.IsInRole(RoleConstants.SystemAdministrator) ||
@@ -165,12 +180,6 @@ public class MediaController : ControllerBase
         var userId = GetCurrentUserId();
         if (!userId.HasValue)
             return false;
-
-        var isCatalogUnitImage = await _dbContext.StorageUnits
-            .AsNoTracking()
-            .AnyAsync(u => u.ImageUrl != null && u.ImageUrl.EndsWith(relativeUrlPath), cancellationToken);
-        if (isCatalogUnitImage)
-            return true;
 
         var inspectionScopes = await _dbContext.InspectionItems
             .AsNoTracking()

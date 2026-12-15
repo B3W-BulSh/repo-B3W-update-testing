@@ -155,6 +155,62 @@ public class MediaAccessTests : IClassFixture<Phase3Group1WebFactory>
     }
 
     [Fact]
+    public async Task Uploads_CatalogUnitImage_IsPublic_OtherFilesStillRequireLogin()
+    {
+        // Own factory: SeedBaselineAsync is not idempotent, so the shared class fixture cannot seed twice.
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var env = factory.Services.GetRequiredService<IWebHostEnvironment>();
+        var uploadDir = Path.Combine(env.WebRootPath, "uploads", "media", "u20", "test");
+        Directory.CreateDirectory(uploadDir);
+        var unitImageName = $"unit-{Guid.NewGuid():N}.png";
+        var privateName = $"private-{Guid.NewGuid():N}.png";
+        var unitImagePath = Path.Combine(uploadDir, unitImageName);
+        var privatePath = Path.Combine(uploadDir, privateName);
+        await File.WriteAllBytesAsync(unitImagePath, [0x89, 0x50, 0x4E, 0x47]);
+        await File.WriteAllBytesAsync(privatePath, [0x89, 0x50, 0x4E, 0x47]);
+
+        var unitImageUrl = $"/uploads/media/u20/test/{unitImageName}";
+        var privateUrl = $"/uploads/media/u20/test/{privateName}";
+
+        try
+        {
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+                var unit = await db.StorageUnits.FindAsync(101L);
+                unit!.ImageUrl = $"http://localhost{unitImageUrl}";
+                await db.SaveChangesAsync();
+            }
+
+            using var anonClient = factory.CreateClient();
+            using var anonUnitRes = await anonClient.GetAsync(unitImageUrl);
+            Assert.Equal(HttpStatusCode.OK, anonUnitRes.StatusCode);
+
+            using var anonPrivateRes = await anonClient.GetAsync(privateUrl);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonPrivateRes.StatusCode);
+
+            var custToken = await LoginAsync(anonClient, "cust1@test.local");
+            using var custClient = factory.CreateClient();
+            custClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+            using var custUnitRes = await custClient.GetAsync(unitImageUrl);
+            Assert.Equal(HttpStatusCode.OK, custUnitRes.StatusCode);
+
+            // An unattached file of another user stays private for a logged-in customer.
+            using var custPrivateRes = await custClient.GetAsync(privateUrl);
+            Assert.Equal(HttpStatusCode.Forbidden, custPrivateRes.StatusCode);
+        }
+        finally
+        {
+            if (File.Exists(unitImagePath))
+                File.Delete(unitImagePath);
+            if (File.Exists(privatePath))
+                File.Delete(privatePath);
+        }
+    }
+
+    [Fact]
     public async Task RefundProof_AllowsFacilityManagerAndRefundCustomer_DeniesOtherCustomerAndOtherFacilityStaff()
     {
         await using var factory = new Phase3Group1WebFactory();
