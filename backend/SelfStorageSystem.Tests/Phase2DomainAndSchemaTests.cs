@@ -227,7 +227,8 @@ public class Phase2DomainAndSchemaTests
 
         var entityTypes = model.GetEntityTypes().ToList();
         // 58 original tables + booking_terms + booking_contacts + 2 dynamic-pricing tables from Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql
-        Assert.Equal(62, entityTypes.Count);
+        Assert.Equal(63, entityTypes.Count); // + per-reservation check-in code
+        Assert.Contains(entityTypes, et => et.GetTableName() == "check_in_codes" && et.GetSchema() == "core");
         var contact = Assert.Single(entityTypes, et => et.GetTableName() == "booking_contacts");
         Assert.Equal("core", contact.GetSchema());
         Assert.Equal("ReservationId", Assert.Single(contact.FindPrimaryKey()!.Properties).Name);

@@ -5,6 +5,7 @@ import { useRentalPreview } from "../hooks/useRentalPreview";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
+import CheckInPass from "../components/CheckInPass";
 import rentalService from "../api/customerRentalService";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -136,7 +137,7 @@ export default function CustomerMyUnits() {
       let status = "active";
       let statusLabel = t("status.occupied", "Đang thuê");
 
-      const upcoming = !(import.meta.env.DEV && searchParams.has("previewUnit") && rawStatus === "active" && r.checkedInAt) && !isTerminated && !isMoveOut && !isOverdue && r.startDate > (r.facilityToday || toLocalIsoDate(todayInTimeZone()));
+      const upcoming = !r.checkedInAt && !isTerminated && !isMoveOut && !isOverdue && r.startDate > (r.facilityToday || toLocalIsoDate(todayInTimeZone()));
       if (upcoming) {
         status = "upcoming";
         statusLabel = lang === "vi" ? "Sắp bắt đầu" : "Upcoming";
@@ -185,7 +186,7 @@ export default function CustomerMyUnits() {
         rawStatus,
       };
     });
-  }, [activeRentals, t, formatDate, lang, searchParams]);
+  }, [activeRentals, t, formatDate, lang]);
 
   const text = (vi, en) => lang === "vi" ? vi : en;
   const tabs = [
@@ -206,7 +207,7 @@ export default function CustomerMyUnits() {
     if (match) {
       setSelectedGalleryUnitId(match.id);
       setActiveTab(match.status === "terminated" ? "ended" : "active");
-      if (searchParams.get("action") === "access") setRentalAction({ kind: "access", unit: match });
+      if (searchParams.get("action") === "access" && match.rawRental.checkedInAt && canAccessStorageAgreement(match.rawRental)) setRentalAction({ kind: "access", unit: match });
     }
     const next = new URLSearchParams(searchParams); next.delete("agreementId");
     next.delete("action");
@@ -299,7 +300,7 @@ export default function CustomerMyUnits() {
                   <div className="rental-info-header">
                     {!["terminated"].includes(activeGalleryUnit?.status) && activeGalleryUnit?.rawStatus !== "checkout_pending" && !activeGalleryUnit?.penaltyAmount && (
                       <div className="rental-top-actions">
-                        <button type="button" disabled={vacant} className="rental-return-button" onClick={() => {
+                        {activeGalleryUnit?.status !== "pending" && <button type="button" disabled={vacant} className="rental-return-button" onClick={() => {
                           if (activeGalleryUnit?.status !== "upcoming") {
                             setRentalAction({ kind: "return", unit: activeGalleryUnit });
                           } else if (rental.cancellableReservationId) {
@@ -307,7 +308,7 @@ export default function CustomerMyUnits() {
                           } else {
                             navigate("/customer/support", { state: { agreementId: rental.agreementId, requestKind: "preStartCancellation" } });
                           }
-                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{activeGalleryUnit?.status === "upcoming" ? text("Hủy trước ngày nhận kho", "Cancel before move-in") : text("Trả kho", "Move out")}</button>
+                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{activeGalleryUnit?.status === "upcoming" ? text("Hủy trước ngày nhận kho", "Cancel before move-in") : text("Trả kho", "Move out")}</button>}
                         <button type="button" disabled={vacant} className="rental-transfer-button" onClick={() => setRentalAction({ kind: "transfer", unit: activeGalleryUnit })}><span className="material-symbols-outlined" aria-hidden="true">swap_horiz</span>{text("Chuyển kho", "Transfer")}</button>
                       </div>
                     )}
@@ -357,7 +358,11 @@ export default function CustomerMyUnits() {
                     </div>
 
                     <div className="rental-primary-actions">
-                      {(vacant || canAccessStorageAgreement(activeGalleryUnit.rawRental)) && <div className="rental-access-actions"><button
+                      {!vacant && rental?.checkInReservationId && !rental.checkedInAt && (
+                        <CheckInPass key={rental.checkInReservationId} rental={rental} text={text}
+                          date={formatDate(rental.startDate)} onRefresh={setAllRentals} />
+                      )}
+                      {(vacant || (rental?.checkedInAt && canAccessStorageAgreement(activeGalleryUnit.rawRental))) && <div className="rental-access-actions"><button
                         type="button" disabled={vacant}
                         onClick={() => setRentalAction({ kind: "access", unit: activeGalleryUnit })}
                         className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
@@ -412,7 +417,7 @@ export default function CustomerMyUnits() {
                         {text("Vị trí kho", "Unit location")}
                       </button>
 
-                      <button
+                      {rental?.checkedInAt && <button
                         type="button" disabled={vacant}
                         onClick={() => handleOpenHandover(activeGalleryUnit)}
                         className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-ds-navy transition hover:bg-ds-list cursor-pointer dark:text-zinc-200"
@@ -421,7 +426,7 @@ export default function CustomerMyUnits() {
                       >
                         <span className="material-symbols-outlined text-[16px]">description</span>
                         {t("customer.view_handover", "Biên bản bàn giao")}
-                      </button>
+                      </button>}
 
                       <button
                         type="button" disabled={vacant}

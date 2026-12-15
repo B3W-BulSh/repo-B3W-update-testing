@@ -47,6 +47,7 @@ export default defineConfig(({ mode, command }) => {
       proxy: {
         '/api': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true },
         '/hubs': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true, ws: true },
+        '/uploads': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true },
       },
     },
   }

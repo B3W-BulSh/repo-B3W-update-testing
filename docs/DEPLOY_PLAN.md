@@ -178,7 +178,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 - `PaymentSettings__VietQr__BankCode`, `__AccountNo`, `__AccountName`: tạo mã QR
 - `MailSettings__Host`, `__Port`, `__SenderEmail`, `__SenderName`, `__Username`, `__Password`, `__EnableSsl`: gửi OTP và email xác nhận/nhắc hạn. Thiếu thì đăng ký tài khoản mới lỗi trên Staging/Production (xem hướng dẫn SMTP bên dưới)
 - `GoogleAuthSettings__ClientId`: đăng nhập Google
-- `SecuritySettings__QrSigningKey`: khóa ký mã QR check-in; để trống thì dùng `JwtSettings__Secret`
+- `SecuritySettings__QrSigningKey`: khóa ký mã QR (mã Check-in 8 ký tự dùng cơ chế riêng); để trống thì dùng `JwtSettings__Secret`
 
 **Không cần:** `MediaSettings__PublicBaseUrl`. URL ảnh lấy theo host của request, và Dockerfile đã bật `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nên link là `https://`.
 

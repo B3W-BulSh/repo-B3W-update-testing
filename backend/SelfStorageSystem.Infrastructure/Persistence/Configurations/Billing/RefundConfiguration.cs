@@ -36,6 +36,7 @@ public sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         entity.Property(e => e.PaymentId).HasColumnName("payment_id");
         entity.Property(e => e.Provider).HasMaxLength(255).HasColumnName("provider");
         entity.Property(e => e.ProviderRefundId).HasMaxLength(255).HasColumnName("provider_refund_id");
+        entity.Property(e => e.ProofImageUrl).HasMaxLength(500).HasColumnName("proof_image_url");
         entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");
         entity.Property(e => e.RefundedAt).HasColumnName("refunded_at");
         entity.Property(e => e.RequestedBy).HasColumnName("requested_by");

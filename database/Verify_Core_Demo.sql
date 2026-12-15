@@ -35,6 +35,10 @@ IF (SELECT COUNT(*) FROM core.users WHERE email LIKE N'%@example.test')<9
  OR (SELECT COUNT(*) FROM core.promotions WHERE code IN ('CHAOMUNG','CHIENTHANG'))<>2
  OR OBJECT_ID('core.booking_terms','U') IS NULL OR OBJECT_ID('core.booking_contacts','U') IS NULL
     THROW 51013, 'Missing demo users, vouchers or booking tables.', 1;
+IF OBJECT_ID('core.check_in_codes','U') IS NULL
+ OR COL_LENGTH('core.check_in_codes','revision') IS NULL
+ OR NOT EXISTS (SELECT 1 FROM sys.triggers WHERE object_id=OBJECT_ID('core.trg_appointments_validate_scope') AND is_disabled=0)
+    THROW 51014, 'Missing check-in code schema or appointment validation trigger.', 1;
 SELECT f.code,f.name,COUNT(*) AS units,COUNT(m.unit_id) AS mapped
 FROM core.storage_units u JOIN core.facilities f ON f.id=u.facility_id
 LEFT JOIN core.unit_map_positions m ON m.unit_id=u.id

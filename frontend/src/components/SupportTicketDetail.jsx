@@ -3,24 +3,25 @@ import { useEffect, useRef, useState } from "react";
 import { Star, CheckCircle2, X } from "lucide-react";
 import supportService from "../api/customerSupportService";
 import { useLanguage } from "../context/LanguageContext";
+import ProtectedImage, { openProtectedFile } from "./ProtectedImage";
 
 function Attachments({ items }) {
   if (!items?.length) return null;
   return (
     <ul className="mt-2 space-y-2 text-sm">
       {items.map((file) => {
-        const safeUrl = /^https?:\/\//i.test(file.objectUrl || "") ? file.objectUrl : null;
+        const safeUrl = /^(\/uploads\/|https?:\/\/)/i.test(file.objectUrl || "") ? file.objectUrl : null;
         const isImage = String(file.mimeType || file.contentType || "").toLowerCase().startsWith("image/")
           || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.fileName || "");
         return (
           <li key={file.id} className="break-words">
             {safeUrl && isImage ? (
-              <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="block w-fit">
-                <img src={safeUrl} alt={file.fileName || "Attachment"} loading="lazy" className="max-h-64 max-w-full rounded-xl border border-[#dfe7f5] dark:border-zinc-700 object-contain shadow-sm" />
+              <button type="button" onClick={() => openProtectedFile(safeUrl)} className="block w-fit text-left cursor-pointer">
+                <ProtectedImage src={safeUrl} alt={file.fileName || "Attachment"} loading="lazy" className="max-h-64 max-w-full rounded-xl border border-[#dfe7f5] dark:border-zinc-700 object-contain shadow-sm" />
                 <span className="mt-1 block text-xs text-[#58657a] dark:text-zinc-400">{file.fileName || "Image"}</span>
-              </a>
+              </button>
             ) : (
-              safeUrl ? <a className="text-zinc-900 dark:text-zinc-100 underline" href={safeUrl} target="_blank" rel="noopener noreferrer">{file.fileName || "File"}</a> : <span>{file.fileName || "File"}</span>
+              safeUrl ? <button type="button" onClick={() => openProtectedFile(safeUrl)} className="text-zinc-900 dark:text-zinc-100 underline cursor-pointer">{file.fileName || "File"}</button> : <span>{file.fileName || "File"}</span>
             )}
           </li>
         );

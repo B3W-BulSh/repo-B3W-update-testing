@@ -61,6 +61,15 @@ public sealed class StaffV1Controller(IFacilityStaffService staffService) : Cont
         return Ok(ApiResponse<AssignReservationUnitResponse>.Ok(result, "Unit assigned to reservation successfully."));
     }
 
+    [HttpPost("check-ins/verify-code")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> VerifyCode([FromBody] VerifyCheckInCodeRequest request, CancellationToken ct)
+    {
+        if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
+        var result = await staffService.VerifyCheckInCodeAsync(employeeId, request, ct);
+        return Ok(ApiResponse<VerifiedCheckInIdentity>.Ok(result, "Code verified."));
+    }
+
     [HttpPost("check-ins/confirm")]
     [ProducesResponseType(typeof(ApiResponse<ConfirmCheckInResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]

@@ -90,6 +90,9 @@ public interface IFacilityStaffService
         AssignReservationUnitRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<CheckInCodeResponse> IssueCheckInCodeAsync(long customerId, long reservationId, CancellationToken ct);
+    Task<VerifiedCheckInIdentity> VerifyCheckInCodeAsync(long employeeId, VerifyCheckInCodeRequest request, CancellationToken ct);
+
     Task<ConfirmCheckInResponse> ConfirmCheckInAsync(
         long employeeUserId,
         ConfirmCheckInRequest request,

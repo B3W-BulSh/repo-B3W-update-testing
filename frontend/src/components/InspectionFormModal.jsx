@@ -3,6 +3,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useState, useMemo } from "react";
 import staffInspectionService from "../api/staffInspectionService";
 import MediaUpload from "./MediaUpload";
+import ProtectedImage from "./ProtectedImage";
 import { settleDepositWithUnpaidRent } from "../domain/usecases/moveOutSettlement";
 
 function formatMoney(amount) {
@@ -468,7 +469,7 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
                         key={i}
                         className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs"
                       >
-                        <img src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
+                        <ProtectedImage src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
                         <button
                           type="button"
                           onClick={() => handleRemovePhoto(i)}

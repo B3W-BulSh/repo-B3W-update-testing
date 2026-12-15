@@ -152,8 +152,43 @@ public class CheckInAppointmentTests
         rsv.ConfirmedAt = now;
         await db.SaveChangesAsync();
 
-        // FM assigns staff
         var fmService = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var appointment = await db.Appointments.SingleAsync(a => a.ReservationId == created.ReservationId);
+        var assignment = await db.StaffFacilityAssignments.SingleAsync(a => a.EmployeeId == 20);
+        var lateArrival = now.AddHours(-5);
+        var expected = lateArrival.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm");
+
+        async Task AssertRejectedAsync()
+        {
+            var error = await Assert.ThrowsAsync<AppValidationException>(() =>
+                fmService.AssignCheckInStaffAsync(created.ReservationId,
+                    new ManagerAssignCheckInStaffRequest(20, null), currentUserId: 1, isSystemAdmin: true));
+            Assert.Equal("Manager.StaffUnavailableAtCheckIn", error.Error.Code);
+            Assert.Null(rsv.AssignedStaffId);
+            Assert.Null(appointment.AssignedStaffId);
+            Assert.Empty(db.Notifications.Local.Where(n => n.TemplateCode == "checkin_assigned_staff"));
+        }
+
+        assignment.StartsAt = now.AddHours(1);
+        await db.SaveChangesAsync();
+        await AssertRejectedAsync();
+
+        assignment.StartsAt = now.AddHours(-3);
+        assignment.EndsAt = now;
+        await db.SaveChangesAsync();
+        await AssertRejectedAsync();
+
+        assignment.EndsAt = null;
+        staffUser.Status = "inactive";
+        await db.SaveChangesAsync();
+        await AssertRejectedAsync();
+
+        // #211: joining after the expected time must not invalidate an active assignment.
+        staffUser.Status = "active";
+        assignment.StartsAt = now.AddHours(-2);
+        appointment.StartsAt = lateArrival;
+        appointment.EndsAt = appointment.StartsAt.AddHours(1);
+        await db.SaveChangesAsync();
         await fmService.AssignCheckInStaffAsync(
             created.ReservationId,
             new ManagerAssignCheckInStaffRequest(20, "Prepare keys"),
@@ -162,18 +197,20 @@ public class CheckInAppointmentTests
 
         var apptAfterAssign = await db.Appointments.SingleAsync(a => a.ReservationId == created.ReservationId);
         Assert.Equal(20L, apptAfterAssign.AssignedStaffId);
+        Assert.Equal(now.AddHours(-5), apptAfterAssign.StartsAt);
+
 
         var fmList = await fmService.GetFacilityCheckInsAsync(1, "confirmed", null, 1, isSystemAdmin: true);
-        Assert.Equal("10:00", Assert.Single(fmList).ExpectedArrivalTime);
+        Assert.Equal(expected, Assert.Single(fmList).ExpectedArrivalTime);
 
         // Staff looks up check-in & completes check-in via legacy ConfirmQrActionAsync
         var staffService = new FacilityStaffService(db);
 
         var staffLookup = await staffService.LookupReservationsV1Async(20, 1, null, "confirmed");
-        Assert.Equal("10:00", Assert.Single(staffLookup).ExpectedArrivalTime);
+        Assert.Equal(expected, Assert.Single(staffLookup).ExpectedArrivalTime);
 
         var qrVerify = await staffService.VerifyQrAsync(20, new StaffQrVerifyRequest(created.ReservationCode));
-        Assert.Equal("10:00", qrVerify.Reservation?.ExpectedArrivalTime);
+        Assert.Equal(expected, qrVerify.Reservation?.ExpectedArrivalTime);
         Assert.NotNull(qrVerify.Reservation?.AppointmentStartsAt);
 
         await staffService.ConfirmQrActionAsync(20, new StaffConfirmQrActionRequest(

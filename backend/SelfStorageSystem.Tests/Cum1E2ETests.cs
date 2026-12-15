@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SelfStorageSystem.Application.Interfaces;
+using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Contracts.Auth;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Customer.Payments;
@@ -201,6 +203,16 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         moveOutResp.EnsureSuccessStatusCode();
         var moveOut = (await moveOutResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
 
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var managerId = await db.StaffFacilityAssignments
+                .Where(a => a.FacilityId == facilityId && a.AssignmentRole == StaffAssignmentRoles.FacilityManager)
+                .Select(a => a.EmployeeId).FirstAsync();
+            await scope.ServiceProvider.GetRequiredService<IFacilityManagerService>().AssignMoveOutInspectionAsync(
+                new ManagerAssignInspectionRequest { AgreementId = checkedIn.AgreementId, EmployeeId = staffUserId },
+                managerId, false);
+        }
         var inspectResp = await staffClient.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest
         {
             OverallCondition = "damaged",

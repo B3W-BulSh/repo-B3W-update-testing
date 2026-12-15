@@ -4,6 +4,7 @@ import PageBackground from "../components/PageBackground";
 import staffSupportService from "../api/staffSupportService";
 import StaffTicketReply from "../components/StaffTicketReply";
 import StaffTicketCharge from "../components/StaffTicketCharge";
+import ProtectedImage, { openProtectedFile } from "../components/ProtectedImage";
 import TicketReportModal from "../components/TicketReportModal";
 import ManagerFacilityContext from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
@@ -405,16 +406,15 @@ export default function StaffSupportTickets() {
                           </span>
                           <div className="flex flex-wrap gap-2">
                             {ticket.evidenceUrls.map((url, i) => (
-                              <a
+                              <button
                                 key={i}
-                                href={url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="h-14 w-14 rounded-lg border border-slate-200 overflow-hidden block hover:opacity-80 transition"
+                                type="button"
+                                onClick={() => openProtectedFile(url)}
+                                className="h-14 w-14 rounded-lg border border-slate-200 overflow-hidden block hover:opacity-80 transition cursor-pointer"
                                 title="Xem ảnh gốc"
                               >
-                                <img src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
-                              </a>
+                                <ProtectedImage src={url} alt={`Evidence ${i + 1}`} className="h-full w-full object-cover" />
+                              </button>
                             ))}
                           </div>
                         </div>

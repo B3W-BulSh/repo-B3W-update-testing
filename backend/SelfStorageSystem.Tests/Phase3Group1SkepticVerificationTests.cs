@@ -160,6 +160,7 @@ public class Phase3Group1SkepticVerificationTests
             Assert.Equal(HttpStatusCode.NotFound, verifyResp.StatusCode);
 
             await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff1@test.local");
+            factory.Desk.Set(today.AddDays(1), 10);
             var confirmResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
             {
                 ReservationId = rsv.ReservationId,
@@ -643,6 +644,7 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
 
 public sealed class SqlServerWebFactory(string connectionString) : WebApplicationFactory<Program>
 {
+    public Phase3Group1WebFactory.DeskClock Desk { get; } = new();
     public string SePayApiKey { get; } = "SqlServerTest_SePay_Key_987654321!";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -673,6 +675,7 @@ public sealed class SqlServerWebFactory(string connectionString) : WebApplicatio
             services.RemoveAll<DbContextOptions<SelfStorageDbContext>>();
             services.RemoveAll<SelfStorageDbContext>();
             services.RemoveAll<IHostedService>();
+            services.AddSingleton<TimeProvider>(Desk);
             services.RemoveAll<IEmailService>();
 
             services.AddDbContext<SelfStorageDbContext>(options => options.UseSqlServer(connectionString));
@@ -826,6 +829,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         assignResp.EnsureSuccessStatusCode();
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, idemRsv1.ReservationId, "staff.hcm@example.test");
 
+        factory.Desk.Set(startFuture, 11);
         var confirmResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = idemRsv1.ReservationId,

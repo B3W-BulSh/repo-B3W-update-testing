@@ -25,6 +25,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import ProtectedImage from "../components/ProtectedImage";
 
 export default function Profile({ managerView = false }) {
   const { user } = useAuth();
@@ -232,9 +233,9 @@ export default function Profile({ managerView = false }) {
             <div className="relative group shrink-0">
               <div className="h-20 w-20 rounded-full border-2 border-white shadow-md overflow-hidden bg-[#0b1c30] text-white flex items-center justify-center text-2xl font-bold">
                 {customer ? (
-                  <img src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
+                  <ProtectedImage src={avatar.url} onError={avatar.onError} alt="Avatar" className="h-full w-full object-cover" />
                 ) : avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  <ProtectedImage src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
                 ) : (
                   userInitial
                 )}

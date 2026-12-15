@@ -6,8 +6,8 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.6 |
-| Date | 14/12/2026 |
+| Document version | 1.8 |
+| Date | 15/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
 
@@ -18,10 +18,12 @@
 | 1.0 | 01/12/2026 | First version. Based on the teacher's topic description (5 actors, Flows 1–7) and the current source code. |
 | 1.1 | 02/12/2026 | Checked against the code. Fixed broken references and baseline; aligned state models, entity count and liquidation default with the code; added missing gaps (password reset, facility price permissions, locked-account sessions, promotion condition limit, unit transitions). |
 | 1.2 | 12/12/2026 | Rewrote Flows 4–7 (sections 4.4–4.7) with ideas from the public QueenKho project of another team, rewritten for GoBox and checked against the code on `dev` (`68f501d`). Each requirement has a Code column (exists / partial / proposed). Requirement IDs of Flows 4–5 changed; references updated. |
-| 1.3 | 12/12/2026 | Staff work follows the task-board model of the QueenKho project (rewritten for GoBox): no staff shifts; tasks are due at desk closing time; staff take open tasks, the FM assigns and takes back. Changed FR-2-02, FR-5-09, FR-5-10, FR-5-13, BR-OPS-01; added FR-5-14 to FR-5-16. The code still has shifts (FR-5-16). |
+| 1.3 | 12/12/2026 | Staff work follows the task-board model of the QueenKho project (rewritten for GoBox): no staff shifts; tasks are due at desk closing time; the original open-task rule for check-in and move-out was superseded by 1.8. Changed FR-2-02, FR-5-09, FR-5-10, FR-5-13, BR-OPS-01; added FR-5-14 to FR-5-16. The code still has shifts (FR-5-16). |
 | 1.4 | 12/12/2026 | Added the expected arrival time for check-in (FR-2-01, FR-2-02): chosen at booking within desk hours, default 09:00, shown on the check-in task; not a slot. Follows the default appointment time rule of the QueenKho project. |
 | 1.5 | 14/12/2026 | Rewrote Flow 4 (section 4.4) and Flow 5 (section 4.5) with complete, testable requirements and code status checked on `dev` (`206fe44`): system-wide policy versions per type (#27), allowed policy values (#151, #152, #153), rate from a date (#157), revenue figures, FM reservation list (#62). Added FR-4-14 to FR-4-16 and FR-5-17 to FR-5-21. Added goods insurance and damage compensation (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06), not implemented yet. The idea comes from the lecturer's feedback of 04/11/2026 to teams with this topic, as recorded in the public QueenKho project of another team; rewritten for GoBox. Rewrote section 9 as measurable NFRs (NFR-01 to NFR-29) with status. Updated sections 1.2, 7, 10, 11 and 12. |
 | 1.6 | 14/12/2026 | Adopted the GoBox Core SQL inventory and shared illustrative 3D map for Customer and Facility Manager. Revised UC-22, FR-1-04 and FR-5-02–04. Map status reflects the local implementation pending integration. Confirmed the booking gap for FR-2-01–02. |
+| 1.7 | 15/12/2026 | Flow 2 (#215) updates FR-2-03–05 for counter verification and distinguishes the check-in code from access credentials. |
+| 1.8 | 15/12/2026 | FM assignment is mandatory for check-in and move-out inspection (#226, #227). Updated FR-5-08, FR-5-09, FR-5-13–15 and the permissions matrix. This supersedes the self-assignment rule in 1.3 for these tasks. |
 
 ---
 
@@ -296,9 +298,9 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 |---|---|
 | FR-2-01 | When booking, the customer shall choose an **expected arrival time** on the start date, between desk opening time and one hour before desk closing (07:00–20:00 by default). If the customer does not choose, the system shall use **09:00**. The time is a notice for staff, not a booked slot: there is no limit on the number of customers per hour (D9). The customer can come at another time on that day during desk hours (BR-OPS-01). |
 | FR-2-02 | The check-in task shall show the expected arrival time, and staff shall see the check-in tasks of a day sorted by it. The task is due at desk closing time of the start date (FR-5-10). When the expected arrival time has passed and the customer has not checked in, staff shall contact the customer; the no-show rule is defined later. No staff shifts are used (FR-5-16). |
-| FR-2-03 | The customer shall see a check-in QR code for the reservation. |
-| FR-2-04 | Staff shall look up the reservation by scanning the QR code, or by reservation code, phone number or customer name. Only reservations of the staff's facility are visible. |
-| FR-2-05 | Staff shall verify the customer's identity against the identity document (CCCD) and record the verification method and result. |
+| FR-2-03 | For a paid, confirmed reservation awaiting handover, only its customer may request a single-use eight-character check-in code in My Units. A code expires after five minutes, five failed attempts, replacement or loss of eligibility. Check-in codes are separate from reservation references and gate PINs. |
+| FR-2-04 | Staff shall find an assigned reservation at their facility by reservation reference, phone or name. On the local start date during desk hours, the employee may exchange the code for the registered name and masked identity number. The check-in proof is limited to the reservation, employee and profile for 15 minutes. Existing manager override permissions apply. |
+| FR-2-05 | Staff shall compare the original identity document with the holder and booking, explicitly confirm the match and record the verification method and result. Manual document entry remains available if the phone or profile is unavailable. A mismatch blocks handover. Code verification alone shall never activate access. |
 | FR-2-06 | If no specific unit was assigned yet, staff or the manager shall assign an available unit of the reserved type (see FR-5-07). |
 | FR-2-07 | Staff shall perform a check-in inspection with the customer (lock, door, lighting, cleanliness, damage) and attach photos. |
 | FR-2-08 | Staff shall create the handover record: unit, lock/card/key handed over, condition, photos, time, staff, and customer confirmation. |
@@ -460,7 +462,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-5-17 | The FM shall list the facility's reservations of every status (awaiting payment, confirmed, checked in, cancelled, expired, no-show), filter them by status and start date range, search them by code or customer, and open the detail. | ✅ `GET api/manager/facilities/{id}/reservations` with `status`, `search`, `startFrom`, `startTo` (`ManagerController.cs:432`, #62, #143); screen `/manager/reservations` |
 | FR-5-06 | The FM shall list the facility's agreements with filters (status, end date, payment status) and sort them by end date. The FM opens the agreement detail (invoices, payments, handovers, tickets). | ✅ `facilities/{id}/agreements`, `agreements/{id}` |
 | FR-5-07 | The FM shall assign or reassign a unit to a reservation or agreement. The system offers only units that are free for the whole period. | ✅ `assign-unit`, `reassign-unit` |
-| FR-5-08 | The FM shall see one list of upcoming check-ins, move-outs, renewals and overdue cases with due dates, and assign the inspection for a move-out. | ✅ `expiring-cases`, `check-ins`, `assign-inspection` |
+| FR-5-08 | The FM shall see one list of upcoming check-ins, move-outs, renewals and overdue cases with due dates, and assign the inspection for a move-out. The assigned staff member shall perform the inspection. Other staff cannot submit it. Without an assignment, staff cannot create the inspection or start settlement. | ✅ `expiring-cases`, `check-ins`, `assign-inspection` |
 | FR-5-20 | The FM shall see the reports of FR-4-11 limited to the facilities assigned to the FM, and export them to CSV. | ◐ Only the revenue of the month in the facility dashboard (FR-5-01). No facility report endpoint or export |
 
 **4.5.3 Staff**
@@ -475,11 +477,11 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 | ID | Requirement | Code |
 |---|---|---|
-| FR-5-09 | The system shall create staff tasks automatically on the facility task board: a check-in task when a reservation is confirmed, a move-out task when a move-out is requested, a support task when a ticket is created. An agreement has at most one open check-in task and one open move-out task. The FM can also create maintenance and other tasks. | ◐ No automatic tasks. Tasks are created by the FM (`staff-tasks`, `tickets/{id}/assign-staff`). The FM assigns a staff member to a check-in reservation (`POST api/v1/manager/reservations/{id}/assign-staff`, #101) |
+| FR-5-09 | The system shall create staff tasks automatically on the facility task board: a check-in task when a reservation is confirmed, a move-out task when a move-out is requested, a support task when a ticket is created. An agreement has at most one open check-in task and one open move-out task. The FM can also create maintenance and other tasks. For each check-in or move-out, the FM shall assign one staff member. Staff cannot assign these tasks to themselves. The assigned employee must perform the work and cannot refuse it or transfer it to another employee. | ◐ No automatic tasks. Tasks are created by the FM (`staff-tasks`, `tickets/{id}/assign-staff`). The FM assigns a staff member to a check-in reservation (`POST api/v1/manager/reservations/{id}/assign-staff`, #101) |
 | FR-5-10 | A task is due at **desk closing time (21:00 by default) of its appointment day**. If that time has passed when the task is created, the task is due at closing time today (before closing) or the next day. A scheduled job marks open and in-progress tasks past their due time as `overdue`. | ○ Today a support task without a due time gets now + 24 hours (`FacilityManagerService.Tickets.cs:640`) |
-| FR-5-13 | Staff and the FM of the same facility shall see the task board, filter it by status, type and "my tasks", and search it. Urgent support tasks (lock or access, security, goods damage or loss) are shown first. Staff shall see a daily work list for a chosen day (default today). | ◐ Staff task list exists (`GET api/staff/tasks`). Urgent order, "my tasks" filter and day filter not found |
-| FR-5-14 | A staff member of the facility shall take an open task that is not overdue; the first one to take it gets it. Staff cannot hand a task back. The FM shall assign or reassign a task to an active staff member of the same facility, and only the FM can take a task back from a staff member while it is in progress; the task becomes open again. | ○ No "take task" for staff; FM assigns only |
-| FR-5-15 | A check-in or move-out task can be assigned or taken only from 30 days before its due date. Earlier, the system rejects it and shows the date from which it opens. A refund payout task goes to the FM, not to staff (staff do not hold the facility bank account). | ○ |
+| FR-5-13 | The FM shall see the facility task board. Staff shall see only their own check-in and move-out tasks. Both roles can search and filter their view by status, type and "my tasks". Urgent support tasks (lock or access, security, goods damage or loss) are shown first. Staff shall see a daily work list for a chosen day (default today). | ◐ Staff task list exists (`GET api/staff/tasks`). Urgent order, "my tasks" filter and day filter not found |
+| FR-5-14 | Only the FM may assign, reassign or withdraw a check-in or move-out task, including one in progress. The assignee must be an active staff member at the same facility. After reassignment the previous assignee loses permission to complete the task. A withdrawn task remains open until the FM assigns it again. Support tickets follow FR-7-04. | ◐ FM assignment and reassignment exist. Withdrawal requires separate verification. |
+| FR-5-15 | A check-in or move-out task can be assigned only from 30 days before its due date. Earlier, the system rejects it and shows the date from which it opens. A refund payout task goes to the FM, not to staff (staff do not hold the facility bank account). | ○ |
 | FR-5-16 | The system shall not use staff shifts: no shift scheduling, weekly roster or shift check-in/out. Work is managed only through the task board. | ⚠ Staff side removed (PR #200: staff shift endpoints and staff UI). Manager side still has shifts (`ManagerShifts.jsx`, `shifts`, `shift-assignments/batch-save`), tracked in #184. To be removed |
 
 ---
@@ -859,19 +861,19 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 | Browse catalog | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Reserve, pay, cancel reservation | own | | | | |
 | Book check-in appointment | own | | | | |
-| Look up reservation, verify identity, handover | | fac | fac | | |
+| Look up reservation, verify identity, handover | | fac (assigned only) | fac | | |
 | View my agreements, credentials, items, invoices | own | | | | |
 | Change PIN / unlock / gate QR | own | | | | |
 | Request transfer / move-out / renewal | own | | | | |
 | Update unit physical status | | fac | fac | | |
-| Inspect returned unit, propose charge | | fac | fac | | |
+| Inspect returned unit, propose charge | | fac (assigned only) | fac | | |
 | Approve transfer, charge, refund | | | fac | | |
 | Record refund payout | | fac | fac | | |
 | Manage units on the shared map | | | fac | | |
 | Assign / reassign unit | | fac | fac | | |
 | Set facility prices (within ranges) | | | fac | | |
 | Monitor agreements and payment status | | | fac | all (read) | |
-| Task board (view, take, assign, take back) | | fac (view, take own) | fac | | |
+| Check-in and move-out task board | | fac (view own, do assigned) | fac (view, assign, reassign, withdraw) | | |
 | Daily work list | | fac | fac | | |
 | Facility dashboard/report | | | fac | all | |
 | Overdue cases: actions | | lock unit (fac) | fac | | |
@@ -901,10 +903,10 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 | Actors | 5 actors | 🟡 | **Business Operations Manager role is missing**: it was merged into Facility Manager (`RoleConstants.BusinessOperationsManager` is marked obsolete), and its functions are split between FM and Admin. Must be restored as a separate role with all-facility scope. |
 | Common | Account functions | 🟡 | Register + OTP, login, Google Sign-In, profile and change password exist. **Forgot/reset password (FR-C-04) is missing**: no API endpoint, and the "Forgot password?" button on the login page does nothing. |
 | Flow 1 | Reservation | 🟡 | Expected arrival time at booking is pending (FR-2-01). Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
-| Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. Slots are not used (D9). **Expected arrival time is missing on dev `0056665` (FR-2-01–02).** [PR #203](https://github.com/ThachTheStone/repo-B3W-update-testing/pull/203) proposes saving the time in `core.appointments` and displaying it to staff. Verify daily task ordering separately after integration. On this baseline, booking shows desk hours and accepts the start date. `CreateReservationRequest` and `core.reservations` have no expected arrival field. Pickup notes concern collection at home. `rental_agreements.checked_in_at` records actual check-in only. The check-in task with a due time at desk closing (FR-2-02, FR-5-10) is missing. |
+| Flow 2 | Check-in & handover | 🟡 | Local change #215 replaces check-in QR with a short-lived code and manual fallback. Staff still verify the original document and inspect the unit. Expected arrival is advisory. Local change #211 checks current staff eligibility at assignment and handover, preserving the original expected arrival time. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, fee catalog (late fee locked at 150 %), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Missing: unit type and price range editing (FR-4-02, FR-4-03), BOM late fee waiver (FR-4-12), insurance plans (FR-4-15, FR-4-16). Revenue is partially implemented (FR-4-10, #167). Compensation payouts are pending FR-7-16. No arbitrary period or unit type filter, one CSV export only (FR-4-11). |
-| Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, taking tasks and the 21:00 due time are missing (FR-5-09, FR-5-10, FR-5-14, FR-5-15). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
+| Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, the 21:00 due time and the 30-day assignment window are missing (FR-5-09, FR-5-10, FR-5-15). The FM assigns check-ins and move-outs (FR-5-14). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. **Goods insurance and compensation are not implemented** (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06); planned after the demo. |
 | Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22. Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL), NFR-24 (no health endpoint). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |

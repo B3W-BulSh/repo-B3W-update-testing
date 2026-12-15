@@ -88,10 +88,13 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Migration_Split_BusinessOperationsManager_Role.sql',
     'Migration_Booking_Goods_Declaration.sql',
     'Migration_Reservation_CheckIn_Assignment.sql',
+    'Migration_CheckIn_Code.sql',
+    'Migration_CheckIn_Assignment_Time.sql',
     'Migration_Storage_Model_V2.sql',
     'Migration_Storage_Size_Code_Legacy.sql',
     'Migration_Booking_Terms.sql',
     'Migration_Booking_Contacts.sql',
+    'Migration_Add_Refund_Proof_Image_Url.sql',
     # Data repairs (#79, #186).
     'Fix_79_Unit_Type_Names.sql',
     'Fix_186_Invoice_Line_Unit_Names.sql',

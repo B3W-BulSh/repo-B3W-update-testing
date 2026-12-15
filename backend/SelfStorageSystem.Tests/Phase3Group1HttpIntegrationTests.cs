@@ -33,6 +33,15 @@ namespace SelfStorageSystem.Tests;
 
 public sealed class Phase3Group1WebFactory : WebApplicationFactory<Program>
 {
+    public sealed class DeskClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+        public void Set(DateOnly day, int hour) =>
+            Now = new DateTimeOffset(day.ToDateTime(new TimeOnly(hour, 0)), TimeSpan.FromHours(7)).ToUniversalTime();
+    }
+    public DeskClock Desk { get; } = new();
+
     private readonly string _dbName = $"Phase3G1_{Guid.NewGuid():N}";
     public string EnvironmentName { get; set; } = "Development";
     public string SePayApiKey { get; set; } = "Test_SePay_Key_1234567890!";
@@ -67,6 +76,7 @@ public sealed class Phase3Group1WebFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<SelfStorageDbContext>>();
             services.RemoveAll<SelfStorageDbContext>();
             services.RemoveAll<IHostedService>();
+            services.AddSingleton<TimeProvider>(Desk);
             services.RemoveAll<IEmailService>();
 
             services.AddDbContext<SelfStorageDbContext>(options =>
@@ -449,6 +459,39 @@ public class Phase3Group1HttpIntegrationTests
         var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
         Assert.Equal("confirmed", statusDto.ReservationStatus);
         Assert.Null(statusDto.CheckInQrToken);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            (await db.CustomerProfiles.SingleAsync(x => x.UserId == 10)).IdentityNumber = "079200008901";
+            await db.SaveChangesAsync();
+        }
+        factory.Desk.Set(startDate, 11);
+        var passUrl = $"/api/customer/reservations/{rsv.ReservationId}/check-in-code";
+        async Task<string> Issue()
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+            var response = await client.PostAsync(passUrl, null);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+            return (await response.Content.ReadFromJsonAsync<ApiResponse<CheckInCodeResponse>>(JsonOpts))!.Data!.Code;
+        }
+        Task<HttpResponseMessage> Verify(string code) => client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-code",
+            new VerifyCheckInCodeRequest(rsv.ReservationId, code));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<IFacilityStaffService>();
+            await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppNotFoundException>(
+                () => service.IssueCheckInCodeAsync(11, rsv.ReservationId, default));
+            await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppForbiddenException>(
+                () => service.VerifyCheckInCodeAsync(99, new(rsv.ReservationId, "AAAAAAAA"), default));
+        }
+        var first = await Issue();
+        Assert.Equal(8, first.Length);
+        var wrongOrder = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-code",
+            new VerifyCheckInCodeRequest(long.MaxValue, first));
+        Assert.Equal(HttpStatusCode.NotFound, wrongOrder.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Verify(first)).StatusCode);
+
 
         // 6. Issue #56 (D7/D13): Staff cannot swap units (403) and only sees check-ins assigned by FM.
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
@@ -509,11 +552,39 @@ public class Phase3Group1HttpIntegrationTests
         });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, badKycResp.StatusCode);
 
+        factory.Desk.Set(startDate.AddDays(-1), 11);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify(first)).StatusCode);
+        factory.Desk.Set(startDate, 22);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify(first)).StatusCode);
+        factory.Desk.Set(startDate, 11);
+        var expired = await Issue();
+        factory.Desk.Now = factory.Desk.Now.AddMinutes(5);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify(expired)).StatusCode);
+        var previous = await Issue();
+        var blocked = await Issue();
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify(previous)).StatusCode);
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify("00000000")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Verify("00000000")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Verify(blocked)).StatusCode);
+        var code = await Issue();
+        var verified = await Verify(code.ToLowerInvariant());
+        Assert.True(verified.IsSuccessStatusCode, await verified.Content.ReadAsStringAsync());
+        var identity = (await verified.Content.ReadFromJsonAsync<ApiResponse<VerifiedCheckInIdentity>>(JsonOpts))!.Data!;
+        Assert.Equal("********8901", identity.IdentityNumberMasked);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Verify(code)).StatusCode);
+        var forged = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
+        {
+            ReservationId = rsv.ReservationId,
+            IdentityVerification = new IdentityVerificationInput { VerificationToken = new string('0', 64), FullNameMatched = true },
+            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, forged.StatusCode);
         // Atomic check-in confirm succeeds
         var confirmResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
-            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200008901", FullNameMatched = true, Notes = "Matched CCCD" },
+            IdentityVerification = new IdentityVerificationInput { Method = "government_id", VerificationToken = identity.VerificationToken, FullNameMatched = true, Notes = "Matched CCCD" },
             Inspection = new CheckInInspectionInput
             {
                 OverallCondition = "good",

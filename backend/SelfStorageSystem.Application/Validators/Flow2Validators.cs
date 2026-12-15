@@ -54,7 +54,11 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
 
             RuleFor(x => x.IdentityVerification.DocumentNumber)
                 .NotEmpty().WithMessage("Customer ID/passport document number is required.")
-                .MaximumLength(64);
+                .MaximumLength(64)
+                .When(x => x.IdentityVerification.VerificationToken == null);
+
+            RuleFor(x => x.IdentityVerification.VerificationToken)
+                .Length(64).When(x => x.IdentityVerification.VerificationToken != null);
 
             RuleFor(x => x.IdentityVerification.Notes)
                 .MaximumLength(255);

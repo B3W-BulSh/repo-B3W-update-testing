@@ -45,7 +45,10 @@ public class MediaService : IMediaService
             ? _mediaSettings.UploadFolder.Trim('/', '\\')
             : "uploads/media";
 
-        var targetDirectory = Path.Combine(webRoot, uploadFolder, dateFolder);
+        var relativeSubFolder = file.UploaderUserId.HasValue
+            ? Path.Combine($"u{file.UploaderUserId.Value}", dateFolder)
+            : dateFolder;
+        var targetDirectory = Path.Combine(webRoot, uploadFolder, relativeSubFolder);
         Directory.CreateDirectory(targetDirectory);
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -62,7 +65,8 @@ public class MediaService : IMediaService
         }
 
         var normalizedUploadFolder = uploadFolder.Replace('\\', '/');
-        var relativeUrl = $"/{normalizedUploadFolder}/{dateFolder}/{uniqueFileName}";
+        var normalizedSubFolder = relativeSubFolder.Replace('\\', '/');
+        var relativeUrl = $"/{normalizedUploadFolder}/{normalizedSubFolder}/{uniqueFileName}";
         var fullUrl = BuildAbsoluteUrl(relativeUrl, file.PublicBaseUrl);
 
         _logger.LogInformation("Image uploaded successfully: {FileName} ({Size} bytes)", uniqueFileName, file.Length);

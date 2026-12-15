@@ -123,6 +123,8 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 builder.Services.AddValidatorsFromAssemblyContaining<SelfStorageSystem.Application.DTOs.GoogleUserInfo>();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHealthChecks()
+    .AddCheck<SelfStorageSystem.Services.DatabaseHealthCheck>("database");
 builder.Services.AddSignalR();
 builder.Services.AddScoped<SelfStorageSystem.Application.Interfaces.IRealtimeNotifier, SelfStorageSystem.Services.RealtimeNotifier>();
 builder.Services.AddEndpointsApiExplorer();
@@ -301,11 +303,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors(CorsSettings.PolicyName);
-app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapHub<SelfStorageSystem.Hubs.NotificationHub>("/hubs/notifications");
 
 if (seedRequested)

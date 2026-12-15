@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Camera, Check, X } from "lucide-react";
 import { customerAvatars, useCustomerAvatar } from "../hooks/useCustomerAvatar";
+import ProtectedImage from "./ProtectedImage";
 
 export default function DashboardAvatar({ src, onSelect, en }) {
   const dialog = useRef(null);
@@ -10,7 +11,7 @@ export default function DashboardAvatar({ src, onSelect, en }) {
     <>
       <button type="button" className="depot-avatar" aria-label={title} aria-haspopup="dialog"
         onClick={() => dialog.current.showModal()}>
-        <img src={current} alt="" onError={onError} />
+        <ProtectedImage src={current} alt="" onError={onError} />
         <Camera size={22} aria-hidden="true" />
       </button>
       <dialog className="avatar-picker" ref={dialog} aria-label={title}>

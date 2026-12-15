@@ -31,6 +31,11 @@ const staffCheckInApi = {
     return staffCheckInApi.assignUnit(reservationId, { storageUnitId, reason: reason?.trim() || undefined });
   },
 
+  async verifyCode(reservationId, code) {
+    const res = await apiClient.post("/v1/staff/check-ins/verify-code", { reservationId, code });
+    return unwrapRequired(res, "Unable to verify code.");
+  },
+
   async confirmCheckIn(payload) {
     const res = await apiClient.post("/v1/staff/check-ins/confirm", payload);
     return unwrapRequired(res, "Unable to confirm the check-in.");
