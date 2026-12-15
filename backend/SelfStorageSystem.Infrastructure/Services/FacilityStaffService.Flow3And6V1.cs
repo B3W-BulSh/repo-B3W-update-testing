@@ -293,7 +293,7 @@ public partial class FacilityStaffService
             .FirstOrDefault();
 
         var unit = activeAlloc?.StorageUnit ?? throw AppException.FromError(StaffErrors.UnitNotFound);
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
 
         await using var tx = _dbContext.Database.IsSqlServer() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -554,7 +554,7 @@ public partial class FacilityStaffService
                 // #164: trg_invoice_status_transition only allows draft -> open/voided. The invoice is due today, so it
                 // is open; the lifecycle worker marks it overdue after the due date (draft -> overdue threw SQL 51053).
                 penInv.Status = InvoiceStatusConstants.Open;
-                penInv.UpdatedAt = DateTimeOffset.UtcNow;
+                penInv.UpdatedAt = now;
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 penaltyInvoiceId = penInv.Id;
 
