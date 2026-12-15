@@ -808,6 +808,21 @@ public partial class FacilityStaffService : IFacilityStaffService
         };
     }
 
+    // Both submission paths read inside a transaction. Keep the FM assignment stable until settlement commits.
+    private IQueryable<Inspection> InspectionsForSubmission() =>
+        _dbContext.Database.IsSqlServer()
+            ? _dbContext.Inspections.FromSqlRaw("SELECT * FROM [core].[inspections] WITH (UPDLOCK, ROWLOCK)")
+            : _dbContext.Inspections;
+
+    private static Inspection RequireAssignedInspector(Inspection? inspection, long employeeUserId)
+    {
+        if (inspection == null || inspection.InspectedBy != employeeUserId ||
+            inspection.Status == InspectionStatusConstants.Failed)
+            throw AppException.FromError(StaffErrors.MoveOutNotAssignedToStaff);
+
+        return inspection;
+    }
+
     public async Task<StaffInspectionResultDto> SubmitInspectionReportAsync(
         long employeeUserId,
         long inspectionId,
@@ -816,7 +831,7 @@ public partial class FacilityStaffService : IFacilityStaffService
     {
         await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var inspection = await _dbContext.Inspections
+        var inspection = await InspectionsForSubmission()
             .Include(i => i.Agreement)
                 .ThenInclude(a => a!.Customer)
             .Include(i => i.Agreement)
@@ -830,7 +845,7 @@ public partial class FacilityStaffService : IFacilityStaffService
 
         if (inspection == null)
         {
-            inspection = await _dbContext.Inspections
+            inspection = await InspectionsForSubmission()
                 .Include(i => i.InspectionItems)
                 .Include(i => i.Agreement).ThenInclude(a => a!.Customer)
                 .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
@@ -858,8 +873,7 @@ public partial class FacilityStaffService : IFacilityStaffService
 
         await EnsureStrictFacilityAccessAsync(employeeUserId, inspection.FacilityId, cancellationToken);
 
-        if (inspection.InspectedBy != employeeUserId)
-            throw AppException.FromError(StaffErrors.MoveOutNotAssignedToStaff);
+        RequireAssignedInspector(inspection, employeeUserId);
 
         var agreement = inspection.Agreement;
         if (agreement == null)
@@ -933,7 +947,6 @@ public partial class FacilityStaffService : IFacilityStaffService
         if (safeSummary != null && safeSummary.Length > 255)
             safeSummary = safeSummary[..255];
 
-        inspection.InspectedBy = employeeUserId;
         inspection.Summary = safeSummary;
         inspection.Status = InspectionStatusConstants.Completed;
         inspection.InspectedAt = now;

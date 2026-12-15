@@ -310,37 +310,20 @@ public partial class FacilityStaffService
                 _ => OverallConditionConstants.Good
             };
 
-            var inspection = await _dbContext.Inspections
-                .FirstOrDefaultAsync(i => i.AgreementId == agreement.Id
-                                       && i.InspectionType == InspectionTypeConstants.CheckOut
-                                       && i.Status != InspectionStatusConstants.Completed, cancellationToken);
-
-            if (inspection == null)
-            {
-                inspection = new Inspection
-                {
-                    FacilityId = agreement.FacilityId,
-                    AgreementId = agreement.Id,
-                    StorageUnitId = unit.Id,
-                    InspectedBy = employeeUserId,
-                    InspectionType = InspectionTypeConstants.CheckOut,
-                    Status = InspectionStatusConstants.Completed,
-                    OverallCondition = normalizedOverall,
-                    Summary = Truncate(request.Summary, 255),
-                    InspectedAt = now,
-                    CreatedAt = now
-                };
-                _dbContext.Inspections.Add(inspection);
-            }
-            else
-            {
-                inspection.InspectedBy = employeeUserId;
-                inspection.StorageUnitId = unit.Id;
-                inspection.OverallCondition = normalizedOverall;
-                inspection.Summary = Truncate(request.Summary, 255) ?? inspection.Summary;
-                inspection.Status = InspectionStatusConstants.Completed;
-                inspection.InspectedAt = now;
-            }
+            // #226: only the FM may create or reassign the checkout draft. Never infer an
+            // assignment from the caller or fall back to an earlier inspector.
+            var draft = await InspectionsForSubmission()
+                .Where(i => i.AgreementId == agreement.Id && i.FacilityId == agreement.FacilityId
+                         && i.InspectionType == InspectionTypeConstants.CheckOut
+                         && i.Status == InspectionStatusConstants.Draft)
+                .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            var inspection = RequireAssignedInspector(draft, employeeUserId);
+            inspection.StorageUnitId = unit.Id;
+            inspection.OverallCondition = normalizedOverall;
+            inspection.Summary = Truncate(request.Summary, 255) ?? inspection.Summary;
+            inspection.Status = InspectionStatusConstants.Completed;
+            inspection.InspectedAt = now;
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             decimal totalDamage = 0m;

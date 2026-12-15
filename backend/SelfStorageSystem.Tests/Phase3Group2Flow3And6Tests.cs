@@ -117,6 +117,78 @@ public class Phase3Group2Flow3And6HttpTests
     }
 
     [Fact]
+    public async Task MoveOut_OnlyCurrentFmAssigneeCanSubmit_OnBothApiVersions()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        using var auth = factory.CreateClient();
+        var customerToken = await LoginAsync(auth, "cust1@test.local");
+        var staffToken = await LoginAsync(auth, "staff1@test.local");
+        var (agreementId, _, _) = await CreateActiveCheckedInAgreementAsync(
+            factory, 10, customerToken, staffToken, storageUnitId: 101, startDate: today, durationMonths: 3);
+        using var customer = factory.CreateClient();
+        customer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", customerToken);
+        var requested = await customer.PostAsJsonAsync($"/api/v1/rentals/{agreementId}/move-out",
+            new RequestMoveOutRequest(today.AddDays(1), "Return"));
+        requested.EnsureSuccessStatusCode();
+        var moveOut = (await requested.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
+        using var staff = factory.CreateClient();
+        staff.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        using var manager = factory.CreateClient();
+        manager.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(auth, "mgr1@test.local"));
+
+        async Task<long> Assign(long employeeId)
+        {
+            var result = await manager.PostAsJsonAsync($"/api/v1/manager/agreements/{agreementId}/assign-inspection",
+                new ManagerAssignInspectionRequest { EmployeeId = employeeId });
+            result.EnsureSuccessStatusCode();
+            return (await result.Content.ReadFromJsonAsync<ApiResponse<ManagerInspectionDetailDto>>(JsonOpts))!.Data!.Id;
+        }
+
+        var report = new InspectMoveOutRequest(OverallCondition: "good", Summary: "Clean", DamageItems: []);
+        async Task AssertDenied(string path)
+        {
+            var denied = await staff.PostAsJsonAsync(path, report);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            Assert.Contains("Staff.MoveOutNotAssigned", await denied.Content.ReadAsStringAsync());
+        }
+
+        string[] prefixes = ["/api/staff", "/api/v1/staff"];
+        foreach (var prefix in prefixes)
+            await AssertDenied($"{prefix}/move-outs/{moveOut.Id}/inspect");
+
+        var draftId = await Assign(20);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            db.Users.Add(new User { Id = 21, Email = "other@test.local", PhoneNumber = "0902000021",
+                PasswordHash = "unused", Status = UserStatusConstants.Active, CreatedAt = now, UpdatedAt = now });
+            db.EmployeeProfiles.Add(new EmployeeProfile { UserId = 21, EmployeeCode = "STF-02",
+                FullName = "Second Staff", EmploymentStatus = "active", CreatedAt = now, UpdatedAt = now });
+            db.UserRoles.Add(new UserRole { UserId = 21, RoleId = 2, GrantedAt = now });
+            db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { EmployeeId = 21, FacilityId = 1,
+                AssignmentRole = StaffAssignmentRoles.FacilityStaff, StartsAt = now.AddDays(-1) });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(draftId, await Assign(21));
+        foreach (var prefix in prefixes)
+        {
+            await AssertDenied($"{prefix}/move-outs/{moveOut.Id}/inspect");
+            await AssertDenied($"{prefix}/inspections/{draftId}/submit");
+        }
+
+        using var verify = factory.Services.CreateScope();
+        var context = verify.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var draft = await context.Inspections.SingleAsync(i => i.AgreementId == agreementId &&
+            i.InspectionType == InspectionTypeConstants.CheckOut);
+        Assert.Equal(21, draft.InspectedBy);
+        Assert.Equal(InspectionStatusConstants.Draft, draft.Status);
+        Assert.False(await context.Refunds.AnyAsync(r => r.AgreementId == agreementId));
+    }
+
+    [Fact]
     public async Task Flow3_FullCustomerAndStaffWorkflow_WorksAcrossAllV1Endpoints()
     {
         await using var factory = new Phase3Group1WebFactory();
@@ -279,6 +351,13 @@ public class Phase3Group2Flow3And6HttpTests
         var moveOut = (await moveOutResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
         Assert.Null(moveOut.MoveOutQrToken); // D16 (#52): no move-out QR
 
+        var mgr1Token = await LoginAsync(authClient, "mgr1@test.local");
+        var mgr1 = factory.CreateClient();
+        mgr1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgr1Token);
+        var assignment = await mgr1.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/assign-inspection",
+            new ManagerAssignInspectionRequest { EmployeeId = 20 });
+        assignment.EnsureSuccessStatusCode();
+
         var inspectResp = await staff1.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
             OverallCondition: "good",
             Summary: "Clean unit",
@@ -302,9 +381,6 @@ public class Phase3Group2Flow3And6HttpTests
         });
         Assert.Equal(HttpStatusCode.Conflict, unapprovedPayout.StatusCode);
 
-        var mgr1Token = await LoginAsync(authClient, "mgr1@test.local");
-        var mgr1 = factory.CreateClient();
-        mgr1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgr1Token);
         var approveResp = await mgr1.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
         {
             decision = "approved",
@@ -347,14 +423,18 @@ public class Phase3Group2Flow3And6HttpTests
 
         var staff = factory.CreateClient();
         staff.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
-        var inspectResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
+        var mgr = factory.CreateClient();
+        mgr.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var assignment = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/assign-inspection",
+            new ManagerAssignInspectionRequest { EmployeeId = 20 });
+        assignment.EnsureSuccessStatusCode();
+
+        var inspectResp = await staff.PostAsJsonAsync($"/api/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
             OverallCondition: "good", Summary: "Clean", DamageItems: []));
         Assert.Equal(HttpStatusCode.OK, inspectResp.StatusCode);
         var inspected = (await inspectResp.Content.ReadFromJsonAsync<ApiResponse<InspectMoveOutResultDto>>(JsonOpts))!.Data!;
         Assert.NotNull(inspected.RefundId);
 
-        var mgr = factory.CreateClient();
-        mgr.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
         var approveResp = await mgr.PutAsJsonAsync($"/api/manager/refund-approvals/{inspected.RefundId}/decide", new
         {
             decision = "approved",
@@ -907,6 +987,9 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         Assert.Equal(HttpStatusCode.Created, moResp.StatusCode);
         var mo = (await moResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
 
+        var assignment = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/assign-inspection",
+            new ManagerAssignInspectionRequest { EmployeeId = 3 });
+        assignment.EnsureSuccessStatusCode();
         var staffInspResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{mo.Id}/inspect", new InspectMoveOutRequest(
             OverallCondition: "good",
             Summary: "SQL Server check-out clean",
