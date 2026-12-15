@@ -1,14 +1,5 @@
 // #62: display rules for the FM reservation list (/manager/reservations).
 
-export const RESERVATION_STATUS_OPTIONS = [
-  { value: "", label: "Tất cả trạng thái" },
-  { value: "pending", label: "Chờ thanh toán" },
-  { value: "confirmed", label: "Đã xác nhận" },
-  { value: "converted", label: "Đã nhận kho" },
-  { value: "expired", label: "Hết hạn giữ chỗ" },
-  { value: "cancelled", label: "Đã huỷ" },
-];
-
 const STATUS_LABELS = {
   pending: "Chờ thanh toán",
   awaiting_deposit: "Chờ đặt cọc",
@@ -20,6 +11,11 @@ const STATUS_LABELS = {
   cancelled: "Đã huỷ",
   expired: "Hết hạn giữ chỗ",
 };
+
+export const RESERVATION_STATUS_OPTIONS = [
+  { value: "", label: "Tất cả trạng thái" },
+  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+];
 
 const STATUS_TONES = {
   pending: "amber",

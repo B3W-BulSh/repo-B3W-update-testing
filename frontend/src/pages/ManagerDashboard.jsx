@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import ManagerAttention from "../components/ManagerAttention";
+import ManagerOverview from "../components/ManagerOverview";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import {
-  Activity,
-  AlertTriangle,
   ArrowRightLeft,
   CalendarClock,
-  ChevronRight,
   Download,
   FileWarning,
   Package,
@@ -16,18 +15,11 @@ import {
   Ticket,
   Users,
   Wallet,
-  Thermometer,
-  Lock,
-  Wrench,
-  Clock,
-  FileText,
-  Camera,
 } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import managerExpiringContractsService from "../api/managerExpiringContractsService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
-import { useAuth } from "../context/AuthContext";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 import BUSINESS_CONFIG from "../config/businessConfig";
@@ -39,10 +31,9 @@ import {
   StatsModal,
   TypeFillBars,
 } from "../components/ManagerDashboardCharts";
-import { useSmoothTabSwitch } from "../components/SmoothTabs";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
-import { GoodsSummary } from "../components/BookingGoods";
-import { parseStaffSelection, staffOptionId } from "../domain/usecases/staffAssignment";
+import ManagerHandovers from "../components/ManagerHandovers";
+import { parseStaffSelection } from "../domain/usecases/staffAssignment";
 
 /**
  * Trang Tổng quan cơ sở cho Facility Manager (giao diện theo Home Core).
@@ -152,48 +143,6 @@ function EmptyNote({ children }) {
   return <p className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54] dark:border-zinc-700 dark:text-zinc-400">{children}</p>;
 }
 
-function KpiCard({ icon: Icon, label, value, valueClass = "", to, children }) {
-  return (
-    <Link to={to} className={`${card} group relative block p-4 transition hover:border-[#9a9389]`}>
-      <ChevronRight size={18} className="absolute right-3 top-3.5 text-[#9a9389] transition group-hover:translate-x-0.5" aria-hidden="true" />
-      <div className="flex items-center gap-1.5 pr-5 text-[11px] font-bold uppercase tracking-wide text-[#3d3a35] dark:text-zinc-400">
-        <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
-        {label}
-      </div>
-      <div className={`mt-1.5 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100 ${valueClass}`}>{value}</div>
-      <div className="mt-1 text-xs text-[#4e493f] dark:text-zinc-400">{children}</div>
-    </Link>
-  );
-}
-
-function Delta({ current, previous, invert = false, suffix = "", format = (v) => v }) {
-  if (previous == null || current == null || Number.isNaN(Number(previous))) return null;
-  const diff = Number(current) - Number(previous);
-  if (diff === 0) return <span className="font-semibold text-[#655e54]">= {suffix}</span>;
-  const good = invert ? diff < 0 : diff > 0;
-  return (
-    <span className={`font-semibold ${good ? "text-[#027a48]" : "text-[#c70036]"}`}>
-      {diff > 0 ? "▲" : "▼"} {format(Math.abs(diff))}
-      {suffix}
-    </span>
-  );
-}
-
-function TargetBar({ value, target, color = "#282828" }) {
-  const pct = Math.max(0, Math.min(100, Number(value) || 0));
-  return (
-    <div className="relative mt-2.5 h-1.5 rounded-full bg-[#f1f0ea] dark:bg-zinc-800">
-      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      {target != null && (
-        <span className="absolute -top-1 h-3.5 w-0.5 bg-[#91452f]" style={{ left: `${Math.min(100, target)}%` }} title={`Mục tiêu ${target}%`} />
-      )}
-    </div>
-  );
-}
-
-/* ---------- Biểu đồ đơn giản bằng SVG/CSS (không cần thư viện) ---------- */
-
-// Đọc dữ liệu theo tháng nếu backend có trả về (nhiều tên trường có thể có)
 function readTrend(data, keys, valueKeys) {
   for (const key of keys) {
     const list = data?.[key];
@@ -210,45 +159,6 @@ function readTrend(data, keys, valueKeys) {
 }
 
 /* ---------- Trang ---------- */
-
-/* Ô/vạch đánh dấu mục đang chọn trượt mượt sang mục mới (giống menu bên trái).
-   Gắn ref vào khung chứa (position: relative); mục đang chọn mang data-active="true". */
-function useSlidingMark(activeKey) {
-  const ref = useRef(null);
-  const [box, setBox] = useState(null);
-  const [ready, setReady] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const update = () => {
-      const a = el.querySelector('[data-active="true"]');
-      setBox(a ? { left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight } : null);
-    };
-    update();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [activeKey]);
-  // Đo lại sau mỗi lần vẽ: khi nút đang chọn mới xuất hiện (ví dụ dữ liệu tải xong)
-  // thì khối màu vẫn hiện đúng chỗ, không để chữ trắng trên nền trắng
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const a = el?.querySelector('[data-active="true"]');
-    const next = a ? { left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight } : null;
-    setBox((prev) =>
-      prev === next || (prev && next && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height)
-        ? prev
-        : next
-    );
-  });
-  useEffect(() => {
-    if (!box || ready) return undefined;
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
-  }, [box, ready]);
-  const transition = ready ? "transform 0.35s cubic-bezier(0.22,1,0.36,1), width 0.35s cubic-bezier(0.22,1,0.36,1), height 0.35s cubic-bezier(0.22,1,0.36,1)" : "none";
-  return [ref, box, transition];
-}
 
 // Bỏ dấu tiếng Việt + chữ thường để tìm kiếm không phân biệt dấu ("hoang" tìm ra "Hoàng")
 const normalizeSearch = (value) =>
@@ -269,31 +179,13 @@ const UNIT_STATUS = {
   overdue: ["Quá hạn trả", "bad"],
 };
 
-// Nhóm cảnh báo theo trang mà nó dẫn tới (dùng cho nút lọc trong tab "Cần xử lý ngay")
-const ALERT_GROUPS = [
-  ["unit", "Ô kho", ["/manager/units"]],
-  ["approve", "Chờ duyệt", ["/manager/transfer-requests", "/manager/tickets", "/manager/refund-approvals"]],
-  ["contract", "Hợp đồng", ["/manager/expiring-contracts", "/manager/agreements", "/manager/move-outs"]],
-  ["staff", "Nhân sự", ["/manager/shifts", "/manager/users"]],
-  ["debt", "Công nợ", ["/manager/delinquent-cases"]],
-  ["ticket", "Sự cố", ["/manager/tickets"]],
-];
-const alertGroupOf = (to = "") => ALERT_GROUPS.find(([, , paths]) => paths.some((p) => to.startsWith(p)))?.[0] || "other";
-const ALERT_GROUP_LABEL = Object.fromEntries([...ALERT_GROUPS.map(([k, l]) => [k, l]), ["other", "Khác"]]);
-
 export default function ManagerDashboard() {
   const { t, lang } = useLanguage();
   const isEn = lang === "en";
-  const { user } = useAuth();
-  // Tên hiển thị trong lời chào (theo tài khoản đang đăng nhập)
-  const displayName = user?.fullName || user?.email?.split("@")[0] || (isEn ? "Manager" : "Quản lý");
-  const { facilityId, activeFacility, loading: facilityLoading, pendingTransferCount = 0 } = useManagerFacility();
+  const { facilityId, activeFacility, loading: facilityLoading, pendingTransfers = [], transferUnavailable, refreshTransferRequests } = useManagerFacility();
 
   const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], roster: [], charges: [], refunds: [], checkInList: [] });
   const [staffList, setStaffList] = useState([]);
-  const [staffDrafts, setStaffDrafts] = useState({});
-  const [unitDrafts, setUnitDrafts] = useState({});
-  const [swapOpenId, setSwapOpenId] = useState(null);
   const [busyReservationId, setBusyReservationId] = useState(null);
   const [checkInNotice, setCheckInNotice] = useState("");
   const [checkInError, setCheckInError] = useState("");
@@ -302,49 +194,20 @@ export default function ManagerDashboard() {
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
   const [category, setCategory] = useState("all"); // all | normal | cold
-  const [panel, setPanel] = useState("alerts"); // tab đang mở trong khung chi tiết
-  const [alertGroup, setAlertGroup] = useState("all");
+  const [params] = useSearchParams();
+  const tab = params.get("tab");
+  const panel = ["tasks", "staff", "units", "expiring", "revenue", "debts"].includes(tab) ? tab : "alerts";
   const [unitQuery, setUnitQuery] = useState(""); // ô tìm kiếm trong tab Ô kho
-  const [revAnim, setRevAnim] = useState(false); // biểu đồ doanh thu chạy lại mỗi lần mở tab
-  const keepScrollRef = useRef(null);
-  const [tabsRef, tabMark, tabMove] = useSlidingMark(panel);
-  const [chipsRef, chipMark, chipMove] = useSlidingMark(alertGroup);
-  // Đổi tab/bộ lọc mà trang không bị nhảy: nhớ vị trí cuộn lúc bấm rồi đặt lại sau khi đổi nội dung.
-  // Khung vẫn co giãn theo nội dung (nội dung ngắn thì khung ngắn lại, không chừa ô trống).
-  const holdPanel = () => {
-    keepScrollRef.current = window.scrollY;
-  };
-  useLayoutEffect(() => {
-    const y = keepScrollRef.current;
-    if (y == null) return;
-    keepScrollRef.current = null;
-    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const target = Math.min(y, max);
-    if (window.__goboxLenis?.scrollTo) window.__goboxLenis.scrollTo(target, { immediate: true });
-    else window.scrollTo(0, target);
-  }, [panel, alertGroup, category]);
-  // Đổi tab: không tải lại, cuộn mượt lên đầu trang và giữ chiều cao khung trong lúc cuộn (giống các trang khác)
-  const { holdRef: panelHoldRef, holdStyle: panelHoldStyle, switchTab } = useSmoothTabSwitch();
+  const revAnim = panel === "revenue";
+  const { pathname, hash } = useLocation();
+  const attention = pathname.endsWith("/attention");
+  const handovers = pathname.endsWith("/handovers");
+  const showDetail = !handovers && !attention && panel !== "alerts";
   // Bấm vào dòng / thẻ trong khung tab để làm nổi bật; đổi tab thì bỏ chọn
-  const panelRows = useRowHighlight([panel, alertGroup, category, unitQuery]);
-  const openPanel = (key) => {
-    if (key === panel) return;
-    panelRows.clear();
-    switchTab(() => {
-      setPanel(key);
-      if (key === "revenue") {
-        setRevAnim(false);
-        requestAnimationFrame(() => requestAnimationFrame(() => setRevAnim(true)));
-      }
-    });
-  };
-
+  const { wrapRef, onClick: onRowClick, rect } = useRowHighlight([panel, category, unitQuery]);
   const load = useCallback(async () => {
     if (lastFacilityRef.current !== facilityId) {
       lastFacilityRef.current = facilityId;
-      setStaffDrafts({});
-      setUnitDrafts({});
-      setSwapOpenId(null);
       setCheckInNotice("");
       setCheckInError("");
     }
@@ -379,15 +242,6 @@ export default function ManagerDashboard() {
     const checkIns = toList(settledValue(results[8], []));
     const rawStaff = toList(settledValue(results[10], []));
     setStaffList(rawStaff.filter((s) => String(s.status || "active").toLowerCase() === "active"));
-    setStaffDrafts((prev) => {
-      const next = { ...prev };
-      checkIns.forEach((item) => {
-        if (next[item.reservationId] === undefined) {
-          next[item.reservationId] = item.assignedStaffId ? String(item.assignedStaffId) : "";
-        }
-      });
-      return next;
-    });
     setState({
       data: settledValue(results[0], null),
       units: toList(settledValue(results[1], [])),
@@ -397,14 +251,18 @@ export default function ManagerDashboard() {
       charges: toList(settledValue(results[6], [])),
       refunds: toList(settledValue(results[7], [])),
       checkInList: checkIns,
+      staffUnavailable: results[10].status === "rejected",
+      bookingsUnavailable: results[8].status === "rejected",
+      unavailable: { units: results[1].status === "rejected", charges: results[6].status === "rejected", refunds: results[7].status === "rejected",
+        debts: results[3].status === "rejected", expiring: results[2].status === "rejected" },
       agreements: toList(settledValue(results[9], [])),
     });
     setUpdatedAt(new Date());
     setLoading(false);
   }, [facilityId, facilityLoading, t]);
 
-  async function handleAssignStaff(reservationId) {
-    const selection = parseStaffSelection(staffDrafts[reservationId]);
+  async function handleAssignStaff(reservationId, value) {
+    const selection = parseStaffSelection(value);
     setCheckInError("");
     setCheckInNotice("");
     if (!selection.ok) {
@@ -416,14 +274,10 @@ export default function ManagerDashboard() {
       const res = await managerService.assignCheckInStaff(reservationId, {
         staffUserId: selection.staffUserId,
       });
-      setStaffDrafts((prev) => ({
-        ...prev,
-        [reservationId]: res?.assignedStaffId ? String(res.assignedStaffId) : "",
-      }));
       setCheckInNotice(
         res?.assignedStaffName
-          ? `Đã giao đơn ${res.reservationCode} cho nhân viên ${res.assignedStaffName}.`
-          : `Đã gỡ phân công nhân viên cho đơn ${res?.reservationCode || reservationId}.`
+          ? <>Đã giao đơn <strong>{res.reservationCode}</strong> cho nhân viên <strong>{res.assignedStaffName}</strong>.</>
+          : <>Đã gỡ phân công nhân viên cho đơn <strong>{res?.reservationCode || reservationId}</strong>.</>
       );
       await load();
     } catch (err) {
@@ -433,8 +287,7 @@ export default function ManagerDashboard() {
     }
   }
 
-  async function handleSwapUnit(item) {
-    const draft = unitDrafts[item.reservationId] || {};
+  async function handleSwapUnit(item, draft) {
     const targetUnitId = draft.storageUnitId || item.availableBackupUnits?.[0]?.unitId;
     if (!targetUnitId) return;
 
@@ -445,12 +298,6 @@ export default function ManagerDashboard() {
       const res = await managerService.assignReservationUnit(item.reservationId, {
         storageUnitId: Number(targetUnitId),
         reason: draft.reason?.trim() || "Quản lý cơ sở điều phối đổi ô kho trước khi bàn giao",
-      });
-      setSwapOpenId(null);
-      setUnitDrafts((prev) => {
-        const next = { ...prev };
-        delete next[item.reservationId];
-        return next;
       });
       setCheckInNotice(
         `Đã đổi ô kho đơn ${res.reservationCode}: ${res.oldUnitCode || "—"} → ${res.newUnitCode}${
@@ -553,8 +400,6 @@ export default function ManagerDashboard() {
     return [...map.values()];
   }, [roster, todayTasks]);
 
-  const unassignedTasks = useMemo(() => todayTasks.filter((t) => !t.staff?.length), [todayTasks]);
-
   const unitTypes = useMemo(() => {
     const groups = new Map();
     units
@@ -651,123 +496,66 @@ export default function ManagerDashboard() {
     };
   }, [debts]);
 
-  const pendingApprovals = useMemo(() => {
-    const pendingCharges = charges.filter((c) => String(c.status || "").toLowerCase() === "pending").length;
-    const pendingRefunds = refunds.filter((r) =>
-      ["pending", "pending_manager_payout", "pending_counter_payout"].includes(String(r.status || "").toLowerCase())
-    ).length;
-    return { charges: pendingCharges, refunds: pendingRefunds, total: pendingCharges + pendingRefunds };
-  }, [charges, refunds]);
+  const alerts = [];
+  const add = (id, group, icon, title, detail, action, path) =>
+    alerts.push({ id, group, icon, title, detail, action, to: "/manager/" + path });
+  const tr = (vi, en) => isEn ? en : vi;
+  const countStatus = (items, ...statuses) => items.filter(item => statuses.includes(item.status?.toLowerCase())).length;
+  const urgent = stats.urgentTickets;
+  if (urgent) add("tickets", "urgent", Ticket, tr(`${urgent} sự cố khẩn cấp đang mở`, `${urgent} urgent tickets`),
+    tr("Kiểm tra tiến độ và người phụ trách", "Check progress and assignment"), tr("Xem sự cố", "View tickets"), "tickets");
 
+  const arrivals = checkInList.filter(item => {
+    const days = daysUntil(item.startDate);
+    return days != null && days <= 0 && (!item.assignedStaffId || !item.assignedUnitId);
+  });
+  if (arrivals.length) {
+    const staff = arrivals.filter(item => !item.assignedStaffId).length;
+    const missingUnit = arrivals.filter(item => !item.assignedUnitId).length;
+    add("arrivals", "urgent", Users,
+      tr(`${arrivals.length} đơn đến hạn nhận kho cần phân công`, `${arrivals.length} check-ins due for assignment`),
+      [staff && tr(`${staff} chưa có nhân viên`, `${staff} without staff`),
+        missingUnit && tr(`${missingUnit} chưa có ô kho`, `${missingUnit} without a unit`)].filter(Boolean).join(" · "),
+      tr("Phân công", "Assign"), "dashboard/handovers");
+  }
 
-  // Cảnh báo: chỉ những việc vượt ngưỡng / trễ hạn và luôn kèm hành động
-  const alerts = useMemo(() => {
-    const list = [];
-    const unassigned = expiringInfo.soon.filter((i) => !i.assignedStaffId);
-    if (unassigned.length)
-      list.push({
-        tone: "bad",
-        icon: Users,
-        title: `${unassigned.length} hợp đồng trả kho trong ${CFG.EXPIRING_SOON_DAYS} ngày chưa có Staff kiểm tra`,
-        detail: unassigned.slice(0, 2).map((i) => `${i.agreementNo} · Ô ${i.unitCode}`).join(" · "),
-        action: "Phân công",
-        to: "/manager/expiring-contracts",
-      });
-    if (stats.urgentTickets > 0)
-      list.push({
-        tone: "bad",
-        icon: Ticket,
-        title: `${stats.urgentTickets} sự cố khẩn cấp đang mở`,
-        detail: "Cần duyệt hoặc giao Staff xử lý",
-        action: "Xem sự cố",
-        to: "/manager/tickets",
-      });
-    if (debtInfo.longOverdue.length) {
-      const sum = debtInfo.longOverdue.reduce((s, c) => s + debtInfo.amount(c), 0);
-      list.push({
-        tone: "bad",
-        icon: Wallet,
-        title: `${debtInfo.longOverdue.length} khách nợ quá ${CFG.LONG_OVERDUE_DAYS} ngày · ${compactVnd(sum)}`,
-        detail: "Cân nhắc khoá kho hoặc gửi thông báo thanh lý",
-        action: "Xử lý nợ",
-        to: "/manager/delinquent-cases",
-      });
-    }
-    unitTypes
-      .filter((g) => g.total > 0 && g.rate >= CFG.UNIT_TYPE_ALERT_RATE)
-      .slice(0, 2)
-      .forEach((g) =>
-        list.push({
-          tone: "warn",
-          icon: g.cold ? Snowflake : Package,
-          title: `${g.name}${g.area ? ` ${g.area} m²` : ""} chỉ còn ${g.available} ô trống`,
-          detail: `Lấp đầy ${g.rate}% · ngưỡng cảnh báo ${CFG.UNIT_TYPE_ALERT_RATE}%`,
-          action: "Xem ô kho",
-          to: "/manager/units",
-        })
-      );
-    if (unassignedTasks.length)
-      list.push({
-        tone: "warn",
-        icon: CalendarClock,
-        title: `${unassignedTasks.length} việc hôm nay chưa có nhân viên`,
-        detail: [...unassignedTasks]
-          .sort((a, b) => new Date(a.start) - new Date(b.start))
-          .slice(0, 3)
-          .map((x) => `${new Date(x.start).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} ${x.title}`)
-          .join(" · "),
-        action: "Giao việc",
-        to: "/manager/shifts",
-      });
-    if (pendingTransferCount > 0)
-      list.push({
-        tone: "warn",
-        icon: ArrowRightLeft,
-        title: `${pendingTransferCount} yêu cầu chuyển kho chờ duyệt`,
-        detail: "Khách xin đổi sang ô khác",
-        action: "Duyệt",
-        to: "/manager/transfer-requests",
-      });
-    if (pendingApprovals.total > 0)
-      list.push({
-        tone: "warn",
-        icon: ReceiptText,
-        title: `${pendingApprovals.total} khoản phí chờ duyệt`,
-        detail: `${pendingApprovals.charges} phụ phí · ${pendingApprovals.refunds} hoàn cọc`,
-        action: "Duyệt",
-        to: pendingApprovals.charges ? "/manager/tickets" : "/manager/refund-approvals",
-      });
-    // Cảnh báo bổ sung từ backend
-    const ICONS = { thermometer: Thermometer, lock: Lock, wrench: Wrench, clock: Clock, file: FileText, camera: Camera, ticket: Ticket, package: Package };
-    (Array.isArray(data?.alerts) ? data.alerts : []).forEach((a) =>
-      list.push({ ...a, tone: a.tone === "bad" ? "bad" : "warn", icon: ICONS[a.icon] || AlertTriangle, to: a.to || "/manager/dashboard" })
-    );
-    // Việc nghiêm trọng (đỏ) lên trước
-    return list.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
-  }, [data, expiringInfo, stats.urgentTickets, debtInfo, unitTypes, unassignedTasks, pendingTransferCount, pendingApprovals]);
+  const fees = countStatus(charges, "pending");
+  if (fees) add("charges", "approval", ReceiptText, tr(`${fees} đề xuất phí chờ duyệt`, `${fees} pending charges`),
+    tr("Phí phát sinh từ yêu cầu hỗ trợ", "Charges from support tickets"), tr("Xem đề xuất", "Review"), "charge-proposals");
+  const transfers = countStatus(pendingTransfers, "pending");
+  if (transfers) add("transfers", "approval", ArrowRightLeft, tr(`${transfers} yêu cầu chuyển kho chờ duyệt`, `${transfers} pending transfers`),
+    tr("Kiểm tra ô đích và ngày chuyển", "Review the destination and move date"), tr("Xem yêu cầu", "Review"), "transfer-requests");
+  const pending = countStatus(refunds, "pending", "requested");
+  if (pending) add("refunds", "approval", Wallet, tr(`${pending} yêu cầu hoàn tiền cần xem xét`, `${pending} refund requests to review`),
+    tr("Đối chiếu số tiền và các khoản khấu trừ", "Review amounts and deductions"), tr("Xem yêu cầu", "Review"), "refund-approvals");
 
-  const alertChips = useMemo(() => {
-    const counts = alerts.reduce((m, a) => {
-      const g = alertGroupOf(a.to);
-      m[g] = (m[g] || 0) + 1;
-      return m;
-    }, {});
-    return [
-      { key: "all", label: "Tất cả", count: alerts.length },
-      ...[...ALERT_GROUPS.map(([k]) => k), "other"].filter((k) => counts[k]).map((k) => ({ key: k, label: ALERT_GROUP_LABEL[k], count: counts[k] })),
-    ];
-  }, [alerts]);
-  const visibleAlerts = alertGroup === "all" ? alerts : alerts.filter((a) => alertGroupOf(a.to) === alertGroup);
-  // Các tab của khung chi tiết (số bên cạnh = số mục trong tab)
-  const panelTabs = [
-    { key: "alerts", label: isEn ? "Needs attention" : "Cần xử lý ngay", count: alerts.length },
-    { key: "tasks", label: isEn ? "Today's tasks" : "Việc hôm nay", count: todayTasks.length },
-    { key: "staff", label: isEn ? "Staff today" : "Nhân sự hôm nay", count: todayStaff.length },
-    { key: "units", label: isEn ? "Units" : "Ô kho", count: units.length },
-    { key: "expiring", label: isEn ? "Expiring" : "Sắp hết hạn", count: expiringInfo.list.length },
-    { key: "revenue", label: isEn ? "Revenue" : "Doanh thu", count: null },
-    { key: "debts", label: isEn ? "Collections" : "Công nợ", count: debtInfo.list.length },
-  ];
+  const paid = countStatus(pendingTransfers, "paid");
+  if (paid) add("paid", "notice", ArrowRightLeft, tr(`${paid} yêu cầu chuyển kho đã thanh toán`, `${paid} paid transfers`),
+    tr("Kiểm tra tiến độ chuyển kho", "Check transfer progress"), tr("Xem yêu cầu", "View transfers"), "transfer-requests");
+  const payouts = countStatus(refunds, "pending_manager_payout", "pending_counter_payout");
+  if (payouts) add("payouts", "notice", Wallet, tr(`${payouts} khoản hoàn tiền chờ chi`, `${payouts} refunds awaiting payout`),
+    tr("Chờ chi qua quản lý hoặc tại quầy", "Manager or counter payout"), tr("Xem hoàn tiền", "View refunds"), "refund-approvals");
+  const returns = expiringInfo.soon.filter(item => item.isMoveOutRequested && !item.assignedStaffId &&
+    item.inspectionStatus === "unassigned" && !["completed","terminated"].includes(item.status));
+  if (returns.length) add("returns", "notice", CalendarClock,
+    tr(`${returns.length} yêu cầu trả kho chưa giao người kiểm tra`, `${returns.length} unassigned move-out inspections`),
+    tr(`Trong ${CFG.EXPIRING_SOON_DAYS} ngày tới`, `Within ${CFG.EXPIRING_SOON_DAYS} days`), tr("Phân công", "Assign"), "expiring-contracts");
+  const late = debtInfo.longOverdue;
+  if (late.length) add("debt", "notice", Wallet,
+    tr(`${late.length} hồ sơ nợ quá ${CFG.LONG_OVERDUE_DAYS} ngày`, `${late.length} cases over ${CFG.LONG_OVERDUE_DAYS} days overdue`),
+    compactVnd(late.reduce((total, item) => total + debtInfo.amount(item), 0)), tr("Xem công nợ", "View debt"), "delinquent-cases");
+  for (const g of unitTypes.filter(item => item.rate >= CFG.UNIT_TYPE_ALERT_RATE)) {
+    add(g.key, "notice", g.cold ? Snowflake : Package,
+      tr(`${g.name} · ${g.available ? "Còn " + g.available + " ô trống" : "Hết ô trống"}`, `${g.name} · ${g.available} available`),
+      tr(`${g.occupied}/${g.total} ô đang thuê hoặc giữ chỗ`, `${g.occupied}/${g.total} rented or reserved`),
+      tr("Xem bản đồ", "View map"), "units");
+  }
+
+  const titles = {
+    tasks: tr("Việc hôm nay", "Today's tasks"), staff: tr("Nhân sự hôm nay", "Today's staff"),
+    units: tr("Ô kho", "Units"), expiring: tr("Sắp hết hạn", "Expiring"),
+    revenue: tr("Doanh thu", "Revenue"), debts: tr("Công nợ", "Collections"),
+  };
 
   const revenueTrend = readTrend(data, ["revenueByMonth", "monthlyRevenue", "revenueTrend"], ["revenue", "amount", "value"]);
   // Doanh thu đủ 12 tháng năm nay (T1 → T12)
@@ -834,20 +622,30 @@ export default function ManagerDashboard() {
   };
 
 
+  if (attention && panel !== "alerts") return <Navigate replace to={"/manager/dashboard?tab=" + panel} />;
+  if (hash === "#fm-details") return <Navigate replace to="/manager/dashboard/attention" />;
+  if (hash === "#fm-handover") return <Navigate replace to="/manager/dashboard/handovers" />;
   return (
-    <div className="-mx-4 -my-6 min-h-full bg-[#f1f0ea] px-4 py-6 lg:-mx-8 lg:-my-8 lg:px-8 lg:py-8 dark:bg-zinc-950">
-
-      {/* Tiêu đề */}
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100">
-            {isEn ? `Welcome back, ${displayName}!` : `Chào mừng trở lại, ${displayName}!`}
-          </h1>
-          <p className="mt-1 text-[12.5px] text-[#4e493f] dark:text-zinc-400">
-            {isEn ? "Here's what's happening at your facility today." : "Đây là tình hình hoạt động của cơ sở hôm nay."}
-          </p>
+    <div className="fm-dashboard">
+      {error && (
+        <div role="alert" className="mb-4 rounded-lg border border-[#ffccd3] bg-[#fff1f3] p-3 text-xs text-[#c70036]">
+          <p className="font-semibold">{error}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={load} className="font-bold underline hover:no-underline">
+              {t("common.retry", "Thử lại")}
+            </button>
+          </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+      )}
+
+      {!loading && !data ? (error ? null : <EmptyNote>{isEn ? "No facility data available." : "Chưa có dữ liệu cơ sở."}</EmptyNote>) : loading && !data ? (
+        <div className={`${card} py-16 text-center text-xs text-[#9a9389]`}>{t("common.loading", "Đang tải dữ liệu...")}</div>
+      ) : (
+        <div className="fm-layout">
+          {!attention && !handovers && !showDetail && <ManagerOverview facility={activeFacility?.name} stats={stats} bookings={state.bookingsUnavailable ? null : checkInList}
+            en={isEn} now={now} expiringCount={expiringInfo.soon.length} days={CFG.EXPIRING_SOON_DAYS}
+            alerts={alerts} unavailable={{...state.unavailable, transfers: transferUnavailable}}>
+          <div className="fm-actions">
           <button
             type="button"
             onClick={load}
@@ -867,165 +665,19 @@ export default function ManagerDashboard() {
           <Download size={15} /> {t("manager.export_report", "Xuất báo cáo")}
         </button>
         </div>
-      </div>
+          </ManagerOverview>}
 
-
-      {error && (
-        <div role="alert" className="mb-4 rounded-lg border border-[#ffccd3] bg-[#fff1f3] p-3 text-xs text-[#c70036]">
-          <p className="font-semibold">{error}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={load} className="font-bold underline hover:no-underline">
-              {t("common.retry", "Thử lại")}
-            </button>
+          {attention && <ManagerAttention alerts={alerts} en={isEn} loading={loading}
+            updatedAt={updatedAt} refresh={() => { load(); refreshTransferRequests(); }}
+            unavailable={{...state.unavailable, bookings: state.bookingsUnavailable, transfers: transferUnavailable}} />}
+          {showDetail && <>
+          <div className="fm-heading">
+            <h1>{titles[panel]}</h1>
+            <Link to="/manager/dashboard">{tr("Về Số liệu", "Back to metrics")}</Link>
           </div>
-        </div>
-      )}
-
-      {loading && !data ? (
-        <div className={`${card} py-16 text-center text-xs text-[#9a9389]`}>{t("common.loading", "Đang tải dữ liệu...")}</div>
-      ) : (
-        <div className="space-y-4">
-          {/* 1. KPI */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <KpiCard icon={Activity} label={t("manager.occupancy_rate", "Tỷ lệ lấp đầy")} value={`${stats.occupancyRate.toFixed(1)}%`} to="/manager/units">
-              {stats.lastOccupancy != null ? (
-                <>
-                  <Delta current={stats.occupancyRate} previous={stats.lastOccupancy} format={(v) => v.toFixed(1)} suffix="%" /> so với tháng trước
-                </>
-              ) : (
-                <>
-                  {stats.occupiedUnits} / {stats.totalUnits} ô đang thuê
-                </>
-              )}
-              <TargetBar value={stats.occupancyRate} target={CFG.OCCUPANCY_TARGET_RATE} />
-              <div className="mt-1.5 text-[11px]">
-                Mục tiêu {CFG.OCCUPANCY_TARGET_RATE}%
-                {stats.occupancyRate < CFG.OCCUPANCY_TARGET_RATE ? ` · còn thiếu ${(CFG.OCCUPANCY_TARGET_RATE - stats.occupancyRate).toFixed(1)}%` : " · đã đạt"}
-              </div>
-            </KpiCard>
-
-            <KpiCard
-              icon={Package}
-              label={t("manager.free_rented", "Ô trống / đang thuê")}
-              value={
-                <>
-                  {stats.availableUnits} <span className="text-lg text-[#9a9389]">/ {stats.occupiedUnits}</span>
-                </>
-              }
-              to="/manager/units"
-            >
-              Còn {stats.reservedUnits} ô giữ chỗ · {stats.maintenanceUnits} ô bảo trì
-            </KpiCard>
-
-            <KpiCard icon={Wallet} label={t("manager.month_revenue", "Doanh thu tháng")} value={compactVnd(stats.revenue)} valueClass="!text-[#91452f]" to="/manager/agreements">
-              {stats.lastRevenue != null ? (
-                <>
-                  <Delta current={stats.revenue} previous={stats.lastRevenue} format={compactVnd} /> so với tháng trước
-                </>
-              ) : (
-                <>{formatVnd(stats.revenue)}</>
-              )}
-              {stats.revenueTarget ? (
-                <>
-                  <TargetBar value={(stats.revenue / stats.revenueTarget) * 100} target={100} color="#91452f" />
-                  <div className="mt-1.5 text-[11px]">
-                    Đạt {Math.round((stats.revenue / stats.revenueTarget) * 100)}% mục tiêu {compactVnd(stats.revenueTarget)}
-                  </div>
-                </>
-              ) : null}
-            </KpiCard>
-
-            <KpiCard icon={AlertTriangle} label={t("manager.overdue_debt", "Nợ quá hạn")} value={compactVnd(stats.debt)} valueClass="!text-[#c70036]" to="/manager/delinquent-cases">
-              {debtInfo.active.length} hồ sơ nợ · {debtInfo.locked} đã khoá kho
-            </KpiCard>
-
-            <KpiCard icon={Ticket} label={t("manager.open_tickets", "Sự cố đang mở")} value={stats.openTickets} to="/manager/tickets">
-              {stats.urgentTickets > 0 ? <span className="font-semibold text-[#c70036]">{stats.urgentTickets} khẩn cấp</span> : "Không có sự cố khẩn cấp"}
-            </KpiCard>
-          </div>
-
-          {/* 2. Khung chi tiết theo tab: mỗi mục là một tab, bấm để đổi nội dung (vẫn trong trang Tổng quan) */}
-          <section ref={panelHoldRef} style={panelHoldStyle} className={`${card} flex flex-col`} aria-label="Chi tiết theo mục">
-            <div ref={tabsRef} role="tablist" aria-label="Các mục tổng quan" className="relative flex shrink-0 gap-6 overflow-x-auto border-b border-[#c8c1b6] bg-[#f7f5ef] px-5">
-              {tabMark && (
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[#835132]" style={{ width: tabMark.width, transform: `translateX(${tabMark.left}px)`, transition: tabMove }} />
-              )}
-              {panelTabs.map((tab) => {
-                const on = panel === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    data-active={on}
-                    onClick={() => openPanel(tab.key)}
-                    className={`flex items-center gap-1.5 whitespace-nowrap pb-3 pt-3 text-xs font-bold uppercase tracking-wide transition-colors ${
-                      on ? "text-[#835132]" : "text-[#4e493f] hover:text-[#1c1b19]"
-                    }`}
-                  >
-                    {tab.label}
-                    {tab.count != null && (
-                      <span className={`min-w-[18px] rounded-full px-1.5 py-px text-[10.5px] tracking-normal transition-colors ${on ? "bg-[#835132] text-[#fffefa]" : "bg-[#ebe8e0] text-[#3d3a35]"}`}>
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <div role="tabpanel" ref={panelRows.wrapRef} onClick={panelRows.onClick} className="relative p-5">
-              <RowHighlight rect={panelRows.rect} rounded="rounded-lg" />
-              {panel === "alerts" &&
-                (alerts.length === 0 ? (
-                  <EmptyNote>Không có việc nào vượt ngưỡng. Cơ sở đang vận hành ổn định.</EmptyNote>
-                ) : (
-                  <>
-                    <div ref={chipsRef} className="relative mb-3 flex flex-wrap items-center gap-2">
-                      {chipMark && (
-                        <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#1c1b19]" style={{ width: chipMark.width, height: chipMark.height, transform: `translate(${chipMark.left}px, ${chipMark.top}px)`, transition: chipMove }} />
-                      )}
-                      {alertChips.map((chip) => (
-                        <button
-                          key={chip.key}
-                          type="button"
-                          aria-pressed={alertGroup === chip.key}
-                          data-active={alertGroup === chip.key}
-                          onClick={() => {
-                            holdPanel();
-                            setAlertGroup(chip.key);
-                          }}
-                          className={`relative rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors duration-300 ${
-                            alertGroup === chip.key ? "border-transparent text-[#fffefa]" : "border-[#c8c1b6] text-[#3d3a35] hover:border-[#835132]"
-                          }`}
-                        >
-                          {chip.label} · {chip.count}
-                        </button>
-                      ))}
-                    </div>
-                    <ul className="flex flex-col gap-2">
-                      {visibleAlerts.map((a) => (
-                        <li
-                          key={a.title}
-                          data-row-id={a.title}
-                          className={`flex items-center gap-3 rounded-lg border border-l-4 px-3.5 py-2.5 ${
-                            a.tone === "bad" ? "border-[#f3b4ae] border-l-[#d92d20] bg-[#fff6f5]" : "border-[#ecd6a3] border-l-[#dc6803] bg-[#fffbf0]"
-                          }`}
-                        >
-                          <a.icon size={18} className={a.tone === "bad" ? "text-[#b42318]" : "text-[#b54708]"} aria-hidden="true" />
-                          <div className="min-w-0 flex-1">
-                            <p className={`text-[10.5px] font-bold uppercase tracking-wide ${a.tone === "bad" ? "text-[#912018]" : "text-[#93370d]"}`}>{ALERT_GROUP_LABEL[alertGroupOf(a.to)]}</p>
-                            <p className="text-[13px] font-semibold text-[#1c1b19]">{a.title}</p>
-                            {a.detail && <p className="truncate text-xs text-[#4e493f]">{a.detail}</p>}
-                          </div>
-                          <Link to={a.to} className="shrink-0 rounded-md bg-[#1c1b19] px-3 py-1.5 text-xs font-semibold text-[#fffefa] hover:bg-[#4e493f]">
-                            {a.action}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ))}
+          <section id="fm-details" className={card} aria-label={titles[panel]}>
+            <div ref={wrapRef} onClick={onRowClick} className="relative p-5">
+              <RowHighlight rect={rect} rounded="rounded-lg" />
               {panel === "tasks" && <TodayTasksCard tasks={todayTasks} staff={todayStaff} now={now} bare />}
               {panel === "staff" && <StaffTodayCard staff={todayStaff} now={now} bare />}
               {panel === "units" && (
@@ -1246,154 +898,12 @@ export default function ManagerDashboard() {
             </div>
           </section>
 
-          {/* 3. Việc nhận kho chờ bàn giao (FR-2-06, FR-5-14): Giao nhân viên & đổi ô kho */}
-          <section className={`${card} p-5`} aria-label="Việc nhận kho chờ bàn giao">
-            <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b border-[#e3e0d8] pb-3 dark:border-zinc-800">
-              <div>
-                <h2 className="text-[17px] font-bold text-[#282828] dark:text-zinc-100">
-                  Việc nhận kho chờ bàn giao ({checkInList.length})
-                </h2>
-                <p className="mt-0.5 text-xs text-[#655e54] dark:text-zinc-400">
-                  Giao nhân viên phụ trách nhận kho và đổi ô kho (nếu cần) trước khi khách đến.
-                </p>
-              </div>
-              <Link to="/manager/reservations" className="text-xs font-semibold text-[#835132] hover:underline dark:text-amber-300">
-                Đơn đặt kho →
-              </Link>
-            </div>
-
-            {checkInNotice && (
-              <div className="mb-3 rounded-md border border-[#b7e1cd] bg-[#e6f4ec] px-3 py-2 text-xs font-medium text-[#027a48]">
-                {checkInNotice}
-              </div>
-            )}
-            {checkInError && (
-              <div role="alert" className="mb-3 rounded-md border border-[#f3b4ae] bg-[#fff6f5] px-3 py-2 text-xs font-medium text-[#b42318]">
-                {checkInError}
-              </div>
-            )}
-
-            {checkInList.length === 0 ? (
-              <EmptyNote>Hiện không có đơn đặt chỗ nào ở trạng thái chờ nhận kho (confirmed).</EmptyNote>
-            ) : (
-              <div className="space-y-3">
-                {checkInList.map((item) => {
-                  const isBusy = busyReservationId === item.reservationId;
-                  const isSwapOpen = swapOpenId === item.reservationId;
-                  const backupUnits = item.availableBackupUnits || [];
-                  const draftUnit = unitDrafts[item.reservationId] || {};
-                  return (
-                    <div key={item.reservationId} className="rounded-lg border border-[#d2cfc6] bg-[#f7f5ef]/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-800/40">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-[#1c1b19] dark:text-zinc-100">{item.reservationCode}</span>
-                          <Pill tone="cold">
-                            Ô {item.assignedUnitCode || "Chưa gán"} · {item.unitTypeName}
-                          </Pill>
-                          <Pill tone={item.assignedStaffName ? "ok" : "warn"}>
-                            {item.assignedStaffName ? `Staff: ${item.assignedStaffName}` : "Chưa giao Staff"}
-                          </Pill>
-                        </div>
-                        <span className="text-[#4e493f] dark:text-zinc-400">
-                          Nhận kho: <strong className="text-[#1c1b19] dark:text-zinc-200">{item.startDate}{item.expectedArrivalTime ? ` (${item.expectedArrivalTime})` : ""}</strong> → {item.endDate}
-                        </span>
-                      </div>
-
-                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[#4e493f] dark:text-zinc-300">
-                        <span>
-                          Khách: <strong className="text-[#1c1b19] dark:text-zinc-100">{item.customerName}</strong> ({item.customerPhone || "—"})
-                        </span>
-                        <span className="font-semibold text-[#1c1b19] dark:text-zinc-100">{formatVnd(item.quotedTotal)}</span>
-                      </div>
-
-                      <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#deddd7] pt-2.5 dark:border-zinc-700">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            aria-label={`Chọn nhân viên cho đơn ${item.reservationCode}`}
-                            value={staffDrafts[item.reservationId] ?? ""}
-                            onChange={(e) =>
-                              setStaffDrafts((prev) => ({ ...prev, [item.reservationId]: e.target.value }))
-                            }
-                            className="h-8 rounded-md border border-[#c8c1b6] bg-[#fffefa] px-2 text-xs text-[#282828] focus:border-[#835132] focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                          >
-                            <option value="">-- Chưa giao nhân viên --</option>
-                            {staffList.map((st) => (
-                              <option key={staffOptionId(st)} value={staffOptionId(st)}>
-                                {st.fullName || st.name} ({st.email})
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleAssignStaff(item.reservationId)}
-                            className="h-8 rounded-md bg-[#282828] px-3 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f] disabled:opacity-50"
-                          >
-                            {isBusy ? "Đang lưu..." : "Giao việc"}
-                          </button>
-                        </div>
-
-                        {backupUnits.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSwapOpenId(isSwapOpen ? null : item.reservationId)}
-                            className="h-8 rounded-md border border-[#d6b36a] bg-[#fef0c7] px-3 text-xs font-semibold text-[#93370d] transition hover:bg-[#fde3a7]"
-                          >
-                            {isSwapOpen ? "Đóng đổi ô" : `Đổi ô kho (${backupUnits.length} ô trống)`}
-                          </button>
-                        )}
-                      </div>
-
-                      {isSwapOpen && backupUnits.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-md border border-[#ecd6a3] bg-[#fffbf0] p-2.5">
-                          <select
-                            aria-label={`Chọn ô kho thay thế cho đơn ${item.reservationCode}`}
-                            value={draftUnit.storageUnitId || String(backupUnits[0].unitId)}
-                            onChange={(e) =>
-                              setUnitDrafts((prev) => ({
-                                ...prev,
-                                [item.reservationId]: { ...prev[item.reservationId], storageUnitId: e.target.value },
-                              }))
-                            }
-                            className="h-8 rounded-md border border-[#d6b36a] bg-[#fffefa] px-2 text-xs text-[#282828] focus:border-[#835132] focus:outline-none"
-                          >
-                            {backupUnits.map((bu) => (
-                              <option key={bu.unitId} value={String(bu.unitId)}>
-                                {bu.unitCode} ({bu.unitTypeName})
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            value={draftUnit.reason || ""}
-                            onChange={(e) =>
-                              setUnitDrafts((prev) => ({
-                                ...prev,
-                                [item.reservationId]: { ...prev[item.reservationId], reason: e.target.value },
-                              }))
-                            }
-                            placeholder="Lý do đổi ô (tùy chọn)"
-                            className="h-8 flex-1 min-w-[180px] rounded-md border border-[#d6b36a] bg-[#fffefa] px-2.5 text-xs text-[#282828] focus:border-[#835132] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleSwapUnit(item)}
-                            className="h-8 rounded-md bg-[#835132] px-3 text-xs font-semibold text-[#fffefa] transition hover:bg-[#6e432a] disabled:opacity-50"
-                          >
-                            Xác nhận đổi ô
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
+          </>}
+          {handovers && <ManagerHandovers key={facilityId} bookings={checkInList} staff={staffList}
+            en={isEn} now={now} refresh={load} updatedAt={updatedAt} loading={loading}
+            unavailable={state.bookingsUnavailable} staffUnavailable={state.staffUnavailable}
+            busy={busyReservationId != null} notice={checkInNotice} error={checkInError}
+            onAssign={handleAssignStaff} onSwap={handleSwapUnit} />}
           <StatsModal
             open={detail === "revenue"}
             onClose={() => setDetail(null)}

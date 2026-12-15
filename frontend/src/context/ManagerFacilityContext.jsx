@@ -25,6 +25,7 @@ export function ManagerFacilityProvider({ children }) {
   const [error, setError] = useState("");
 
   // Notification state: pending transfer requests
+  const [transferUnavailable, setTransferUnavailable] = useState(false);
   const [pendingTransfers, setPendingTransfers] = useState([]);
   const [latestNewTransfer, setLatestNewTransfer] = useState(null);
 
@@ -105,6 +106,7 @@ export function ManagerFacilityProvider({ children }) {
     }
     try {
       const res = await managerService.getTransferRequests(facilityId);
+      setTransferUnavailable(false);
       const list = Array.isArray(res) ? res : [];
       const pending = list.filter((r) => {
         const s = (r.status || "").toLowerCase();
@@ -121,6 +123,7 @@ export function ManagerFacilityProvider({ children }) {
       });
       return list;
     } catch {
+      setTransferUnavailable(true);
       return [];
     }
   }, [facilityId, canManageFacility]);
@@ -143,6 +146,7 @@ export function ManagerFacilityProvider({ children }) {
     loading,
     error,
     pendingTransfers,
+    transferUnavailable,
     pendingTransferCount,
     latestNewTransfer,
     clearLatestNewTransfer: () => setLatestNewTransfer(null),

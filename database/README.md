@@ -49,7 +49,7 @@ Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao l�
 | Cơ sở | HCM-TD → Gobox 1, HN-CG → Gobox 2 |
 | Loại | STD và FRZ, mỗi loại có S, M, L. ID mới từ 9 đến 14 |
 | Mã ô | Gobox1 hoặc Gobox2, dấu gạch nối, thêm COLD- cho kho đông lạnh, A/B/C tương ứng S/M/L, số 1 hoặc 2 |
-| Sơ đồ | 12 ô mỗi cơ sở tại F1-ZA. Hai hàng thường và đông lạnh, 6 cột theo lưới Manager. Đây là vị trí mô phỏng |
+| Sơ đồ | 12 ô niêm yết mỗi cơ sở tại F1-ZA. Manager và Customer dùng sơ đồ minh họa 3 hàng × 4 ô theo mã ô rồi ID. Tọa độ 2 hàng × 6 cột trong `unit_map_positions` được giữ để tương thích API cũ. Xem [SRS FR-5-04](../docs/SRS.md). |
 | Giá demo | 2.000 / 2.500 / 3.000 đồng mỗi tháng. Cọc bằng một tháng, phí đặt chỗ 1.000 đồng |
 | Danh mục | 6 nhóm phụ phí, giá nền 100 đồng/m², 9 tài khoản demo, CHAOMUNG và CHIENTHANG |
 | Lịch sử | Cài mới và reset không mang theo ô lưu trữ cũ, hợp đồng hoặc giao dịch cá nhân |

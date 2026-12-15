@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Crosshair, MapPin, Maximize2, Minus, Plus, RefreshCw } from "lucide-react";
+import { RotateCcw, RotateCw, AlertTriangle, Crosshair, MapPin, Maximize2, Minus, Plus, RefreshCw } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useModalDialog } from "../hooks/useModalDialog";
 import rentalService from "../api/customerRentalService";
@@ -13,8 +13,9 @@ import {
   formatCustomerUnitTooltip,
 } from "../domain/usecases/unitLocationMap";
 
+const WarehouseOrbit = lazy(() => import("./WarehouseOrbit"));
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 2.25;
+const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 
 export default function UnitLocationMapDialog({
@@ -23,6 +24,10 @@ export default function UnitLocationMapDialog({
   fallbackFacilityName = "",
   onClose,
 }) {
+  const [flat, setFlat] = useState(false);
+  const [reset, setReset] = useState(0);
+  const [focus, setFocus] = useState(0);
+  const [turns, setTurns] = useState(0);
   const dialogRef = useRef(null);
   const frameRef = useRef(null);
   const viewportRef = useRef(null);
@@ -98,8 +103,8 @@ export default function UnitLocationMapDialog({
 
   const viewState = useMemo(() => classifyUnitLocationState(mapData), [mapData]);
   const slots = useMemo(
-    () => (viewState === "ready" ? buildIllustrativeSlots(mapData?.units) : []),
-    [viewState, mapData?.units]
+    () => (viewState === "ready" ? buildIllustrativeSlots(mapData?.units, turns) : []),
+    [viewState, mapData?.units, turns]
   );
   const customerSlot = useMemo(() => slots.find((s) => s.isCustomerUnit) || null, [slots]);
 
@@ -131,17 +136,18 @@ export default function UnitLocationMapDialog({
   );
 
   useEffect(() => {
-    if (viewState !== "ready" || !customerSlot || zoom <= 1) return;
+    if (!flat || viewState !== "ready" || !customerSlot || zoom <= 1) return;
     const frame = requestAnimationFrame(() => centerCustomerUnit(zoom));
     return () => cancelAnimationFrame(frame);
-  }, [viewState, customerSlot, zoom, centerCustomerUnit]);
+  }, [flat, viewState, customerSlot, zoom, centerCustomerUnit]);
 
   const handleFocusMyUnit = () => {
     // On mobile or narrow viewports, zooming in slightly makes door plaques crystal clear while centering on the customer's bay
     const nextZoom = zoom <= 1 && baseFitWidth < 680 ? 1.75 : zoom <= 1 ? 1.35 : zoom;
     setZoom(nextZoom);
     setPinnedTooltip(true);
-    requestAnimationFrame(() => centerCustomerUnit(nextZoom));
+    if (flat) requestAnimationFrame(() => centerCustomerUnit(nextZoom));
+    else setFocus(n => n+1);
   };
 
   const facilityTitle = mapData?.facilityName || fallbackFacilityName || "GoBox";
@@ -180,6 +186,8 @@ export default function UnitLocationMapDialog({
         <div className="rental-map-header-actions">
           {viewState === "ready" && (
             <div className="rental-map-controls" role="group" aria-label={text("Điều khiển thu phóng sơ đồ", "Diagram zoom controls")}>
+              <button type="button" aria-label={text("Xoay trái", "Rotate left")} onClick={() => setTurns(t => (t + 3) % 4)}><RotateCcw size={15} /></button>
+              <button type="button" aria-label={text("Xoay phải", "Rotate right")} onClick={() => setTurns(t => (t + 1) % 4)}><RotateCw size={15} /></button>
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.max(MIN_ZOOM, Number((z - ZOOM_STEP).toFixed(2))))}
@@ -192,7 +200,7 @@ export default function UnitLocationMapDialog({
               <button
                 type="button"
                 className="rental-map-fit-btn"
-                onClick={() => setZoom(1)}
+                onClick={() => { setTurns(0); setZoom(1); setReset(n => n+1); }}
                 aria-label={text("Xem toàn cảnh", "Fit to view")}
                 title={text("Toàn cảnh", "Fit to view")}
               >
@@ -215,6 +223,7 @@ export default function UnitLocationMapDialog({
               >
                 <Crosshair size={14} aria-hidden="true" />
               </button>
+              <button type="button" onClick={() => {setZoom(1); setTurns(0); setFlat(!flat);}}>{flat ? "3D" : "2.5D"}</button>
             </div>
           )}
 
@@ -321,7 +330,12 @@ export default function UnitLocationMapDialog({
                 role="region"
                 aria-label={text(`Mô hình minh họa cơ sở ${facilityTitle}`, `${facilityTitle} illustrative model`)}
               >
-                <FacilityIsometricMap
+                {!flat ? <Suspense fallback={null}>
+                  <WarehouseOrbit {...{slots,lang,zoom,setZoom,turns,reset,focus}}
+                    tooltip={pinnedTooltip ? tooltipText : ""}
+                    onTogglePin={() => setPinnedTooltip(v => !v)}
+                    fallback={() => {setZoom(1); setFlat(true);}} />
+                </Suspense> : <FacilityIsometricMap turns={turns}
                   facilityTitle={facilityTitle}
                   slots={slots}
                   customerSlot={customerSlot}
@@ -334,7 +348,7 @@ export default function UnitLocationMapDialog({
                   scaledWidth={scaledWidth}
                   scaledHeight={scaledHeight}
                   lang={lang}
-                />
+                />}
               </div>
             </div>
 

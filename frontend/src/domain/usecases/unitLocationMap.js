@@ -1,3 +1,5 @@
+import { rentalModelCode } from "./rentalModelCode.js";
+
 export const ILLUSTRATIVE_ROWS = 3;
 export const ILLUSTRATIVE_COLS = 4;
 export const ILLUSTRATIVE_UNIT_COUNT = ILLUSTRATIVE_ROWS * ILLUSTRATIVE_COLS;
@@ -61,8 +63,14 @@ export function classifyUnitLocationState(data) {
   return "ready";
 }
 
-export function buildIllustrativeSlots(units = []) {
-  if (!Array.isArray(units) || units.length !== ILLUSTRATIVE_UNIT_COUNT) {
+// Rotate around the slab centre in floor coordinates. Text and vertical edges stay upright.
+export function rotatePoint(u, v, turns) {
+  for (let n = ((turns % 4) + 4) % 4; n > 0; n--) [u, v] = [400 - v, 30 + u];
+  return { u, v };
+}
+
+export function buildIllustrativeSlots(units = [], turns = 0, manager = false) {
+  if (!Array.isArray(units) || (!manager && units.length !== ILLUSTRATIVE_UNIT_COUNT) || units.length > ILLUSTRATIVE_UNIT_COUNT) {
     return [];
   }
 
@@ -79,17 +87,22 @@ export function buildIllustrativeSlots(units = []) {
         ? unit.colIndex
         : idx % ILLUSTRATIVE_COLS;
 
-    const u = colIndex * colPitch;
-    const v = rowIndex * rowPitch;
-    const du = ISO_CONFIG.bayWidthU;
-    const dv = ISO_CONFIG.bayDepthV;
+    const corner = rotatePoint(colIndex * colPitch, rowIndex * rowPitch, turns);
+    const opposite = rotatePoint(colIndex * colPitch + ISO_CONFIG.bayWidthU, rowIndex * rowPitch + ISO_CONFIG.bayDepthV, turns);
+    const u = Math.min(corner.u, opposite.u);
+    const v = Math.min(corner.v, opposite.v);
+    const du = Math.abs(opposite.u - corner.u);
+    const dv = Math.abs(opposite.v - corner.v);
     const dz = ISO_CONFIG.bayHeightZ;
+    const model = rentalModelCode(unit);
     const center = projectIso(u + du / 2, v + dv / 2, dz / 2);
 
     return {
       unitId: Number(unit.unitId),
       unitCode: String(unit.unitCode || "").trim(),
-      isCold: isColdUnitCode(unit.unitCode),
+      turns,
+      model,
+      isCold: model.startsWith("FRZ-"),
       rowIndex,
       colIndex,
       isCustomerUnit: Boolean(unit.isCustomerUnit),

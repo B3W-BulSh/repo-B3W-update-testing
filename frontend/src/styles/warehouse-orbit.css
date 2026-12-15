@@ -1,0 +1,118 @@
+.warehouse-orbit {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+}
+.warehouse-orbit canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.warehouse-orbit canvas:active {
+  cursor: grabbing !important;
+}
+html .warehouse-orbit .orbit-plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1px solid #b5b4ae !important;
+  border-radius: 5px;
+  background: #fffefaef !important;
+  box-shadow: 0 2px 5px #18233124;
+  color: #272b2d !important;
+  padding: 3px 6px;
+  min-height: 0;
+}
+html .warehouse-orbit span.orbit-plate {
+  pointer-events: none;
+}
+html .warehouse-orbit button.orbit-plate {
+  cursor: pointer;
+}
+html .warehouse-orbit .orbit-plate:is(:hover, :focus-visible, .orbit-selected) {
+  background: #9c3926 !important;
+  color: white !important;
+  border-color: #ffefde !important;
+  z-index: 2;
+}
+html .warehouse-orbit .orbit-plate i {
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #ffffffad;
+}
+html .warehouse-orbit .orbit-help {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  color: #443d35 !important;
+  font-size: 12px;
+  pointer-events: none;
+  background: #fffdf7da;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+@media (max-width: 600px) {
+  html .warehouse-orbit .orbit-plate {
+    font-size: 10px;
+    padding: 2px 3px;
+  }
+  .rental-map-frame:has(.warehouse-orbit) {
+    aspect-ratio: 1/1.1;
+  }
+}
+
+@media (max-width: 520px) {
+  .rental-map-dialog .rental-map-controls button {
+    width: 28px;
+    height: 32px;
+    font-size: 11px;
+  }
+  .rental-map-dialog .rental-map-header-actions {
+    flex-wrap: wrap;
+  }
+}
+
+html[data-manager-theme="dark"] .unit-map .warehouse-orbit small.orbit-help {
+  color: #d7e6f3 !important;
+  background: #101f31c9;
+}
+
+html .warehouse-orbit .orbit-gate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  padding: 4px 9px;
+  color: #fff !important;
+  background: #08645e;
+  border: 1px solid #e1fffa;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #122b2b2e;
+}
+.orbit-gate::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: clamp(3px, calc(50% + var(--offset)), 100% - 4px);
+  height: var(--stem);
+  width: 2px;
+  background: #08736b;
+  box-shadow: 0 0 0 1px #ffffff85;
+}

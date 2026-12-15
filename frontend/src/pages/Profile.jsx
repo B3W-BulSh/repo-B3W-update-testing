@@ -26,7 +26,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 
-export default function Profile() {
+export default function Profile({ managerView = false }) {
   const { user } = useAuth();
   const { lang, formatDate } = useLanguage();
   const isVi = lang === "vi";
@@ -134,17 +134,74 @@ export default function Profile() {
     .charAt(0)
     .toUpperCase();
 
-  if (isStaffOnly) {
-    return <Navigate to="/staff/dashboard?tab=profile" replace />;
-  }
+  if (isStaffOnly) return <Navigate to="/staff/dashboard?tab=profile" replace />;
 
+  const assignment = (isStaff || isManager) && (
+    <div className="profile-assignment rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Briefcase size={16} className="text-blue-700" />
+          <span className="text-xs font-bold text-blue-950 uppercase tracking-wide">
+            {isVi ? "Thông tin công tác & Phạm vi phụ trách" : "Duty & Facility Assignment"}
+          </span>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-md bg-blue-100/80 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+          <Lock size={10} />
+          {isVi ? "Do HR / Admin phân công" : "HR / Admin Managed"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
+          <span className="text-[11px] text-slate-500 block">
+            {isVi ? "Mã nhân sự nội bộ" : "Employee Code"}
+          </span>
+          <span className="font-mono font-bold text-slate-900 text-sm mt-0.5 block">
+            {profile?.employeeCode || (isManager ? "MGR-TD-01" : "STF-TD-001")}
+          </span>
+        </div>
+
+        <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
+          <span className="text-[11px] text-slate-500 block">
+            {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
+          </span>
+          <span className="font-bold text-slate-900 mt-0.5 block truncate">
+            {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa được phân công" : "Not assigned")}
+          </span>
+        </div>
+
+        <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
+          <span className="text-[11px] text-slate-500 block">
+            {isVi ? "Chức vụ nghiệp vụ" : "Operational Role"}
+          </span>
+          <span className="font-semibold text-blue-700 mt-0.5 block">
+            {isManager
+              ? isVi ? "Quản lý cơ sở (Facility Manager)" : "Facility Manager"
+              : isVi ? "Nhân viên cơ sở (Facility Staff)" : "Facility Staff"}
+          </span>
+        </div>
+
+        <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
+          <span className="text-[11px] text-slate-500 block">
+            {isVi ? "Trạng thái công tác" : "Employment Status"}
+          </span>
+          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold mt-0.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {isVi ? "Đang hoạt động (Active)" : "Active on duty"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const Content = managerView ? "div" : "main";
   return (
-    <div className={customer ? "night-dashboard customer-profile" : "min-h-screen bg-[#f8faff] text-[#0b1c30]"}>
-      <Header active="profile" hideCustomerNav={isEmployee && !userRoles.includes("storage_customer")} />
+    <div className={managerView ? "manager-profile" : customer ? "night-dashboard customer-profile" : "min-h-screen bg-[#f8faff] text-[#0b1c30]"}>
+      {!managerView && <Header active="profile" hideCustomerNav={isEmployee && !userRoles.includes("storage_customer")} />}
 
-      <main className="mx-auto max-w-2xl px-4 py-8 space-y-6">
+      <Content className={managerView ? "manager-profile-body" : "mx-auto max-w-2xl px-4 py-8 space-y-6"}>
         {/* TOP BAR / NAVIGATION */}
-        <div className="flex items-center justify-between">
+        {!managerView && <div className="flex items-center justify-between">
           <Link
             to={backLink.to}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
@@ -154,13 +211,13 @@ export default function Profile() {
           <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${roleBadge.bg}`}>
             {customer ? (isVi ? "Khách hàng" : "Customer") : roleBadge.label}
           </span>
-        </div>
+        </div>}
 
         {/* MAIN PROFILE CARD */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
           <div>
             <h1 className="text-xl font-extrabold text-[#0b1c30] tracking-tight">
-              {customer ? (isVi ? "Hồ sơ cá nhân" : "My profile") :
+              {customer || managerView ? (isVi ? "Hồ sơ cá nhân" : "My profile") :
                 (isVi ? "Hồ sơ cá nhân & Thông tin tài khoản" : "Personal Profile & Account Details")}
             </h1>
             <p className="mt-1 text-xs text-slate-500">
@@ -171,7 +228,7 @@ export default function Profile() {
           </div>
 
           {/* AVATAR EDITING SECTION */}
-          <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div className="profile-avatar flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
             <div className="relative group shrink-0">
               <div className="h-20 w-20 rounded-full border-2 border-white shadow-md overflow-hidden bg-[#0b1c30] text-white flex items-center justify-center text-2xl font-bold">
                 {customer ? (
@@ -243,7 +300,7 @@ export default function Profile() {
             <AvatarOptions current={avatar.url} en={!isVi} onSelect={handleSelectPreset} />
           )}
           {showPresets && !customer && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2">
+            <div className="profile-presets rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2">
               <div className="text-[11px] font-bold text-blue-900 uppercase tracking-wide">
                 {isVi ? "Chọn một trong các ảnh đại diện mẫu dưới đây:" : "Select one of the preset avatars:"}
               </div>
@@ -262,64 +319,7 @@ export default function Profile() {
             </div>
           )}
 
-          {/* SECTION: THÔNG TIN CÔNG TÁC (CHỈ DÀNH CHO STAFF & MANAGER) */}
-          {(isStaff || isManager) && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Briefcase size={16} className="text-blue-700" />
-                  <span className="text-xs font-bold text-blue-950 uppercase tracking-wide">
-                    {isVi ? "Thông tin công tác & Phạm vi phụ trách" : "Duty & Facility Assignment"}
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-md bg-blue-100/80 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-                  <Lock size={10} />
-                  {isVi ? "Do HR / Admin phân công" : "HR / Admin Managed"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
-                  <span className="text-[11px] text-slate-500 block">
-                    {isVi ? "Mã nhân sự nội bộ" : "Employee Code"}
-                  </span>
-                  <span className="font-mono font-bold text-slate-900 text-sm mt-0.5 block">
-                    {profile?.employeeCode || "—"}
-                  </span>
-                </div>
-
-                <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
-                  <span className="text-[11px] text-slate-500 block">
-                    {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
-                  </span>
-                  <span className="font-bold text-slate-900 mt-0.5 block truncate">
-                    {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa được phân công" : "Not assigned")}
-                  </span>
-                </div>
-
-                <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
-                  <span className="text-[11px] text-slate-500 block">
-                    {isVi ? "Chức vụ nghiệp vụ" : "Operational Role"}
-                  </span>
-                  <span className="font-semibold text-blue-700 mt-0.5 block">
-                    {isManager
-                      ? isVi ? "Quản lý cơ sở (Facility Manager)" : "Facility Manager"
-                      : isVi ? "Nhân viên cơ sở (Facility Staff)" : "Facility Staff"}
-                  </span>
-                </div>
-
-                <div className="rounded-lg bg-white p-3 border border-blue-100 shadow-2xs">
-                  <span className="text-[11px] text-slate-500 block">
-                    {isVi ? "Trạng thái công tác" : "Employment Status"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-bold mt-0.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    {isVi ? "Đang hoạt động (Active)" : "Active on duty"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
+          {!managerView && assignment}
 
           {/* SECTION: THÔNG TIN BẢO MẬT & QUẢN TRỊ (CHỈ DÀNH CHO ADMIN) */}
           {isAdmin && (
@@ -387,7 +387,7 @@ export default function Profile() {
               <p className="mt-2">{isVi ? "Đang tải thông tin hồ sơ..." : "Loading profile details..."}</p>
             </div>
           ) : (
-            <form onSubmit={submitProfile} className="space-y-4 pt-1">
+            <form onSubmit={submitProfile} className="profile-contact-form space-y-4 pt-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block text-xs font-bold text-slate-700">
                   Email
@@ -604,6 +604,7 @@ export default function Profile() {
                 </div>
               )}
 
+              {managerView && assignment}
               {msg.text && (
                 <div
                   role="alert"
@@ -771,7 +772,7 @@ export default function Profile() {
             </button>
           </form>
         </div>
-      </main>
+      </Content>
     </div>
   );
 }
