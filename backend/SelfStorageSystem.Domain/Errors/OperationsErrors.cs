@@ -22,6 +22,7 @@ public static class OperationsErrors
     public static readonly Error PriceRangeOverlap = Error.Conflict("Operations.PriceRangeOverlap", "A price range already exists for this unit type and overlapping effective period.");
     public static readonly Error PriceRangeInvalid = Error.Validation("Operations.PriceRangeInvalid", "Khung giá mới phải có giá tối thiểu <= giá tối đa, không âm, và ngày bắt đầu từ hôm nay trở đi.");
     public static readonly Error PriceRangeCloseInvalid = Error.Validation("Operations.PriceRangeCloseInvalid", "Ngày đóng khung giá phải từ hôm nay trở đi, sau ngày bắt đầu và trước ngày kết thúc hiện tại.");
+    public static readonly Error PriceRangeHasRates = Error.Conflict("Operations.PriceRangeHasRates", "Đã có giá cơ sở bắt đầu trong khoảng sẽ bị đóng của khung giá này. Hãy đổi hoặc gỡ các giá đó trước.");
     public static readonly Error DuplicatePromotionCode = Error.Conflict("Operations.DuplicatePromotionCode", "A promotion with this code already exists.");
     public static readonly Error DuplicateFacilityCode = Error.Conflict("Operations.DuplicateFacilityCode", "A facility with this code already exists.");
     public static readonly Error InvalidTimezone = Error.Validation("Operations.InvalidTimezone", "Timezone must be a valid time zone identifier.");

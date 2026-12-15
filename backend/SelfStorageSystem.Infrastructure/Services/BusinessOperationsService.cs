@@ -484,7 +484,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
     }
 
     private async Task SaveWithAuditAsync(long actorUserId, string entityType, string entityId,
-        string? oldValues, object newValues, CancellationToken ct)
+        string? oldValues, object newValues, CancellationToken ct, string? action = null)
     {
         if (entityId.Length > 255) entityId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entityId)));
         // A single SaveChanges makes the configuration change and its audit record atomic.
@@ -492,7 +492,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         {
             ActorUserId = actorUserId, EntitySchema = AdminConstants.DefaultAuditSchema,
             EntityType = entityType, EntityId = entityId,
-            Action = oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update,
+            Action = action ?? (oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update),
             OldValues = oldValues, NewValues = JsonSerializer.Serialize(newValues), OccurredAt = DateTimeOffset.UtcNow
         });
         try { await db.SaveChangesAsync(ct); }
@@ -901,14 +901,56 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             ?? throw AppException.FromError(OperationsErrors.PriceRangeNotFound);
 
         var today = PolicyVersionHelper.GetBusinessToday();
-        var closeDate = request?.ValidTo ?? today;
+        var before = JsonSerializer.Serialize(MapPriceRange(range));
+
+        // #219: closing a range that has not started yet cancels it. The schema requires valid_to > valid_from,
+        // so a range that never applied is removed; the audit row keeps its values.
+        if (request?.ValidTo is null && range.ValidFrom > today)
+        {
+            await EnsureNoRatesUnderRangeFromAsync(range, range.ValidFrom, ct);
+            var cancelled = MapPriceRange(range);
+            await using var tx = db.Database.IsSqlServer() && db.Database.CurrentTransaction is null
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            // Remove first: the SQL trigger rejects overlapping ranges, so the previous range is extended afterwards.
+            var reopenUntil = range.ValidTo;
+            var previous = await db.PriceRanges.Include(p => p.UnitType)
+                .FirstOrDefaultAsync(p => p.UnitTypeId == range.UnitTypeId && p.ValidTo == range.ValidFrom, ct);
+            db.PriceRanges.Remove(range);
+            await SaveWithAuditAsync(actorUserId, nameof(PriceRange), range.Id.ToString(), before,
+                new { Cancelled = true }, ct, AuditActionConstants.Delete);
+
+            // Undo the replacement: the range that CreatePriceRange ended at this start date runs on again.
+            if (previous is not null)
+            {
+                var previousBefore = JsonSerializer.Serialize(MapPriceRange(previous));
+                previous.ValidTo = reopenUntil;
+                await SaveWithAuditAsync(actorUserId, nameof(PriceRange), previous.Id.ToString(), previousBefore,
+                    MapPriceRange(previous), ct);
+            }
+            if (tx is not null)
+                await tx.CommitAsync(ct);
+            return cancelled;
+        }
+
+        // Default: the range still applies today and stops from tomorrow.
+        var closeDate = request?.ValidTo ?? today.AddDays(1);
         if (closeDate < today || closeDate <= range.ValidFrom || (range.ValidTo.HasValue && closeDate >= range.ValidTo.Value))
             throw AppException.FromError(OperationsErrors.PriceRangeCloseInvalid);
+        await EnsureNoRatesUnderRangeFromAsync(range, closeDate, ct);
 
-        var before = JsonSerializer.Serialize(MapPriceRange(range));
         range.ValidTo = closeDate;
         await SaveWithAuditAsync(actorUserId, nameof(PriceRange), range.Id.ToString(), before, MapPriceRange(range), ct);
         return MapPriceRange(range);
+    }
+
+    // A facility rate starting on or after `from` inside this range would be left without a range.
+    private async Task EnsureNoRatesUnderRangeFromAsync(PriceRange range, DateOnly from, CancellationToken ct)
+    {
+        if (await db.FacilityRates.AnyAsync(r => r.UnitTypeId == range.UnitTypeId && r.ValidFrom >= from &&
+                r.ValidFrom >= range.ValidFrom && (range.ValidTo == null || r.ValidFrom < range.ValidTo), ct))
+            throw AppException.FromError(OperationsErrors.PriceRangeHasRates);
     }
 
     private static OperationsPriceRangeDto MapPriceRange(PriceRange p) => new()

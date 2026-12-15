@@ -20,6 +20,11 @@ const STATE_BADGE = {
 };
 
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
+const tomorrowLocal = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString("en-CA");
+};
 const emptyForm = () => ({ unitTypeId: "", monthlyRate: "", depositAmount: "", bookingFee: "0", validFrom: todayLocal() });
 const emptyRangeForm = () => ({ unitTypeId: "", minMonthlyRate: "", maxMonthlyRate: "", validFrom: todayLocal() });
 
@@ -66,6 +71,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
   }, []);
 
   const today = todayLocal();
+  const tomorrow = tomorrowLocal();
   const activePriceRange = useMemo(
     () => findEffectivePriceRange(priceRanges, form.unitTypeId, form.validFrom || today),
     [priceRanges, form.unitTypeId, form.validFrom, today],
@@ -155,12 +161,14 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     }
   };
 
-  const closeRange = async (rangeId) => {
+  // #219: an active range stops from tomorrow; a range that has not started is cancelled (backend default).
+  const closeRange = async (range) => {
     setRangeError("");
     setRangeNotice("");
+    const cancel = range.validFrom > today;
     try {
-      await managerService.closePriceRange(rangeId, { validTo: today });
-      setRangeNotice("Đã đóng khung giá.");
+      await managerService.closePriceRange(range.id, {});
+      setRangeNotice(cancel ? "Đã hủy khung giá chưa áp dụng." : "Khung giá ngừng áp dụng từ ngày mai.");
       await load();
     } catch (err) {
       setRangeError(rateErrorText(err, "Không đóng được khung giá."));
@@ -348,7 +356,8 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
               ) : (
                 sortedPriceRanges.map((pr) => {
                   const state = rateState(pr, today);
-                  const canClose = canEdit && state !== "expired" && pr.validFrom < today;
+                  const notStarted = pr.validFrom > today;
+                  const canClose = canEdit && state !== "expired" && (notStarted || !pr.validTo || pr.validTo > tomorrow);
                   return (
                     <tr key={pr.id} data-testid="price-range-row">
                       <td className="px-3 py-2 font-medium">{pr.unitTypeName}</td>
@@ -363,9 +372,10 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
                       {canEdit && (
                         <td className="px-3 py-2 text-right">
                           {canClose && (
-                            <button type="button" onClick={() => closeRange(pr.id)}
+                            <button type="button" onClick={() => closeRange(pr)}
+                              title={notStarted ? "Khung chưa áp dụng sẽ bị hủy" : "Hôm nay vẫn áp dụng, ngừng từ ngày mai"}
                               className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                              Đóng khung giá
+                              {notStarted ? "Hủy khung giá" : "Đóng khung giá"}
                             </button>
                           )}
                         </td>
