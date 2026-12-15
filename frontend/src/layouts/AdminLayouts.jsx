@@ -1,5 +1,6 @@
-import { Suspense, useCallback, useState } from "react";
+import { useContext, Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { CustomerThemeContext } from "../context/CustomerThemeContext";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import { useManagementShell } from "../hooks/useManagementShell";
@@ -9,6 +10,9 @@ import "../styles/admin-reference.css";
 import "../styles/admin-tasks.css";
 import FacilitySwitcher from "../components/FacilitySwitcher";
 
+import { ManagerRail, ManagerSections } from "../components/ManagerNavigation";
+import "../styles/manager-workspace.css";
+
 function ContentLoading() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
@@ -17,13 +21,14 @@ function ContentLoading() {
   );
 }
 
-function ManagementShell() {
+function ManagementShell({ children }) {
   const {
     profile,
     sidebarNav,
     logout,
   } = useManagementShell();
 
+  const theme = useContext(CustomerThemeContext);
   const { pathname } = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
@@ -44,7 +49,7 @@ function ManagementShell() {
   // Chỉ trang giá của Ops vẫn cần chọn cơ sở.
 
   return (
-    <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
+    <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : "fm-shell"} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
       <AdminSidebar
         navGroups={sidebarNav}
         activeId={activeId}
@@ -52,22 +57,27 @@ function ManagementShell() {
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
         homePath={profile?.isOperations ? "/ops/dashboard" : profile?.isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
-      />
-      <div className="flex min-w-0 flex-1 flex-col w-full">
+      >
+        {!isAdminView ? <ManagerRail groups={sidebarNav} active={activeId} close={closeMobileSidebar} /> : null}
+      </AdminSidebar>
+      <div className="management-column flex min-w-0 flex-1 flex-col w-full">
         <AdminTopbar
+          managerView={!isAdminView}
           profile={profile}
           navGroups={sidebarNav}
           activeId={activeId}
           pageTitle={sidebarNav.flatMap((group) => group.items).find((item) => item.id === activeId)?.label}
           logout={logout}
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
-        />
+        >
+          {!isAdminView && <ManagerSections groups={sidebarNav} active={activeId} />}
+        </AdminTopbar>
         {pathname === "/ops/pricing" && <FacilitySwitcher />}
         <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
-          <div key={pathname} className="gb-page-in">
+          <div key={pathname} className={theme?.light === false ? "gb-page-in dark" : "gb-page-in"}>
             <Suspense fallback={<ContentLoading />}>
-              <Outlet />
+              {children ?? <Outlet />}
             </Suspense>
           </div>
         </main>
@@ -81,10 +91,10 @@ function ManagementShell() {
  * Đảm bảo dùng chung khung giao diện (Sidebar, Topbar, FacilityProvider)
  * nhưng vẫn phân quyền và tách biệt các chức năng và Dashboard của từng bên.
  */
-export function AdminLayouts() {
+export function AdminLayouts({ children }) {
   return (
     <ManagerFacilityProvider>
-      <ManagementShell />
+      <ManagementShell>{children}</ManagementShell>
     </ManagerFacilityProvider>
   );
 }

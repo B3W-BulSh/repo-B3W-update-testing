@@ -77,6 +77,12 @@ public static class ManagerErrors
     public static readonly Error InvalidReservationDateRange =
         Error.Validation("Manager.InvalidReservationDateRange", "Ngày bắt đầu lọc phải trước hoặc bằng ngày kết thúc lọc.");
 
+    public static readonly Error TicketAgreementMismatch =
+        Error.Validation("Manager.TicketAgreementMismatch", "Hợp đồng không tồn tại, không thuộc cơ sở này hoặc không khớp với khách hàng đã chọn.");
+
+    public static readonly Error TicketUnitMismatch =
+        Error.Validation("Manager.TicketUnitMismatch", "Ô kho không tồn tại hoặc không thuộc cơ sở này.");
+
     public static readonly Error ChargeProposalNotFound =
         Error.NotFound("Manager.ChargeProposalNotFound", "Ticket charge proposal was not found.");
 

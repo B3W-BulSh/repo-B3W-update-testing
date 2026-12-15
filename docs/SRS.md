@@ -6,7 +6,7 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.5 |
+| Document version | 1.6 |
 | Date | 14/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
@@ -21,6 +21,7 @@
 | 1.3 | 12/12/2026 | Staff work follows the task-board model of the QueenKho project (rewritten for GoBox): no staff shifts; tasks are due at desk closing time; staff take open tasks, the FM assigns and takes back. Changed FR-2-02, FR-5-09, FR-5-10, FR-5-13, BR-OPS-01; added FR-5-14 to FR-5-16. The code still has shifts (FR-5-16). |
 | 1.4 | 12/12/2026 | Added the expected arrival time for check-in (FR-2-01, FR-2-02): chosen at booking within desk hours, default 09:00, shown on the check-in task; not a slot. Follows the default appointment time rule of the QueenKho project. |
 | 1.5 | 14/12/2026 | Rewrote Flow 4 (section 4.4) and Flow 5 (section 4.5) with complete, testable requirements and code status checked on `dev` (`206fe44`): system-wide policy versions per type (#27), allowed policy values (#151, #152, #153), rate from a date (#157), revenue figures, FM reservation list (#62). Added FR-4-14 to FR-4-16 and FR-5-17 to FR-5-21. Added goods insurance and damage compensation (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06), not implemented yet. The idea comes from the lecturer's feedback of 04/11/2026 to teams with this topic, as recorded in the public QueenKho project of another team; rewritten for GoBox. Rewrote section 9 as measurable NFRs (NFR-01 to NFR-29) with status. Updated sections 1.2, 7, 10, 11 and 12. |
+| 1.6 | 14/12/2026 | Adopted the GoBox Core SQL inventory and shared illustrative 3D map for Customer and Facility Manager. Revised UC-22, FR-1-04 and FR-5-02–04. Map status reflects the local implementation pending integration. Confirmed the booking gap for FR-2-01–02. |
 
 ---
 
@@ -201,7 +202,7 @@ flowchart LR
 | UC-19 | Manage price ranges, extra fees, overdue fees | Business Ops Manager | 4 | Must |
 | UC-20 | Manage discounts / fee waivers (promotions) | Business Ops Manager | 4 | Must |
 | UC-21 | View and export system-wide reports | Business Ops Manager | 4 | Must |
-| UC-22 | Manage units of a facility (type, size, location, price, status, 2D map) | Facility Manager | 5 | Must |
+| UC-22 | Inspect units on the shared facility map, update unit details and manage maintenance | Facility Manager | 5 | Must |
 | UC-23 | Assign / reassign a unit to a customer | Facility Manager | 5 | Must |
 | UC-24 | Monitor customers, agreements, periods and payment status | Facility Manager | 5 | Must |
 | UC-25 | Manage the facility task board and assign tasks to staff | Facility Manager | 5 | Must |
@@ -247,7 +248,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-1-01 | The system shall list active facilities with address, opening hours, photos and a summary of available units. |
 | FR-1-02 | The system shall let the customer filter units by facility, unit type, size (width × length × height, m²) and price range. |
 | FR-1-03 | The system shall show, for each unit type at a facility, the monthly rent, deposit, booking fee and the number of available units for the chosen start date and period. |
-| FR-1-04 | The system shall show the facility map (2D layout) with each unit's status. |
+| FR-1-04 | In My Units, the customer shall open the location map for their own agreement. The map shall highlight their assigned unit, support focus and zoom, and show the shared layout defined in FR-5-04. Other units shall reveal no tenant, contract, staff or status information. If the unit is unassigned, missing from the map or the facility has a listed count other than 12, show the applicable explanation without inventing units. |
 | FR-1-05 | The customer shall create a reservation by choosing facility, unit type (or a specific available unit), start date and rental period in months (BR-RSV-02). |
 | FR-1-06 | The system shall calculate and show the quote before confirmation: rent for the first period, deposit, booking fee, discount (promotion code), tax and total (BR-FIN-01, BR-FIN-04). |
 | FR-1-07 | On confirmation the system shall create the reservation in status `awaiting_deposit`, create an `open` invoice, and hold the unit for 15 minutes (BR-RSV-01). |
@@ -437,11 +438,19 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | ID | Requirement | Code |
 |---|---|---|
 | FR-5-01 | The FM shall see a facility dashboard with real figures only: units by status and occupancy rate (FR-4-11), reservations waiting for a unit, today's tasks (open, in progress, overdue), agreements that end in 7 days or less, overdue agreements, refunds waiting, revenue of the month (FR-4-10). Each figure opens the matching screen. | ◐ `GET api/manager/facilities/{id}/dashboard` returns units by status, occupancy, daily schedule, open and urgent tickets, revenue of the month and outstanding debt (`ManagerFacilityDashboardDto`). Tasks by status, agreements ending in 7 days and refunds waiting not found. Links not verified |
-| FR-5-02 | The FM shall create and edit units of the facility: code, unit type, floor or zone, position on the 2D map and status. The system shall reject the removal of a unit that is occupied, reserved or has an allocation, and of a unit with linked history (tickets, inspections, maintenance orders, transfers). | ✅ `units` endpoints; guard in `FacilityManagerService.DeleteUnitAsync` (`FacilityManagerService.UnitsAndMap.cs:611`) |
-| FR-5-03 | The FM shall change a unit status by hand only between `available` and `maintenance`. `occupied` and `reserved` are set by the system. A change to `maintenance` requires a reason of 10–500 characters. The reason is shown in the unit list, the unit detail and the map until the unit is `available` again; the status history keeps it. | ◐ `UpdateUnitStatusAsync` (`FacilityStaffService.ShiftsAndLegacy.cs:733`) rejects a change of an `occupied` or `reserved` unit. Reason length and display not found; other transitions are not limited (section 6.1) |
-| FR-5-04 | The FM shall edit the 2D map of the facility per floor. The map shows for each unit when it becomes free and when the next reservation starts. | ◐ `map-layout` exists. "Free from" and "next reservation" labels not verified |
+| FR-5-02 | The FM may edit the image and notes of a unit at their assigned facility and change its responsible employee under FR-5-04. Code, type, dimensions, price, zone and map position are read-only. The map offers no create, delete or layout editor. Removal through existing APIs shall still be rejected for occupied, reserved or allocated units and units with linked history. | ◐ Local ManagerUnitDialog and UpdateUnitAsync restrict edits. Legacy inventory and layout APIs remain separate. |
+| FR-5-03 | The FM shall use a separate action in the unit detail to switch between `available` and `maintenance` only when no active allocation exists. Entering maintenance requires a reason of 10–500 characters. Show it in the detail opened from the map until maintenance ends and retain it in status history. The system controls `occupied` and `reserved`. See FR-5-19 for future allocations. | ✅ Local Manager API and unit dialog. Future reassignment remains a separate gap. |
+| FR-5-04 | The FM shall open one interactive 3D map with status indicators. Selecting a unit or its label opens the unit code, type, image, status, area, monthly rent, notes, next reservation date and, when available, tenant, phone, agreement, rental dates and responsible employee. Closing the detail preserves the view. | ✅ Local ManagerUnitMap, ManagerUnitDialog and WarehouseOrbit. See the shared map rules below. |
 | FR-5-18 | The FM shall see a schedule of each unit for a chosen range (1, 3, 6 or 12 months): booked periods (reservation, agreement, transfer) and free periods, from the unit allocations. The FM opens a reservation or agreement from the schedule. | ○ No endpoint returns the allocations of a unit by date |
-| FR-5-19 | When the FM sets a unit to `maintenance`, the system shall list the reservations and transfers that are allocated to that unit in the future, so that the FM reassigns them (FR-5-07). Staff shall not hand over a unit in `maintenance`. | ○ Not found in `UpdateUnitStatusAsync` |
+| FR-5-19 | When the FM sets a unit to `maintenance`, the system shall list the reservations and transfers that are allocated to that unit in the future, so that the FM reassigns them (FR-5-07). Staff shall not hand over a unit in `maintenance`. | ◐ The local Manager API blocks maintenance for active allocations. Listing all affected future bookings and transfers for reassignment remains open. |
+
+**Shared map and responsibility rules (FR-1-04, FR-5-02–04)**
+
+- The [GoBox Core SQL dataset](../database/README.md) defines the inventory. GoBox 1 and GoBox 2 each have 12 listed units in F1-ZA, two of each standard and frozen size S, M and L, for 24 units total. This is the demo baseline. Availability and assignments come from live records.
+- Both roles use the same illustrative layout. Sort listed units by unit code in ordinal order, then by ID. Fill three rows of four from left to right. Show the shared entrance on the left beside the middle row in the initial view. Manager places unlisted units after listed units and paginates excess units in groups of 12.
+- The map shall support 360° horizontal rotation, tilt, zoom and reset. Use the six My Units models by type and size. Provide a 2.5D view with quarter turns when selected or when WebGL2 is unavailable. Changing the view must preserve unit identity. Legacy `unit_map_positions` coordinates and the floor layout editor do not determine this view. The diagram does not represent surveyed physical locations or determine allocation, access or pricing.
+- After successful check-in, default responsibility to the employee assigned to the reservation, falling back to the recorded check-in handler. The FM may select an active staff member assigned to the same facility or restore the default. Store the override on the current allocation only. Return or transfer ends that override. Preserve the original handover record.
+
 
 **4.5.2 Rates, reservations and agreements**
 
@@ -737,10 +746,10 @@ Data rules:
 ## 8. External interface requirements
 
 ### 8.1 User interfaces
-- Public pages: home, facility catalog, unit detail with 2D map, login/register.
-- Customer portal: reservations, my units (credentials, items, invoices, transfer, move-out), renewals, support tickets, profile.
+- Public pages: home, facility catalog, unit detail, login/register.
+- Customer portal: reservations, my units (shared location map, credentials, items, invoices, transfer, move-out), renewals, support tickets, profile.
 - Staff portal: task board and daily work list, reservation lookup/QR scan, handover, units, move-out inspections, tickets, refunds queue.
-- Facility Manager portal: dashboard, units and map, prices and promotions (facility scope), agreements, transfers, charge and refund approvals, delinquency, staff and the task board.
+- Facility Manager portal: dashboard, interactive unit map and unit details, prices and promotions (facility scope), agreements, transfers, charge and refund approvals, delinquency, staff and the task board.
 - Business Operations Manager portal: facilities, policies, price ranges, fees, promotions, system dashboard, reports and export.
 - Admin portal: users, roles, facility assignments, login history, audit logs.
 - Layouts must work on screens from 360 px (phone) to desktop.
@@ -858,7 +867,7 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 | Inspect returned unit, propose charge | | fac | fac | | |
 | Approve transfer, charge, refund | | | fac | | |
 | Record refund payout | | fac | fac | | |
-| Manage units and 2D map | | | fac | | |
+| Manage units on the shared map | | | fac | | |
 | Assign / reassign unit | | fac | fac | | |
 | Set facility prices (within ranges) | | | fac | | |
 | Monitor agreements and payment status | | | fac | all (read) | |
@@ -885,17 +894,17 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
+Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
 | Actors | 5 actors | 🟡 | **Business Operations Manager role is missing**: it was merged into Facility Manager (`RoleConstants.BusinessOperationsManager` is marked obsolete), and its functions are split between FM and Admin. Must be restored as a separate role with all-facility scope. |
 | Common | Account functions | 🟡 | Register + OTP, login, Google Sign-In, profile and change password exist. **Forgot/reset password (FR-C-04) is missing**: no API endpoint, and the "Forgot password?" button on the login page does nothing. |
-| Flow 1 | Reservation | ✅ | Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
-| Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. Slots are not used (D9). **The expected arrival time (FR-2-01) is missing**: `Reservation.StartDate` is a date only; the unused `Appointment` entity (`StartsAt`) could hold it. The check-in task with a due time at desk closing (FR-2-02, FR-5-10) is missing. |
+| Flow 1 | Reservation | 🟡 | Expected arrival time at booking is pending (FR-2-01). Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
+| Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. Slots are not used (D9). **Expected arrival time is missing on dev `0056665` (FR-2-01–02).** [PR #203](https://github.com/ThachTheStone/repo-B3W-update-testing/pull/203) proposes saving the time in `core.appointments` and displaying it to staff. Verify daily task ordering separately after integration. On this baseline, booking shows desk hours and accepts the start date. `CreateReservationRequest` and `core.reservations` have no expected arrival field. Pickup notes concern collection at home. `rental_agreements.checked_in_at` records actual check-in only. The check-in task with a due time at desk closing (FR-2-02, FR-5-10) is missing. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, fee catalog (late fee locked at 150 %), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Missing: unit type and price range editing (FR-4-02, FR-4-03), BOM late fee waiver (FR-4-12), insurance plans (FR-4-15, FR-4-16). Revenue is partially implemented (FR-4-10, #167). Compensation payouts are pending FR-7-16. No arbitrary period or unit type filter, one CSV export only (FR-4-11). |
-| Flow 5 | Facility units & staff | 🟡 | Units, 2D map, agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, taking tasks and the 21:00 due time are missing (FR-5-09, FR-5-10, FR-5-14, FR-5-15). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
+| Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, taking tasks and the 21:00 due time are missing (FR-5-09, FR-5-10, FR-5-14, FR-5-15). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. **Goods insurance and compensation are not implemented** (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06); planned after the demo. |
 | Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22. Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL), NFR-24 (no health endpoint). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |

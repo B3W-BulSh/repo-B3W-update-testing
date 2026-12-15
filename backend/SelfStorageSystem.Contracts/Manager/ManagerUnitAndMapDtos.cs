@@ -2,8 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SelfStorageSystem.Contracts.Manager;
 
+public sealed record ManagerCurrentRentalDto(
+    long AllocationId, string AgreementNo, string CustomerName, string? CustomerPhone,
+    DateOnly StartDate, DateOnly EndDate, long? ResponsibleEmployeeId, string? OwnerName);
+
 public class ManagerStorageUnitDto
 {
+    public ManagerCurrentRentalDto? CurrentRental { get; set; }
+    public string? MaintenanceReason { get; set; }
+    public bool HasAllocation { get; set; }
+    public DateOnly? NextReservation { get; set; }
     public long Id { get; set; }
     public long FacilityId { get; set; }
     public string UnitCode { get; set; } = string.Empty;
@@ -21,8 +29,7 @@ public class ManagerStorageUnitDto
     public decimal? CustomAreaM2 { get; set; }
     public string? StorageCategory { get; set; }
     public string? CategoryName { get; set; }
-    public decimal? CustomMonthlyRate { get; set; }
-    public decimal? BasePricePerSqm { get; set; }
+    public decimal? MonthlyRate { get; set; }
     public decimal? CategorySurcharge { get; set; }
     public long? AreaId { get; set; }
     public string? AreaName { get; set; }
@@ -71,6 +78,12 @@ public class ManagerCreateStorageUnitRequest
 
 public class ManagerUpdateStorageUnitRequest
 {
+    // Omit allocationId to preserve the assignment. A null employee resets to the check-in staff.
+    public long? AllocationId { get; set; }
+    public long? ResponsibleEmployeeId { get; set; }
+    [MaxLength(500)]
+    public string? MaintenanceReason { get; set; }
+
     public string? UnitCode { get; set; }
 
     public long? UnitTypeId { get; set; }

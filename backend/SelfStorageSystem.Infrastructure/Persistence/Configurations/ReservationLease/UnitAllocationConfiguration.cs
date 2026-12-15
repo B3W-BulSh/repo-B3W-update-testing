@@ -37,6 +37,8 @@ public sealed class UnitAllocationConfiguration : IEntityTypeConfiguration<UnitA
         entity.Property(e => e.AllocationStartDate).HasColumnName("allocation_start_date");
         entity.Property(e => e.AssignedBy).HasColumnName("assigned_by");
         entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.ResponsibleEmployeeId).HasColumnName("responsible_employee_id").IsConcurrencyToken();
+        entity.HasOne(e => e.ResponsibleEmployee).WithMany().HasForeignKey(e => e.ResponsibleEmployeeId).OnDelete(DeleteBehavior.NoAction);
         entity.Property(e => e.EndedAt).HasColumnName("ended_at");
         entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");
         entity.Property(e => e.ReservationId).HasColumnName("reservation_id");

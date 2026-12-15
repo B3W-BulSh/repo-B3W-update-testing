@@ -851,7 +851,7 @@ public partial class CustomerRentalService
         var rawUnits = await _dbContext.StorageUnits
             .AsNoTracking()
             .Where(u => u.FacilityId == agreement.FacilityId && u.IsListed)
-            .Select(u => new { u.Id, u.UnitCode })
+            .Select(u => new { u.Id, u.UnitCode, u.UnitTypeId })
             .ToListAsync(cancellationToken);
 
         var orderedUnits = rawUnits
@@ -874,11 +874,15 @@ public partial class CustomerRentalService
             return dto;
         }
 
+        var typeIds = orderedUnits.Select(u => u.UnitTypeId).Distinct().ToArray();
+        var typeCodes = await _dbContext.UnitTypes.AsNoTracking()
+            .Where(t => typeIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Code, cancellationToken);
         dto.Units = orderedUnits
             .Select((u, idx) => new CustomerUnitMapSlotDto
             {
                 UnitId = u.Id,
                 UnitCode = u.UnitCode,
+                UnitTypeCode = typeCodes.GetValueOrDefault(u.UnitTypeId),
                 RowIndex = idx / IllustrativeMapCols,
                 ColIndex = idx % IllustrativeMapCols,
                 IsCustomerUnit = u.Id == assignedUnit.Id

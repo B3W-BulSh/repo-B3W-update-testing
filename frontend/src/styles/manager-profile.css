@@ -1,0 +1,108 @@
+/* The management navigation keeps its own routes and shares the Customer palette. */
+html[data-manager-theme] .admin-shell:not(.admin-task-shell) {
+  --color-slate-900: var(--ct-text);
+  --color-slate-800: var(--ct-text);
+  --color-slate-700: var(--ct-text);
+  --color-slate-600: var(--ct-muted);
+  --color-slate-500: var(--ct-muted);
+  --color-slate-200: var(--ct-line);
+  --color-slate-100: var(--ct-line);
+  --color-slate-50: var(--ct-bg);
+  background: var(--ct-bg) !important;
+  color: var(--ct-text);
+  & #admin-content { background: var(--ct-bg) !important; }
+  & a[href="/account/profile"][aria-current="page"] { background: #403b34; color: #fffefa; }
+  & .admin-topbar {
+    position: sticky; top: 0; z-index: 35;
+    height: 68px; min-height: 68px;
+    background: var(--ct-bar) !important;
+    border-color: var(--ct-line);
+    & :is(.dashboard-theme,.gobox-language-trigger) {
+      display: grid; place-items: center; width: 42px; height: 40px; cursor: pointer;
+      border: 1px solid var(--ct-line); border-radius: 8px;
+      background: var(--ct-panel); color: var(--ct-accent);
+    }
+    & :is(.dashboard-theme,.gobox-language-trigger):hover { background: var(--ct-soft); border-color: var(--ct-accent); }
+    & .admin-avatar {
+      width: 34px; height: 34px; border-radius: 50%; background: var(--ct-button);
+      color: var(--ct-on-button); font-weight: 750;
+    }
+    & .admin-profile-trigger { display: flex; align-items: center; gap: 8px; color: var(--ct-text); }
+    & .admin-profile-trigger svg { color: inherit; }
+    & :is(.admin-profile-menu,.gobox-language-options) {
+      position: absolute; top: calc(100% + 8px); right: 0; z-index: 10;
+      min-width: 150px; background: var(--ct-panel); color: var(--ct-text);
+      border: 1px solid var(--ct-line); border-radius: 10px; box-shadow: 0 8px 24px #0002;
+      & :is(a,button,strong) { color: var(--ct-text); }
+      & :is(a,button):hover, & [aria-pressed=true] { background: var(--ct-soft); }
+    }
+    & .gobox-language-menu { position: relative; }
+    & .admin-profile-menu { width: min(260px, 85vw); }
+    & :focus-visible { outline: 2px solid var(--ct-accent); outline-offset: 3px; }
+  }
+  & #admin-content:has(.manager-profile) {
+    background: var(--ct-depot) center / cover no-repeat fixed !important;
+  }
+  & .manager-profile-body {
+    width: min(100%, 740px); margin-inline: auto; display: grid; gap: 24px;
+    & > .rounded-2xl {
+      background: color-mix(in srgb, var(--ct-panel) 95%, transparent);
+      border: 1px solid var(--ct-line); border-radius: 18px;
+      padding: clamp(16px, 3vw, 30px); box-shadow: 0 12px 40px #0002;
+      backdrop-filter: blur(18px);
+    }
+    & h1 { color: var(--ct-text); font-size: 28px; line-height: 1.25; }
+    & h2 { color: var(--ct-text); font-size: 18px; font-weight: 750; }
+    & .text-xs { font-size: 14px; line-height: 1.5; }
+    & :is(.text-\[10px\],.text-\[11px\]) { font-size: 12px; line-height: 1.5; }
+    & :is(.profile-avatar,.profile-assignment) {
+      background: color-mix(in srgb, var(--ct-soft) 40%, transparent);
+      border: 1px solid var(--ct-line); border-radius: 12px; padding: 16px;
+    }
+    & .profile-contact-form > .grid { align-items: end; }
+    & .profile-avatar button { min-height: 36px; }
+    & .profile-avatar .rounded-full.bg-\[\#0b1c30\] { background: var(--ct-button); color: var(--ct-on-button); }
+    & .profile-presets { background: var(--ct-soft); color: var(--ct-text); }
+    & .profile-presets > div:first-child { color: var(--ct-text); }
+    & .profile-assignment > div:first-child { gap: 8px; flex-wrap: wrap; }
+    & .profile-assignment .grid > div { background: transparent; padding: 0; border: none; }
+    & :is(.text-blue-700,.text-blue-800,.text-blue-950,.text-blue-600) { color: var(--ct-accent); }
+    & :is([class*="bg-blue-100"],.bg-blue-50) { background: var(--ct-soft); color: var(--ct-accent); }
+    & :is(input,textarea) {
+      background: var(--ct-bg); color: var(--ct-text); border-color: var(--ct-line);
+      border-radius: 12px; min-height: 44px; font-weight: 500;
+      &:disabled { background: color-mix(in srgb, var(--ct-line) 32%, transparent); color: var(--ct-muted); opacity: 1; }
+      &::placeholder { color: var(--ct-muted); }
+    }
+    & button { border-radius: 8px; min-height: 38px; }
+    & button.bg-white { background: var(--ct-panel); color: var(--ct-text); border-color: var(--ct-line); }
+    & button.bg-zinc-900 { background: var(--ct-button) !important; color: var(--ct-on-button) !important; }
+    & button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--ct-accent); }
+    & :focus-visible { outline: 2px solid var(--ct-accent); outline-offset: 2px; }
+  }
+  @media (max-width: 639px) {
+    & .manager-profile-body input.text-xs { font-size: 16px; }
+    & .profile-avatar { padding-inline: 10px; }
+  }
+}
+html[data-manager-theme="dark"] .admin-shell:not(.admin-task-shell) {
+  & .admin-content {
+    --color-zinc-950: var(--ct-bg);
+    --color-zinc-900: var(--ct-panel);
+    --color-zinc-800: var(--ct-soft);
+    --color-zinc-700: var(--ct-line);
+    --color-zinc-400: var(--ct-muted);
+    --color-zinc-100: var(--ct-text);
+    --color-emerald-700: #7ce1b6;
+    & [role="tab"][data-active] { color: var(--ct-muted); }
+    & [role="tab"][data-active=true] { color: var(--ct-accent); }
+    & [class~="!text-[#91452f]"] { color: var(--ct-accent) !important; }
+    & [class~="!text-[#c70036]"] { color: #ff99aa !important; }
+    --color-blue-700: #ffe0a3;
+    & :is(.bg-white,[class*="bg-[#fffefa]"]) { background-color: var(--ct-panel); }
+    & [class*="bg-[#f1f0ea]"] { background-color: var(--ct-bg); }
+    & [class*="bg-[#f7f5ef]"] { background-color: var(--ct-soft); }
+    & :is([class*="text-[#282828]"],[class*="text-[#0b1c30]"],.text-zinc-900) { color: var(--ct-text); }
+    & :is([class*="text-[#655e54]"],.text-zinc-500,.text-zinc-600) { color: var(--ct-muted); }
+  }
+}

@@ -7,32 +7,40 @@ import { PUBLIC_SITE_PATHS } from "../config/portalOrigins";
 
 import { CustomerThemeContext } from "../context/CustomerThemeContext";
 import "../styles/customer-theme.css";
+import "../styles/manager-profile.css";
 
 // Preserve the original dashboard preference when moving between customer pages.
 const THEME_KEY = "gobox.dashboard.theme";
 const publicPages = [...PUBLIC_SITE_PATHS, "/case-study", "/login", "/register", "/help"];
 
 // Root scope also reaches dialogs rendered through createPortal(document.body).
-export default function PortalVisualTheme({ children }) {
+function useThemePreference(key, defaultLight) {
   const [light, setLight] = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) !== "dark"; }
-    catch { return true; }
+    try { return (localStorage.getItem(key) ?? (defaultLight ? "light" : "dark")) === "light"; }
+    catch { return defaultLight; }
   });
   useLayoutEffect(() => {
     function syncTheme(event) {
-      if (event.key === THEME_KEY) setLight(event.newValue !== "dark");
+      if (event.key === key) setLight(event.newValue == null ? defaultLight : event.newValue === "light");
     }
     window.addEventListener("storage", syncTheme);
     return () => window.removeEventListener("storage", syncTheme);
-  }, []);
+  }, [key, defaultLight]);
 
   function toggleTheme() {
-    const nextLight = !light;
-    setLight(nextLight);
-    try { localStorage.setItem(THEME_KEY, nextLight ? "light" : "dark"); }
+    setLight(!light);
+    try { localStorage.setItem(key, light ? "dark" : "light"); }
     catch { /* The current session still works without storage. */ }
   }
+  return { light, toggleTheme };
+}
+
+export default function PortalVisualTheme({ children, managerProfile }) {
   const { pathname } = useLocation();
+  const manager = managerProfile || pathname.startsWith("/manager/");
+  const customerPreference = useThemePreference(THEME_KEY, true);
+  const managerPreference = useThemePreference("gobox.manager.theme", true);
+  const preference = manager ? managerPreference : customerPreference;
   const { user } = useAuth();
   const roles = user?.roles || [];
   const deferredRole = hasAnyRole(roles, [...ADMIN_ROLES, ...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES]);
@@ -44,9 +52,9 @@ export default function PortalVisualTheme({ children }) {
   const theme = customerPage ? "customer"
     : pathname.startsWith("/staff/") || (profile && hasAnyRole(roles, STAFF_ROLES)) ? "staff"
     // Manager console: Home Core theo bản Figma (màu ấm, sidebar #282828)
-    : pathname.startsWith("/manager/") ? "manager" : null;
+    : manager ? "manager" : null;
   // Public pages share customer typography without inheriting portal colors.
-  const customerType = publicPages.includes(pathname) || pathname.startsWith("/help/") ||
+  const customerType = manager || publicPages.includes(pathname) || pathname.startsWith("/help/") ||
     isStorageRoute || pathname.startsWith("/customer/") || (profile && isCustomerOnly);
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-customer-type", customerType);
@@ -57,14 +65,15 @@ export default function PortalVisualTheme({ children }) {
     else delete document.documentElement.dataset.goboxPortal;
     return () => { delete document.documentElement.dataset.goboxPortal; };
   }, [theme]);
-  const mode = theme === "customer" ? (light ? "light" : "dark") : null;
+  const mode = (theme === "customer" || manager) ? (preference.light ? "light" : "dark") : null;
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (mode) root.dataset.customerTheme = mode;
-    return () => { delete root.dataset.customerTheme; };
-  }, [mode]);
+    const key = manager ? "managerTheme" : "customerTheme";
+    if (mode) root.dataset[key] = mode;
+    return () => { delete root.dataset[key]; };
+  }, [mode, manager]);
   return (
-    <CustomerThemeContext.Provider value={mode ? { light, toggleTheme } : null}>
+    <CustomerThemeContext.Provider value={mode ? preference : null}>
       {children}
     </CustomerThemeContext.Provider>
   );

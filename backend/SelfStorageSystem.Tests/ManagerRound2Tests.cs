@@ -454,7 +454,7 @@ public class ManagerRound2Tests
             CustomerId = null,
             Subject = "General Facility Maintenance",
             Description = "Repair broken lighting in Zone B",
-            Category = "incident",
+            Category = "unit",
             Priority = "normal"
         };
 
@@ -464,6 +464,212 @@ public class ManagerRound2Tests
         Assert.True(ticket.CustomerId > 0);
         var customerExists = await db.CustomerProfiles.AnyAsync(c => c.UserId == ticket.CustomerId);
         Assert.True(customerExists);
+    }
+
+    private static async Task<FacilityManagerService> SeedTicketScenarioAsync(SelfStorageDbContext db)
+    {
+        await SeedFacilityAndManagerAsync(db, 1L, 10L);
+        SeedCustomerAndStaff(db, 2L, 30L);
+        db.Facilities.Add(new Facility
+        {
+            Id = 2L,
+            Code = "FAC-2",
+            Name = "Facility 2",
+            AddressLine = "456 Street",
+            City = "City",
+            Timezone = "Asia/Ho_Chi_Minh",
+            Status = "active",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 801L,
+            AgreementNo = "AGR-801",
+            FacilityId = 1L,
+            CustomerId = 2L,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(2)),
+            Status = RentalAgreementStatusConstants.Active,
+            MonthlyRateSnapshot = 1000m,
+            DepositSnapshot = 1000m
+        });
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 802L,
+            AgreementNo = "AGR-802",
+            FacilityId = 2L,
+            CustomerId = 2L,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(2)),
+            Status = RentalAgreementStatusConstants.Active,
+            MonthlyRateSnapshot = 1000m,
+            DepositSnapshot = 1000m
+        });
+        await db.SaveChangesAsync();
+        return new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+    }
+
+    private static ManagerCreateTicketRequest NewTicketRequest() => new()
+    {
+        FacilityId = 1L,
+        AgreementId = 801L,
+        CustomerId = 2L,
+        Subject = "Subject",
+        Description = "Description",
+        Category = "maintenance",
+        Priority = "high"
+    };
+
+    [Fact]
+    public async Task CreateTicket_InvalidCategory_ThrowsValidation()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        var request = NewTicketRequest();
+        request.Category = "incident";
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(TicketErrors.InvalidCategory.Code, ex.Error.Code);
+        Assert.Empty(db.SupportTickets);
+    }
+
+    [Fact]
+    public async Task CreateTicket_EmptyCategory_DefaultsToUnit()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        var request = NewTicketRequest();
+        request.Category = "  ";
+        request.Priority = "";
+
+        var ticket = await service.CreateTicketAsync(request, 10L, false);
+
+        var saved = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        Assert.Equal("unit", saved.Category);
+        Assert.Equal("normal", saved.Priority);
+    }
+
+    [Fact]
+    public async Task CreateTicket_InvalidPriority_ThrowsValidation()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        var request = NewTicketRequest();
+        request.Priority = "critical";
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(TicketErrors.InvalidPriority.Code, ex.Error.Code);
+    }
+
+    [Fact]
+    public async Task CreateTicket_AgreementOfAnotherFacility_ThrowsValidation()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        var request = NewTicketRequest();
+        request.AgreementId = 802L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(ManagerErrors.TicketAgreementMismatch.Code, ex.Error.Code);
+    }
+
+    [Fact]
+    public async Task CreateTicket_CustomerNotMatchingAgreement_ThrowsValidation()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        var request = NewTicketRequest();
+        request.CustomerId = 99L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(ManagerErrors.TicketAgreementMismatch.Code, ex.Error.Code);
+    }
+
+    private static StorageUnit NewTicketUnit(long id, long facilityId) => new()
+    {
+        Id = id,
+        FacilityId = facilityId,
+        UnitCode = $"U-{id}",
+        PhysicalStatus = "rented",
+        IsListed = true,
+        CreatedAt = DateTimeOffset.UtcNow,
+        UpdatedAt = DateTimeOffset.UtcNow
+    };
+
+    private static UnitAllocation NewTicketAllocation(long id, long agreementId, long unitId) => new()
+    {
+        Id = id,
+        AgreementId = agreementId,
+        StorageUnitId = unitId,
+        AllocationKind = "primary",
+        AllocationStartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)),
+        AllocationEndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(2)),
+        Status = AllocationStatusConstants.Active,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+
+    [Fact]
+    public async Task CreateTicket_UnitOfAnotherFacility_ThrowsTicketUnitMismatch()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9002L, 2L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9002L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(ManagerErrors.TicketUnitMismatch.Code, ex.Error.Code);
+        Assert.Empty(db.SupportTickets);
+    }
+
+    [Fact]
+    public async Task CreateTicket_UnitNotAllocatedToAgreement_ThrowsStorageUnitNotBelongToAgreement()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9001L, 1L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9001L;
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(request, 10L, false));
+        Assert.Equal(TicketErrors.StorageUnitNotBelongToAgreement.Code, ex.Error.Code);
+        Assert.Empty(db.SupportTickets);
+    }
+
+    [Fact]
+    public async Task CreateTicket_UnitAllocatedToAgreement_Succeeds()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+        db.StorageUnits.Add(NewTicketUnit(9001L, 1L));
+        db.UnitAllocations.Add(NewTicketAllocation(9101L, 801L, 9001L));
+        await db.SaveChangesAsync();
+        var request = NewTicketRequest();
+        request.StorageUnitId = 9001L;
+
+        var ticket = await service.CreateTicketAsync(request, 10L, false);
+
+        var saved = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        Assert.Equal(9001L, saved.StorageUnitId);
+        Assert.Equal(801L, saved.AgreementId);
+    }
+
+    [Fact]
+    public async Task CreateTicket_ValidAgreementRequest_Succeeds()
+    {
+        using var db = CreateInMemoryDbContext();
+        var service = await SeedTicketScenarioAsync(db);
+
+        var ticket = await service.CreateTicketAsync(NewTicketRequest(), 10L, false);
+
+        var saved = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        Assert.Equal("maintenance", saved.Category);
+        Assert.Equal("high", saved.Priority);
+        Assert.Equal(801L, saved.AgreementId);
+        Assert.Equal(2L, saved.CustomerId);
     }
 
     [Fact]

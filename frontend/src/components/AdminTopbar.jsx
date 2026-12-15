@@ -3,13 +3,13 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import CustomerThemeButton from "./CustomerThemeButton";
+import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { siteUrl } from "../config/portals";
 
-
-
 export default function AdminTopbar({
-  profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
+  children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
   const { t } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -56,13 +56,18 @@ export default function AdminTopbar({
         ) : null}
       </div>
 
+      {children}
       {profile?.isAdmin && <span className="admin-current-task">{pageTitle}</span>}
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
-        {/* Central Language Switcher [ VIE | ENG ] */}
 
-        <LanguageSwitcher className="mx-1" />
+        {managerView ? (
+          <>
+            <CustomerThemeButton />
+            <FlagLanguageSwitcher />
+          </>
+        ) : <LanguageSwitcher className="mx-1" />}
 
         <div
           className="relative"
@@ -75,6 +80,7 @@ export default function AdminTopbar({
             ref={triggerRef}
             type="button"
             aria-expanded={profileOpen}
+            aria-label={managerView ? profile?.name || t("nav.profile", "Hồ sơ cá nhân") : undefined}
             aria-controls="admin-profile-menu"
             onClick={() => setProfileOpen(!profileOpen)}
             className="admin-profile-trigger cursor-pointer"
@@ -86,12 +92,11 @@ export default function AdminTopbar({
                 initial
               )}
             </span>
-            <span className="hidden text-left sm:block">
+            {!managerView && <span className="hidden text-left sm:block">
               <strong>{profile?.name || "Account"}</strong>
-              {/* Cổng Manager: chỉ hiện tên, không hiện chức vụ và mũi tên */}
               {profile?.isAdmin && <small>{profile?.role || "Administrator"}</small>}
-            </span>
-            {profile?.isAdmin && <ChevronDown size={14} className="text-slate-400" />}
+            </span>}
+            {(managerView || profile?.isAdmin) && <ChevronDown size={14} className="text-slate-400" />}
           </button>
           {profileOpen && (
             <div id="admin-profile-menu" className="admin-profile-menu">

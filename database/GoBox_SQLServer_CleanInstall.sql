@@ -276,7 +276,7 @@ CREATE TABLE [core].unit_status_history (
     storage_unit_id bigint NOT NULL REFERENCES [core].storage_units(id) ON DELETE NO ACTION,
     old_status nvarchar(255),
     new_status nvarchar(255) NOT NULL,
-    reason nvarchar(255),
+    reason nvarchar(500),
     changed_by bigint REFERENCES [core].users(id) ON DELETE NO ACTION,
     changed_at datetimeoffset(7) NOT NULL DEFAULT SYSUTCDATETIME()
 );
@@ -521,6 +521,7 @@ CREATE TABLE [core].unit_allocations (
     status nvarchar(255) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'consumed', 'released', 'expired')),
     reason nvarchar(255),
+    responsible_employee_id bigint NULL REFERENCES [core].employee_profiles(user_id) ON DELETE NO ACTION,
     assigned_by bigint REFERENCES [core].users(id) ON DELETE NO ACTION,
     created_at datetimeoffset(7) NOT NULL DEFAULT SYSUTCDATETIME(),
     ended_at datetimeoffset(7),

@@ -281,6 +281,59 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+        var category = string.IsNullOrWhiteSpace(request.Category)
+            ? TicketCategoryConstants.Unit
+            : request.Category.Trim().ToLowerInvariant();
+        if (!TicketCategoryConstants.All.Contains(category))
+        {
+            throw AppException.FromError(TicketErrors.InvalidCategory);
+        }
+
+        var priority = string.IsNullOrWhiteSpace(request.Priority)
+            ? TicketPriorityConstants.Normal
+            : request.Priority.Trim().ToLowerInvariant();
+        if (!TicketPriorityConstants.All.Contains(priority))
+        {
+            throw AppException.FromError(TicketErrors.InvalidPriority);
+        }
+
+        var requestedAgreementId = request.AgreementId > 0 ? request.AgreementId : null;
+        var requestedUnitId = request.StorageUnitId > 0 ? request.StorageUnitId : null;
+
+        if (requestedAgreementId.HasValue)
+        {
+            var agreementInfo = await _dbContext.RentalAgreements
+                .Where(a => a.Id == requestedAgreementId.Value)
+                .Select(a => new { a.FacilityId, a.CustomerId })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (agreementInfo == null
+                || agreementInfo.FacilityId != request.FacilityId
+                || (request.CustomerId.HasValue && request.CustomerId.Value > 0 && request.CustomerId.Value != agreementInfo.CustomerId))
+            {
+                throw AppException.FromError(ManagerErrors.TicketAgreementMismatch);
+            }
+        }
+
+        if (requestedUnitId.HasValue)
+        {
+            var unitInFacility = await _dbContext.StorageUnits
+                .AnyAsync(u => u.Id == requestedUnitId.Value && u.FacilityId == request.FacilityId, cancellationToken);
+            if (!unitInFacility)
+            {
+                throw AppException.FromError(ManagerErrors.TicketUnitMismatch);
+            }
+
+            if (requestedAgreementId.HasValue)
+            {
+                var unitBelongsToAgreement = await _dbContext.UnitAllocations
+                    .AnyAsync(ua => ua.AgreementId == requestedAgreementId.Value && ua.StorageUnitId == requestedUnitId.Value, cancellationToken);
+                if (!unitBelongsToAgreement)
+                {
+                    throw AppException.FromError(TicketErrors.StorageUnitNotBelongToAgreement);
+                }
+            }
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         long? resolvedCustomerId = null;
@@ -372,9 +425,9 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             StorageUnitId = request.StorageUnitId > 0 ? request.StorageUnitId : null,
 
-            Category = string.IsNullOrWhiteSpace(request.Category) ? "incident" : request.Category.Trim().ToLowerInvariant(),
+            Category = category,
 
-            Priority = string.IsNullOrWhiteSpace(request.Priority) ? "normal" : request.Priority.Trim().ToLowerInvariant(),
+            Priority = priority,
 
             Subject = request.Subject.Trim(),
 

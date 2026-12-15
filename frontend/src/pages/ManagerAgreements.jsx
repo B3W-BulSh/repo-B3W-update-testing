@@ -3,7 +3,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState } from "react";
 import { TableSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { X, ExternalLink, Clock, FileText, ShieldAlert, Phone } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
@@ -51,7 +51,8 @@ function ManagerAgreements() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") || "");
 
   const [detailId, setDetailId] = useState(null);
   const [detail, setDetail] = useState(null);

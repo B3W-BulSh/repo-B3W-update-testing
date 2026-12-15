@@ -129,7 +129,7 @@ export default function BookingFlow() {
     if (!offer?.count || getGoodsError(goods.goodsCategories, goods.goodsDescription, "vi", offer?.type?.storageMode ?? null)) return;
     setSubmit({ busy: true, error: "" });
     try {
-      const cheapest = [...offer.units].sort((a, b) => (a.customMonthlyRate ?? a.monthlyRate) - (b.customMonthlyRate ?? b.monthlyRate))[0];
+      const cheapest = [...offer.units].sort((a, b) => (a.monthlyRate) - (b.monthlyRate))[0];
       const reservation = await reservationApi.createReservation({
         facilityId: offer.facility.id, unitTypeId: offer.type.id, storageUnitId: cheapest?.id,
         startDate: start, durationMonths: months, promotionCode: promo || undefined, ...goods,

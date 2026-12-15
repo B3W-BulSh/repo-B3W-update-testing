@@ -84,6 +84,7 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
 # Structure (idempotent migrations), in dependency order.
 @(
     'Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql',
+    'Migration_Unit_Responsibility.sql',
     'Migration_Split_BusinessOperationsManager_Role.sql',
     'Migration_Booking_Goods_Declaration.sql',
     'Migration_Reservation_CheckIn_Assignment.sql',

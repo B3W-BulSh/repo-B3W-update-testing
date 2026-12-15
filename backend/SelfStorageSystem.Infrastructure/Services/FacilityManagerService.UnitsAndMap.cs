@@ -19,7 +19,35 @@ namespace SelfStorageSystem.Infrastructure.Services;
 
 public partial class FacilityManagerService : IFacilityManagerService
 {
-    // ==========================================
+    // Use the same lifetime for the manager map and for edits to its current assignee.
+    private IQueryable<UnitAllocation> CurrentRentalAllocations(long facilityId) =>
+        _dbContext.UnitAllocations.Where(a => a.Status == AllocationStatusConstants.Active && a.EndedAt == null
+            && a.Agreement != null && a.Agreement.FacilityId == facilityId
+            && a.Agreement.CheckedInAt != null && a.Agreement.CheckedOutAt == null
+            && a.Agreement.Status != RentalAgreementStatusConstants.Completed
+            && a.Agreement.Status != RentalAgreementStatusConstants.Cancelled
+            && a.Agreement.Status != RentalAgreementStatusConstants.Terminated);
+
+    // Category metadata is separate from the monthly rent in FacilityRates.
+    private Task<decimal?> GetUnitCategorySurchargeAsync(string category, CancellationToken ct) =>
+        _dbContext.StorageCategories.AsNoTracking()
+            .Where(c => c.Name.ToLower() == category.ToLower())
+            .Select(c => (decimal?)c.SurchargeAmount)
+            .FirstOrDefaultAsync(ct);
+
+    private async Task<Dictionary<long, decimal?>> LoadCurrentUnitRatesAsync(long facilityId, CancellationToken ct)
+    {
+        var timezone = await _dbContext.Facilities.Where(f => f.Id == facilityId)
+            .Select(f => f.Timezone).FirstOrDefaultAsync(ct);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone(timezone)).DateTime);
+        var rates = await _dbContext.FacilityRates.AsNoTracking()
+            .Where(r => r.FacilityId == facilityId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo > today))
+            .OrderByDescending(r => r.ValidFrom)
+            .Select(r => new { r.UnitTypeId, r.MonthlyRate })
+            .ToListAsync(ct);
+        return rates.GroupBy(r => r.UnitTypeId).ToDictionary(g => g.Key, g => (decimal?)g.First().MonthlyRate);
+    }
 
     // 1. Quản Lý Hạ Tầng Ô Kho & Sơ Đồ
 
@@ -136,6 +164,33 @@ public partial class FacilityManagerService : IFacilityManagerService
                 .ToListAsync(cancellationToken);
         }
 
+        var rates = await LoadCurrentUnitRatesAsync(facilityId, cancellationToken);
+        var ids = rawUnits.Select(u => u.Id).ToArray();
+        var allocations = await _dbContext.UnitAllocations.AsNoTracking()
+            .Where(a => ids.Contains(a.StorageUnitId) && a.Status == AllocationStatusConstants.Active && a.EndedAt == null)
+            .Select(a => new { a.StorageUnitId, a.AllocationKind, a.AllocationStartDate })
+            .ToListAsync(cancellationToken);
+        var currentRentals = await CurrentRentalAllocations(facilityId).AsNoTracking()
+            .Where(a => ids.Contains(a.StorageUnitId))
+            .OrderByDescending(a => a.Id)
+            .Select(a => new
+            {
+                a.StorageUnitId,
+                Rental = new ManagerCurrentRentalDto(a.Id, a.Agreement!.AgreementNo,
+                    a.Agreement.Customer.FullName, a.Agreement.Customer.User.PhoneNumber,
+                    a.Agreement.StartDate, a.Agreement.EndDate,
+                    a.ResponsibleEmployeeId,
+                    a.ResponsibleEmployee != null ? a.ResponsibleEmployee.FullName :
+                    a.Agreement.Reservation.AssignedStaff != null
+                        ? a.Agreement.Reservation.AssignedStaff.FullName
+                        : a.Agreement.HandoverRecords.Where(h => h.HandoverType == HandoverTypeConstants.CheckIn)
+                            .OrderByDescending(h => h.Id).Select(h => h.HandledByNavigation.FullName).FirstOrDefault())
+            }).ToListAsync(cancellationToken);
+        var reasons = await _dbContext.UnitStatusHistories.AsNoTracking()
+            .Where(h => ids.Contains(h.StorageUnitId) && h.ChangedBy != null)
+            .GroupBy(h => h.StorageUnitId)
+            .Select(g => g.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).First())
+            .ToListAsync(cancellationToken);
         var items = rawUnits.Select(u =>
         {
             var (cleanNotes, imageUrl) = ExtractNotesAndImageUrl(u.Notes);
@@ -149,6 +204,12 @@ public partial class FacilityManagerService : IFacilityManagerService
             return new ManagerStorageUnitDto
             {
                 Id = u.Id,
+                CurrentRental = currentRentals.FirstOrDefault(r => r.StorageUnitId == u.Id)?.Rental,
+                HasAllocation = allocations.Any(a => a.StorageUnitId == u.Id),
+                NextReservation = allocations.Where(a => a.StorageUnitId == u.Id && a.AllocationKind == AllocationKindConstants.Reservation)
+                    .Min(a => (DateOnly?)a.AllocationStartDate),
+                MaintenanceReason = u.PhysicalStatus == StorageUnitStatusConstants.Maintenance
+                    ? reasons.FirstOrDefault(h => h.StorageUnitId == u.Id && h.NewStatus == u.PhysicalStatus)?.Reason : null,
                 FacilityId = u.FacilityId,
                 UnitCode = u.UnitCode,
                 UnitTypeId = u.UnitTypeId,
@@ -165,8 +226,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 CustomAreaM2 = u.CustomAreaM2,
                 StorageCategory = category,
                 CategoryName = category,
-                CustomMonthlyRate = u.CustomMonthlyRate,
-                BasePricePerSqm = u.BasePricePerSqm,
+                MonthlyRate = rates.GetValueOrDefault(u.UnitTypeId),
                 CategorySurcharge = u.CategorySurcharge,
                 AreaId = u.AreaId,
                 AreaName = u.Area != null ? u.Area.Name : null,
@@ -251,6 +311,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var now = DateTimeOffset.UtcNow;
 
+        if (status != StorageUnitStatusConstants.Available)
+            throw AppException.FromError(Error.Validation("Manager.NewUnitStatus", "Ô mới phải ở trạng thái khả dụng."));
         var len = request.CustomLengthM ?? request.LengthM ?? unitType.LengthM;
         var wid = request.CustomWidthM ?? request.WidthM ?? unitType.WidthM;
         var hei = request.CustomHeightM ?? request.HeightM ?? unitType.HeightM;
@@ -259,40 +321,14 @@ public partial class FacilityManagerService : IFacilityManagerService
             ? request.StorageCategory.Trim()
             : (!string.IsNullOrWhiteSpace(request.CategoryName) ? request.CategoryName.Trim() : unitType.Name);
 
-        var canonicalCat = StorageCategoryClassifier.ClassifyCanonicalGroup(catName);
-        if (!StorageCategoryClassifier.IsUnitTypeMatchingCategory(unitType.Code, unitType.Name, canonicalCat))
-        {
-            var allTypes = await _dbContext.UnitTypes.Where(t => t.IsActive).ToListAsync(cancellationToken);
-            var bestTypeId = StorageCategoryClassifier.FindBestMatchingUnitTypeId(allTypes, catName, areaM2);
-            var resolvedType = allTypes.FirstOrDefault(t => t.Id == bestTypeId);
-            if (resolvedType != null)
-            {
-                unitType = resolvedType;
-            }
-        }
-
-        decimal basePricePerSqm = 100m;
-        var pricingConfig = await _dbContext.PricingConfigs.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (pricingConfig != null && pricingConfig.PricePerSquareMeter > 0)
-        {
-            basePricePerSqm = pricingConfig.PricePerSquareMeter;
-        }
-
-        decimal categorySurcharge = 0m;
-        var matchedCat = await _dbContext.StorageCategories
-            .FirstOrDefaultAsync(c => c.Name.ToLower() == catName.ToLower(), cancellationToken);
-        if (matchedCat != null)
-        {
-            categorySurcharge = matchedCat.SurchargeAmount;
-        }
-
-        var monthlyRate = (request.CustomMonthlyRate.HasValue && request.CustomMonthlyRate.Value > 0)
-            ? request.CustomMonthlyRate.Value
-            : (areaM2 * basePricePerSqm + categorySurcharge);
+        var rates = await LoadCurrentUnitRatesAsync(facilityId, cancellationToken);
+        var monthlyRate = rates.GetValueOrDefault(unitType.Id);
 
         var (createdCleanNotes, extractedImg) = ExtractNotesAndImageUrl(request.Notes);
         var finalImg = !string.IsNullOrWhiteSpace(request.ImageUrl) ? request.ImageUrl.Trim() : extractedImg;
 
+        if (createdCleanNotes?.Length > 255 || finalImg?.Length > 1000)
+            throw AppException.FromError(Error.Validation("Manager.UnitContent", "Ghi chú hoặc URL ảnh quá dài."));
         var unit = new StorageUnit
         {
             FacilityId = facilityId,
@@ -303,16 +339,14 @@ public partial class FacilityManagerService : IFacilityManagerService
             ZoneLabel = request.ZoneLabel?.Trim(),
             PhysicalStatus = status,
             IsListed = request.IsListed,
-            Notes = PackNotesAndImageUrl(createdCleanNotes, finalImg),
+            Notes = createdCleanNotes,
             ImageUrl = finalImg,
             CustomLengthM = len,
             CustomWidthM = wid,
             CustomHeightM = hei,
             CustomAreaM2 = areaM2,
             StorageCategory = catName,
-            CustomMonthlyRate = monthlyRate,
-            BasePricePerSqm = basePricePerSqm,
-            CategorySurcharge = categorySurcharge,
+            CategorySurcharge = await GetUnitCategorySurchargeAsync(catName, cancellationToken) ?? 0m,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -342,9 +376,8 @@ public partial class FacilityManagerService : IFacilityManagerService
             CustomAreaM2 = areaM2,
             StorageCategory = catName,
             CategoryName = catName,
-            CustomMonthlyRate = monthlyRate,
-            BasePricePerSqm = basePricePerSqm,
-            CategorySurcharge = categorySurcharge,
+            MonthlyRate = monthlyRate,
+            CategorySurcharge = unit.CategorySurcharge,
             AreaId = unit.AreaId,
             FloorLabel = unit.FloorLabel,
             ZoneLabel = unit.ZoneLabel,
@@ -398,159 +431,60 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        var newCode = string.IsNullOrWhiteSpace(request.UnitCode)
-            ? unit.UnitCode
-            : request.UnitCode.Trim().ToUpperInvariant();
-
-        if (!string.Equals(unit.UnitCode, newCode, StringComparison.OrdinalIgnoreCase))
-        {
-            var codeExists = await _dbContext.StorageUnits
-                .AnyAsync(u => u.FacilityId == unit.FacilityId && u.UnitCode.ToUpper() == newCode && u.Id != unitId, cancellationToken);
-            if (codeExists)
-            {
-                throw AppException.FromError(ManagerErrors.UnitCodeAlreadyExists);
-            }
-        }
-
-        var targetUnitTypeId = (request.UnitTypeId.HasValue && request.UnitTypeId.Value > 0)
-            ? request.UnitTypeId.Value
-            : unit.UnitTypeId;
-
-        var unitType = await _dbContext.UnitTypes
-            .FirstOrDefaultAsync(ut => ut.Id == targetUnitTypeId, cancellationToken);
-        if (unitType == null)
-        {
-            throw AppException.FromError(ManagerErrors.UnitTypeNotFound);
-        }
-
-
-
-        if (request.AreaId.HasValue)
-
-        {
-
-            var area = await _dbContext.FacilityAreas
-
-                .FirstOrDefaultAsync(a => a.Id == request.AreaId.Value && a.FacilityId == unit.FacilityId, cancellationToken);
-
-            if (area == null)
-
-            {
-
-                throw AppException.FromError(ManagerErrors.AreaNotFound);
-
-            }
-
-        }
-
-
-
-        if (!string.IsNullOrWhiteSpace(request.PhysicalStatus))
-
-        {
-
-            var targetStatus = request.PhysicalStatus.Trim().ToLowerInvariant();
-
-            if (targetStatus == "under_inspection") targetStatus = StorageUnitStatusConstants.PendingInspection;
-
-            if (targetStatus == "under_maintenance" || targetStatus == "damaged") targetStatus = StorageUnitStatusConstants.Maintenance;
-
-            if (targetStatus == "vacant") targetStatus = StorageUnitStatusConstants.Available;
-
-
-
-            if ((unit.PhysicalStatus == StorageUnitStatusConstants.Occupied || unit.PhysicalStatus == StorageUnitStatusConstants.Reserved)
-
-                && targetStatus == StorageUnitStatusConstants.Available)
-
-            {
-
-                throw AppException.FromError(ManagerErrors.UnitOccupiedCannotModify);
-
-            }
-
-            unit.PhysicalStatus = targetStatus;
-
-        }
-
-
+        if ((request.UnitCode != null && request.UnitCode != unit.UnitCode)
+            || (request.UnitTypeId != null && request.UnitTypeId != unit.UnitTypeId)
+            || request.AreaId != null || request.FloorLabel != null || request.ZoneLabel != null
+            || request.LengthM != null || request.WidthM != null || request.HeightM != null
+            || request.CustomLengthM != null || request.CustomWidthM != null || request.CustomHeightM != null
+            || request.CustomAreaM2 != null || request.CustomMonthlyRate != null
+            || request.StorageCategory != null || request.CategoryName != null)
+            throw AppException.FromError(Error.Validation("Manager.UnitSpecsLocked", "Không thể sửa thông số ô kho."));
 
         var now = DateTimeOffset.UtcNow;
-        unit.UnitCode = newCode;
-        unit.UnitTypeId = targetUnitTypeId;
-        if (request.AreaId.HasValue) unit.AreaId = request.AreaId;
-        if (request.FloorLabel != null) unit.FloorLabel = request.FloorLabel.Trim();
-        if (request.ZoneLabel != null) unit.ZoneLabel = request.ZoneLabel.Trim();
-        if (request.IsListed.HasValue) unit.IsListed = request.IsListed.Value;
+        var unitType = unit.UnitType;
+        if (request.AllocationId.HasValue || request.ResponsibleEmployeeId.HasValue)
+        {
+            var allocation = await CurrentRentalAllocations(unit.FacilityId)
+                .SingleOrDefaultAsync(a => a.Id == request.AllocationId && a.StorageUnitId == unitId, cancellationToken);
+            if (allocation == null)
+                throw AppException.FromError(Error.Conflict("Manager.AllocationChanged", "Lượt thuê đã thay đổi. Vui lòng tải lại."));
+            if (request.ResponsibleEmployeeId.HasValue && !await _dbContext.StaffFacilityAssignments.AnyAsync(
+                a => a.EmployeeId == request.ResponsibleEmployeeId && a.FacilityId == unit.FacilityId
+                    && a.AssignmentRole == RoleConstants.FacilityStaff && a.StartsAt <= now && (a.EndsAt == null || a.EndsAt > now)
+                    && a.Employee.EmploymentStatus == "active" && a.Employee.User.Status == "active", cancellationToken))
+                throw AppException.FromError(ManagerErrors.StaffNotAssignedToFacility);
+            allocation.ResponsibleEmployeeId = request.ResponsibleEmployeeId;
+        }
 
-        if (request.CustomLengthM.HasValue || request.LengthM.HasValue)
+        var targetStatus = request.PhysicalStatus?.Trim().ToLowerInvariant();
+        if (targetStatus != null && targetStatus != unit.PhysicalStatus)
         {
-            unit.CustomLengthM = request.CustomLengthM ?? request.LengthM;
+            if (unit.PhysicalStatus is not (StorageUnitStatusConstants.Available or StorageUnitStatusConstants.Maintenance)
+                || targetStatus is not (StorageUnitStatusConstants.Available or StorageUnitStatusConstants.Maintenance)
+                || await _dbContext.UnitAllocations.AnyAsync(a => a.StorageUnitId == unitId
+                    && a.Status == AllocationStatusConstants.Active && a.EndedAt == null, cancellationToken))
+                throw AppException.FromError(ManagerErrors.UnitOccupiedCannotModify);
+
+            var reason = targetStatus == StorageUnitStatusConstants.Maintenance ? request.MaintenanceReason?.Trim() : null;
+            if (targetStatus == StorageUnitStatusConstants.Maintenance && (reason == null || reason.Length is < 10 or > 500))
+                throw AppException.FromError(Error.Validation("Manager.MaintenanceReason", "Lý do bảo trì cần từ 10 đến 500 ký tự."));
+
+            _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
+            {
+                StorageUnitId = unit.Id, OldStatus = unit.PhysicalStatus, NewStatus = targetStatus,
+                Reason = reason, ChangedAt = now, ChangedBy = currentUserId
+            });
+            unit.PhysicalStatus = targetStatus;
         }
-        if (request.CustomWidthM.HasValue || request.WidthM.HasValue)
-        {
-            unit.CustomWidthM = request.CustomWidthM ?? request.WidthM;
-        }
-        if (request.CustomHeightM.HasValue || request.HeightM.HasValue)
-        {
-            unit.CustomHeightM = request.CustomHeightM ?? request.HeightM;
-        }
+
+        if (request.IsListed.HasValue) unit.IsListed = request.IsListed.Value;
 
         var effectiveLen = unit.CustomLengthM ?? unitType.LengthM;
         var effectiveWid = unit.CustomWidthM ?? unitType.WidthM;
         var effectiveHei = unit.CustomHeightM ?? unitType.HeightM;
-        var effectiveArea = request.CustomAreaM2 ?? (unit.CustomLengthM.HasValue && unit.CustomWidthM.HasValue ? unit.CustomLengthM.Value * unit.CustomWidthM.Value : (effectiveLen * effectiveWid));
-        unit.CustomAreaM2 = effectiveArea;
-
-        if (!string.IsNullOrWhiteSpace(request.StorageCategory))
-        {
-            unit.StorageCategory = request.StorageCategory.Trim();
-        }
-        else if (!string.IsNullOrWhiteSpace(request.CategoryName))
-        {
-            unit.StorageCategory = request.CategoryName.Trim();
-        }
-
-        var effectiveCat = !string.IsNullOrWhiteSpace(unit.StorageCategory) ? unit.StorageCategory : unitType.Name;
-
-        var canonicalEffectiveCat = StorageCategoryClassifier.ClassifyCanonicalGroup(effectiveCat);
-        if (!StorageCategoryClassifier.IsUnitTypeMatchingCategory(unitType.Code, unitType.Name, canonicalEffectiveCat))
-        {
-            var allTypes = await _dbContext.UnitTypes.Where(t => t.IsActive).ToListAsync(cancellationToken);
-            var bestTypeId = StorageCategoryClassifier.FindBestMatchingUnitTypeId(allTypes, effectiveCat, effectiveArea);
-            var resolvedType = allTypes.FirstOrDefault(t => t.Id == bestTypeId);
-            if (resolvedType != null)
-            {
-                unitType = resolvedType;
-                unit.UnitTypeId = resolvedType.Id;
-            }
-        }
-
-        // Recalculate price if requested or not yet set
-        if (request.CustomMonthlyRate.HasValue && request.CustomMonthlyRate.Value > 0)
-        {
-            unit.CustomMonthlyRate = request.CustomMonthlyRate.Value;
-        }
-        else
-        {
-            decimal basePricePerSqm = unit.BasePricePerSqm ?? 100m;
-            var pricingConfig = await _dbContext.PricingConfigs.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-            if (pricingConfig != null && pricingConfig.PricePerSquareMeter > 0)
-            {
-                basePricePerSqm = pricingConfig.PricePerSquareMeter;
-            }
-            unit.BasePricePerSqm = basePricePerSqm;
-
-            decimal categorySurcharge = unit.CategorySurcharge ?? 0m;
-            var matchedCat = await _dbContext.StorageCategories
-                .FirstOrDefaultAsync(c => c.Name.ToLower() == effectiveCat.ToLower(), cancellationToken);
-            if (matchedCat != null)
-            {
-                categorySurcharge = matchedCat.SurchargeAmount;
-            }
-            unit.CategorySurcharge = categorySurcharge;
-            unit.CustomMonthlyRate = (effectiveArea * basePricePerSqm + categorySurcharge);
-        }
+        var effectiveArea = unit.CustomAreaM2 ?? (effectiveLen * effectiveWid);
+        var effectiveCat = unit.StorageCategory ?? unitType.Name;
+        var rates = await LoadCurrentUnitRatesAsync(unit.FacilityId, cancellationToken);
 
         if (request.Notes != null || request.ImageUrl != null)
         {
@@ -564,7 +498,9 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ? (string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl.Trim())
                 : (reqExtractedImg ?? existingImg);
 
-            unit.Notes = PackNotesAndImageUrl(targetNotes, targetImg);
+            if (targetNotes?.Length > 255 || targetImg?.Length > 1000)
+                throw AppException.FromError(Error.Validation("Manager.UnitContent", "Ghi chú hoặc URL ảnh quá dài."));
+            unit.Notes = string.IsNullOrWhiteSpace(targetNotes) ? null : targetNotes.Trim();
             unit.ImageUrl = targetImg;
         }
         unit.UpdatedAt = now;
@@ -592,8 +528,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             CustomAreaM2 = unit.CustomAreaM2,
             StorageCategory = effectiveCat,
             CategoryName = effectiveCat,
-            CustomMonthlyRate = unit.CustomMonthlyRate,
-            BasePricePerSqm = unit.BasePricePerSqm,
+            MonthlyRate = rates.GetValueOrDefault(unit.UnitTypeId),
             CategorySurcharge = unit.CategorySurcharge,
             AreaId = unit.AreaId,
             AreaName = unit.Area?.Name,
@@ -1474,22 +1409,6 @@ public partial class FacilityManagerService : IFacilityManagerService
         }
 
         return (rawNotes, null);
-    }
-
-    private static string? PackNotesAndImageUrl(string? rawNotes, string? imageUrl)
-    {
-        var (cleanNotes, embeddedImg) = ExtractNotesAndImageUrl(rawNotes);
-        var finalImg = !string.IsNullOrWhiteSpace(imageUrl) ? imageUrl.Trim() : embeddedImg;
-        var trimmedNotes = cleanNotes?.Trim();
-
-        if (!string.IsNullOrWhiteSpace(finalImg))
-        {
-            return string.IsNullOrWhiteSpace(trimmedNotes)
-                ? $"[IMG:{finalImg}]"
-                : $"[IMG:{finalImg}] {trimmedNotes}";
-        }
-
-        return string.IsNullOrWhiteSpace(trimmedNotes) ? null : trimmedNotes;
     }
 
     public async Task ValidateFacilityAccessAsync(

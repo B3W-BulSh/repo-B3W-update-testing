@@ -74,7 +74,7 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Sửa thông số kỹ thuật ô kho.
+    /// Cập nhật ảnh, ghi chú, người phụ trách lượt thuê hoặc trạng thái vận hành của ô kho.
     /// </summary>
     [HttpPut("units/{unitId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ManagerStorageUnitDto>), StatusCodes.Status200OK)]

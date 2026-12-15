@@ -987,6 +987,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 .ThenInclude(ep => ep.User)
 
             .Where(sfa => sfa.FacilityId == facilityId 
+                && sfa.StartsAt <= now && sfa.Employee.User.Status == "active"
                 && (sfa.EndsAt == null || sfa.EndsAt > now)
                 && sfa.AssignmentRole != RoleConstants.FacilityManager
                 && sfa.AssignmentRole != "facility_manager"

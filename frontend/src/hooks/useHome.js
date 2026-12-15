@@ -201,7 +201,7 @@ export function useHome() {
         areaM2: area,
         volume: u.volume ?? `${(area * height).toFixed(1)} m³`,
         fitNote: unitType?.description || "",
-        rentPrice: u.customMonthlyRate ?? u.monthlyRate ?? u.monthlyPrice ?? 0,
+        rentPrice: u.monthlyRate ?? u.monthlyPrice ?? 0,
         depositPrice: null,
         image: u.imageUrl || getStorageUnitPhoto(unitType?.code, u.id),
       };
