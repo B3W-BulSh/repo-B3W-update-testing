@@ -45,10 +45,27 @@ const toMoney = (raw) => {
 };
 
 /**
+ * Finds the effective price range for (unitTypeId, onDate) from the loaded list.
+ */
+export function findEffectivePriceRange(priceRanges, unitTypeId, onDate) {
+  const id = Number(unitTypeId);
+  const day = isoDay(onDate);
+  if (!Array.isArray(priceRanges) || !Number.isInteger(id) || id <= 0 || !day) return null;
+  return (
+    priceRanges.find((r) => {
+      if (Number(r?.unitTypeId) !== id) return false;
+      const from = isoDay(r?.validFrom);
+      const to = isoDay(r?.validTo);
+      return from <= day && (!to || to > day);
+    }) ?? null
+  );
+}
+
+/**
  * Builds the PUT /manager/facilities/{id}/pricing/rates body for a new version that replaces the current one.
  * Returns { payload } or { error } (Vietnamese text). An empty deposit means "use the deposit policy" (#151).
  */
-export function buildReplaceRatePayload(form, { facilityId, today }) {
+export function buildReplaceRatePayload(form, { facilityId, today, priceRanges }) {
   const unitTypeId = Number(form?.unitTypeId);
   if (!facilityId) return { error: "Chọn cơ sở trước khi đặt giá." };
   if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: "Chọn loại kho." };
@@ -66,6 +83,18 @@ export function buildReplaceRatePayload(form, { facilityId, today }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: "Chọn ngày bắt đầu áp dụng." };
   if (validFrom < today) return { error: "Giá mới phải bắt đầu từ hôm nay trở đi." };
 
+  const activeRange = findEffectivePriceRange(priceRanges, unitTypeId, validFrom);
+  if (
+    activeRange &&
+    (monthlyRate < Number(activeRange.minMonthlyRate) || monthlyRate > Number(activeRange.maxMonthlyRate))
+  ) {
+    const minText = Number(activeRange.minMonthlyRate).toLocaleString("vi-VN");
+    const maxText = Number(activeRange.maxMonthlyRate).toLocaleString("vi-VN");
+    return {
+      error: `Tiền thuê tháng phải nằm trong khung giá hiệu lực (${minText} - ${maxText} đ).`,
+    };
+  }
+
   return {
     payload: {
       facilityId: Number(facilityId),
@@ -79,8 +108,38 @@ export function buildReplaceRatePayload(form, { facilityId, today }) {
   };
 }
 
+export function buildCreatePriceRangePayload(form, { today }) {
+  const unitTypeId = Number(form?.unitTypeId);
+  if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: "Chọn loại kho." };
+
+  const minMonthlyRate = toMoney(form?.minMonthlyRate);
+  if (minMonthlyRate === null || Number.isNaN(minMonthlyRate) || minMonthlyRate < 0)
+    return { error: "Giá tối thiểu phải là số không âm." };
+
+  const maxMonthlyRate = toMoney(form?.maxMonthlyRate);
+  if (maxMonthlyRate === null || Number.isNaN(maxMonthlyRate) || maxMonthlyRate < minMonthlyRate)
+    return { error: "Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu." };
+
+  const validFrom = isoDay(form?.validFrom);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: "Chọn ngày bắt đầu áp dụng." };
+  if (validFrom < today) return { error: "Khung giá mới phải bắt đầu từ hôm nay trở đi." };
+
+  return {
+    payload: {
+      unitTypeId,
+      minMonthlyRate,
+      maxMonthlyRate,
+      validFrom,
+      replaceCurrentRange: true,
+    },
+  };
+}
+
 const RATE_ERROR_TEXT = {
   "Operations.PriceOutsideRange": "Tiền thuê nằm ngoài khung giá BOM đặt cho loại kho này.",
+  "Operations.PriceRangeOverlap": "Loại kho này đã có khung giá hẹn bắt đầu từ ngày đó hoặc muộn hơn.",
+  "Operations.PriceRangeInvalid": "Khung giá mới phải có giá tối thiểu <= giá tối đa, không âm và từ hôm nay trở đi.",
+  "Operations.PriceRangeCloseInvalid": "Ngày đóng khung giá phải từ hôm nay trở đi và sau ngày bắt đầu.",
   "Operations.RateOverlap": "Loại kho này đã có giá hẹn bắt đầu từ ngày đó hoặc muộn hơn. Chọn ngày sớm hơn giá hẹn đó.",
   "Operations.RateInUse": "Đã có đơn đặt kho dùng giá hiện tại bắt đầu từ ngày đó trở đi, nên không đổi giá từ ngày đó được. Chọn ngày muộn hơn.",
   "Operations.RateReplaceInvalid": "Giá mới phải bắt đầu từ hôm nay trở đi và không đặt ngày kết thúc.",
@@ -90,5 +149,9 @@ const RATE_ERROR_TEXT = {
 
 export function rateErrorText(err, fallback = "Không lưu được giá.") {
   const code = err?.raw?.errorCode ?? err?.errorCode;
-  return RATE_ERROR_TEXT[code] ?? err?.raw?.message ?? err?.message ?? fallback;
+  const serverMsg = err?.raw?.message ?? err?.message;
+  if (code === "Operations.PriceOutsideRange" && serverMsg && /khung giá|[\d.,]+ - [\d.,]+/i.test(serverMsg)) {
+    return serverMsg;
+  }
+  return RATE_ERROR_TEXT[code] ?? serverMsg ?? fallback;
 }

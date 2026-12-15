@@ -5,7 +5,9 @@ import PAGINATION from "../constants/pagination";
 import { formatVnd } from "../lib/utils";
 import {
   RATE_STATE_LABELS,
+  buildCreatePriceRangePayload,
   buildReplaceRatePayload,
+  findEffectivePriceRange,
   rateErrorText,
   rateRangeLabel,
   rateState,
@@ -19,11 +21,12 @@ const STATE_BADGE = {
 
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 const emptyForm = () => ({ unitTypeId: "", monthlyRate: "", depositAmount: "", bookingFee: "0", validFrom: todayLocal() });
+const emptyRangeForm = () => ({ unitTypeId: "", minMonthlyRate: "", maxMonthlyRate: "", validFrom: todayLocal() });
 
-// #157: facility rates (the price used by booking quotes) for the selected facility. BOM/Admin set a new
-// price for a unit type from a date; the backend closes the current price at that date in the same transaction.
+// #157 & #219: facility rates + price ranges (FR-4-03) for the selected facility.
 export default function FacilityRatesPanel({ facilityId, canEdit }) {
   const [rates, setRates] = useState([]);
+  const [priceRanges, setPriceRanges] = useState([]);
   const [unitTypes, setUnitTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -32,17 +35,21 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [rangeForm, setRangeForm] = useState(emptyRangeForm);
+  const [savingRange, setSavingRange] = useState(false);
+  const [rangeError, setRangeError] = useState("");
+  const [rangeNotice, setRangeNotice] = useState("");
+
   const load = useCallback(async () => {
-    if (!facilityId) {
-      setRates([]);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setLoadError("");
     try {
-      const res = await managerService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE });
-      setRates(res?.items ?? (Array.isArray(res) ? res : []));
+      const [ratesRes, rangesRes] = await Promise.all([
+        facilityId ? managerService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE }) : Promise.resolve([]),
+        managerService.getPriceRanges().catch(() => []),
+      ]);
+      setRates(ratesRes?.items ?? (Array.isArray(ratesRes) ? ratesRes : []));
+      setPriceRanges(Array.isArray(rangesRes) ? rangesRes : []);
     } catch (err) {
       setLoadError(rateErrorText(err, "Không tải được biểu giá."));
     } finally {
@@ -59,6 +66,10 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
   }, []);
 
   const today = todayLocal();
+  const activePriceRange = useMemo(
+    () => findEffectivePriceRange(priceRanges, form.unitTypeId, form.validFrom || today),
+    [priceRanges, form.unitTypeId, form.validFrom, today],
+  );
   const sortedRates = useMemo(
     () =>
       [...rates].sort((a, b) =>
@@ -66,8 +77,27 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
         String(b.validFrom).localeCompare(String(a.validFrom))),
     [rates],
   );
+  const sortedPriceRanges = useMemo(
+    () =>
+      [...priceRanges].sort((a, b) =>
+        String(a.unitTypeName ?? "").localeCompare(String(b.unitTypeName ?? ""), "vi") ||
+        String(b.validFrom).localeCompare(String(a.validFrom))),
+    [priceRanges],
+  );
 
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
+  const updateRange = (field) => (event) => setRangeForm((prev) => ({ ...prev, [field]: event.target.value }));
+
+  const pickRangeUnitType = (event) => {
+    const unitTypeId = event.target.value;
+    const current = findEffectivePriceRange(priceRanges, unitTypeId, today);
+    setRangeForm((prev) => ({
+      ...prev,
+      unitTypeId,
+      minMonthlyRate: current ? String(current.minMonthlyRate) : "",
+      maxMonthlyRate: current ? String(current.maxMonthlyRate) : "",
+    }));
+  };
 
   const pickUnitType = (event) => {
     const unitTypeId = event.target.value;
@@ -85,7 +115,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     event.preventDefault();
     setFormError("");
     setNotice("");
-    const { payload, error } = buildReplaceRatePayload(form, { facilityId, today });
+    const { payload, error } = buildReplaceRatePayload(form, { facilityId, today, priceRanges });
     if (error) {
       setFormError(error);
       return;
@@ -100,6 +130,40 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
       setFormError(rateErrorText(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const submitRange = async (event) => {
+    event.preventDefault();
+    setRangeError("");
+    setRangeNotice("");
+    const { payload, error } = buildCreatePriceRangePayload(rangeForm, { today });
+    if (error) {
+      setRangeError(error);
+      return;
+    }
+    setSavingRange(true);
+    try {
+      await managerService.createPriceRange(payload);
+      setRangeNotice("Đã lưu khung giá mới.");
+      setRangeForm(emptyRangeForm());
+      await load();
+    } catch (err) {
+      setRangeError(rateErrorText(err, "Không lưu được khung giá."));
+    } finally {
+      setSavingRange(false);
+    }
+  };
+
+  const closeRange = async (rangeId) => {
+    setRangeError("");
+    setRangeNotice("");
+    try {
+      await managerService.closePriceRange(rangeId, { validTo: today });
+      setRangeNotice("Đã đóng khung giá.");
+      await load();
+    } catch (err) {
+      setRangeError(rateErrorText(err, "Không đóng được khung giá."));
     }
   };
 
@@ -136,6 +200,13 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
             Tiền thuê / tháng (đ)
             <input aria-label="Tiền thuê / tháng" type="number" min="0" step="1000" value={form.monthlyRate}
               onChange={update("monthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            {form.unitTypeId && (
+              <span data-testid="effective-price-range-hint" className="mt-1 block text-[11px] text-slate-500">
+                {activePriceRange
+                  ? `Khung giá: ${formatVnd(activePriceRange.minMonthlyRate)} - ${formatVnd(activePriceRange.maxMonthlyRate)}`
+                  : "Chưa có khung giá hiệu lực cho ngày này."}
+              </span>
+            )}
           </label>
           <label className="text-xs font-medium">
             Tiền cọc (đ)
@@ -207,6 +278,105 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="border-t border-slate-100 pt-4 space-y-3" data-testid="price-ranges-section">
+        <div>
+          <h4 className="text-sm font-bold text-[#0b1c30]">Khung giá cho phép theo loại kho (FR-4-03)</h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            BOM quy định biên độ tiền thuê tháng hợp lệ theo từng loại kho. Khung giá đã qua không bị sửa đổi để giữ lịch sử.
+          </p>
+        </div>
+
+        {canEdit && (
+          <form onSubmit={submitRange} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-5">
+            <label className="text-xs font-medium">
+              Loại kho
+              <select
+                aria-label="Loại kho khung giá"
+                value={rangeForm.unitTypeId}
+                onChange={pickRangeUnitType}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Chọn loại kho</option>
+                {unitTypes.map((ut) => (
+                  <option key={ut.id} value={ut.id}>{ut.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Giá tối thiểu (đ)
+              <input aria-label="Giá tối thiểu" type="number" min="0" step="1000" value={rangeForm.minMonthlyRate}
+                onChange={updateRange("minMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-medium">
+              Giá tối đa (đ)
+              <input aria-label="Giá tối đa" type="number" min="0" step="1000" value={rangeForm.maxMonthlyRate}
+                onChange={updateRange("maxMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-medium">
+              Áp dụng từ
+              <input aria-label="Khung giá áp dụng từ" type="date" min={today} value={rangeForm.validFrom}
+                onChange={updateRange("validFrom")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <div className="flex items-end">
+              <button type="submit" disabled={savingRange}
+                className="w-full rounded-lg bg-[#0b1c30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+                {savingRange ? "Đang lưu..." : "Lưu khung giá"}
+              </button>
+            </div>
+            {rangeError && <p role="alert" className="md:col-span-5 text-sm text-red-600">{rangeError}</p>}
+            {rangeNotice && <p role="status" className="md:col-span-5 text-sm text-emerald-700">{rangeNotice}</p>}
+          </form>
+        )}
+
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Loại kho</th>
+                <th className="px-3 py-2 text-right">Giá tối thiểu</th>
+                <th className="px-3 py-2 text-right">Giá tối đa</th>
+                <th className="px-3 py-2">Hiệu lực</th>
+                <th className="px-3 py-2">Trạng thái</th>
+                {canEdit && <th className="px-3 py-2 text-right">Thao tác</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sortedPriceRanges.length === 0 ? (
+                <tr><td colSpan={canEdit ? 6 : 5} className="px-3 py-4 text-center text-slate-500">Chưa có khung giá nào.</td></tr>
+              ) : (
+                sortedPriceRanges.map((pr) => {
+                  const state = rateState(pr, today);
+                  const canClose = canEdit && state !== "expired" && pr.validFrom < today;
+                  return (
+                    <tr key={pr.id} data-testid="price-range-row">
+                      <td className="px-3 py-2 font-medium">{pr.unitTypeName}</td>
+                      <td className="px-3 py-2 text-right font-mono">{formatVnd(pr.minMonthlyRate)}</td>
+                      <td className="px-3 py-2 text-right font-mono">{formatVnd(pr.maxMonthlyRate)}</td>
+                      <td className="px-3 py-2 text-xs">{rateRangeLabel(pr.validFrom, pr.validTo)}</td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state]}`}>
+                          {RATE_STATE_LABELS[state]}
+                        </span>
+                      </td>
+                      {canEdit && (
+                        <td className="px-3 py-2 text-right">
+                          {canClose && (
+                            <button type="button" onClick={() => closeRange(pr.id)}
+                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                              Đóng khung giá
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );

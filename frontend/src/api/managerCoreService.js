@@ -179,6 +179,21 @@ export const managerCoreService = {
     return this.updatePricingRates(facilityId, payload);
   },
 
+  async getPriceRanges(params = {}) {
+    const res = await apiClient.get("/manager/pricing/price-ranges", { params });
+    return res?.data ?? [];
+  },
+
+  async createPriceRange(payload) {
+    const res = await apiClient.post("/manager/pricing/price-ranges", payload);
+    return res?.data ?? null;
+  },
+
+  async closePriceRange(id, payload = {}) {
+    const res = await apiClient.post(`/manager/pricing/price-ranges/${encodeURIComponent(id)}/close`, payload);
+    return res?.data ?? null;
+  },
+
   // STT 27: GET /api/manager/pricing/fees
   // Xem danh mục quy tắc tính phí chuẩn
   async getPricingFees(params = {}) {
