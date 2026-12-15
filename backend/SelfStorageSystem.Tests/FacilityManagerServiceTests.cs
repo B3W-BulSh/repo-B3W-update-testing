@@ -188,6 +188,26 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
+    public async Task GetUnitsAsync_MaintenanceReason_IgnoresTriggerRowWithoutChangedBy()
+    {
+        // #209: DB trigger writes a later history row (reason "status_transition", ChangedBy NULL).
+        await using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        db.UnitTypes.Add(new UnitType { Id = 1, Code = "STD-S", Name = "Small", IsActive = true });
+        db.StorageUnits.Add(new StorageUnit { Id = 1, UnitCode = "A1", UnitTypeId = 1, FacilityId = 1, PhysicalStatus = "maintenance" });
+        var at = DateTimeOffset.UtcNow;
+        db.UnitStatusHistories.AddRange(
+            new UnitStatusHistory { Id = 1, StorageUnitId = 1, OldStatus = "available", NewStatus = "maintenance", Reason = "Thay o khoa bi ket", ChangedBy = 10, ChangedAt = at },
+            new UnitStatusHistory { Id = 2, StorageUnitId = 1, OldStatus = "available", NewStatus = "maintenance", Reason = "status_transition", ChangedBy = null, ChangedAt = at.AddMilliseconds(5) });
+        await db.SaveChangesAsync();
+
+        var page = await service.GetUnitsAsync(1, null, null, null, 1, 10, 10, false);
+
+        Assert.Equal("Thay o khoa bi ket", page.Items.Single().MaintenanceReason);
+    }
+
+    [Fact]
     public async Task CreateUnitAsync_WithDuplicateUnitCode_ThrowsConflictException()
     {
         // Arrange

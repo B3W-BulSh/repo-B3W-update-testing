@@ -187,7 +187,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                             .OrderByDescending(h => h.Id).Select(h => h.HandledByNavigation.FullName).FirstOrDefault())
             }).ToListAsync(cancellationToken);
         var reasons = await _dbContext.UnitStatusHistories.AsNoTracking()
-            .Where(h => ids.Contains(h.StorageUnitId))
+            .Where(h => ids.Contains(h.StorageUnitId) && h.ChangedBy != null)
             .GroupBy(h => h.StorageUnitId)
             .Select(g => g.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).First())
             .ToListAsync(cancellationToken);
