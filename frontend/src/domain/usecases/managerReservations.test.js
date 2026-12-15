@@ -22,6 +22,7 @@ test("#62: status labels and tones, case and spaces ignored, unknown status show
 
 test("#62: every filter option except 'all' is a status the API accepts", () => {
   const api = ["pending", "awaiting_deposit", "confirmed", "checked_in", "converted", "completed", "no_show", "cancelled", "expired"];
+  assert.deepEqual(RESERVATION_STATUS_OPTIONS.slice(1).map(o => o.value).sort(), api.sort());
   for (const option of RESERVATION_STATUS_OPTIONS.filter((o) => o.value)) {
     assert.ok(api.includes(option.value), option.value);
   }

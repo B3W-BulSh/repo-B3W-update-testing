@@ -1,10 +1,12 @@
-import { test, expect } from "../fixtures/index.js";
+import { CUSTOMER } from "../fixtures/accounts.js";
+import { test, expect, signInViaApi } from "../fixtures/index.js";
 import { appUrl } from "../fixtures/env.js";
 import { FACILITIES } from "../fixtures/booking.js";
 
-test("Thanh toán hiển thị số liệu API và giữ liên kết trả kho cũ", async ({ customerPage: page }) => {
+test("Thanh toán hiển thị số liệu API và giữ liên kết trả kho cũ", async ({ page, request }) => {
   const overview = page.waitForResponse(r => r.url().endsWith("/payments/my-overview") && r.ok());
-  await page.goto(appUrl("/customer/billing"));
+  // Open billing directly so a late dashboard response cannot be mistaken for the billing request.
+  await signInViaApi(page, request, CUSTOMER.email, "/customer/billing");
   const { data } = await (await overview).json();
   for (const [group, amount] of Object.entries({
     paid: data.totalPaid, pending: data.pendingRefund, refunded: data.totalRefunded,

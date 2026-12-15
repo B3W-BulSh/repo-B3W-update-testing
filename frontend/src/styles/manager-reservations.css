@@ -1,0 +1,65 @@
+.fm-shell .fm-reservations {
+  font-size:14px;
+  & .rs-panel {margin-top:22px;padding:clamp(14px,1.8vw,30px);background:var(--fm-paper);border:1px solid var(--fm-line);border-radius:26px;container-type:inline-size}
+  & .rs-tools, & .rs-search, & .rs-count, & .rs-panel footer, & .rs-code, & .rs-actions, & .rs-dates {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  & .rs-tools button, & .rs-panel footer button, & .rs-actions :is(button,a), & .rs-search, & .rs-tools select, & .rs-dates input {
+    display:flex;align-items:center;justify-content:center;gap:8px;border-radius:24px;padding:0 15px;
+    min-height:42px;color:var(--fm-ink);background:var(--fm-paper);border:1px solid var(--fm-line);font:inherit;
+  }
+  & .rs-search {flex:1 1 260px;padding-right:3px;gap:0;background:var(--fm-canvas)}
+  & .rs-search:focus-within {border-color:var(--fm-link)}
+  & .rs-search input {min-width:0;width:0;flex:1;background:transparent;border:none;outline:none;color:inherit;font:inherit}
+  & .rs-search button, & .rs-panel footer button {padding:0;width:35px;min-height:35px;border:0;background:transparent}
+  & .rs-tools button:hover,& .rs-panel footer button:hover,& .rs-panel tbody tr:is(:hover,:focus-within) {background:var(--fm-hover)}
+  & .rs-count, & .rs-code {justify-content:space-between;margin:24px 0 12px}
+  & .rs-count span, & small, & .rs-panel th, & .rs-panel footer, & .rs-panel p {font-size:13px;color:var(--fm-muted);font-weight:450}
+  & .rs-panel p {padding:32px 0;text-align:center}
+  & .rs-panel table {width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+  & .rs-panel th, & .rs-panel td {padding:16px 10px;overflow-wrap:anywhere;text-align:left}
+  & .rs-panel th {padding-block:11px;background:var(--fm-canvas)}
+  & .rs-panel th:first-child {border-radius:10px 0 0 10px}
+  & .rs-panel th:last-child {border-radius:0 10px 10px 0}
+  & .rs-panel tbody tr {cursor:pointer;transition:background .16s;border-bottom:1px solid var(--fm-line);font-weight:550}
+  & .rs-panel td button {font-weight:700;text-align:left}
+  & .rs-panel td:last-child {color:var(--fm-muted)}
+  & small {display:block;margin-top:4px}
+  & .rs-status {display:inline-flex;align-items:center;gap:7px;font-weight:650}
+  & .rs-status::before {content:"";flex:none;width:7px;height:7px;background:currentColor;border-radius:50%}
+  & [data-tone] {font-size:13px;color:var(--fm-muted)}
+  & [data-tone=emerald] {color:var(--ct-success,#087456)}
+  & [data-tone=amber] {color:var(--fm-link)}
+  & [data-tone=blue] {color:var(--rs-blue,#315dac)}
+  & [data-tone=rose] {color:var(--ct-danger,#ae3029)}
+  & .rs-panel footer {padding:14px 0 0;margin:0;gap:8px}
+  & .rs-panel footer span {margin-right:auto}
+  & button:disabled {opacity:.45;cursor:default}
+  & .rs-actions {justify-content:flex-end;margin-top:18px}
+  & .rs-actions .rs-primary {background:var(--fm-ink);color:var(--fm-paper);font-weight:650}
+  & .rs-code {margin:16px 0 4px}
+  & .rs-links {padding-top:12px;border-top:1px solid var(--fm-line)}
+  & .rs-dates {margin:16px 0}
+  & .rs-dates label {flex:1;min-width:130px}
+  & .rs-dates input {width:100%;padding:0 8px;border-radius:10px;min-width:0}
+  & .rs-calendar {margin:auto;width:fit-content;--rdp-accent-color:var(--fm-link);--rdp-accent-background-color:var(--fm-canvas);--rdp-day-width:min(11vw - 4px,42px);--rdp-day_button-width:var(--rdp-day-width)}
+  @container (max-width:950px) {
+    & .rs-panel table,& .rs-panel tbody {display:block}
+    & .rs-panel thead {display:none}
+    & .rs-panel tbody tr {display:grid;grid-template-columns:1fr 1fr 20px;gap:12px;padding:16px 0;border-top:1px solid var(--fm-line);border-bottom:none}
+    & .rs-panel td {display:block;padding:0;font-size:13px}
+    & .rs-panel td:last-child {grid-column:3;grid-row:1}
+    & .rs-panel td:nth-child(odd):not(:last-child) {grid-column:1}
+    & .rs-panel td:nth-child(even) {grid-column:2}
+    & .rs-panel td[data-label]::before {content:attr(data-label);display:block;color:var(--fm-muted);font-size:12px}
+  }
+  @container (max-width:560px) {
+    & .rs-tools {display:grid;grid-template-columns:1fr auto}
+    & .rs-tools :is(.rs-search,select) {grid-column:1/-1;width:100%}
+    & .rs-tools button {padding-inline:10px;font-size:13px}
+  }
+}
+html[data-manager-theme=dark] .fm-reservations {
+  --rs-blue:#a6c8ff;
+  & [data-tone=emerald] {color:#85dfc1}
+  & [data-tone=rose] {color:#ffa9a9}
+  & .rs-dates input {color-scheme:dark}
+}

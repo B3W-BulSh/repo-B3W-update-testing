@@ -23,6 +23,9 @@ public partial class UnitAllocation
 
     public string? Reason { get; set; }
 
+    public long? ResponsibleEmployeeId { get; set; }
+    public virtual EmployeeProfile? ResponsibleEmployee { get; set; }
+
     public long? AssignedBy { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

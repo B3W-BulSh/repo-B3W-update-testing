@@ -35,6 +35,7 @@ public sealed class CustomerUnitMapSlotDto
 {
     public long UnitId { get; set; }
     public string UnitCode { get; set; } = string.Empty;
+    public string? UnitTypeCode { get; set; }
     public int RowIndex { get; set; }
     public int ColIndex { get; set; }
     public bool IsCustomerUnit { get; set; }

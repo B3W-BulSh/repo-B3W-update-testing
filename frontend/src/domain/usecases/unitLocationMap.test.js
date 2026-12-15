@@ -110,3 +110,32 @@ test("formatCustomerUnitTooltip formats Vietnamese and English labels cleanly", 
   assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "vi"), "Kho của bạn · Gobox1-COLD-C2");
   assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "en"), "Your unit · Gobox1-COLD-C2");
 });
+
+test("four map orientations keep the same unit identities, areas and valid screen coordinates", () => {
+  const units = make12Units();
+  const views = [0,1,2,3].map(turn => buildIllustrativeSlots(units, turn));
+  assert.equal(new Set(views.map(v => v[0].centerX)).size, 4);
+  for (const slots of views) {
+    assert.equal(slots.find(s => s.isCustomerUnit).unitId, 28);
+    assert.equal(new Set(slots.map(s => [s.u,s.v].join(","))).size, 12);
+    for (const slot of slots) {
+      assert.equal(slot.du * slot.dv, ISO_CONFIG.bayWidthU * ISO_CONFIG.bayDepthV);
+      assert.ok(slot.centerX > 0 && slot.centerX < ISO_CONFIG.viewWidth);
+      assert.ok(slot.centerY > 0 && slot.centerY < ISO_CONFIG.viewHeight);
+    }
+  }
+  assert.equal(buildIllustrativeSlots(units.slice(0,5), 1, true).length, 5);
+});
+
+test("Manager and Customer use the same six models and positions at every turn", () => {
+  const codes = ["STD-S", "STD-M", "STD-L", "FRZ-S", "FRZ-M", "FRZ-L"];
+  const units = make12Units().map((unit, index) => ({...unit, unitTypeCode: codes[Math.floor(index/2)]}));
+  for (let turns = 0; turns < 4; turns++) {
+    const customer = buildIllustrativeSlots(units, turns);
+    const manager = buildIllustrativeSlots(units.map(({unitId, unitTypeCode, unitCode}) =>
+      ({unitId, unitTypeCode, unitCode})), turns, true);
+    assert.deepEqual(manager.map(s => s.model), units.map(u => u.unitTypeCode));
+    assert.ok(manager.every(s => !s.isCustomerUnit));
+    assert.deepEqual(manager, customer.map(s => ({...s, isCustomerUnit:false})));
+  }
+});

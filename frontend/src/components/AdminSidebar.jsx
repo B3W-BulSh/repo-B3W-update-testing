@@ -1,7 +1,7 @@
 import BrandLogo from "./BrandLogo";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 /* Ô nền của mục đang chọn: nằm dưới các mục, trượt mượt tới mục mới khi đổi trang. */
 function NavIndicator({ activeId, watch }) {
@@ -40,7 +40,7 @@ function NavIndicator({ activeId, watch }) {
 }
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath, profilePath = "/account/profile",
+ children, navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath, profilePath = "/account/profile",
  // Tùy chọn (chỉ cổng nhân viên dùng): nút thu gọn cả menu và sổ ra / thu vào từng nhóm.
  collapsible = false, collapsed = false, onToggleCollapse }) {
   const { t } = useLanguage();
@@ -68,7 +68,7 @@ export default function AdminSidebar({
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", onKey); previousFocus?.focus(); };
   }, [isOpen, onClose]);
 
-  const content = (
+  const content = children ?? (
     <aside className="admin-task-sidebar flex h-screen w-full flex-col bg-zinc-950 text-slate-300">
       {/* Brand Header */}
       <div className={`shrink-0 border-b border-zinc-900 ${narrow ? "flex justify-center px-2 py-4" : "flex items-center justify-between gap-2 px-4 py-4"}`}>
@@ -166,7 +166,7 @@ export default function AdminSidebar({
       </nav>
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">
-        <Link
+        <NavLink
           to={profilePath}
           onClick={onClose}
           aria-current={activeId === "profile" ? "page" : undefined}
@@ -178,7 +178,7 @@ export default function AdminSidebar({
         >
           <span className="material-symbols-outlined text-[18px] text-zinc-400">manage_accounts</span>
           {!narrow && <span>{t("nav.profile", "Hồ sơ cá nhân")}</span>}
-        </Link>
+        </NavLink>
       </div>
     </aside>
   );
@@ -192,7 +192,7 @@ export default function AdminSidebar({
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
           <div className="relative h-full w-[280px] max-w-[90vw]">
             {content}
-            <button type="button" className="absolute right-3 top-3 rounded-lg p-2 text-white hover:bg-white/10" onClick={onClose} aria-label="Close menu">
+            <button type="button" className="absolute right-3 top-3 rounded-lg p-2 text-white hover:bg-white/10 sidebar-close" onClick={onClose} aria-label="Close menu">
               <span className="text-base font-bold leading-none">✕</span>
             </button>
           </div>

@@ -353,6 +353,7 @@ public class CustomerLocationMapAndInvoicePeriodTests
         Assert.Equal(100L, mapA.AssignedUnitId);
         Assert.Equal("Gobox1-COLD-C2", mapA.AssignedUnitCode);
         Assert.Equal(12, mapA.Units.Count);
+        Assert.All(mapA.Units, unit => Assert.Equal(unitType.Code, unit.UnitTypeCode));
 
         // Deterministic code-sorted 3x4 layout: Gobox1-A1 at (0,0), Gobox1-COLD-C2 at (2,3)
         Assert.Equal("Gobox1-A1", mapA.Units[0].UnitCode);

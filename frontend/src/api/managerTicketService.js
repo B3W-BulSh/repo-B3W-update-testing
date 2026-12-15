@@ -1,3 +1,4 @@
+import { collectPages } from "../domain/usecases/managerInbox";
 import apiClient from "./apiClient";
 import managerIncidentApi from "../services/api/managerIncidentApi";
 
@@ -8,36 +9,27 @@ export const managerTicketService = {
    */
   async getTickets(params = {}) {
     const query = {};
-    if (params.facilityId != null && params.facilityId !== "") query.facilityId = Number(params.facilityId);
+    if (params.facilityId != null && params.facilityId !== "")
+      query.facilityId = Number(params.facilityId);
     if (params.status) query.status = params.status;
     if (params.category) query.category = params.category;
     if (params.search) query.search = params.search.trim();
 
+    const read = (path) =>
+      collectPages(async (page) => {
+        const res = await apiClient.get(path, {
+          params: { ...query, ...page },
+        });
+        if (!res?.success)
+          throw Error(res?.message || "Không tải được yêu cầu.");
+        return res.data;
+      });
     try {
-      const res = await apiClient.get("/manager/tickets", { params: query });
-      if (res?.success === true) {
-        const data = res.data;
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data?.items)) return data.items;
-        return [];
-      }
-    } catch (err) {
-      if (err.status !== 404) throw err;
+      return await read("/manager/tickets");
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      return read("/staff/tickets");
     }
-
-    // Fallback nếu backend dùng /staff/tickets
-    try {
-      const fallbackRes = await apiClient.get("/staff/tickets", { params: query });
-      if (fallbackRes?.success === true) {
-        const data = fallbackRes.data;
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data?.items)) return data.items;
-      }
-    } catch {
-      // ignore
-    }
-
-    return [];
   },
 
   /**
@@ -59,12 +51,14 @@ export const managerTicketService = {
 
     const res = await apiClient.post(
       `/manager/tickets/${encodeURIComponent(ticketId)}/assign-staff`,
-      payload
+      payload,
     );
 
     if (res?.success === true) return res.data;
     if (res?.data) return res.data;
-    throw new Error(res?.message || "Không thể phân công nhân viên xử lý ticket.");
+    throw new Error(
+      res?.message || "Không thể phân công nhân viên xử lý ticket.",
+    );
   },
 
   /**
@@ -78,7 +72,9 @@ export const managerTicketService = {
     const body = {
       newUnitId: Number(payload.newUnitId ?? payload.newStorageUnitId),
       newStorageUnitId: Number(payload.newStorageUnitId ?? payload.newUnitId),
-      reason: payload.reason || "Severe_Need_Relocation - Sự cố kho nghiêm trọng cần đổi kho",
+      reason:
+        payload.reason ||
+        "Severe_Need_Relocation - Sự cố kho nghiêm trọng cần đổi kho",
       notes: payload.notes || "Đổi kho khẩn cấp do hư hỏng nặng tại kho cũ.",
       ticketId: payload.ticketId,
     };
@@ -89,7 +85,10 @@ export const managerTicketService = {
     if (!agreementId) {
       throw new Error("Mã hợp đồng là bắt buộc để hủy hợp đồng và hoàn tiền.");
     }
-    return await managerIncidentApi.emergencyCancelAndRefund(agreementId, payload);
+    return await managerIncidentApi.emergencyCancelAndRefund(
+      agreementId,
+      payload,
+    );
   },
 
   /**
@@ -100,7 +99,9 @@ export const managerTicketService = {
     if (!ticketId) {
       throw new Error("Mã ticket là bắt buộc để đóng ticket.");
     }
-    const res = await apiClient.post(`/manager/tickets/${encodeURIComponent(ticketId)}/close`);
+    const res = await apiClient.post(
+      `/manager/tickets/${encodeURIComponent(ticketId)}/close`,
+    );
     if (res?.success === true) return res.data;
     return res?.data ?? res;
   },
@@ -111,33 +112,23 @@ export const managerTicketService = {
    */
   async getTicketMessages(ticketId) {
     if (!ticketId) return [];
-    try {
-      const res = await apiClient.get(`/manager/tickets/${encodeURIComponent(ticketId)}/messages`);
-      if (res?.success === true && Array.isArray(res.data)) return res.data;
-    } catch {
-      try {
-        const fallback = await apiClient.get(`/staff/tickets/${encodeURIComponent(ticketId)}/messages`);
-        if (fallback?.success === true && Array.isArray(fallback.data)) return fallback.data;
-      } catch {
-        // ignore
-      }
-    }
-    return [];
+    const path = "/tickets/" + encodeURIComponent(ticketId) + "/messages";
+    const res = await apiClient.get("/manager" + path).catch((error) => {
+      if (error.status !== 404) throw error;
+      return apiClient.get("/staff" + path);
+    });
+    if (!Array.isArray(res?.data))
+      throw Error(res?.message || "Không tải được trao đổi.");
+    return res.data;
   },
 
-  /**
-   * Lấy danh sách đề xuất phụ phí của một ticket cụ thể
-   * GET /api/manager/tickets/{ticketId}/charge-proposals
-   */
   async getTicketChargeProposals(ticketId) {
-    if (!ticketId) return [];
-    try {
-      const res = await apiClient.get(`/manager/tickets/${encodeURIComponent(ticketId)}/charge-proposals`);
-      if (res?.success === true && Array.isArray(res.data)) return res.data;
-    } catch {
-      // ignore
-    }
-    return [];
+    const res = await apiClient.get(
+      "/manager/tickets/" + encodeURIComponent(ticketId) + "/charge-proposals",
+    );
+    if (!Array.isArray(res?.data))
+      throw Error(res?.message || "Không tải được phụ phí.");
+    return res.data;
   },
 
   /**

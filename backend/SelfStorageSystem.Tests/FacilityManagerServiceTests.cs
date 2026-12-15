@@ -111,6 +111,83 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
+    public async Task CurrentRental_StaffOverrideBelongsToAllocationAndPreservesCheckIn()
+    {
+        await using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var now = DateTimeOffset.UtcNow;
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        db.UnitTypes.Add(new UnitType { Id = 1, Code = "STD-S", Name = "Small", IsActive = true });
+        db.StorageUnits.Add(new StorageUnit { Id = 1, UnitCode = "A1", UnitTypeId = 1, FacilityId = 1, PhysicalStatus = "occupied" });
+        foreach (var id in new[] { 11, 12, 13 })
+        {
+            db.Users.Add(new User { Id = id, Email = $"{id}@example.test", PasswordHash = "test", Status = "active" });
+            db.EmployeeProfiles.Add(new EmployeeProfile { UserId = id, EmployeeCode = $"E{id}", FullName = $"Staff {id}", EmploymentStatus = "active" });
+            db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { EmployeeId = id, FacilityId = id == 13 ? 2 : 1, AssignmentRole = "facility_staff", StartsAt = now.AddDays(-1) });
+        }
+        db.Users.Add(new User { Id = 20, Email = "tenant@example.test", PasswordHash = "test", Status = "active" });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 20, FullName = "Tenant" });
+        db.Reservations.Add(new Reservation { Id = 1, ReservationCode = "R1", Status = "checked_in", FacilityId = 1, CustomerId = 20, AssignedStaffId = 11 });
+        db.RentalAgreements.Add(new RentalAgreement { Id = 1, AgreementNo = "AG1", CustomerId = 20, FacilityId = 1, ReservationId = 1, CheckedInAt = now, Status = "active" });
+        var allocation = new UnitAllocation { Id = 1, StorageUnitId = 1, AgreementId = 1, Status = "active", AllocationKind = "rental" };
+        db.UnitAllocations.Add(allocation);
+        await db.SaveChangesAsync();
+        async Task<ManagerCurrentRentalDto?> Read() => (await service.GetUnitsAsync(1, null, null, null, 1, 10, 10, false)).Items.Single().CurrentRental;
+        Task Assign(long? id) => service.UpdateUnitAsync(1, new ManagerUpdateStorageUnitRequest { AllocationId = 1, ResponsibleEmployeeId = id }, 10, false);
+        Assert.Equal("Staff 11", (await Read())?.OwnerName);
+        await Assert.ThrowsAsync<AppValidationException>(() => Assign(13));
+        await Assign(12);
+        Assert.Equal("Staff 12", (await Read())?.OwnerName);
+        Assert.Equal(11, db.Reservations.Single().AssignedStaffId);
+        await Assign(null);
+        Assert.Equal("Staff 11", (await Read())?.OwnerName);
+        allocation.Status = "released";
+        allocation.EndedAt = now;
+        await db.SaveChangesAsync();
+        Assert.Null(await Read());
+        await Assert.ThrowsAsync<AppConflictException>(() => Assign(12));
+    }
+
+    [Fact]
+    public async Task UnitRent_UsesFacilityRateRegardlessOfDimensionsOrLegacyPrice()
+    {
+        await using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        db.UnitTypes.Add(new UnitType { Id = 1, Name = "Small", Code = "STD-S", WidthM = 2, LengthM = 2, HeightM = 2, AreaM2 = 4, IsActive = true });
+        db.FacilityRates.AddRange(
+            new FacilityRate { Id = 1, FacilityId = 1, UnitTypeId = 1, ValidFrom = new DateOnly(2020, 1, 1), MonthlyRate = 2000, BookingFee = 1000 },
+            new FacilityRate { Id = 2, FacilityId = 1, UnitTypeId = 1, ValidFrom = new DateOnly(2099, 1, 1), MonthlyRate = 9000 });
+        await db.SaveChangesAsync();
+
+        var created = await service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
+        {
+            UnitCode = "A1", UnitTypeId = 1, IsListed = true, CustomMonthlyRate = 400
+        }, 10, false);
+        Assert.Equal(2000m, created.MonthlyRate);
+        await Assert.ThrowsAsync<AppValidationException>(() => service.UpdateUnitAsync(created.Id, new ManagerUpdateStorageUnitRequest
+        {
+            CustomWidthM = 5, CustomLengthM = 4
+        }, 10, false));
+        var resized = await service.UpdateUnitAsync(created.Id, new ManagerUpdateStorageUnitRequest { Notes = "Shelf A" }, 10, false);
+        Assert.Equal(4m, resized.AreaM2);
+        Assert.Equal(1, resized.UnitTypeId);
+        Assert.Equal(2000m, resized.MonthlyRate);
+        var page = await service.GetUnitsAsync(1, null, null, null, 1, 10, 10, false);
+        Assert.Equal(2000m, Assert.Single(page.Items).MonthlyRate);
+        Assert.Equal(1000m, (await db.FacilityRates.SingleAsync(r => r.Id == 1)).BookingFee);
+        Task Change(string status, string? reason = null) => service.UpdateUnitAsync(created.Id,
+            new ManagerUpdateStorageUnitRequest { PhysicalStatus = status, MaintenanceReason = reason }, 10, false);
+        await Assert.ThrowsAsync<AppValidationException>(() => Change("maintenance", "short"));
+        await Assert.ThrowsAsync<AppConflictException>(() => Change("occupied"));
+        await Change("maintenance", "Repair door");
+        var maintenance = await service.GetUnitsAsync(1, null, null, null, 1, 10, 10, false);
+        Assert.Equal("Repair door", maintenance.Items.Single().MaintenanceReason);
+        await Change("available");
+        Assert.Equal(2, await db.UnitStatusHistories.CountAsync());
+    }
+
+    [Fact]
     public async Task CreateUnitAsync_WithDuplicateUnitCode_ThrowsConflictException()
     {
         // Arrange
@@ -1837,8 +1914,10 @@ public class FacilityManagerServiceTests
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(3, result.TotalCount); // 1 seeded manager + 1 active staff + 1 inactive staff
-        Assert.Equal(3, result.Items.Count);
+        // The facility staff directory excludes the requesting manager, not past staff.
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(2, result.Items.Count);
+        Assert.DoesNotContain(result.Items, i => i.UserId == 10);
 
         var activeItem = result.Items.FirstOrDefault(i => i.UserId == 31);
         Assert.NotNull(activeItem);
@@ -1968,6 +2047,7 @@ public class FacilityManagerServiceTests
         var updateReq = new ManagerUpdateStorageUnitRequest
         {
             PhysicalStatus = StorageUnitStatusConstants.Maintenance,
+            MaintenanceReason = "Repair shutter motor",
             IsListed = false
         };
         var result = await service.UpdateUnitAsync(1L, updateReq, currentUserId: 10L, isSystemAdmin: false);

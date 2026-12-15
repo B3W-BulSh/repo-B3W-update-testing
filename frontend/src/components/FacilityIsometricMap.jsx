@@ -1,5 +1,5 @@
 import { useId, useMemo } from "react";
-import { ISO_CONFIG, projectIso } from "../domain/usecases/unitLocationMap";
+import { ISO_CONFIG, projectIso, rotatePoint } from "../domain/usecases/unitLocationMap";
 
 function pts(coords) {
   return coords.map((p) => `${p.x},${p.y}`).join(" ");
@@ -146,6 +146,7 @@ function IsoUtilityRack({ u, v }) {
 // Reusable 2.5D Isometric Cutaway Storage Bay matching GoBox's RentalUnitModel architecture.
 // Roof is cut away so customer sees low walls, interior floor, doorway frame, and roll-up shutter facing the aisle.
 function IsoStorageBay({
+  onSelect,
   slot,
   tooltipText,
   pinnedTooltip,
@@ -251,7 +252,9 @@ function IsoStorageBay({
   ];
 
   // Compact horizontal door-threshold nameplate tucked neatly in front of the roll-up door
-  const plaqueAnchor = projectIso(u + du / 2, v + dv + 17, 0);
+  const plaqueAnchor = slot.turns || onSelect
+    ? projectIso(u + du / 2, v + dv / 2, dz - 6)
+    : projectIso(u + du / 2, v + dv + 17, 0);
   const plaqueW = Math.max(66, unitCode.length * 5.9 + (isCold ? 20 : 12));
   const plaqueH = 17;
 
@@ -316,6 +319,17 @@ function IsoStorageBay({
       {/* Exterior front wall (v = v + dv) facing the aisle */}
       <path d={quad(t01, t11, b11, b01)} fill={pal.wallFront} stroke={pal.stroke} strokeWidth="1" strokeLinejoin="round" />
 
+      {slot.turns === 3 && <g>
+        <path d={quad(projectIso(u+du,v+11,0), projectIso(u+du,v+dv-11,0),
+          projectIso(u+du,v+dv-11,doorH), projectIso(u+du,v+11,doorH))} fill={pal.doorBot} stroke={pal.frame} strokeWidth="3" />
+        {slats.map((rib,index) => {
+          const z = (index+1)*doorH/6;
+          const a = projectIso(u+du,v+12,z);
+          const b = projectIso(u+du,v+dv-12,z);
+          return <line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={pal.doorSlatLight} strokeWidth=".8"/>;
+        })}
+      </g>}
+      {!slot.turns && <>
       {/* Doorway frame (red on customer unit, architectural charcoal/slate otherwise) */}
       <path
         d={quad(fL1, fR1, fR0, fL0)}
@@ -343,6 +357,7 @@ function IsoStorageBay({
       {/* Shutter bottom rail & handle */}
       <line x1={hA.x} y1={hA.y} x2={hB.x} y2={hB.y} stroke={pal.doorSlatLight} strokeWidth="1.6" strokeLinecap="round" />
 
+      </>}
       {/* Cutaway wall top rim (4 wall caps forming crisp architectural cutaway edge) */}
       <path d={quad(t00, t10, it10, it00)} fill={pal.rimTop} stroke={pal.stroke} strokeWidth="0.85" strokeLinejoin="round" />
       <path d={quad(t10, t11, it11, it10)} fill={pal.rimTop} stroke={pal.stroke} strokeWidth="0.85" strokeLinejoin="round" />
@@ -401,10 +416,24 @@ function IsoStorageBay({
         >
           {unitCode}
         </text>
+        {slot.statusColor && <circle cx={plaqueAnchor.x + plaqueW / 2 - 2} cy={plaqueAnchor.y - 7} r="5" fill={slot.statusColor} stroke="white" strokeWidth="1.5" />}
       </g>
     </>
   );
 
+  if (onSelect) {
+    return (
+      <g role="button" tabIndex={0} className="iso-bay iso-manager-unit" opacity={slot.dim ? 0.35 : 1} data-unit-id={unitId}
+        aria-label={slot.label} aria-pressed={isCustomerUnit}
+        onClick={() => onSelect(unitId)}
+        onKeyDown={e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(unitId); }
+        }}>
+        <title>{slot.label}</title>
+        {content}
+      </g>
+    );
+  }
   if (isCustomerUnit) {
     return (
       <g
@@ -441,6 +470,8 @@ function IsoStorageBay({
 
 export default function FacilityIsometricMap({
   facilityTitle,
+  turns = 0,
+  onSelect,
   slots,
   customerSlot,
   tooltipText,
@@ -466,13 +497,22 @@ export default function FacilityIsometricMap({
 
   // Facility slab bounds in 3D isometric floor coordinates
   const slab = { u0: -108, u1: 478, v0: -28, v1: 458, thickness: 18 };
-  const s00 = projectIso(slab.u0, slab.v0, 0);
-  const s10 = projectIso(slab.u1, slab.v0, 0);
-  const s11 = projectIso(slab.u1, slab.v1, 0);
-  const s01 = projectIso(slab.u0, slab.v1, 0);
-  const sb10 = projectIso(slab.u1, slab.v0, -slab.thickness);
-  const sb11 = projectIso(slab.u1, slab.v1, -slab.thickness);
-  const sb01 = projectIso(slab.u0, slab.v1, -slab.thickness);
+  const floor = (u, v, z) => {
+    const point = rotatePoint(u, v, turns);
+    return projectIso(point.u, point.v, z);
+  };
+  function prop(u, v) {
+    const center = rotatePoint(u + 24, v + 18, turns);
+    return { u: center.u - 24, v: center.v - 18 };
+  }
+  const bounds = turns % 2 ? { u0: -58, u1: 428, v0: -78, v1: 508 } : slab;
+  const s00 = projectIso(bounds.u0, bounds.v0, 0);
+  const s10 = projectIso(bounds.u1, bounds.v0, 0);
+  const s11 = projectIso(bounds.u1, bounds.v1, 0);
+  const s01 = projectIso(bounds.u0, bounds.v1, 0);
+  const sb10 = projectIso(bounds.u1, bounds.v0, -slab.thickness);
+  const sb11 = projectIso(bounds.u1, bounds.v1, -slab.thickness);
+  const sb01 = projectIso(bounds.u0, bounds.v1, -slab.thickness);
 
   // Row corridor center V coordinates (each row's front aisle)
   const rowPitch = bayDepthV + aisleDepthV;
@@ -487,7 +527,7 @@ export default function FacilityIsometricMap({
   // Entrance mat & threshold positioned on the front-left slab edge (u = slab.u0)
   const entV0 = 196;
   const entV1 = 276;
-  const entLabelPos = projectIso(slab.u0 - 16, (entV0 + entV1) / 2, 4);
+  const entLabelPos = floor(slab.u0 - 16, (entV0 + entV1) / 2, 4);
 
   // Floating pin & tooltip anchor strictly above customer's bay
   const pinAnchor = customerSlot
@@ -508,7 +548,7 @@ export default function FacilityIsometricMap({
       width={scaledWidth}
       height={scaledHeight}
       viewBox={`0 0 ${viewWidth} ${viewHeight}`}
-      role="img"
+      role={onSelect ? "group" : "img"}
       aria-label={`${facilityTitle} — ${tooltipText}`}
     >
       <defs>
@@ -529,6 +569,7 @@ export default function FacilityIsometricMap({
         <path d={quad(s00, s10, s11, s01)} fill="#f4efe4" stroke="#b9ab94" strokeWidth="1.3" strokeLinejoin="round" />
       </g>
 
+      {!turns && <>
       {/* Low perimeter curb walls along back-left (u0) and back-right (v0) edges */}
       <g aria-hidden="true">
         <path
@@ -551,15 +592,16 @@ export default function FacilityIsometricMap({
         />
       </g>
 
+      </>}
       {/* 2. Corridors, aisles, entrance threshold, and subtle directional floor guide lines */}
       <g aria-hidden="true">
         {/* Main spine corridor floor */}
         <polygon
           points={pts([
-            projectIso(-82, 4, 0),
-            projectIso(-20, 4, 0),
-            projectIso(-20, 444, 0),
-            projectIso(-82, 444, 0),
+            floor(-82, 4, 0),
+            floor(-20, 4, 0),
+            floor(-20, 444, 0),
+            floor(-82, 444, 0),
           ])}
           fill="#eae4d7"
         />
@@ -569,10 +611,10 @@ export default function FacilityIsometricMap({
           <polygon
             key={`aisle-floor-${idx}`}
             points={pts([
-              projectIso(-22, av - 24, 0),
-              projectIso(colEndU + 18, av - 24, 0),
-              projectIso(colEndU + 18, av + 22, 0),
-              projectIso(-22, av + 22, 0),
+              floor(-22, av - 24, 0),
+              floor(colEndU + 18, av - 24, 0),
+              floor(colEndU + 18, av + 22, 0),
+              floor(-22, av + 22, 0),
             ])}
             fill="#eae4d7"
           />
@@ -581,10 +623,10 @@ export default function FacilityIsometricMap({
         {/* Entrance threshold apron (muted GoBox teal) */}
         <polygon
           points={pts([
-            projectIso(slab.u0, entV0, 0),
-            projectIso(slab.u0 + 30, entV0, 0),
-            projectIso(slab.u0 + 30, entV1, 0),
-            projectIso(slab.u0, entV1, 0),
+            floor(slab.u0, entV0, 0),
+            floor(slab.u0 + 30, entV0, 0),
+            floor(slab.u0 + 30, entV1, 0),
+            floor(slab.u0, entV1, 0),
           ])}
           fill="#d7ede8"
           stroke="#0f766e"
@@ -594,8 +636,8 @@ export default function FacilityIsometricMap({
         {/* Subtle dashed directional walkway lines connecting Entrance -> Spine -> all 3 rows */}
         <polyline
           points={pts([
-            projectIso(slab.u0 + 6, (entV0 + entV1) / 2, 0),
-            projectIso(corridorSpineU, (entV0 + entV1) / 2, 0),
+            floor(slab.u0 + 6, (entV0 + entV1) / 2, 0),
+            floor(corridorSpineU, (entV0 + entV1) / 2, 0),
           ])}
           fill="none"
           stroke="#0f766e"
@@ -605,8 +647,8 @@ export default function FacilityIsometricMap({
         />
         <polyline
           points={pts([
-            projectIso(corridorSpineU, aisleVCenters[0], 0),
-            projectIso(corridorSpineU, aisleVCenters[2], 0),
+            floor(corridorSpineU, aisleVCenters[0], 0),
+            floor(corridorSpineU, aisleVCenters[2], 0),
           ])}
           fill="none"
           stroke="#6f8d88"
@@ -617,10 +659,10 @@ export default function FacilityIsometricMap({
         {aisleVCenters.map((av, idx) => (
           <line
             key={`guide-${idx}`}
-            x1={projectIso(corridorSpineU, av, 0).x}
-            y1={projectIso(corridorSpineU, av, 0).y}
-            x2={projectIso(colEndU - 18, av, 0).x}
-            y2={projectIso(colEndU - 18, av, 0).y}
+            x1={floor(corridorSpineU, av, 0).x}
+            y1={floor(corridorSpineU, av, 0).y}
+            x2={floor(colEndU - 18, av, 0).x}
+            y2={floor(colEndU - 18, av, 0).y}
             stroke="#8a9f9b"
             strokeWidth="1.35"
             strokeDasharray="5 5"
@@ -632,19 +674,20 @@ export default function FacilityIsometricMap({
         <g transform={`translate(${entLabelPos.x - 16}, ${entLabelPos.y - 6})`}>
           <rect x="-34" y="-11" width="68" height="22" rx="5" fill="#e6f5f2" stroke="#0f766e" strokeWidth="1.2" />
           <text x="0" y="4" textAnchor="middle" className="iso-entrance-badge">
-            {text("Cửa vào", "Entrance")}
+            {text("Lối ra vào", "Entry / Exit")}
           </text>
         </g>
       </g>
 
       {/* 3. Back common-area decorative utility rack (strictly outside storage bays) */}
-      <IsoUtilityRack u={-86} v={-12} />
+      <IsoUtilityRack {...prop(-86, -12)} />
 
       {/* 4. All 12 Isometric Cutaway Storage Bays in back-to-front painter's order */}
       {orderedSlots.map((slot) => (
         <IsoStorageBay
           key={slot.unitId}
           slot={slot}
+          onSelect={onSelect}
           tooltipText={tooltipText}
           pinnedTooltip={pinnedTooltip}
           onHoverChange={onHoverChange}
@@ -654,11 +697,11 @@ export default function FacilityIsometricMap({
       ))}
 
       {/* 5. Front-left common loading-zone decorative props (pallet + cartons + push cart) */}
-      <IsoPalletWithBoxes u={-88} v={366} />
-      <IsoPushCart u={-86} v={308} />
+      <IsoPalletWithBoxes {...prop(-88, 366)} />
+      <IsoPushCart {...prop(-86, 308)} />
 
       {/* 6. Prominent floating red location pin strictly above the customer's unit */}
-      {pinAnchor && (
+      {pinAnchor && !onSelect && (
         <g className="iso-customer-pin" pointerEvents="none" filter={`url(#pin-shadow-${uid})`}>
           {/* Pin ground shadow dot */}
           <ellipse cx={pinAnchor.x} cy={pinAnchor.y + 4} rx="7.5" ry="3.4" fill="#9f241b" opacity="0.28" />

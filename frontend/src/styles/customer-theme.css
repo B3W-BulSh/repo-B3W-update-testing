@@ -1,4 +1,5 @@
 /* Customer-only palette, including dialogs portaled to body. */
+html[data-manager-theme],
 html[data-customer-theme],
 html:not([data-customer-theme]) dialog.booking-terms {
   --ct-text: #282828;
@@ -15,6 +16,7 @@ html:not([data-customer-theme]) dialog.booking-terms {
   --ct-glass: #fffefadc;
   --ct-depot: linear-gradient(100deg, #fffaf1dc, #fff9ef75), url(../assets/customer/day-depot.png);
 }
+html[data-manager-theme="dark"],
 html[data-customer-theme="dark"] {
   color-scheme: dark !important;
   --ct-bg: #071628;

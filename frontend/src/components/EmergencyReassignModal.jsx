@@ -1,6 +1,9 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
-import { useEffect, useState, useMemo } from "react";
+import {useModalDialog} from "../hooks/useModalDialog";
+import {models} from "./rentalModels";
+import {rentalModelCode} from "../domain/usecases/rentalModelCode";
+import { useRef, useEffect, useState, useMemo } from "react";
 import managerTicketService from "../api/managerTicketService";
 import staffFacilityService from "../api/staffFacilityService";
 
@@ -262,7 +265,14 @@ export default function EmergencyReassignModal({
     }
   }, [isOpen, ticket]);
 
+  const dialog = useRef(null);
+  useModalDialog(dialog);
   if (!isOpen) return null;
+  const preview = [
+    ["Ô hiện tại", allUnits.find(u => u.unitCode === effectiveOldUnitCode || u.unitCode === formattedOldUnit.code ||
+      String(u.unitId || u.id) === String(effectiveOldUnitId || ticket?.storageUnitId || ""))],
+    ["Ô thay thế", displayUnits.find(u => String(u.unitId || u.id) === String(selectedUnitId))],
+  ].filter(([, unit]) => unit);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -356,14 +366,18 @@ export default function EmergencyReassignModal({
   }
 
   return (
-    <div
-      role="dialog"
+    <dialog ref={dialog} data-lenis-prevent onCancel={event => {event.preventDefault(); if(!submitting && !refundSubmitting) onClose();}}
       aria-modal="true"
       aria-labelledby="emergency-reassign-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      className="fm-handover-dialog ib-emergency"
     >
-      <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-rose-200 max-h-[92vh] overflow-y-auto">
-        {/* Header */}
+      <div className="relative">
+        {!showRefundConfirm && preview.length > 0 && <div className="ib-line">
+          {preview.map(([label,u]) => <figure key={label}>
+            <img alt="" src={models[rentalModelCode(u)].image}/>
+            <figcaption>{label} · {u.unitCode}</figcaption>
+          </figure>)}
+        </div>}
         <div className="flex items-start justify-between border-b border-rose-100 pb-3">
           <div>
             <div className="flex items-center gap-2">
@@ -846,6 +860,6 @@ export default function EmergencyReassignModal({
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

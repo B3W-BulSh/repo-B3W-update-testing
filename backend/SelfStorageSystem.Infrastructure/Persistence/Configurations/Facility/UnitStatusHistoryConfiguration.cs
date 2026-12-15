@@ -19,7 +19,7 @@ public sealed class UnitStatusHistoryConfiguration : IEntityTypeConfiguration<Un
         entity.Property(e => e.ChangedBy).HasColumnName("changed_by");
         entity.Property(e => e.NewStatus).HasMaxLength(255).HasColumnName("new_status");
         entity.Property(e => e.OldStatus).HasMaxLength(255).HasColumnName("old_status");
-        entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");
+        entity.Property(e => e.Reason).HasMaxLength(500).HasColumnName("reason");
         entity.Property(e => e.StorageUnitId).HasColumnName("storage_unit_id");
 
         entity.HasOne(d => d.ChangedByNavigation).WithMany(p => p.UnitStatusHistories)

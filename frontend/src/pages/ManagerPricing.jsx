@@ -204,7 +204,6 @@ export default function ManagerPricing() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [pricePerSqm, setPricePerSqm] = useState(100);
   const [storageCategories, setStorageCategories] = useState([]);
   const [newCatName, setNewCatName] = useState("");
   const [newCatSurcharge, setNewCatSurcharge] = useState("0");
@@ -214,7 +213,6 @@ export default function ManagerPricing() {
       const res = await apiClient.get("/v1/admin/pricing-config");
       const d = res?.data ?? res;
       if (d) {
-        setPricePerSqm(Number(d.pricePerSquareMeter ?? 100));
         setStorageCategories(d.categories || []);
       }
     } catch {
@@ -237,24 +235,6 @@ export default function ManagerPricing() {
   const blockNegativeKeys = (e) => {
     if (["-", "+", "e", "E"].includes(e.key)) {
       e.preventDefault();
-    }
-  };
-
-  const handleSavePricePerSqm = async () => {
-    const val = Number(pricePerSqm);
-    if (Number.isNaN(val) || val < 0) {
-      setError("Đơn giá cơ bản / 1m² không được là số âm.");
-      return;
-    }
-    try {
-      setSaving(true);
-      await apiClient.put("/v1/admin/pricing-config", { pricePerSquareMeter: val || 0 });
-      setNotice("Đã lưu đơn giá cơ bản theo m².");
-      await loadDynamicPricingConfig();
-    } catch (err) {
-      setError(err?.message || "Không thể lưu đơn giá/m².");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -566,7 +546,6 @@ export default function ManagerPricing() {
       {/* #157: facility rates used by booking quotes (BOM/Admin set a new price from a date). */}
       <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
 
-      {/* Dynamic Pricing Config: Price per m² + Storage Category Surcharges */}
       <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-3">
@@ -575,41 +554,14 @@ export default function ManagerPricing() {
             </div>
             <div>
               <h3 className="text-[15px] font-bold text-[#0b1c30]">
-                Cấu hình giá theo m² & Phụ phí loại kho
+                Phụ phí loại kho
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Đơn giá diện tích toàn hệ thống và mức phụ phí cộng thêm theo từng loại kho lưu trữ.
+                Giá thuê nguyên ô được quản lý tại biểu giá cơ sở.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/50 px-3.5 py-2">
-            <div className="text-right">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-800">
-                Đơn giá cơ bản / 1m²
-              </div>
-              <div className="mt-0.5 flex items-center gap-1">
-                <input
-                  type="number"
-                  min="0"
-                  onKeyDown={blockNegativeKeys}
-                  value={pricePerSqm}
-                  onChange={(e) => setPricePerSqm(sanitizeNonNegative(e.target.value))}
-                  className="w-28 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-right font-mono text-sm font-bold text-[#0b1c30] outline-none focus:border-blue-500"
-                />
-                <span className="text-xs font-bold text-blue-900">đ/m²</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSavePricePerSqm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined text-[16px]">save</span>
-              Lưu giá/m²
-            </button>
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

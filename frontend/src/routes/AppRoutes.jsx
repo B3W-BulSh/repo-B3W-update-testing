@@ -132,15 +132,17 @@ function AccessDenied() {
 function AppRoutes() {
   const location = useLocation();
 
+  const { user } = useAuth();
   const canonical = canonicalPath(location.pathname);
   if (canonical !== location.pathname) return <Navigate to={`${canonical}${location.search}${location.hash}`} state={location.state} replace />;
 
 
-  const shell = usesSharedHeader(location.pathname);
+  const managerProfile = location.pathname === "/account/profile" && getDefaultRouteForUser(user) === "/manager/dashboard";
+  const shell = !managerProfile && usesSharedHeader(location.pathname);
   return (
     <CustomerActivityProvider>
     <HeaderShellContext.Provider value={shell}>
-    <PortalVisualTheme>
+    <PortalVisualTheme managerProfile={managerProfile}>
     {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
@@ -169,7 +171,7 @@ function AppRoutes() {
 
             {/* Shared account page, followed by Customer-only routes */}
             <Route element={<RequireAuth />}>
-              <Route path="/account/profile" element={<Profile />} />
+              <Route path="/account/profile" element={managerProfile ? <AdminLayouts><Profile managerView /></AdminLayouts> : <Profile />} />
             </Route>
             <Route element={<RequireAuth allowedRoles={CUSTOMER_ROLES} />}>
               <Route path="/customer/storage-detail" element={<CustomerStorageDetail />} />
@@ -217,6 +219,8 @@ function AppRoutes() {
             {/* Manager operations console: accessible to Facility Managers & System Administrators */}
             <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...ADMIN_ROLES]} />}>
               <Route path="/manager/dashboard" element={<ManagerDashboard />} />
+              <Route path="/manager/dashboard/attention" element={<ManagerDashboard />} />
+              <Route path="/manager/dashboard/handovers" element={<ManagerDashboard />} />
               <Route path="/manager/units" element={<ManagerUnits />} />
               <Route path="/manager/transfer-requests" element={<ManagerTransferRequests />} />
               <Route path="/manager/shifts" element={<ManagerShifts />} />
