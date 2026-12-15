@@ -31,7 +31,7 @@ public class ManagerCreateTicketRequest
     public long? CustomerId { get; set; }
     public long? AgreementId { get; set; }
     public long? StorageUnitId { get; set; }
-    public string Category { get; set; } = "incident";
+    public string Category { get; set; } = "unit";
     public string Priority { get; set; } = "normal";
     [Required]
     public string Subject { get; set; } = string.Empty;
