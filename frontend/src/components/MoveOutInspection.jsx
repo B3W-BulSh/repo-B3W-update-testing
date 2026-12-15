@@ -4,6 +4,7 @@ import InspectionFormModal from "./InspectionFormModal";
 import { useAuth } from "../context/AuthContext";
 import STORAGE_KEYS from "../constants/storageKeys";
 import staffRentalApi from "../services/api/staffRentalApi";
+import MediaUpload from "./MediaUpload";
 
 export default function MoveOutInspection({ moveOut, onCompleted }) {
   const { t } = useLanguage();
@@ -13,7 +14,11 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
   const [lockInfo, setLockInfo] = useState(null);
   const [cashPaying, setCashPaying] = useState(false);
   const [cashPaid, setCashPaid] = useState(false);
+  const [confirmingCash, setConfirmingCash] = useState(false);
   const [cashError, setCashError] = useState("");
+  // Optional photo of the signed cash receipt, stored with the payout audit log (#177).
+  const [cashProof, setCashProof] = useState(null);
+  const [cashProofUploading, setCashProofUploading] = useState(false);
 
   const lockKey = STORAGE_KEYS.getMoveOutLockKey(moveOut.id);
   const currentUserId = user?.id || user?.userId || user?.employeeId;
@@ -66,8 +71,10 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
       const refundId = moveOut.refundId || moveOut.id;
       await staffRentalApi.counterCashPayout(refundId, {
         notes: "Nhân viên xác nhận chi trả tiền mặt tại quầy cho khách hàng.",
+        ...(cashProof?.url ? { proofImageUrl: cashProof.url } : {}),
       });
       setCashPaid(true);
+      setConfirmingCash(false);
       onCompleted?.(moveOut.id, { payoutStatus: "completed" });
     } catch (err) {
       setCashError(err?.message || "Không thể xác nhận chi trả tiền mặt tại quầy.");
@@ -113,15 +120,10 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
                 <span>Đã chi trả tiền mặt tại quầy</span>
               </span>
             ) : (
-              <button
-                type="button"
-                disabled={cashPaying}
-                onClick={handleConfirmCash}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]">payments</span>
-                <span>{cashPaying ? "Đang xử lý..." : "Xác nhận trả tiền mặt tại quầy"}</span>
-              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                <span className="material-symbols-outlined text-[16px] text-amber-600">hourglass_top</span>
+                <span>Chờ FM duyệt hoàn tiền mặt</span>
+              </span>
             )
           ) : (
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
@@ -157,6 +159,8 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
     const isCash = moveOut.refundMethod === "cash" || moveOut.payoutMethod === "cash";
     const refundAmt = Number(moveOut.refundAmount ?? moveOut.depositAmount ?? 0);
     const isAlreadyPaid = Boolean(cashPaid || moveOut.payoutStatus === "completed" || moveOut.refundedAt);
+    const isApprovedForCashPayout =
+      moveOut.payoutStatus === "approved" || moveOut.payoutStatus === "pending_counter_payout";
 
     if (refundAmt <= 0) {
       return (
@@ -177,16 +181,77 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
               <span className="material-symbols-outlined text-[16px] text-emerald-600">payments</span>
               <span>Đã chi trả tiền mặt tại quầy</span>
             </span>
+          ) : isApprovedForCashPayout ? (
+            confirmingCash ? (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
+                <p className="font-semibold">
+                  Xác nhận đã chi {refundAmt.toLocaleString("vi-VN")} đ tiền mặt cho khách?
+                </p>
+                <div className="space-y-1">
+                  <p className="text-[11px] text-amber-900">Ảnh biên nhận chi tiền có chữ ký của khách (không bắt buộc)</p>
+                  {cashProof ? (
+                    <div className="flex items-center gap-2">
+                      <a href={cashProof.url} target="_blank" rel="noreferrer" className="max-w-[220px] truncate font-semibold underline">
+                        {cashProof.name}
+                      </a>
+                      <button
+                        type="button"
+                        disabled={cashPaying}
+                        onClick={() => setCashProof(null)}
+                        className="text-[11px] font-semibold text-red-700 hover:underline disabled:opacity-50"
+                      >
+                        Xóa ảnh
+                      </button>
+                    </div>
+                  ) : (
+                    <MediaUpload
+                      label="Tải ảnh biên nhận"
+                      accept="image/*"
+                      disabled={cashPaying}
+                      onUploadingChange={setCashProofUploading}
+                      onUploaded={(uploaded) => {
+                        const url = uploaded?.url || (typeof uploaded === "string" ? uploaded : null);
+                        if (url) setCashProof({ url, name: uploaded?.originalName || uploaded?.fileName || "Ảnh biên nhận" });
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={cashPaying || cashProofUploading}
+                    onClick={handleConfirmCash}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">payments</span>
+                    <span>{cashPaying ? "Đang xử lý..." : "Xác nhận chi tiền"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cashPaying}
+                    onClick={() => { setConfirmingCash(false); setCashProof(null); }}
+                    className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={cashPaying}
+                onClick={() => setConfirmingCash(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-[16px]">payments</span>
+                <span>Xác nhận trả tiền mặt tại quầy</span>
+              </button>
+            )
           ) : (
-            <button
-              type="button"
-              disabled={cashPaying}
-              onClick={handleConfirmCash}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined text-[16px]">payments</span>
-              <span>{cashPaying ? "Đang xử lý..." : "Xác nhận trả tiền mặt tại quầy"}</span>
-            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800">
+              <span className="material-symbols-outlined text-[16px] text-amber-600">hourglass_top</span>
+              <span>Chờ FM duyệt hoàn tiền mặt</span>
+            </span>
           )
         ) : isAlreadyPaid ? (
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">

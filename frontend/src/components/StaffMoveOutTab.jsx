@@ -1,21 +1,11 @@
-import DatePicker from "@/components/ui/date-picker";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import staffMoveOutService from "../api/staffMoveOutService";
+import SelectDropdown from "./ui/select-dropdown";
 import MoveOutInspection from "./MoveOutInspection";
-
-function today() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Bangkok",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = (type) => parts.find((part) => part.type === type).value;
-  return `${value("year")}-${value("month")}-${value("day")}`;
-}
 
 // Hàm làm sạch mã kho (cắt bỏ tiền tố rác và hậu tố trạng thái như -PENDING-INSPECT, -OCCUPIED, v.v.)
 function cleanUnitCode(code) {
@@ -71,29 +61,75 @@ function parseReasonAndBank(rawReason) {
   return { note: str, bank: null };
 }
 
+function formatDateDMY(raw) {
+  if (!raw) return "—";
+  const parts = String(raw).slice(0, 10).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(raw);
+}
+
+function formatMoney(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "0 đ";
+  return `${new Intl.NumberFormat("vi-VN").format(num)} đ`;
+}
+
+function getMoveOutStatusMeta(status, L) {
+  switch (status) {
+    case "completed":
+      return {
+        label: L("Đã nghiệm thu", "Completed"),
+        pill: "border-[#b7e1cd] bg-[#e6f4ec] text-[#027a48]",
+        dot: "bg-emerald-500",
+      };
+    case "checkout_pending":
+      return {
+        label: L("Chờ khách đóng phạt", "Awaiting penalty payment"),
+        pill: "border-[#ecd6a3] bg-[#fffbf0] text-[#b54708]",
+        dot: "bg-amber-500",
+      };
+    case "settlement_pending":
+      return {
+        label: L("Chờ quyết toán", "Pending settlement"),
+        pill: "border-[#c4b5fd] bg-[#f5f3ff] text-[#6d28d9]",
+        dot: "bg-violet-500",
+      };
+    default:
+      return {
+        label: L("Chờ kiểm tra", "Pending inspection"),
+        pill: "border-[#bfdbfe] bg-[#eff6ff] text-[#1d4ed8]",
+        dot: "bg-blue-500",
+      };
+  }
+}
+
+function matchesStatusFilter(status, filter) {
+  if (!filter) return true;
+  if (filter === "pending") {
+    return status !== "completed" && status !== "checkout_pending" && status !== "settlement_pending";
+  }
+  return status === filter;
+}
+
 export default function StaffMoveOutTab({ facilityId = "1" }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const { recentEvent } = useSignalR();
-  const [date, setDate] = useState(() => today());
-  // Mặc định hiển thị Tất cả đơn cần xử lý (không lọc cứng theo ngày hôm nay)
-  const [filterAll, setFilterAll] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [detailId, setDetailId] = useState(null);
   const requestId = useRef(0);
 
-  const loadMoveOuts = async () => {
+  const loadMoveOuts = useCallback(async () => {
     const currentRequest = ++requestId.current;
     setLoading(true);
     setError("");
     try {
-      const query = {
+      const data = await staffMoveOutService.getMoveOuts({
         facilityId: facilityId ? Number(facilityId) : undefined,
-      };
-      if (!filterAll && date) {
-        query.date = date;
-      }
-      const data = await staffMoveOutService.getMoveOuts(query);
+      });
       if (currentRequest === requestId.current) {
         setItems(data || []);
       }
@@ -101,8 +137,8 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
       if (currentRequest === requestId.current) {
         setError(
           err.status === 403
-            ? "Bạn không có quyền xem danh sách đơn trả kho."
-            : err.message || "Không thể tải danh sách đơn trả kho."
+            ? L("Bạn không có quyền xem danh sách đơn trả kho.", "You do not have permission to view move-out requests.")
+            : err.message || L("Không thể tải danh sách đơn trả kho.", "Unable to load move-out requests.")
         );
       }
     } finally {
@@ -110,7 +146,8 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
         setLoading(false);
       }
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facilityId]);
 
   useEffect(() => {
     const req = requestId;
@@ -118,236 +155,359 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
     return () => {
       req.current++;
     };
-  }, [facilityId, date, filterAll]);
+  }, [loadMoveOuts]);
 
   useEffect(() => {
     if (!recentEvent) return;
     if (["notification", "unit", "refund", "ticket", "task"].includes(recentEvent.type)) {
       loadMoveOuts();
     }
-  }, [recentEvent]);
+  }, [recentEvent, loadMoveOuts]);
+
+  useEffect(() => {
+    if (detailId == null) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setDetailId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detailId]);
+
+  const displayedItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (items || [])
+      .filter((item) => matchesStatusFilter(item.status, statusFilter))
+      .filter((item) => {
+        if (!q) return true;
+        const rawCode = item.unitCode && item.unitCode !== "N/A" ? item.unitCode : item.storageUnitCode;
+        const unitLabel = cleanUnitCode(rawCode).toLowerCase();
+        const agreement = String(item.agreementNo || `#${item.agreementId || ""}`).toLowerCase();
+        const customer = String(item.customerName || "").toLowerCase();
+        const dateStr = formatDateDMY(item.requestedMoveOutDate).toLowerCase();
+        const rawDate = String(item.requestedMoveOutDate || "").toLowerCase();
+        const { note } = parseReasonAndBank(item.reason);
+        return (
+          unitLabel.includes(q) ||
+          agreement.includes(q) ||
+          customer.includes(q) ||
+          dateStr.includes(q) ||
+          rawDate.includes(q) ||
+          String(note || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const aDone = a.status === "completed";
+        const bDone = b.status === "completed";
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        return String(a.requestedMoveOutDate || "").localeCompare(String(b.requestedMoveOutDate || ""));
+      });
+  }, [items, statusFilter, query]);
+
+  const detailTarget = useMemo(
+    () => items.find((entry) => entry.id === detailId) || null,
+    [items, detailId]
+  );
+
+  const detailMeta = detailTarget ? getMoveOutStatusMeta(detailTarget.status, L) : null;
+  const detailParsed = detailTarget ? parseReasonAndBank(detailTarget.reason) : { note: "", bank: null };
 
   return (
-    <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-bold text-slate-900">{t("staff.moveout_tab", "Trả kho")}</h2>
-          <Link
-            to="/staff/inspections"
-            className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
+    <div className="space-y-4">
+      {/* Thanh lọc trạng thái, tìm kiếm và liên kết trang kiểm tra */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="w-full sm:w-52">
+          <SelectDropdown
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e?.target?.value ?? e)}
+            className="w-full"
           >
-            Mở trang kiểm tra đầy đủ →
-          </Link>
+            <option value="">{L("Tất cả trạng thái", "All statuses")}</option>
+            <option value="pending">{L("Chờ kiểm tra", "Pending inspection")}</option>
+            <option value="settlement_pending">{L("Chờ quyết toán", "Pending settlement")}</option>
+            <option value="checkout_pending">{L("Chờ khách đóng phạt", "Awaiting penalty payment")}</option>
+            <option value="completed">{L("Đã nghiệm thu", "Completed")}</option>
+          </SelectDropdown>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFilterAll(true)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              filterAll
-                ? "bg-zinc-900 text-white border-zinc-900"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto sm:justify-end">
+          <Link
+            to="/staff/inspections"
+            className="text-xs font-semibold text-[#835132] hover:underline whitespace-nowrap"
           >
-            {t("staff.all_pending_moveouts", "Tất cả đơn cần xử lý")}
-          </button>
+            {L("Mở trang kiểm tra đầy đủ →", "Open full inspections page →")}
+          </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              setFilterAll(false);
-              setDate(today());
-            }}
-            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              !filterAll && date === today()
-                ? "bg-zinc-900 text-white border-zinc-900"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {t("common.today", "Hôm nay")}
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">
-              {t("common.by_date", "Theo ngày")}:
-            </span>
-            <div className="w-36">
-              <DatePicker
-                value={date}
-                disabled={false}
-                onChange={(e) => {
-                  setFilterAll(false);
-                  setDate(e.target.value);
-                }}
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={loadMoveOuts}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
-            title="Làm mới"
-          >
-            <span className={`material-symbols-outlined text-[15px] ${loading ? "animate-spin" : ""}`}>refresh</span>
-          </button>
+          <label className="group relative flex h-9 w-full items-center rounded-full border border-[#d6d1c6] bg-[#fffefa] pl-4 pr-2 shadow-[0_1px_2px_rgba(28,27,25,0.06)] transition focus-within:border-[#835132] focus-within:ring-2 focus-within:ring-[#835132]/15 sm:w-80">
+            <span className="sr-only">{L("Tìm đơn trả kho", "Search move-out requests")}</span>
+            <input
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={L("Tìm mã kho, hợp đồng, tên khách...", "Search unit, agreement, customer...")}
+              className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[#1c1b19] outline-none focus:outline-none placeholder:text-[#8a8378] [&::-webkit-search-cancel-button]:hidden"
+              style={{ outline: "none", boxShadow: "none" }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label={L("Xóa tìm kiếm", "Clear search")}
+                className="mr-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[#6f685e] transition hover:bg-[#f1f0ea] hover:text-[#1c1b19]"
+              >
+                <X size={13} />
+              </button>
+            )}
+            <Search size={16} strokeWidth={2.25} className="shrink-0 text-[#4e493f]" aria-hidden="true" />
+          </label>
         </div>
       </div>
 
       {loading && (
-        <div className="py-8 text-center text-xs text-slate-400">
+        <div className="py-8 text-center text-xs text-[#655e54]">
           {t("common.loading", "Đang tải...")}
         </div>
       )}
 
       {error && (
-        <div role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-700">
-          <p className="font-semibold">{error}</p>
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+          {error}
         </div>
       )}
 
-      {!loading && !error && items.length === 0 && (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
-          <p className="text-xs text-slate-400">
-            Chưa có yêu cầu trả kho nào được Quản lý cơ sở giao cho bạn.
+      {!loading && !error && displayedItems.length === 0 && (
+        <div className="rounded-xl border border-dashed border-[#d2cfc6] bg-[#faf9f5] p-8 text-center">
+          <p className="m-0 text-xs text-[#655e54]">
+            {items.length === 0
+              ? L("Chưa có yêu cầu trả kho nào được Quản lý cơ sở giao cho bạn.", "No move-out requests have been assigned to you yet.")
+              : L("Không tìm thấy yêu cầu trả kho phù hợp.", "No matching move-out requests found.")}
           </p>
         </div>
       )}
 
-      {!loading && !error && items.length > 0 && (
-        <div className="mt-4 grid grid-cols-1 gap-4">
-          {items.map((item) => {
-            const rawCode = item.unitCode && item.unitCode !== "N/A" ? item.unitCode : item.storageUnitCode;
-            const unitLabel = cleanUnitCode(rawCode);
-            const isCompleted = item.status === "completed";
-            const isCheckoutPending = item.status === "checkout_pending";
-
-            return (
-              <article
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 text-xs transition hover:border-slate-300 shadow-xs flex flex-col justify-between space-y-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[18px] text-zinc-900">
-                        inventory_2
+      {!loading && !error && displayedItems.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-[#deddd7] bg-[#fffefa]">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#deddd7] bg-[#f1f0ea] text-[11px] font-bold uppercase tracking-wider text-[#4e493f]">
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Mã kho", "Unit code")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Hợp đồng", "Agreement")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Tên khách hàng", "Customer name")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Ngày hẹn trả", "Move-out date")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Tiền cọc", "Deposit")}</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">{L("Trạng thái", "Status")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#deddd7]">
+              {displayedItems.map((item) => {
+                const rawCode = item.unitCode && item.unitCode !== "N/A" ? item.unitCode : item.storageUnitCode;
+                const unitLabel = cleanUnitCode(rawCode);
+                const statusMeta = getMoveOutStatusMeta(item.status, L);
+                return (
+                  <tr
+                    key={item.id}
+                    onClick={() => setDetailId(item.id)}
+                    className="cursor-pointer transition-colors hover:bg-[#f7f5ef]"
+                  >
+                    <td className="px-3 py-2.5 whitespace-nowrap font-mono font-semibold text-[#1c1b19]">
+                      {unitLabel}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[#4e493f]">
+                      {item.agreementNo || `#${item.agreementId}`}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-medium text-[#1c1b19]">
+                      {item.customerName || `ID ${item.customerId}`}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-[#1c1b19]">
+                      {formatDateDMY(item.requestedMoveOutDate)}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-[#835132] tabular-nums">
+                      {formatMoney(item.depositAmount)}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusMeta.pill}`}
+                      >
+                        <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} />
+                        {statusMeta.label}
                       </span>
-                      <span className="text-sm font-bold text-slate-900">
-                        {unitLabel !== "—" ? `${t("common.unit", "Ô kho")} ${unitLabel}` : (item.agreementNo ? `HĐ #${item.agreementNo}` : "—")}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        isCompleted
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : isCheckoutPending
-                          ? "bg-amber-50 text-amber-800 border border-amber-300"
-                          : "bg-blue-50 text-blue-700 border border-blue-200"
-                      }`}
-                    >
-                      {isCompleted
-                        ? t("common.completed", "Đã nghiệm thu")
-                        : isCheckoutPending
-                        ? "Chờ khách đóng phạt"
-                        : t("staff_inspections.pending_inspection", "Chờ kiểm tra")}
-                    </span>
-                  </div>
-
-                  <dl className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-slate-600 bg-slate-50/70 p-3 rounded-lg border border-slate-100">
-                    <div>
-                      <dt className="text-[11px] text-slate-400">{t("common.customer", "Khách hàng")}:</dt>
-                      <dd className="font-semibold text-slate-800 truncate mt-0.5">
-                        {item.customerName || `ID ${item.customerId}`}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] text-slate-400">{t("common.agreement", "Hợp đồng")}:</dt>
-                      <dd className="font-medium text-slate-700 font-mono mt-0.5">
-                        {item.agreementNo || `#${item.agreementId}`}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] text-slate-400">{t("moveout.scheduled_date", "Ngày hẹn trả")}:</dt>
-                      <dd className="font-semibold text-slate-800 mt-0.5">
-                        {item.requestedMoveOutDate || "—"}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {(() => {
-                    const { note, bank } = parseReasonAndBank(item.reason);
-                    if (!note && !bank) return null;
-                    return (
-                      <div className="mt-3 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-xs space-y-2">
-                        {note && (
-                          <div className="flex items-start gap-2">
-                            <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0 mt-0.5">
-                              chat
-                            </span>
-                            <div className="min-w-0">
-                              <span className="font-semibold text-slate-600 mr-1.5">
-                                {t("common.reason", "Lý do / Ghi chú")}:
-                              </span>
-                              <span className="text-slate-800 break-words">{note}</span>
-                            </div>
-                          </div>
-                        )}
-                        {bank && (
-                          <div className={`flex items-start gap-2 ${note ? "border-t border-slate-200/60 pt-2" : ""}`}>
-                            <span className="material-symbols-outlined text-[16px] text-emerald-600 shrink-0 mt-0.5">
-                              account_balance
-                            </span>
-                            <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-700">
-                              {bank.bankName && (
-                                <span>
-                                  <strong className="text-slate-500 font-medium">{t("common.bank", "Ngân hàng")}:</strong>{" "}
-                                  <span className="font-semibold text-slate-800">{bank.bankName}</span>
-                                </span>
-                              )}
-                              {bank.accountNo && (
-                                <span>
-                                  <strong className="text-slate-500 font-medium">{t("common.account_no", "STK")}:</strong>{" "}
-                                  <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                                    {bank.accountNo}
-                                  </span>
-                                </span>
-                              )}
-                              {bank.accountHolder && (
-                                <span>
-                                  <strong className="text-slate-500 font-medium">{t("common.holder", "Chủ TK")}:</strong>{" "}
-                                  <span className="font-bold text-slate-900">{bank.accountHolder}</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Khối hành động hoặc trạng thái hoàn cọc duy nhất */}
-                <div className="pt-2 border-t border-slate-100">
-                  <MoveOutInspection
-                    moveOut={item}
-                    onCompleted={(id, extra) =>
-                      setItems((current) =>
-                        current.map((entry) =>
-                          entry.id === id ? { ...entry, status: extra?.status || "completed", ...extra } : entry
-                        )
-                      )
-                    }
-                  />
-                </div>
-              </article>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
-    </section>
+
+      {/* Bảng nhỏ chi tiết trả kho & nghiệm thu khi bấm vào một hàng */}
+      {detailTarget && detailMeta && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDetailId(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="moveout-detail-title"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#d2cfc6] bg-[#fffefa] p-5 shadow-xl space-y-4 text-[#1c1b19]"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#e3e0d8] pb-3.5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="moveout-detail-title" className="m-0 text-base font-bold text-[#1c1b19]">
+                    {L("Chi tiết trả kho & nghiệm thu", "Move-out & inspection details")}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${detailMeta.pill}`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${detailMeta.dot}`} />
+                    {detailMeta.label}
+                  </span>
+                </div>
+                <p className="m-0 mt-1 text-xs text-[#655e54]">
+                  {detailTarget.customerName || `ID ${detailTarget.customerId}`} ·{" "}
+                  <strong className="font-mono text-[#1c1b19]">
+                    {cleanUnitCode(
+                      detailTarget.unitCode && detailTarget.unitCode !== "N/A"
+                        ? detailTarget.unitCode
+                        : detailTarget.storageUnitCode
+                    )}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailId(null)}
+                aria-label={L("Đóng", "Close")}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#655e54] hover:bg-[#f1f0ea] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e3e0d8] bg-[#faf9f5] p-3.5 text-xs sm:grid-cols-2">
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Mã kho", "Unit code")}:</span>
+                <div className="font-mono font-bold text-[#1c1b19]">
+                  {cleanUnitCode(
+                    detailTarget.unitCode && detailTarget.unitCode !== "N/A"
+                      ? detailTarget.unitCode
+                      : detailTarget.storageUnitCode
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Hợp đồng", "Agreement")}:</span>
+                <div className="font-mono font-semibold text-[#1c1b19]">
+                  {detailTarget.agreementNo || `#${detailTarget.agreementId}`}
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Khách hàng", "Customer")}:</span>
+                <div className="font-semibold text-[#1c1b19]">
+                  {detailTarget.customerName || `ID ${detailTarget.customerId}`}
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Ngày hẹn trả", "Move-out date")}:</span>
+                <div className="font-semibold text-[#1c1b19]">
+                  {formatDateDMY(detailTarget.requestedMoveOutDate)}
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Tiền cọc", "Deposit")}:</span>
+                <div className="font-semibold text-[#1c1b19]">{formatMoney(detailTarget.depositAmount)}</div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Khấu trừ hư hại", "Damage deduction")}:</span>
+                <div className="font-semibold text-[#1c1b19]">{formatMoney(detailTarget.damageDeductionAmount)}</div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#655e54]">{L("Hoàn cọc dự kiến", "Expected refund")}:</span>
+                <div className="font-bold text-[#027a48]">{formatMoney(detailTarget.refundAmount)}</div>
+              </div>
+              {Number(detailTarget.extraPenaltyAmount || 0) > 0 && (
+                <div>
+                  <span className="text-[11px] text-[#655e54]">{L("Phạt bổ sung", "Extra penalty")}:</span>
+                  <div className="font-bold text-[#b54708]">{formatMoney(detailTarget.extraPenaltyAmount)}</div>
+                </div>
+              )}
+            </div>
+
+            {(detailParsed.note || detailParsed.bank) && (
+              <div className="rounded-xl border border-[#e3e0d8] bg-[#faf9f5] p-3.5 text-xs space-y-2">
+                {detailParsed.note && (
+                  <div className="flex items-start gap-2">
+                    <span className="material-symbols-outlined text-[16px] text-[#655e54] shrink-0 mt-0.5">
+                      chat
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[#4e493f] mr-1.5">
+                        {t("common.reason", "Lý do / Ghi chú")}:
+                      </span>
+                      <span className="text-[#1c1b19] break-words">{detailParsed.note}</span>
+                    </div>
+                  </div>
+                )}
+                {detailParsed.bank && (
+                  <div className={`flex items-start gap-2 ${detailParsed.note ? "border-t border-[#e3e0d8] pt-2" : ""}`}>
+                    <span className="material-symbols-outlined text-[16px] text-emerald-700 shrink-0 mt-0.5">
+                      account_balance
+                    </span>
+                    <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#3d3a35]">
+                      {detailParsed.bank.bankName && (
+                        <span>
+                          <strong className="text-[#655e54] font-medium">{t("common.bank", "Ngân hàng")}:</strong>{" "}
+                          <span className="font-semibold text-[#1c1b19]">{detailParsed.bank.bankName}</span>
+                        </span>
+                      )}
+                      {detailParsed.bank.accountNo && (
+                        <span>
+                          <strong className="text-[#655e54] font-medium">{t("common.account_no", "STK")}:</strong>{" "}
+                          <span className="font-mono font-bold text-[#1c1b19] bg-white px-1.5 py-0.5 rounded border border-[#d2cfc6]">
+                            {detailParsed.bank.accountNo}
+                          </span>
+                        </span>
+                      )}
+                      {detailParsed.bank.accountHolder && (
+                        <span>
+                          <strong className="text-[#655e54] font-medium">{t("common.holder", "Chủ TK")}:</strong>{" "}
+                          <span className="font-bold text-[#1c1b19]">{detailParsed.bank.accountHolder}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e0d8] pt-3">
+              <div className="flex-1">
+                <MoveOutInspection
+                  moveOut={detailTarget}
+                  onCompleted={(id, extra) =>
+                    setItems((current) =>
+                      current.map((entry) =>
+                        entry.id === id ? { ...entry, status: extra?.status || "completed", ...extra } : entry
+                      )
+                    )
+                  }
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailId(null)}
+                className="shrink-0 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3.5 py-2 text-xs font-semibold text-[#282828] hover:bg-[#f1f0ea] cursor-pointer"
+              >
+                {L("Đóng", "Close")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,7 +1,10 @@
 import { getUnitStatistics } from "../domain/usecases/unitStatistics";
 import { useEffect, useMemo, useRef, useState } from "react";
-
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Activity, CalendarClock, ChevronRight, ClipboardCheck, PackageCheck, RefreshCw, Ticket } from "lucide-react";
+
+const CARD_CLASS =
+  "rounded-lg border border-[#d2cfc6] bg-[#fffefa] shadow-[0_1px_3px_rgba(40,40,40,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
 
 import AdminSidebar from "../components/AdminSidebar";
 
@@ -15,10 +18,6 @@ import "../styles/admin-tasks.css";
 
 import StaffWeeklyTimetable from "../components/StaffWeeklyTimetable";
 
-import staffShiftService from "../api/staffShiftService";
-
-import { SHIFT_KIND_INFO, classifyShift, dayKey, formatShiftTime, shiftStatus, utcDayKey } from "../domain/usecases/staffWeekTimetable";
-
 import StaffReservationLookup from "../components/StaffReservationLookup";
 
 import StaffMoveOutTab from "../components/StaffMoveOutTab";
@@ -29,6 +28,8 @@ import StaffFacilityUnits from "../components/StaffFacilityUnits";
 import StaffTaskStatus from "../components/StaffTaskStatus";
 
 import StaffAssignedTicketModal from "../components/StaffAssignedTicketModal";
+import StaffProfilePanel from "../components/StaffProfilePanel";
+import SelectDropdown from "../components/ui/select-dropdown";
 
 
 
@@ -124,12 +125,14 @@ export default function StaffDashboard({ initialTab = "overview" }) {
   // Mục đang mở lấy từ URL (?tab=...) để menu trái dùng link như trang Quản lý.
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const STAFF_TABS = ["overview", "checkin", "moveout", "issues", "shifts", "units", "access"];
+  const STAFF_TABS = ["overview", "checkin", "moveout", "shifts", "units", "access", "profile"];
   const tabParam = searchParams.get("tab");
   const baseTab = initialTab === "overdue" ? "checkin" : initialTab;
   const activeTab = STAFF_TABS.includes(tabParam) ? tabParam : baseTab;
-  const tabPath = (tab) => (tab === "overview" ? "/staff/dashboard" : tab === "shifts" ? "/staff/shifts" : `/staff/dashboard?tab=${tab}`);
+  const tabPath = (tab) => (tab === "overview" ? "/staff/dashboard" : `/staff/dashboard?tab=${tab}`);
   const setActiveTab = (tab) => navigate(tabPath(tab));
+  const [overviewTab, setOverviewTab] = useState(() => (tabParam === "issues" ? "incidents" : "tasks"));
+  const [incidentFilter, setIncidentFilter] = useState("all");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -180,29 +183,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
   const requestId = useRef(0);
 
-  // Lịch làm việc của nhân viên (dùng cho trang Lịch làm việc, lời chào và menu trái)
-  const [myShifts, setMyShifts] = useState([]);
-  const [shiftsLoading, setShiftsLoading] = useState(true);
-  const [shiftsError, setShiftsError] = useState("");
-
-  const loadMyShifts = async () => {
-    setShiftsLoading(true);
-    setShiftsError("");
-    try {
-      const data = await staffShiftService.getMyShifts(selectedFacilityId ? { facilityId: selectedFacilityId } : {});
-      setMyShifts(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setShiftsError(err?.message || (lang === "en" ? "Unable to load the work schedule." : "Không thể tải lịch làm việc."));
-    } finally {
-      setShiftsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadMyShifts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFacilityId]);
-
 
 
   // Fetch all real-time operational data from backend
@@ -219,7 +199,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
             const [unitsRes, rsvRes, tasksRes, ticketsRes, facilitiesRes, moveOutsRes] = await Promise.allSettled([
         staffFacilityService.getUnits(Number(facilityId)),
-        staffReservationService.lookup("", facilityId),
+        staffReservationService.lookup("", facilityId, "all"),
         staffTaskService.getTasks(facilityId),
         staffSupportService.getTickets({ facilityId: Number(facilityId) }),
         facilityService.getFacilities(),
@@ -331,8 +311,6 @@ export default function StaffDashboard({ initialTab = "overview" }) {
     if (t === "ticket" || t === "task" || t === "notification" || t === "unit" || t === "reservation_confirmed") {
       loadDashboardData(selectedFacilityId);
     }
-    // #100: FM assigning a shift sends TaskAssigned; refresh the work schedule as the old StaffShiftSchedule did.
-    if (t === "task") loadMyShifts();
   }, [recentEvent, selectedFacilityId]);
 
 
@@ -442,9 +420,10 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
 
 
-  const confirmedReservations = reservations.filter(
-    (r) => r.status === RESERVATION_STATUS.CONFIRMED || r.status === RESERVATION_STATUS.PENDING
-  ).length;
+  const confirmedReservations = reservations.filter((r) => {
+    const st = String(r.status || "").toLowerCase();
+    return st === RESERVATION_STATUS.CONFIRMED || st === RESERVATION_STATUS.PENDING;
+  }).length;
 
   const pendingMoveOutsCount = useMemo(() => {
     return moveOuts.filter(
@@ -688,79 +667,39 @@ export default function StaffDashboard({ initialTab = "overview" }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const staffFirstName = useMemo(() => {
-    const full = (user?.fullName || user?.name || "").trim();
-    if (!full) return "";
-    const parts = full.split(/\s+/);
-    // "Le Hoang Staff" -> "Le Hoang"; bỏ chữ "Staff" nếu là tài khoản demo.
-    return parts.filter((p) => p.toLowerCase() !== "staff").join(" ") || full;
-  }, [user]);
+  const displayName = user?.fullName || user?.name || user?.email?.split("@")[0] || L("Nhân viên", "Staff");
 
-  const todayKeyStr = dayKey(new Date());
 
-  const shiftSummaryText = useMemo(() => {
-    if (shiftsLoading) return L("Đang tải lịch làm việc...", "Loading your schedule...");
-    const sorted = [...myShifts].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
-    const kindName = (s) => {
-      const info = SHIFT_KIND_INFO[classifyShift(s)];
-      return L(info.vi, info.en);
-    };
-    const range = (s) => `${formatShiftTime(s.startsAt)} – ${formatShiftTime(s.endsAt)}`;
-    const dateLabel = (s) => {
-      const d = new Date(s.startsAt);
-      return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    };
-    const today = sorted.filter((s) => utcDayKey(s.startsAt) === todayKeyStr);
-    if (today.length > 0) {
-      const s = today[0];
-      const status = shiftStatus(s);
-      if (status === "current") return L(`Bạn đang trong ${kindName(s).toLowerCase()} (${range(s)}).`, `You are on the ${kindName(s).toLowerCase()} (${range(s)}).`);
-      return L(`Hôm nay bạn có ${kindName(s).toLowerCase()}, ${range(s)}.`, `Today you have the ${kindName(s).toLowerCase()}, ${range(s)}.`);
-    }
-    const next = sorted.find((s) => shiftStatus(s) === "upcoming");
-    if (next) return L(`Hôm nay bạn không có ca trực. Ca tiếp theo: ${kindName(next)} ngày ${dateLabel(next)}, ${range(next)}.`, `No shift today. Next: ${kindName(next)} on ${dateLabel(next)}, ${range(next)}.`);
-    const last = [...sorted].reverse().find((s) => shiftStatus(s) === "past");
-    if (last) return L(`Hôm nay bạn không có ca trực. Ca gần nhất: ${kindName(last)} ngày ${dateLabel(last)}, ${range(last)}.`, `No shift today. Last: ${kindName(last)} on ${dateLabel(last)}, ${range(last)}.`);
-    return L("Hôm nay bạn không có ca trực.", "You have no shift today.");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myShifts, shiftsLoading, lang, todayKeyStr]);
-
+  const filteredIncidents = useMemo(() => {
+    if (incidentFilter === "active") return activeTickets;
+    if (incidentFilter === "done") return completedTickets;
+    return myAssignedTickets;
+  }, [incidentFilter, myAssignedTickets, activeTickets, completedTickets]);
 
   const kpiCards = [
-    { id: "checkin", tab: "checkin", label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, color: "text-[#0065ff]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
-    { id: "moveout", tab: "moveout", label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, color: "text-[#b65c02]", sub: L("ô chờ kiểm tra", "units to inspect") },
-    { id: "tasks", tab: "issues", label: L("Nhiệm vụ trong ca", "Shift tasks"), value: pendingTasks, color: "text-[#172b4d]", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
-    { id: "units", tab: "units", label: L("Tỷ lệ lấp đầy", "Occupancy rate"), value: `${occupancyRate}%`, color: "text-[#172b4d]", sub: L(`${vacantUnits} / ${totalUnits} ô còn trống`, `${vacantUnits} / ${totalUnits} units available`) },
+    { id: "checkin", tab: "checkin", icon: ClipboardCheck, label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, valueClass: "!text-[#835132]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
+    { id: "moveout", tab: "moveout", icon: PackageCheck, label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, valueClass: "!text-[#91452f]", sub: L("ô chờ kiểm tra", "units to inspect") },
+    { id: "tasks", tab: null, overviewTab: "tasks", icon: Ticket, label: L("Nhiệm vụ cần làm", "Tasks to do"), value: pendingTasks, valueClass: "", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
+    { id: "units", tab: "units", icon: Activity, label: L("Tỷ lệ lấp đầy", "Occupancy rate"), value: `${occupancyRate}%`, valueClass: "", showBar: true, sub: L(`${vacantUnits} / ${totalUnits} ô còn trống`, `${vacantUnits} / ${totalUnits} units available`) },
   ];
 
   const pageTitles = {
     checkin: L("Nhận kho & Bàn giao", "Check-in & Handover"),
     moveout: L("Trả kho & Nghiệm thu", "Move-out inspection"),
-    issues: L("Nhiệm vụ & Sự cố", "Tasks & Issues"),
     units: L("Ô kho & Mặt bằng", "Units & Floorplan"),
     access: L("Nhật ký ra vào", "Access log"),
+    profile: L("Hồ sơ cá nhân", "My Profile"),
   };
 
   const staffNav = [
     {
-      id: "work",
-      label: L("Công việc", "Work"),
+      id: "staff-main",
+      label: "",
       items: [
         { id: "overview", label: L("Tổng quan", "Overview"), icon: "dashboard", to: tabPath("overview") },
         { id: "checkin", label: L("Nhận kho & Bàn giao", "Check-in & Handover"), icon: "how_to_reg", to: tabPath("checkin"), badge: confirmedReservations },
         { id: "moveout", label: L("Trả kho & Nghiệm thu", "Move-out inspection"), icon: "assignment_return", to: tabPath("moveout"), badge: pendingMoveOutsCount },
-        { id: "issues", label: L("Nhiệm vụ & Sự cố", "Tasks & Issues"), icon: "task_alt", to: tabPath("issues"), badge: pendingTasks },
-      ],
-    },
-    {
-      id: "shifts",
-      label: L("Ca làm việc", "Shifts"),
-      items: [{ id: "shifts", label: L("Lịch làm việc", "Work schedule"), icon: "calendar_month", to: tabPath("shifts") }],
-    },
-    {
-      id: "facility",
-      label: L("Cơ sở", "Facility"),
-      items: [
+        { id: "shifts", label: L("Lịch làm việc", "Work schedule"), icon: "calendar_month", to: tabPath("shifts") },
         { id: "units", label: L("Ô kho & Mặt bằng", "Units & Floorplan"), icon: "grid_view", to: tabPath("units") },
         { id: "access", label: L("Nhật ký ra vào", "Access log"), icon: "history", to: tabPath("access") },
       ],
@@ -779,6 +718,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
   const checkInModule = (
     <StaffReservationLookup
       key={selectedFacilityId}
+      bare
       reservations={reservations}
       facilityId={selectedFacilityId ? Number(selectedFacilityId) : null}
       onCheckInComplete={() => selectedFacilityId && loadDashboardData(selectedFacilityId)}
@@ -794,6 +734,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
         isOpen={mobileSidebarOpen}
         onClose={() => setMobileSidebarOpen(false)}
         homePath="/staff/dashboard"
+        profilePath="/staff/dashboard?tab=profile"
         collapsible
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebarCollapsed}
@@ -804,301 +745,332 @@ export default function StaffDashboard({ initialTab = "overview" }) {
           profile={staffProfile}
           pageTitle={topbarTitle}
           logout={logout}
+          profilePath="/staff/dashboard?tab=profile"
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 lg:px-8">
-          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">{L("Cơ sở:", "Facility:")}</span>
-          <div className="inline-flex items-center gap-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-zinc-100">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#deddd7] dark:border-zinc-800 bg-[#fdfcf7] dark:bg-zinc-900 px-4 py-2.5 lg:px-8">
+          <span className="text-xs font-semibold text-[#655e54] dark:text-zinc-400">{L("Cơ sở:", "Facility:")}</span>
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#d2cfc6] dark:border-zinc-700 bg-[#f7f5ef] dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-[#282828] dark:text-zinc-100">
             <span>
               {staffFacility?.facilityCode || "—"} — {staffFacility?.facilityName || L("Chưa xác định cơ sở", "Facility not set")}
             </span>
-            <span className="rounded bg-slate-200/80 dark:bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-zinc-300">
+            <span className="rounded bg-[#f1f0ea] dark:bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-[#4e493f] dark:text-zinc-300">
               {L("Đã phân công", "Assigned")}
             </span>
           </div>
         </div>
 
-        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full space-y-6 px-4 py-6 lg:px-8 lg:py-8">
+        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {activeTab === "overview" && (
-            <>
-              <section className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h1 className="m-0 text-[26px] font-semibold text-[#0b1c30] dark:text-zinc-100">
-                    {L("Chào", "Hello")} {staffFirstName}
+            <div className="space-y-4 gb-page-in">
+              <div className="mb-4 flex flex-wrap items-end gap-3">
+                <div className="min-w-0">
+                  <h1 className="m-0 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100">
+                    {L(`Chào mừng trở lại, ${displayName}!`, `Welcome back, ${displayName}!`)}
                   </h1>
-                  <p className="mt-1.5 text-[15px] text-slate-500">{shiftSummaryText}</p>
+                  <p className="mt-1 text-[12.5px] text-[#4e493f] dark:text-zinc-400">
+                    {L("Đây là tình hình hoạt động của cơ sở hôm nay.", "Here's what's happening at your facility today.")}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => selectTab("shifts")}
-                  className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                >
-                  {L("Xem lịch làm việc", "View work schedule")}
-                </button>
-              </section>
-
-              <section aria-label={L("Số liệu hôm nay", "Today's numbers")} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {kpiCards.map((card) => (
+                <div className="ml-auto flex flex-wrap items-center gap-2">
                   <button
-                    key={card.id}
                     type="button"
-                    onClick={() => selectTab(card.tab)}
-                    className="flex flex-col gap-1.5 rounded-xl border border-[#dce4ee] bg-white px-5 py-4 text-left transition hover:border-[#0065ff]"
+                    onClick={() => {
+                      if (selectedFacilityId) loadDashboardData(selectedFacilityId);
+                    }}
+                    disabled={loadingMetrics}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d2cfc6] bg-[#fffefa] px-3 py-2 text-xs font-semibold text-[#282828] transition hover:bg-[#f1f0ea] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                   >
-                    <span className="text-[13px] font-semibold text-slate-500">{card.label}</span>
-                    <strong className={`text-3xl ${card.color}`}>{loadingMetrics ? "..." : card.value}</strong>
-                    <span className="text-[13px] text-slate-500">{card.sub}</span>
+                    <RefreshCw size={14} className={loadingMetrics ? "animate-spin" : ""} aria-hidden="true" />
+                    {loadingMetrics ? t("common.loading", "Đang tải...") : t("common.refresh", "Làm mới")}
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => selectTab("shifts")}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#282828] px-3.5 py-2 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f]"
+                  >
+                    <CalendarClock size={15} aria-hidden="true" />
+                    {L("Xem lịch làm việc", "View work schedule")}
+                  </button>
+                </div>
+              </div>
+
+              <section aria-label={L("Số liệu hôm nay", "Today's numbers")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {kpiCards.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => {
+                        if (card.tab) selectTab(card.tab);
+                        else if (card.overviewTab) setOverviewTab(card.overviewTab);
+                      }}
+                      className={`${CARD_CLASS} group relative block p-4 text-left transition hover:border-[#9a9389]`}
+                    >
+                      <ChevronRight size={18} className="absolute right-3 top-3.5 text-[#9a9389] transition group-hover:translate-x-0.5" aria-hidden="true" />
+                      <div className="flex items-center gap-1.5 pr-5 text-[11px] font-bold uppercase tracking-wide text-[#3d3a35] dark:text-zinc-400">
+                        <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
+                        {card.label}
+                      </div>
+                      <div className={`mt-1.5 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100 ${card.valueClass || ""}`}>
+                        {loadingMetrics ? "..." : card.value}
+                      </div>
+                      <div className="mt-1 text-xs text-[#4e493f] dark:text-zinc-400">{card.sub}</div>
+                      {card.showBar && (
+                        <div className="relative mt-2.5 h-1.5 rounded-full bg-[#f1f0ea] dark:bg-zinc-800">
+                          <div
+                            className="h-full rounded-full bg-[#282828] dark:bg-zinc-200"
+                            style={{ width: `${Math.max(0, Math.min(100, Number(occupancyRate) || 0))}%` }}
+                          />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </section>
 
-              <section className="rounded-xl border border-[#dce4ee] bg-white p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="m-0 text-[17px] font-semibold">{L("Nhận kho chờ bàn giao", "Check-ins awaiting handover")}</h2>
-                  <span className="text-[13px] text-slate-500">
-                    {confirmedReservations} {L("đơn được giao cho bạn", "assigned to you")}
-                  </span>
+              <section className={`${CARD_CLASS} flex flex-col overflow-hidden`} aria-label={L("Nhiệm vụ và sự cố hôm nay", "Today's tasks and incidents")}>
+                <div role="tablist" aria-label={L("Phân mục tổng quan", "Overview sections")} className="flex shrink-0 flex-wrap gap-6 border-b border-[#c8c1b6] bg-[#f7f5ef] px-5 dark:border-zinc-800 dark:bg-zinc-800/50">
+                  {[
+                    { key: "tasks", label: L("Nhiệm vụ", "Tasks"), count: totalTasks },
+                    { key: "incidents", label: L("Sự cố", "Incidents"), count: myAssignedTickets.length },
+                  ].map((item) => {
+                    const on = overviewTab === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => setOverviewTab(item.key)}
+                        className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 pt-3 text-xs font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+                          on
+                            ? "border-[#835132] text-[#835132]"
+                            : "border-transparent text-[#4e493f] hover:text-[#1c1b19] dark:text-zinc-400 dark:hover:text-zinc-100"
+                        }`}
+                      >
+                        {item.label}
+                        <span
+                          className={`min-w-[18px] rounded-full px-1.5 py-px text-[10.5px] tracking-normal transition-colors ${
+                            on ? "bg-[#835132] text-[#fffefa]" : "bg-[#ebe8e0] text-[#3d3a35] dark:bg-zinc-700 dark:text-zinc-200"
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {checkInModule}
+
+                <div role="tabpanel" className="p-5 space-y-3">
+                  {overviewTab === "tasks" && (
+                    <>
+                      <div className="w-full sm:w-56">
+                        <SelectDropdown
+                          value={taskFilter}
+                          onChange={(e) => setTaskFilter(e?.target?.value ?? e)}
+                          className="w-full"
+                        >
+                          {taskFilterItems.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {`${item.label} (${item.count})`}
+                            </option>
+                          ))}
+                        </SelectDropdown>
+                      </div>
+
+                      {filteredTasks.length === 0 ? (
+                        <div className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54]">
+                          {t("common.no_data", "Không có dữ liệu")}
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {filteredTasks.map((task) => {
+                            const isDone = task.status === "done" || task.status === "completed";
+                            const isSevere = task.status === "blocked";
+                            const isInProgress = task.status === "in_progress";
+                            const tckMatch = (task.title || "").match(/#(TCK-[A-Z0-9-]+)/i);
+                            const linkedTicket = supportTickets.find(
+                              (tk) =>
+                                (task.ticketId && tk.id === task.ticketId) ||
+                                (tckMatch &&
+                                  tk.ticketNo &&
+                                  tk.ticketNo.toUpperCase() === tckMatch[1].toUpperCase())
+                            );
+
+                            return (
+                              <div
+                                key={task.id}
+                                className={`p-3.5 rounded-lg border transition-all space-y-2.5 ${
+                                  isDone
+                                    ? "border-emerald-200 bg-emerald-50/25"
+                                    : isSevere
+                                    ? "border-rose-200 bg-rose-50/25"
+                                    : "border-[#d2cfc6] bg-[#f7f5ef]/70"
+                                }`}
+                              >
+                                <div className="flex justify-between items-start gap-2">
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <strong className="text-xs font-bold text-[#1c1b19] dark:text-zinc-100">
+                                        {task.title || `Task #${task.id}`}
+                                      </strong>
+                                      {task.taskType && (
+                                        <span className="rounded bg-[#f1f0ea] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#4e493f]">
+                                          {getTaskTypeLabel(task.taskType, lang !== "en")}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-[11px] text-[#655e54] mt-0.5">
+                                      <span>{task.facilityCode || "HCM-TD"}</span>
+                                      <span>•</span>
+                                      {isDone ? (
+                                        <span className="font-semibold text-emerald-700">✓ {L("Đã khắc phục xong", "Resolved")}</span>
+                                      ) : isSevere ? (
+                                        <span className="font-semibold text-rose-600">⚠ {L("Hư hỏng nặng - Đổi kho", "Severe damage - unit swap")}</span>
+                                      ) : isInProgress ? (
+                                        <span className="font-semibold text-blue-700">{L("Đang kiểm tra / Xử lý", "Checking / In progress")}</span>
+                                      ) : (
+                                        <span className="font-semibold text-amber-700">{L("Chưa bắt đầu", "Not started")}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`text-xs font-bold ${
+                                      isDone
+                                        ? "text-emerald-700"
+                                        : isSevere
+                                        ? "text-rose-600"
+                                        : "text-[#1c1b19] dark:text-zinc-100"
+                                    }`}
+                                  >
+                                    {task.progressPercent ?? 0}%
+                                  </span>
+                                </div>
+
+                                <div className="space-y-2">
+                                  <StaffTaskStatus task={task} onUpdated={handleUpdateTask} />
+                                  {linkedTicket && (
+                                    <div className="flex justify-end pt-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedTicket(linkedTicket)}
+                                        className="inline-flex items-center gap-1.5 rounded-md border border-[#d6b36a] bg-[#fef0c7] px-3 py-1.5 text-xs font-semibold text-[#93370d] hover:bg-[#fde3a7] transition cursor-pointer"
+                                      >
+                                        <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+                                        <span>{L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}</span>
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {overviewTab === "incidents" && (
+                    <>
+                      <div className="w-full sm:w-56">
+                        <SelectDropdown
+                          value={incidentFilter}
+                          onChange={(e) => setIncidentFilter(e?.target?.value ?? e)}
+                          className="w-full"
+                        >
+                          <option value="all">{`${L("Tất cả", "All")} (${myAssignedTickets.length})`}</option>
+                          <option value="active">{`${L("Đang xử lý", "In progress")} (${activeTickets.length})`}</option>
+                          <option value="done">{`${L("Đã xong", "Resolved")} (${completedTickets.length})`}</option>
+                        </SelectDropdown>
+                      </div>
+
+                      {filteredIncidents.length === 0 ? (
+                        <div className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54]">
+                          {L("Không có sự cố nào phù hợp.", "No incidents found.")}
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {filteredIncidents.map((tk) => {
+                            const isUrgent = tk.priority === "urgent" || tk.priority === "high";
+                            const isResolved = tk.status === "resolved" || tk.status === "closed" || tk.status === "completed";
+                            return (
+                              <div
+                                key={tk.id}
+                                className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-4 px-3.5 py-2.5 text-xs ${
+                                  isResolved
+                                    ? "border-[#b7e1cd] border-l-[#027a48] bg-[#f4fbf7]"
+                                    : isUrgent
+                                    ? "border-[#f3b4ae] border-l-[#d92d20] bg-[#fff6f5]"
+                                    : "border-[#ecd6a3] border-l-[#dc6803] bg-[#fffbf0]"
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-bold text-[#1c1b19]">#{tk.ticketNo}</span>
+                                    <span className="rounded bg-[#f1f0ea] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase text-[#4e493f]">
+                                      {tk.category || "issue"}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-[#655e54]">
+                                      {tk.status}
+                                    </span>
+                                  </div>
+                                  <div className="font-semibold text-[#1c1b19]">{tk.subject}</div>
+                                  <div className="text-[11px] text-[#4e493f]">
+                                    {tk.unitCode ? `${L("Ô kho", "Unit")} ${tk.unitCode} • ` : ""}
+                                    {tk.customerName || L("Khách hàng", "Customer")}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTicket(tk)}
+                                  className="shrink-0 rounded-md bg-[#282828] px-3 py-1.5 text-xs font-semibold text-[#fffefa] hover:bg-[#4e493f] transition cursor-pointer"
+                                >
+                                  {L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </section>
-            </>
+            </div>
           )}
 
           {activeTab !== "overview" && (
-            <section className="rounded-xl border border-[#dce4ee] bg-white p-5 space-y-4">
+            <div className="gb-page-in">
               {activeTab !== "shifts" && (
-                <h1 className="m-0 text-lg font-semibold text-[#0b1c30] dark:text-zinc-100">{pageTitles[activeTab]}</h1>
+                <h1 className="mb-4 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100">
+                  {pageTitles[activeTab]}
+                </h1>
               )}
-              {activeTab === "checkin" && checkInModule}
-              {activeTab === "moveout" && <StaffMoveOutTab facilityId={selectedFacilityId} />}
-              {activeTab === "units" && <StaffFacilityUnits initialFacilityId={selectedFacilityId} />}
-              {activeTab === "access" && <StaffAccessEventsPanel facilityId={selectedFacilityId} />}
-              {activeTab === "shifts" && (
-                <StaffWeeklyTimetable shifts={myShifts} loading={shiftsLoading} error={shiftsError} onReload={loadMyShifts} />
-              )}
-              {activeTab === "issues" && (
-
-                  <div className="space-y-4">
-
-                    <div className="flex flex-wrap items-center gap-3">
-
-                      <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-
-                        {L("Nhiệm vụ", "Tasks")}
-
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
-
-                        {taskFilterItems.map((item) => (
-
-                          <button
-
-                            key={item.id}
-
-                            type="button"
-
-                            onClick={() => setTaskFilter(item.id)}
-
-                            className={`px-2.5 py-1 rounded transition cursor-pointer ${
-
-                              taskFilter === item.id
-
-                                ? "bg-white text-slate-900 shadow-xs"
-
-                                : "text-slate-500 hover:text-slate-900"
-
-                            }`}
-
-                          >
-
-                            {item.label} ({item.count})
-
-                          </button>
-
-                        ))}
-
-                      </div>
-
-                    </div>
-
-
-
-                    {filteredTasks.length === 0 ? (
-
-                      <div className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">
-
-                        {t("common.no_data", "Không có dữ liệu")}
-
-                      </div>
-
-                    ) : (
-
-                      filteredTasks.map((task) => {
-
-                        const isDone = task.status === "done" || task.status === "completed";
-
-                        const isSevere = task.status === "blocked";
-
-                        const isInProgress = task.status === "in_progress";
-
-                        const tckMatch = (task.title || "").match(/#(TCK-[A-Z0-9-]+)/i);
-                        const linkedTicket = supportTickets.find(
-                          (tk) =>
-                            (task.ticketId && tk.id === task.ticketId) ||
-                            (tckMatch &&
-                              tk.ticketNo &&
-                              tk.ticketNo.toUpperCase() === tckMatch[1].toUpperCase())
-                        );
-
-                        return (
-
-                          <div
-
-                            key={task.id}
-
-                            className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
-
-                              isDone
-
-                                ? "border-emerald-200 bg-emerald-50/25"
-
-                                : isSevere
-
-                                ? "border-rose-200 bg-rose-50/25"
-
-                                : "border-slate-200 bg-slate-50/60"
-
-                            }`}
-
-                          >
-
-                            <div className="flex justify-between items-start gap-2">
-
-                              <div>
-
-                                <strong className="text-xs font-bold text-slate-900">
-
-                                  {task.title || `Task #${task.id}`}
-
-                                </strong>
-
-                                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
-
-                                  <span>{task.facilityCode || "HCM-TD"}</span>
-
-                                  <span>•</span>
-
-                                  {isDone ? (
-
-                                    <span className="font-semibold text-emerald-700">✓ {L("Đã khắc phục xong", "Resolved")}</span>
-
-                                  ) : isSevere ? (
-
-                                    <span className="font-semibold text-rose-600">⚠ {L("Hư hỏng nặng - Đổi kho", "Severe damage - unit swap")}</span>
-
-                                  ) : isInProgress ? (
-
-                                    <span className="font-semibold text-blue-700">{L("Đang kiểm tra / Xử lý", "Checking / In progress")}</span>
-
-                                  ) : (
-
-                                    <span className="font-semibold text-amber-700">{L("Chưa bắt đầu", "Not started")}</span>
-
-                                  )}
-
-                                </div>
-
-                              </div>
-
-                              <span
-
-                                className={`text-xs font-bold ${
-
-                                  isDone
-
-                                    ? "text-emerald-700"
-
-                                    : isSevere
-
-                                    ? "text-rose-600"
-
-                                    : "text-zinc-900 dark:text-zinc-100"
-
-                                }`}
-
-                              >
-
-                                {task.progressPercent ?? 0}%
-
-                              </span>
-
-                            </div>
-
-                            <div className="space-y-2">
-
-                              <StaffTaskStatus task={task} onUpdated={handleUpdateTask} />
-
-                              {linkedTicket && (
-                                <div className="flex justify-end pt-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedTicket(linkedTicket)}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
-                                  >
-                                    <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-                                    <span>{L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}</span>
-                                  </button>
-                                </div>
-                              )}
-
-                            </div>
-
-                          </div>
-
-                        );
-
-                      })
-
-                    )}
-
-                    {myAssignedTickets.length > 0 && (
-                      <div className="pt-3 border-t border-slate-200 space-y-2.5">
-                        <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          {L("Ticket hỗ trợ & sự cố", "Support & incident tickets")} ({myAssignedTickets.length})
-                        </h4>
-                        {myAssignedTickets.map((tk) => (
-                          <div
-                            key={tk.id}
-                            className="p-3 rounded-xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2"
-                          >
-                            <div className="space-y-0.5">
-                              <div className="text-xs font-bold text-slate-900">
-                                #{tk.ticketNo} • {tk.subject}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {tk.unitCode ? `${L("Ô kho", "Unit")} ${tk.unitCode} • ` : ""}
-                                {tk.customerName || L("Khách hàng", "Customer")} • {L("Trạng thái", "Status")}: {tk.status}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedTicket(tk)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
-                            >
-                              <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-                              <span>{L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}</span>
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                  </div>
-
-              )}
-            </section>
+              <section className={`${CARD_CLASS} ${activeTab === "profile" ? "p-0 overflow-hidden" : "p-5 space-y-4"}`}>
+                {activeTab === "checkin" && checkInModule}
+                {activeTab === "moveout" && <StaffMoveOutTab facilityId={selectedFacilityId} />}
+                {activeTab === "units" && <StaffFacilityUnits initialFacilityId={selectedFacilityId} />}
+                {activeTab === "access" && <StaffAccessEventsPanel facilityId={selectedFacilityId} />}
+                {activeTab === "profile" && <StaffProfilePanel />}
+                {activeTab === "shifts" && (
+                  <StaffWeeklyTimetable
+                    tasks={tasks}
+                    reservations={reservations}
+                    moveOuts={moveOuts}
+                    tickets={myAssignedTickets}
+                    loading={loadingMetrics}
+                    onReload={() => {
+                      if (selectedFacilityId) loadDashboardData(selectedFacilityId);
+                    }}
+                    onNavigateTab={(tab) => setActiveTab(tab)}
+                    onOpenTicket={(tk) => setSelectedTicket(tk)}
+                  />
+                )}
+              </section>
+            </div>
           )}
         </main>
       </div>

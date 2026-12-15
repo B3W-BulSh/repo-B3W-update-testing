@@ -40,7 +40,7 @@ function NavIndicator({ activeId, watch }) {
 }
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath,
+ navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath, profilePath = "/account/profile",
  // Tùy chọn (chỉ cổng nhân viên dùng): nút thu gọn cả menu và sổ ra / thu vào từng nhóm.
  collapsible = false, collapsed = false, onToggleCollapse }) {
   const { t } = useLanguage();
@@ -105,10 +105,11 @@ export default function AdminSidebar({
       {/* Navigation list: flex-1 min-h-0 overflow-y-auto ensures it never overlaps footer */}
       <nav aria-label="Management Navigation" className="relative flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
         {navGroups.map((group) => {
-          const groupOpen = !collapsible || narrow || !closedGroups.includes(group.id);
+          const hasLabel = Boolean(group.label);
+          const groupOpen = !hasLabel || !collapsible || narrow || !closedGroups.includes(group.id);
           return (
           <div key={group.id} className="space-y-1">
-            {narrow ? (
+            {!hasLabel ? null : narrow ? (
               <hr className="mx-1 border-zinc-800" />
             ) : collapsible ? (
               <button
@@ -166,11 +167,14 @@ export default function AdminSidebar({
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">
         <Link
-          to="/account/profile"
+          to={profilePath}
           onClick={onClose}
+          aria-current={activeId === "profile" ? "page" : undefined}
           aria-label={narrow ? t("nav.profile", "Hồ sơ cá nhân") : undefined}
           title={narrow ? t("nav.profile", "Hồ sơ cá nhân") : undefined}
-          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-300 hover:bg-zinc-900 hover:text-white transition ${narrow ? "justify-center" : ""}`}
+          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${narrow ? "justify-center" : ""} ${
+            activeId === "profile" ? "bg-zinc-800 text-white" : "text-slate-300 hover:bg-zinc-900 hover:text-white"
+          }`}
         >
           <span className="material-symbols-outlined text-[18px] text-zinc-400">manage_accounts</span>
           {!narrow && <span>{t("nav.profile", "Hồ sơ cá nhân")}</span>}

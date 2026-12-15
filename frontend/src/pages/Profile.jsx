@@ -1,10 +1,9 @@
-import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import Header from "../components/Header";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
-import authApi from "../services/api/authApi";
-import mediaService from "../api/mediaService";
+import { useAccountProfile } from "../hooks/useAccountProfile";
+import { usePasswordChange } from "../hooks/usePasswordChange";
 import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
@@ -17,58 +16,21 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Building2,
   BadgeCheck,
   AlertCircle,
   Phone,
-  UserCheck,
   FileText,
   CheckCircle2,
   Briefcase,
-  Smartphone,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
 
-const unwrap = (res) => res?.data ?? res;
-
 export default function Profile() {
-  const { user, updateAvatar, updateUser, refreshUser } = useAuth();
-  const { t, lang, formatDate } = useLanguage();
+  const { user } = useAuth();
+  const { lang, formatDate } = useLanguage();
   const isVi = lang === "vi";
 
-  const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({
-    fullName: "",
-    phoneNumber: "",
-    identityNumber: "",
-    address: "",
-    emergencyContactName: "",
-    emergencyContactPhone: "",
-    companyName: "",
-    taxId: "",
-    invoiceAddress: "",
-  });
-  const [showVat, setShowVat] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || "");
-  const [saving, setSaving] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [showPresets, setShowPresets] = useState(false);
-  const [msg, setMsg] = useState({ type: "", text: "" });
-
-  // Change Password State
-  const [pwForm, setPwForm] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmNewPassword: "",
-  });
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [showConfirmPw, setShowConfirmPw] = useState(false);
-  const [savingPw, setSavingPw] = useState(false);
-  const [pwMsg, setPwMsg] = useState({ type: "", text: "" });
-
-  const fileInputRef = useRef(null);
 
   const userRoles = (user?.roles || []).map((r) => String(r).toLowerCase());
   const isAdmin = hasAnyRole(userRoles, ADMIN_ROLES);
@@ -76,7 +38,39 @@ export default function Profile() {
   const isStaff = hasAnyRole(userRoles, STAFF_ROLES);
   const isOperations = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
   const isEmployee = isAdmin || isOperations || isManager || isStaff;
+  const isStaffOnly = isStaff && !isAdmin && !isManager && !isOperations;
   const customer = !isEmployee && hasAnyRole(userRoles, CUSTOMER_ROLES);
+  const {
+    profile,
+    form,
+    setForm,
+    showVat,
+    setShowVat,
+    avatarUrl,
+    saving,
+    uploadingAvatar,
+    showPresets,
+    setShowPresets,
+    msg,
+    fileInputRef,
+    handleFileUpload,
+    handleSelectPreset,
+    handleRemoveAvatar,
+    submitProfile,
+  } = useAccountProfile({ isEmployee, allowVat: true, isVi });
+  const {
+    pwForm,
+    setPwForm,
+    showCurrentPw,
+    setShowCurrentPw,
+    showNewPw,
+    setShowNewPw,
+    showConfirmPw,
+    setShowConfirmPw,
+    savingPw,
+    pwMsg,
+    submitChangePassword,
+  } = usePasswordChange(isVi);
   const avatar = useCustomerAvatar(avatarUrl);
 
   const roleBadge = isAdmin
@@ -125,186 +119,11 @@ export default function Profile() {
       : "Displayed on navigation header, reservation approvals and manager reports."
     : isStaff
     ? isVi
-      ? "Hiển thị trên thanh điều hướng, phân công ca trực và biên bản kiểm tra bàn giao."
-      : "Displayed on navigation header, shift roster and inspection handover reports."
+      ? "Hiển thị trên thanh điều hướng, lịch công việc và biên bản kiểm tra bàn giao."
+      : "Displayed on navigation header, work schedule and inspection handover reports."
     : isVi
     ? "Hiển thị trên thanh điều hướng và hồ sơ hợp đồng thuê kho."
     : "Displayed across navigation header and rental contract profiles.";
-
-  const load = async () => {
-    try {
-      const p = unwrap(await authApi.getProfile());
-      setProfile(p);
-      setForm({
-        fullName: p.fullName || user?.fullName || "",
-        phoneNumber: p.phoneNumber || user?.phoneNumber || "",
-        identityNumber: p.identityNumber || "",
-        address: p.address || "",
-        emergencyContactName: p.emergencyContactName || "",
-        emergencyContactPhone: p.emergencyContactPhone || "",
-        companyName: p.companyName || "",
-        taxId: p.taxId || "",
-        invoiceAddress: p.invoiceAddress || "",
-      });
-      if (p.companyName || p.taxId || p.invoiceAddress) {
-        setShowVat(true);
-      }
-      const savedAvatar = user?.id ? localStorage.getItem(`storage_user_avatar_${user.id}`) : null;
-      if (savedAvatar) setAvatarUrl(savedAvatar);
-      else if (user?.avatarUrl) setAvatarUrl(user.avatarUrl);
-    } catch (err) {
-      setMsg({ type: "error", text: err?.message || (isVi ? "Không tải được hồ sơ." : "Unable to load profile.") });
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  // Live avatar selection from file upload
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setMsg({ type: "error", text: isVi ? "Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)." : "Please select an image file." });
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setMsg({ type: "error", text: isVi ? "Dung lượng ảnh tối đa là 5MB." : "Image must be smaller than 5MB." });
-      return;
-    }
-
-    setUploadingAvatar(true);
-    setMsg({ type: "", text: "" });
-
-    try {
-      let finalUrl = "";
-      try {
-        const uploadRes = await mediaService.upload(file);
-        if (uploadRes?.url) finalUrl = uploadRes.url;
-      } catch {
-        // Fallback to data URL for seamless local preview / offline dev
-        finalUrl = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (evt) => resolve(evt.target.result);
-          reader.readAsDataURL(file);
-        });
-      }
-
-      if (finalUrl) {
-        setAvatarUrl(finalUrl);
-        updateAvatar?.(finalUrl);
-        setMsg({ type: "ok", text: isVi ? "Ảnh đại diện đã được cập nhật ngay lập tức!" : "Avatar updated successfully!" });
-      }
-    } catch (err) {
-      setMsg({ type: "error", text: err?.message || (isVi ? "Lỗi tải ảnh đại diện." : "Failed to upload avatar.") });
-    } finally {
-      setUploadingAvatar(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const handleSelectPreset = (url) => {
-    setAvatarUrl(url);
-    updateAvatar?.(url);
-    setShowPresets(false);
-    setMsg({ type: "ok", text: isVi ? "Ảnh đại diện đã được cập nhật ngay lập tức!" : "Avatar updated successfully!" });
-  };
-
-  const handleRemoveAvatar = () => {
-    setAvatarUrl("");
-    updateAvatar?.("");
-    setMsg({ type: "ok", text: isVi ? "Đã gỡ ảnh đại diện." : "Avatar removed." });
-  };
-
-  const submitProfile = async (e) => {
-    e.preventDefault();
-
-    // CCCD Validation for Customer when first-time entering
-    if (!isEmployee && !profile?.identityNumberLocked && form.identityNumber) {
-      const cccdRegex = /^\d{12}$/;
-      if (!cccdRegex.test(form.identityNumber.trim())) {
-        setMsg({
-          type: "error",
-          text: isVi
-            ? "Số CCCD phải gồm đúng 12 chữ số theo chuẩn thẻ Căn cước công dân Việt Nam."
-            : "Citizen ID must be exactly 12 digits according to Vietnam National ID standard.",
-        });
-        return;
-      }
-    }
-
-    setSaving(true);
-    setMsg({ type: "", text: "" });
-    try {
-      const payload = {
-        fullName: form.fullName,
-        phoneNumber: form.phoneNumber,
-        address: form.address,
-        identityNumber: form.identityNumber,
-        emergencyContactName: form.emergencyContactName,
-        emergencyContactPhone: form.emergencyContactPhone,
-        companyName: showVat ? form.companyName : null,
-        taxId: showVat ? form.taxId : null,
-        invoiceAddress: showVat ? form.invoiceAddress : null,
-      };
-
-      const p = unwrap(await authApi.updateProfile(payload));
-      setProfile(p);
-      if (updateUser) {
-        updateUser({
-          fullName: isEmployee ? (profile?.fullName || form.fullName) : form.fullName,
-          phoneNumber: form.phoneNumber,
-          avatarUrl: avatarUrl || null,
-        });
-      }
-      if (refreshUser) await refreshUser();
-      setMsg({ type: "ok", text: isVi ? "Lưu thông tin hồ sơ thành công!" : "Profile updated successfully!" });
-    } catch (err) {
-      setMsg({ type: "error", text: err?.message || (isVi ? "Cập nhật thất bại." : "Failed to update profile.") });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitChangePassword = async (e) => {
-    e.preventDefault();
-    setPwMsg({ type: "", text: "" });
-
-    if (!pwForm.currentPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Vui lòng nhập mật khẩu hiện tại." : "Please enter your current password." });
-      return;
-    }
-    if (!pwForm.newPassword || pwForm.newPassword.length < 6) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu mới phải có ít nhất 6 ký tự." : "New password must be at least 6 characters." });
-      return;
-    }
-    if (pwForm.newPassword !== pwForm.confirmNewPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu xác nhận không khớp với mật khẩu mới." : "Password confirmation does not match." });
-      return;
-    }
-    if (pwForm.newPassword === pwForm.currentPassword) {
-      setPwMsg({ type: "error", text: isVi ? "Mật khẩu mới không được trùng với mật khẩu hiện tại." : "New password cannot be the same as current password." });
-      return;
-    }
-
-    setSavingPw(true);
-    try {
-      await authApi.changePassword({
-        currentPassword: pwForm.currentPassword,
-        newPassword: pwForm.newPassword,
-        confirmNewPassword: pwForm.confirmNewPassword,
-      });
-      setPwMsg({ type: "ok", text: isVi ? "Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn." : "Password changed successfully!" });
-      setPwForm({ currentPassword: "", newPassword: "", confirmNewPassword: "" });
-    } catch (err) {
-      setPwMsg({ type: "error", text: err?.message || (isVi ? "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại." : "Failed to change password.") });
-    } finally {
-      setSavingPw(false);
-    }
-  };
 
   const outOfEdits = !isEmployee && profile && profile.remainingEditsThisMonth <= 0;
   const inputStyle =
@@ -314,6 +133,10 @@ export default function Profile() {
     .trim()
     .charAt(0)
     .toUpperCase();
+
+  if (isStaffOnly) {
+    return <Navigate to="/staff/dashboard?tab=profile" replace />;
+  }
 
   return (
     <div className={customer ? "night-dashboard customer-profile" : "min-h-screen bg-[#f8faff] text-[#0b1c30]"}>
@@ -461,7 +284,7 @@ export default function Profile() {
                     {isVi ? "Mã nhân sự nội bộ" : "Employee Code"}
                   </span>
                   <span className="font-mono font-bold text-slate-900 text-sm mt-0.5 block">
-                    {profile?.employeeCode || (isManager ? "MGR-TD-01" : "STF-TD-001")}
+                    {profile?.employeeCode || "—"}
                   </span>
                 </div>
 
@@ -529,7 +352,7 @@ export default function Profile() {
                     {isVi ? "Mã định danh quản trị" : "Admin ID Code"}
                   </span>
                   <span className="font-mono font-bold text-slate-900 text-sm mt-0.5 block">
-                    {profile?.employeeCode || "ADM-SYS-001"}
+                    {profile?.employeeCode || "—"}
                   </span>
                 </div>
 
@@ -598,7 +421,7 @@ export default function Profile() {
                       required={!isEmployee && !profile.identityNumberLocked}
                       disabled={isEmployee || profile.identityNumberLocked}
                       maxLength={12}
-                      value={isEmployee ? (profile.identityNumber || "079198007777") : form.identityNumber}
+                      value={isEmployee ? (profile.identityNumber || "") : form.identityNumber}
                       onChange={(e) => setForm({ ...form, identityNumber: e.target.value.replace(/\D/g, "") })}
                       placeholder={isVi ? "12 chữ số theo thẻ CCCD gắn chip (VD: 079198007777)" : "12-digit Vietnam Citizen ID"}
                     />
