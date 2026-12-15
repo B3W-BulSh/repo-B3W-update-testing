@@ -262,6 +262,7 @@ public class StaffController : ControllerBase
     /// Nhân viên nghiệm thu trả kho (Move-out inspection).
     /// </summary>
     [HttpPost("move-outs/{id:long}/inspect")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<InspectMoveOutResultDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> InspectMoveOut(
         [FromRoute] long id,

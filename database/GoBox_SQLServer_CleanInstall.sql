@@ -452,6 +452,18 @@ CREATE INDEX reservations_facility_rate_id_idx ON [core].reservations (facility_
 CREATE INDEX reservations_open_hold_idx ON [core].reservations (hold_until)
     WHERE status IN ('pending', 'awaiting_deposit');
 
+IF OBJECT_ID(N'core.check_in_codes', N'U') IS NULL
+BEGIN
+    CREATE TABLE [core].check_in_codes (
+        reservation_id bigint PRIMARY KEY REFERENCES [core].reservations(id) ON DELETE CASCADE,
+        digest binary(32) NOT NULL,
+        expires_at datetimeoffset NOT NULL,
+        failures int NOT NULL,
+        verified_by bigint NULL,
+        revision uniqueidentifier NOT NULL
+    );
+END;
+
 CREATE TABLE [core].rental_agreements (
     id bigint IDENTITY(1,1) PRIMARY KEY,
     agreement_no nvarchar(255) NOT NULL UNIQUE,
@@ -1706,19 +1718,33 @@ BEGIN
         THROW 51028, 'Appointment must use its reservation/agreement facility.', 1;
     END;
 
+    -- FR-2-01 / FR-5-14: validate check-in at assignment and completion.
+    -- Preserve historical assignees when only cancelling or editing notes.
+    DECLARE @now datetimeoffset(7) = SYSUTCDATETIME();
     IF EXISTS (
         SELECT 1 FROM inserted i
+        LEFT JOIN deleted d ON d.id = i.id
+        CROSS APPLY (VALUES (CASE WHEN i.appointment_type = 'check_in'
+                                   THEN @now ELSE i.starts_at END)) v(effective_at)
         WHERE i.assigned_staff_id IS NOT NULL
+          AND (i.appointment_type <> 'check_in' OR d.assigned_staff_id IS NULL
+               OR d.assigned_staff_id <> i.assigned_staff_id OR d.facility_id <> i.facility_id
+               OR d.appointment_type <> i.appointment_type
+               OR (i.status IN ('scheduled','confirmed','in_progress','completed') AND d.status <> i.status))
           AND NOT EXISTS (
               SELECT 1 FROM [core].[staff_facility_assignments] sfa
+              JOIN [core].[employee_profiles] ep ON ep.user_id = sfa.employee_id
+              JOIN [core].[users] u ON u.id = ep.user_id
               WHERE sfa.employee_id = i.assigned_staff_id
                 AND sfa.facility_id = i.facility_id
-                AND sfa.starts_at <= i.starts_at
-                AND (sfa.ends_at IS NULL OR i.starts_at < sfa.ends_at)
+                AND sfa.starts_at <= v.effective_at
+                AND (sfa.ends_at IS NULL OR v.effective_at < sfa.ends_at)
+                AND (i.appointment_type <> 'check_in'
+                     OR (ep.employment_status = 'active' AND u.status = 'active'))
           )
     )
     BEGIN
-        THROW 51029, 'Assigned staff is not assigned to this facility at appointment time.', 1;
+        THROW 51029, 'Staff assignment is not valid for this facility and operation.', 1;
     END
 END;
 GO
@@ -2677,8 +2703,8 @@ IF DB_NAME() <> N'GoBox'
 IF SCHEMA_ID(N'core') IS NULL OR SCHEMA_ID(N'api') IS NULL OR SCHEMA_ID(N'auth_private') IS NULL
     THROW 51002, 'Validation failed: one or more required schemas are missing.', 1;
 
-IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'core')) <> 58
-    THROW 51003, 'Validation failed: expected 58 core tables.', 1;
+IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'core')) <> 59
+    THROW 51003, 'Validation failed: expected 59 core tables.', 1;
 
 IF (SELECT COUNT(*) FROM sys.sequences WHERE schema_id = SCHEMA_ID(N'core')) <> 5
     THROW 51004, 'Validation failed: expected 5 core sequences.', 1;

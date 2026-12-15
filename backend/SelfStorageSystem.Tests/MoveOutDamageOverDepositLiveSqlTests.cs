@@ -85,6 +85,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         hookRes.EnsureSuccessStatusCode();
 
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
+        factory.Desk.Set(today, 11);
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
@@ -115,23 +116,49 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
 
         decimal deposit;
         long refundsBefore;
+        int invoicesBefore;
+        string statusBefore;
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
             deposit = (await db.RentalAgreements.AsNoTracking().FirstAsync(a => a.Id == agrId)).DepositBalance;
+            invoicesBefore = await db.Invoices.CountAsync(i => i.AgreementId == agrId);
+            statusBefore = (await db.MoveOutRequests.SingleAsync(m => m.Id == mo.Id)).Status;
             refundsBefore = await db.Refunds.CountAsync(r => r.AgreementId == agrId);
         }
         Assert.True(deposit > 0m, "Test precondition: the agreement must hold a deposit.");
         var charge = deposit + 500_000m;
 
-        var inspResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{mo.Id}/inspect", new InspectMoveOutRequest(
+        var report = new InspectMoveOutRequest(
             OverallCondition: "damaged",
             Summary: "Door broken",
             DamageItems:
             [
                 new StaffInspectionDamageItemDto { ItemName = "Door", Condition = "damaged", ChargeAmount = charge }
             ]
-        ));
+        );
+
+        // #226: neither route may create its own inspection or settle an unassigned move-out.
+        foreach (var prefix in new[] { "/api/staff", "/api/v1/staff" })
+        {
+            var denied = await staff.PostAsJsonAsync($"{prefix}/move-outs/{mo.Id}/inspect", report);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            Assert.Contains("Staff.MoveOutNotAssigned", await denied.Content.ReadAsStringAsync());
+        }
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            Assert.False(await db.Inspections.AnyAsync(i => i.AgreementId == agrId && i.InspectionType == InspectionTypeConstants.CheckOut));
+            Assert.Equal(deposit, (await db.RentalAgreements.SingleAsync(a => a.Id == agrId)).DepositBalance);
+            Assert.Equal(refundsBefore, await db.Refunds.CountAsync(r => r.AgreementId == agrId));
+            Assert.Equal(invoicesBefore, await db.Invoices.CountAsync(i => i.AgreementId == agrId));
+            Assert.Equal(statusBefore, (await db.MoveOutRequests.SingleAsync(m => m.Id == mo.Id)).Status);
+        }
+
+        using var manager = await ClientForAsync("manager.hcm@example.test");
+        var assigned = await manager.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/assign-inspection", new { employeeId = 3 });
+        assigned.EnsureSuccessStatusCode();
+        var inspResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{mo.Id}/inspect", report);
         var body = await inspResp.Content.ReadAsStringAsync();
         Assert.True(inspResp.StatusCode == HttpStatusCode.OK, $"Expected 200 but got {(int)inspResp.StatusCode}: {body}");
 

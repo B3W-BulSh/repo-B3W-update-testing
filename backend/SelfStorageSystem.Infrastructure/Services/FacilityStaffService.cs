@@ -28,8 +28,10 @@ public partial class FacilityStaffService : IFacilityStaffService
         IOptions<PaymentSettings>? paymentOptions = null,
         IRealtimeNotifier? realtimeNotifier = null,
         IQrTokenService? qrTokenService = null,
-        IEmailService? emailService = null)
+        IEmailService? emailService = null,
+        TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         _dbContext = dbContext;
         _paymentSettings = paymentOptions?.Value ?? new PaymentSettings();
         _realtimeNotifier = realtimeNotifier;

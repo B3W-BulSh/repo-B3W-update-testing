@@ -1,5 +1,5 @@
 import apiClient from "../../api/apiClient";
-import { enc, toList, unwrap, unwrapRequired } from "./apiResponse";
+import { enc, toList, unwrap } from "./apiResponse";
 
 const staffRentalApi = {
   async getOverdueAgreements(facilityId) {
@@ -17,11 +17,6 @@ const staffRentalApi = {
   async getMoveOuts(params = {}) {
     const res = await apiClient.get("/v1/staff/move-outs", { params });
     return toList(unwrap(res, "Unable to load move-out requests."));
-  },
-
-  async inspectMoveOut(moveOutId, payload) {
-    const res = await apiClient.post(`/v1/staff/move-outs/${enc(moveOutId)}/inspect`, payload);
-    return unwrapRequired(res, "Unable to save the inspection.");
   },
 
   async getAssignedInspections(params = {}) {

@@ -209,7 +209,7 @@ public class FacilityStaffServiceTests
         db.StorageUnits.Add(unit);
         db.Reservations.Add(reservation);
         db.UnitAllocations.Add(allocation);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 102, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-10) });
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 102, EmployeeId = 3, FacilityId = 1, AssignmentRole = RoleConstants.FacilityStaff, StartsAt = DateTimeOffset.UtcNow.AddDays(-10) });
         await db.SaveChangesAsync();
 
         var service = new FacilityStaffService(db);
@@ -1115,7 +1115,7 @@ public class FacilityStaffServiceTests
         db.UnitTypes.AddRange(type1, type2);
         db.StorageUnits.AddRange(unitWrongFacility, unitWrongType, unitOccupied, unitValid);
         db.Reservations.Add(reservation);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 304, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 304, EmployeeId = 3, FacilityId = 1, AssignmentRole = RoleConstants.FacilityStaff, StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
         await db.SaveChangesAsync();
 
         var service = new FacilityStaffService(db);

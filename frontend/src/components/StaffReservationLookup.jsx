@@ -87,7 +87,45 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   const [checkInTarget, setCheckInTarget] = useState(null);
   const [kycMethod, setKycMethod] = useState("government_id");
   const [documentNumber, setDocumentNumber] = useState("");
-  const [fullNameMatched, setFullNameMatched] = useState(true);
+  const [fullNameMatched, setFullNameMatched] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [code, setCode] = useState("");
+  const [verified, setVerified] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const attempt = useRef(0);
+  const identityReady = fullNameMatched && (manual ? !!documentNumber.trim() : !!verified);
+
+  function resetIdentity(useManual) {
+    attempt.current++;
+    setChecking(false);
+    setCodeError("");
+    setError("");
+    setManual(useManual);
+    setCode("");
+    setVerified(null);
+    setFullNameMatched(false);
+    setDocumentNumber("");
+    setKycMethod("government_id");
+  }
+
+  async function verifyCode() {
+    if (checking || code.length !== 8) return;
+    const current = ++attempt.current;
+    setChecking(true);
+    setCodeError("");
+    try {
+      const result = await staffCheckInApi.verifyCode(checkInTarget.reservationId, code);
+      if (current === attempt.current) {
+        setVerified(result);
+        setCode("");
+      }
+    } catch (err) {
+      if (current === attempt.current) setCodeError(err.message);
+    } finally {
+      if (current === attempt.current) setChecking(false);
+    }
+  }
   const [kycNotes, setKycNotes] = useState("");
   const [overallCondition, setOverallCondition] = useState("good");
   const [checklistItems, setChecklistItems] = useState(DEFAULT_CHECKLIST);
@@ -146,7 +184,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   }, [searched, results, reservations, query, statusFilter, completedIds]);
 
   // #97: closing the KYC dialog also clears its error, so it does not reappear on the page behind.
-  const closeCheckIn = () => { setCheckInTarget(null); setError(""); };
+  const closeCheckIn = () => { resetIdentity(false); setCheckInTarget(null); setError(""); };
 
   // Khóa cuộn trang phía sau khi mở hộp thoại chi tiết khách hàng hoặc form KYC & Bàn giao.
   useEffect(() => {
@@ -167,8 +205,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
 
   function openCheckInForm(target) {
     setCheckInTarget(target);
-    setDocumentNumber("");
-    setFullNameMatched(true);
+    resetIdentity(!target.identityNumberMasked);
     setKycNotes("");
     setOverallCondition("good");
     setChecklistItems(DEFAULT_CHECKLIST.map((x) => ({ ...x })));
@@ -219,7 +256,8 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   async function submitCheckInConfirm(event) {
     event.preventDefault();
     if (!checkInTarget) return;
-    if (!documentNumber.trim()) {
+    if (!manual && !verified) return;
+    if (manual && !documentNumber.trim()) {
       setError(L("Vui lòng nhập số CCCD / Hộ chiếu của khách hàng.", "Enter the customer's ID card or passport number."));
       return;
     }
@@ -236,7 +274,8 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         overrideUnitId: null,
         identityVerification: {
           method: kycMethod,
-          documentNumber: documentNumber.trim(),
+          verificationToken: verified?.verificationToken,
+          documentNumber: manual ? documentNumber.trim() : "",
           fullNameMatched: Boolean(fullNameMatched),
           notes: kycNotes.trim() || undefined,
         },
@@ -502,12 +541,39 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0065ff] text-[13px] text-white">1</span>
                 {L("Xác minh giấy tờ", "Verify ID")}
               </legend>
+              {!manual && !verified && <>
+                <label htmlFor="desk-code" className="text-sm font-semibold">{L("Mã Check-in của khách", "Customer check-in code")}</label>
+                <div className="flex gap-2">
+                  <input id="desk-code" maxLength={8} autoComplete="off" spellCheck={false}
+                    value={code} disabled={checking} placeholder="A2BC3DEF"
+                    onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } }}
+                    className="h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 font-mono tracking-widest" />
+                  <button type="button" onClick={verifyCode} disabled={checking || code.length !== 8}
+                    className="rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">
+                    {checking ? "…" : L("Kiểm tra mã", "Verify code")}
+                  </button>
+                </div>
+                {codeError && <p role="alert" className="text-sm text-red-600">{codeError}</p>}
+              </>}
+              {verified && <div role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-950">
+                <strong>{L("Mã hợp lệ", "Valid code")} · {verified.fullName}</strong>
+                <div>CCCD · {verified.identityNumberMasked}</div>
+                <button type="button" className="text-sm underline" onClick={() => resetIdentity(false)}>
+                  {L("Nhập mã mới", "Enter new code")}
+                </button>
+              </div>}
+              {checkInTarget.identityNumberMasked && <button type="button" disabled={checking}
+                className="self-start text-sm font-semibold underline" onClick={() => resetIdentity(!manual)}>
+                {manual ? L("Dùng mã Check-in", "Use check-in code") : L("Xác minh thủ công bằng giấy tờ gốc", "Verify original ID manually")}
+              </button>}
+              {manual && <>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#44546f]">
                   {L("Loại giấy tờ", "ID type")}
                   <select
                     value={kycMethod}
-                    onChange={(e) => setKycMethod(e.target.value)}
+                    onChange={(e) => { setKycMethod(e.target.value); setFullNameMatched(false); }}
                     className="h-11 rounded-lg border border-[#c7d1db] bg-white px-3 text-sm font-normal text-[#172b4d] dark:bg-zinc-800 dark:text-zinc-100"
                   >
                     <option value="government_id">CCCD / CMND</option>
@@ -521,7 +587,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   <input
                     required
                     value={documentNumber}
-                    onChange={(e) => setDocumentNumber(e.target.value)}
+                    onChange={(e) => { setDocumentNumber(e.target.value); setFullNameMatched(false); }}
                     placeholder="079200000001"
                     className="h-11 rounded-lg border border-[#c7d1db] bg-white px-3 text-sm font-normal text-[#172b4d] dark:bg-zinc-800 dark:text-zinc-100"
                   />
@@ -532,14 +598,16 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   {L("CCCD đã đăng ký", "Registered ID")}: {checkInTarget.identityNumberMasked}
                 </span>
               )}
+              </>}
               <label className="flex items-center gap-2.5 text-sm">
                 <input
                   type="checkbox"
+                  disabled={manual ? !documentNumber.trim() : !verified}
                   checked={fullNameMatched}
                   onChange={(e) => setFullNameMatched(e.target.checked)}
                   className="h-[18px] w-[18px] accent-[#0065ff]"
                 />
-                <span>{L("Ảnh và họ tên trên giấy tờ khớp với tài khoản đặt chỗ", "Photo and name on the ID match the booking account")}</span>
+                <span>{L("Tôi đã đối chiếu ảnh, họ tên và số giấy tờ trên bản gốc với người nhận và hồ sơ", "I checked the original ID photo, name and number against the customer and booking")}</span>
               </label>
               <input
                 type="text"
@@ -552,7 +620,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             </fieldset>
 
             {/* Bước 2: tình trạng ô kho */}
-            <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+            <fieldset disabled={!identityReady} className="m-0 flex flex-col gap-3 border-0 p-0">
               <legend className="mb-3 flex items-center gap-2.5 p-0 text-[15px] font-semibold">
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0065ff] text-[13px] text-white">2</span>
                 {L("Tình trạng ô kho khi bàn giao", "Unit condition at handover")}
@@ -624,7 +692,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </button>
               <button
                 type="submit"
-                disabled={submittingCheckIn}
+                disabled={submittingCheckIn || !identityReady}
                 className="h-11 rounded-lg bg-[#0065ff] px-5 text-sm font-semibold text-white hover:bg-[#0052cc] disabled:opacity-50"
               >
                 {submittingCheckIn ? L("Đang kích hoạt...", "Activating...") : L("Hoàn tất bàn giao", "Complete handover")}

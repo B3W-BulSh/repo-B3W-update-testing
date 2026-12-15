@@ -372,7 +372,7 @@ public partial class FacilityStaffService
         if (!request.IdentityVerification.FullNameMatched)
             throw AppException.FromError(StaffErrors.IdentityVerificationFailed);
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
 
         IDbContextTransaction? transaction = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -381,6 +381,7 @@ public partial class FacilityStaffService
         try
         {
             var reservation = await _dbContext.Reservations
+                .Include(r => r.Facility)
                 .Include(r => r.Customer)
                 .Include(r => r.RentalAgreement)
                 .Include(r => r.UnitAllocation).ThenInclude(ua => ua!.StorageUnit)
@@ -394,6 +395,8 @@ public partial class FacilityStaffService
                 throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
 
             await EnsureAssignedCheckInStaffAsync(employeeUserId, reservation, cancellationToken);
+
+            EnsureHandoverTime(reservation, now);
 
             StorageUnit? unit;
             var holdAlloc = reservation.UnitAllocation;
@@ -451,7 +454,7 @@ public partial class FacilityStaffService
             }
 
             // 1. Identity verification record (Dual Verification: QR + CCCD match)
-            var enteredDocNumber = request.IdentityVerification.DocumentNumber?.Trim() ?? string.Empty;
+            var enteredDocNumber = await ResolveDocumentAsync(reservation, employeeUserId, request.IdentityVerification, cancellationToken);
             var registeredCccd = reservation.Customer.IdentityNumber?.Trim();
             if (!string.IsNullOrWhiteSpace(registeredCccd) &&
                 !string.Equals(enteredDocNumber, registeredCccd, StringComparison.OrdinalIgnoreCase))
@@ -464,7 +467,7 @@ public partial class FacilityStaffService
             {
                 ReservationId = reservation.Id,
                 VerifiedBy = employeeUserId,
-                VerificationMethod = request.IdentityVerification.Method.Trim().ToLowerInvariant(),
+                VerificationMethod = request.IdentityVerification.VerificationToken != null ? "government_id" : request.IdentityVerification.Method,
                 DocumentFingerprint = docFingerprint,
                 Result = "verified",
                 Notes = Truncate(request.IdentityVerification.Notes, 255),
@@ -692,6 +695,11 @@ public partial class FacilityStaffService
                 issuedPin,
                 now);
         }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 51029 })
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.StaffNotAssignedToFacility, ex);
+        }
         catch (DbUpdateConcurrencyException)
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
@@ -719,7 +727,17 @@ public partial class FacilityStaffService
     // Issue #56 (D13): only the Staff member assigned by the FM may hand over the unit; FM/Admin may act directly.
     private async Task EnsureAssignedCheckInStaffAsync(long employeeUserId, Reservation reservation, CancellationToken ct)
     {
-        if (reservation.AssignedStaffId == employeeUserId) return;
+        if (reservation.AssignedStaffId == employeeUserId)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (!await _dbContext.StaffFacilityAssignments.AsNoTracking().AnyAsync(a =>
+                a.EmployeeId == employeeUserId && a.FacilityId == reservation.FacilityId &&
+                a.AssignmentRole == StaffAssignmentRoles.FacilityStaff &&
+                a.Employee.EmploymentStatus == "active" && a.Employee.User.Status == UserStatusConstants.Active &&
+                a.StartsAt <= now && (a.EndsAt == null || now < a.EndsAt), ct))
+                throw AppException.FromError(StaffErrors.StaffNotAssignedToFacility);
+            return;
+        }
         if (await IsManagerOrAdminAsync(employeeUserId, ct)) return;
         throw AppException.FromError(StaffErrors.CheckInNotAssignedToStaff);
     }

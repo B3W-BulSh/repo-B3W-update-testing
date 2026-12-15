@@ -4,6 +4,11 @@ import { enc, toList, unwrap, unwrapRequired } from "./apiResponse";
 const base = (agreementId) => `/v1/rentals/${enc(agreementId)}`;
 
 const rentalApi = {
+  async issueCheckInCode(reservationId) {
+    const res = await apiClient.post(`/customer/reservations/${enc(reservationId)}/check-in-code`);
+    return unwrapRequired(res, "Unable to issue a check-in code.");
+  },
+
   async getMyRentals(status) {
     const res = await apiClient.get("/v1/rentals/my", { params: status ? { status } : {} });
     return toList(unwrap(res, "Unable to load your rentals."));
