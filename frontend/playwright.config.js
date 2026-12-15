@@ -3,6 +3,11 @@ import { SITE_URL } from "./e2e/fixtures/env.js";
 
 // E2E tests drive the real app: Vite dev server (started here) + .NET API + SQL Server (started by you).
 // See e2e/README.md for the setup steps and environment variables.
+// The "api" project (e2e/api/) calls the API only, so `--project=api` does not start Vite.
+const API_TESTS = /[\\/]api[\\/].*\.spec\.js$/;
+const argv = process.argv.join(" ");
+const apiOnly = /--project[= ]api(\s|$)/.test(argv);
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -20,7 +25,12 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "api",
+      testMatch: API_TESTS,
+    },
+    {
       name: "chromium",
+      testIgnore: API_TESTS,
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: {
@@ -32,7 +42,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
+  webServer: apiOnly ? undefined : {
     // Port 5173 matches the backend CORS defaults (appsettings.example.json) and README; vite.config.js says 5174 (issue #50).
     command: `npm run dev -- --host localhost --port ${new URL(SITE_URL).port || 80} --strictPort`,
     url: SITE_URL,

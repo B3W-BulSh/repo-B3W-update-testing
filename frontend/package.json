@@ -11,7 +11,8 @@
     "test": "node --test src/domain/usecases/*.test.js",
     "backend": "node scripts/start-backend.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "test:api": "playwright test --project=api"
   },
   "dependencies": {
     "@ark-ui/react": "^5.40.0",

@@ -8,6 +8,8 @@ Test chạy trên app thật: Vite dev server + API .NET + SQL Server đã seed.
 | `booking/flow1-booking-payment.spec.js` | Flow 1 ở Thu Duc: đặt kho thường nhỏ, thanh toán bằng nút giả lập SePay, kiểm tra reservation `confirmed`; 3 case chặn ở bước khai hàng |
 | `booking/flow1-cau-giay.spec.js` | Flow 1 ở Cầu Giấy (HN-CG): thẻ cơ sở khớp API, giá và số ô của 6 loại kho, đặt + thanh toán và kiểm tra ô được gán thuộc HN-CG, báo giá kho đông lạnh, hàng cấm, "Lấy hàng tận nhà" (chọn dịch vụ này thì khóa thanh toán và hiện nút yêu cầu tư vấn, #91) |
 
+| `api/api-smoke.spec.js` | Smoke test API, không mở trình duyệt: `/health`, dữ liệu công khai, đăng nhập 5 vai trò, sai mật khẩu và token giả trả 401, ma trận phân quyền đọc (SRS mục 10) cho 9 endpoint, FM bị chặn ở cơ sở khác. Lỗi chưa sửa (#222, #247) được đánh dấu `test.fail` |
+
 Fixture dùng chung ở `fixtures/`: `customerPage` (khách đã đăng nhập), `bookingPage` (page object `BookingPage` cho `/customer/booking`, file `fixtures/booking.js`), `createdReservations` (tự hủy đơn đã tạo sau test). Danh sách cơ sở seed ở `FACILITIES`.
 
 ## Chuẩn bị (một lần)
@@ -24,7 +26,12 @@ cd frontend
 npm run test:e2e              # tự mở Vite ở cổng 5173 nếu chưa chạy
 npm run test:e2e:ui           # chế độ UI để xem từng bước
 npx playwright show-report    # xem báo cáo HTML
+npm run test:api              # chỉ smoke test API (project "api"), không mở Vite, không cần trình duyệt
 ```
+
+Smoke test API chỉ gửi GET và đăng nhập. Nó không tạo, sửa hay xóa dữ liệu nghiệp vụ; mỗi lần đăng nhập chỉ thêm một dòng lịch sử đăng nhập. Vì vậy chạy lại bao nhiêu lần cũng được. Muốn chạy vào API khác thì đặt `E2E_API_URL`.
+
+Ca trong nhóm "Lỗi đã biết" dùng `test.fail`. Khi lỗi còn, ca đó báo đạt. Khi lỗi đã sửa, ca đó báo *expected to fail* thành lỗi; lúc đó xóa dòng `test.fail` và đóng issue.
 
 Playwright tự chạy `npm run dev -- --host localhost --port 5173 --strictPort`. Nếu Vite đã chạy sẵn ở cổng đó thì dùng lại. Không dùng `vite preview` hay bản build: nút giả lập SePay chỉ có ở `npm run dev`.
 
