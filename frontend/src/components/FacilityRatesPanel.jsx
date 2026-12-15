@@ -198,7 +198,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
           </label>
           <label className="text-xs font-medium">
             Tiền thuê / tháng (đ)
-            <input aria-label="Tiền thuê / tháng" type="number" min="0" step="1000" value={form.monthlyRate}
+            <input aria-label="Tiền thuê / tháng" type="number" min="0" step="1" value={form.monthlyRate}
               onChange={update("monthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             {form.unitTypeId && (
               <span data-testid="effective-price-range-hint" className="mt-1 block text-[11px] text-slate-500">
@@ -210,13 +210,13 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
           </label>
           <label className="text-xs font-medium">
             Tiền cọc (đ)
-            <input aria-label="Tiền cọc" type="number" min="0" step="1000" value={form.depositAmount}
+            <input aria-label="Tiền cọc" type="number" min="0" step="1" value={form.depositAmount}
               placeholder="Theo chính sách cọc" onChange={update("depositAmount")}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-medium">
             Phí đặt chỗ (đ)
-            <input aria-label="Phí đặt chỗ" type="number" min="0" step="1000" value={form.bookingFee}
+            <input aria-label="Phí đặt chỗ" type="number" min="0" step="1" value={form.bookingFee}
               onChange={update("bookingFee")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-medium">
@@ -306,12 +306,12 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
             </label>
             <label className="text-xs font-medium">
               Giá tối thiểu (đ)
-              <input aria-label="Giá tối thiểu" type="number" min="0" step="1000" value={rangeForm.minMonthlyRate}
+              <input aria-label="Giá tối thiểu" type="number" min="0" step="1" value={rangeForm.minMonthlyRate}
                 onChange={updateRange("minMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <label className="text-xs font-medium">
               Giá tối đa (đ)
-              <input aria-label="Giá tối đa" type="number" min="0" step="1000" value={rangeForm.maxMonthlyRate}
+              <input aria-label="Giá tối đa" type="number" min="0" step="1" value={rangeForm.maxMonthlyRate}
                 onChange={updateRange("maxMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <label className="text-xs font-medium">
