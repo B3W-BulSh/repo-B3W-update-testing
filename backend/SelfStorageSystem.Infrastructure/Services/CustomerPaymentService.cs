@@ -1132,12 +1132,13 @@ public class CustomerPaymentService : ICustomerPaymentService
             transfer.ToUnit.PhysicalStatus = StorageUnitStatusConstants.Occupied;
             transfer.ToUnit.UpdatedAt = now;
 
+            var allocStartDate = today < agreement.StartDate ? agreement.StartDate : today;
             _dbContext.UnitAllocations.Add(new UnitAllocation
             {
                 AgreementId = agreement.Id,
                 StorageUnitId = transfer.ToUnit.Id,
                 AllocationKind = AllocationKindConstants.Rental,
-                AllocationStartDate = today,
+                AllocationStartDate = allocStartDate,
                 AllocationEndDate = agreement.EndDate,
                 Status = AllocationStatusConstants.Active,
                 CreatedAt = now

@@ -1907,4 +1907,61 @@ public class CustomerRentalServiceTests
         Assert.Equal(RefundStatusConstants.Completed, paid!.Status);
         Assert.Contains(db.Notifications, n => n.UserId == 801 && n.TemplateCode == "REFUND_PAYOUT_COMPLETED");
     }
+
+    [Fact]
+    public async Task RequestUnitTransferAsync_SameTierZeroFeeWithFutureAgreementStart_ClampsAllocationStartDate()
+    {
+        using var db = CreateInMemoryDbContext();
+        var today = BusinessDate.Today();
+        var futureStart = today.AddDays(1);
+        var futureEnd = futureStart.AddMonths(3);
+
+        var facility = new Facility
+        {
+            Id = 1, Code = "F1", Name = "Facility 1", AddressLine = "123 Road", City = "HCM",
+            Timezone = "Asia/Ho_Chi_Minh", Status = "active"
+        };
+        var unitType = new UnitType { Id = 1, Code = "S", Name = "Small", IsActive = true };
+        var fromUnit = new StorageUnit
+        {
+            Id = 10, Facility = facility, FacilityId = 1, UnitType = unitType, UnitTypeId = 1,
+            UnitCode = "A-101", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = true
+        };
+        var toUnit = new StorageUnit
+        {
+            Id = 11, Facility = facility, FacilityId = 1, UnitType = unitType, UnitTypeId = 1,
+            UnitCode = "A-102", PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = true
+        };
+        var rate = new FacilityRate
+        {
+            Id = 1, FacilityId = 1, UnitTypeId = 1, MonthlyRate = 100000,
+            ValidFrom = today.AddDays(-10), ValidTo = null
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 2, AgreementNo = "AGR-2", CustomerId = 7, Facility = facility, FacilityId = 1,
+            StartDate = futureStart, EndDate = futureEnd,
+            Status = RentalAgreementStatusConstants.Active, MonthlyRateSnapshot = 100000, DepositSnapshot = 100000
+        };
+        var oldAlloc = new UnitAllocation
+        {
+            Id = 1, Agreement = agreement, AgreementId = 2, StorageUnit = fromUnit, StorageUnitId = 10,
+            AllocationKind = AllocationKindConstants.Rental,
+            AllocationStartDate = futureStart, AllocationEndDate = futureEnd,
+            Status = AllocationStatusConstants.Active, CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.AddRange(facility, unitType, fromUnit, toUnit, rate, agreement, oldAlloc);
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).RequestUnitTransferAsync(
+            7, 2, new CreateTransferRequest(1, 1, today, today, "Same tier switch"));
+
+        Assert.Equal(TransferRequestStatusConstants.Completed, result.Status);
+        var newAlloc = Assert.Single(await db.UnitAllocations
+            .Where(a => a.AgreementId == 2 && a.Status == AllocationStatusConstants.Active)
+            .ToListAsync());
+        Assert.Equal(11, newAlloc.StorageUnitId);
+        Assert.Equal(futureStart, newAlloc.AllocationStartDate);
+        Assert.Equal(futureEnd, newAlloc.AllocationEndDate);
+    }
 }

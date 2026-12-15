@@ -156,4 +156,90 @@ public class TransferWebhookRegressionTests
         Assert.Equal(TransferRequestStatusConstants.Paid, transfer.Status);
         Assert.Equal(StorageUnitStatusConstants.Reserved, toUnit.PhysicalStatus);
     }
+
+    [Fact]
+    public async Task PaidTransferWebhook_WhenAgreementStartDateIsInFuture_ClampsAllocationStartDateToAgreementStartDate()
+    {
+        var today = SelfStorageSystem.Infrastructure.Common.BusinessDate.Today();
+        var futureStart = today.AddDays(1);
+        var futureEnd = futureStart.AddMonths(3);
+
+        using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+
+        db.CustomerProfiles.Add(new CustomerProfile
+        {
+            UserId = 7,
+            FullName = "Webhook Future Start",
+            User = new User { Id = 7, Email = "future@example.com", PasswordHash = "test", Status = "active" }
+        });
+        var facility = new Facility
+        {
+            Id = 1, Code = "F1", Name = "Facility 1", AddressLine = "123 Road", City = "HCM",
+            Timezone = "Asia/Ho_Chi_Minh", Status = "active"
+        };
+        var fromType = new UnitType { Id = 1, Code = "S", Name = "Small", IsActive = true };
+        var toType = new UnitType { Id = 2, Code = "M", Name = "Medium", IsActive = true };
+        var fromUnit = new StorageUnit
+        {
+            Id = 10, Facility = facility, FacilityId = 1, UnitType = fromType, UnitTypeId = 1,
+            UnitCode = "A-101", PhysicalStatus = StorageUnitStatusConstants.Occupied
+        };
+        var toUnit = new StorageUnit
+        {
+            Id = 20, Facility = facility, FacilityId = 1, UnitType = toType, UnitTypeId = 2,
+            UnitCode = "B-201", PhysicalStatus = StorageUnitStatusConstants.Reserved
+        };
+        var agreement = new RentalAgreement
+        {
+            Id = 2, AgreementNo = "AGR-2", CustomerId = 7, Facility = facility, FacilityId = 1,
+            StartDate = futureStart, EndDate = futureEnd,
+            Status = RentalAgreementStatusConstants.Active, MonthlyRateSnapshot = 100000
+        };
+        var oldAlloc = new UnitAllocation
+        {
+            Id = 1, Agreement = agreement, AgreementId = 2, StorageUnit = fromUnit, StorageUnitId = 10,
+            AllocationKind = AllocationKindConstants.Rental,
+            AllocationStartDate = futureStart, AllocationEndDate = futureEnd,
+            Status = AllocationStatusConstants.Active, CreatedAt = DateTimeOffset.UtcNow
+        };
+        var transfer = new UnitTransferRequest
+        {
+            Id = 1, Agreement = agreement, AgreementId = 2,
+            FromUnit = fromUnit, FromUnitId = 10,
+            ToUnit = toUnit, ToUnitId = 20,
+            RequestedFacilityId = 1, RequestedUnitTypeId = 2,
+            Reason = "Upgrade", Status = TransferRequestStatusConstants.PendingPayment,
+            TotalPaidAmount = 2017, RequestedBy = 7, CreatedAt = DateTimeOffset.UtcNow
+        };
+        var invoice = new Invoice
+        {
+            Id = 3, InvoiceNo = "INV-TRF-20261215-000001", CustomerId = 7, AgreementId = 2,
+            BillingPeriod = "TRANSFER:1", Currency = "VND", Status = InvoiceStatusConstants.Open,
+            SubtotalAmount = 2017, TotalAmount = 2017, IssueDate = today, DueDate = today
+        };
+        db.AddRange(facility, fromType, toType, fromUnit, toUnit, agreement, oldAlloc, transfer, invoice);
+        await db.SaveChangesAsync();
+
+        var service = new CustomerPaymentService(db, Mock.Of<IEmailService>(),
+            Options.Create(new PaymentSettings { SePay = new SePayConfig { InvoicePrefix = "DH" } }),
+            NullLogger<CustomerPaymentService>.Instance);
+
+        var ok = await service.ProcessSePayWebhookAsync(new SePayWebhookPayload
+        {
+            Id = 99001216, TransferAmount = 2017, TransferType = "in",
+            Content = "DH3", ReferenceCode = "FT-216"
+        });
+
+        Assert.True(ok);
+        Assert.Equal(InvoiceStatusConstants.Paid, invoice.Status);
+        Assert.Equal(TransferRequestStatusConstants.Completed, transfer.Status);
+        Assert.Equal(AllocationStatusConstants.Released, oldAlloc.Status);
+        var newAlloc = Assert.Single(await db.UnitAllocations
+            .Where(a => a.AgreementId == 2 && a.Status == AllocationStatusConstants.Active)
+            .ToListAsync());
+        Assert.Equal(20, newAlloc.StorageUnitId);
+        Assert.Equal(futureStart, newAlloc.AllocationStartDate);
+        Assert.Equal(futureEnd, newAlloc.AllocationEndDate);
+    }
 }
