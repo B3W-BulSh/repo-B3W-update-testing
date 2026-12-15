@@ -83,6 +83,7 @@ public class Phase3Group2Flow3And6HttpTests
 
         var staffClient = factory.CreateClient();
         staffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        factory.Desk.Set(startDate, 11);
         var checkInResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
@@ -725,6 +726,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         hookRes.EnsureSuccessStatusCode();
 
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
+        factory.Desk.Set(today, 11);
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
@@ -986,6 +988,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         });
 
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
+        factory.Desk.Set(today, 11);
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,

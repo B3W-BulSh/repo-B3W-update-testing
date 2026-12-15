@@ -47,6 +47,8 @@ public partial class SelfStorageDbContext : DbContext
     public virtual DbSet<RefundApproval> RefundApprovals { get; set; }
     public virtual DbSet<RentalAgreement> RentalAgreements { get; set; }
     public virtual DbSet<RentalRenewal> RentalRenewals { get; set; }
+    public DbSet<CheckInCode> CheckInCodes => Set<CheckInCode>();
+
     public virtual DbSet<Reservation> Reservations { get; set; }
     public virtual DbSet<Role> Roles { get; set; }
     public virtual DbSet<ServiceRating> ServiceRatings { get; set; }

@@ -85,6 +85,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         hookRes.EnsureSuccessStatusCode();
 
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
+        factory.Desk.Set(today, 11);
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,

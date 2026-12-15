@@ -103,6 +103,7 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var rows=lookup.ValueKind==JsonValueKind.Array?lookup:lookup.GetProperty("items");
         Goods(rows.EnumerateArray().Single(x=>x.GetProperty("reservationId").GetInt64()==id));
         // D13/D16 (#52): no check-in QR; staff works from the lookup row above.
+        original.Desk.Set(date, 11);
         var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
             ReservationId=id,
             IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},
@@ -263,6 +264,7 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
 
         var staffId = userIds["staff.hcm@example.test"];
         await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{resId}/assign-staff", new { staffUserId = staffId }));
+        original.Desk.Set(date, 11);
         var confirmed = await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest {
             ReservationId = resId,
             IdentityVerification = new IdentityVerificationInput {

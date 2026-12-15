@@ -143,6 +143,10 @@ public static class ManagerErrors
     public static readonly Error TicketNotFound =
         Error.NotFound("Manager.TicketNotFound", "Support ticket was not found at this facility.");
 
+    public static readonly Error StaffUnavailableAtCheckIn =
+        Error.Validation("Manager.StaffUnavailableAtCheckIn",
+            "Nhân viên hiện không hoạt động tại cơ sở này. Vui lòng chọn nhân viên khác.");
+
     public static readonly Error StaffNotAssignedToFacility =
         Error.Validation("Manager.StaffNotAssignedToFacility", "The staff member is not assigned to this facility.");
 

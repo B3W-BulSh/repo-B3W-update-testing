@@ -88,6 +88,7 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var assigned=await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{id}/assign-staff",new {staffUserId=staffId,note="LiveSql: assign before lookup"}));
         Assert.Equal(staffId,assigned.GetProperty("assignedStaffId").GetInt64());
         Assert.Equal(HttpStatusCode.OK,(await staff.GetAsync(coverageUrl)).StatusCode);
+        app.Desk.Set(date, 11);
         var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
             ReservationId=id,
             IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},

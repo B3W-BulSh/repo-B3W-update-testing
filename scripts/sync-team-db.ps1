@@ -88,6 +88,8 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Migration_Split_BusinessOperationsManager_Role.sql',
     'Migration_Booking_Goods_Declaration.sql',
     'Migration_Reservation_CheckIn_Assignment.sql',
+    'Migration_CheckIn_Code.sql',
+    'Migration_CheckIn_Assignment_Time.sql',
     'Migration_Storage_Model_V2.sql',
     'Migration_Storage_Size_Code_Legacy.sql',
     'Migration_Booking_Terms.sql',

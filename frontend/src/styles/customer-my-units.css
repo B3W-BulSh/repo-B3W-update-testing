@@ -257,3 +257,53 @@
 }
 .rental-vacant .rental-info button:disabled {opacity:1;pointer-events:none}
 @media(max-width:700px){.rental-vacant .rental-visual-scene {max-width:310px}}
+
+.checkin-pass-button {
+  position:relative; isolation:isolate; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  width:100%; min-height:48px; border-radius:8px; font-weight:700;
+  background:linear-gradient(110deg,#07565c,#00766d); color:white;
+  box-shadow:0 3px 14px #00766d35, inset 0 1px #ffffff30;
+}
+.checkin-pass-button::before, .checkin-pass-button::after {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+}
+.checkin-pass-button::before {
+  inset:-60% -20% -80%; border-radius:50% 65% 0 0;
+  background:linear-gradient(105deg,#008270,#04516a);
+  transform:translateY(80%) rotate(-5deg);
+}
+.checkin-pass-button:is(:hover,:focus-visible,:active)::before { transform:translateY(0) }
+.checkin-pass-button:focus-visible { outline:3px solid #20b9a6; outline-offset:3px }
+.dark .checkin-pass-button {
+  background:linear-gradient(110deg,#59ddc3,#8ce8df); color:#073838;
+  box-shadow:0 3px 16px #35ddbf30;
+}
+.dark .checkin-pass-button::before { background:linear-gradient(105deg,#9df5da,#68d9ee) }
+.checkin-pass-dialog {
+  margin:auto; width:min(410px, 92vw); padding:24px; border-radius:20px;
+  border:1px solid #8883; box-shadow:0 20px 80px #00102333;
+}
+.checkin-pass-dialog::backdrop { background:#08132280; backdrop-filter:blur(4px) }
+@media (prefers-reduced-motion:no-preference) {
+  .checkin-pass-button { transition:transform .16s ease-out }
+  .checkin-pass-button:active { transform:scale(.985) }
+  .checkin-pass-button::before { transition:transform .52s cubic-bezier(.22,.75,.24,1) }
+  .checkin-pass-button::after {
+    inset:0 auto 0 0; width:30%;
+    background:linear-gradient(90deg,transparent,#ffffff29,transparent);
+    animation:checkin-sheen 5s ease-in-out infinite;
+  }
+  .checkin-pass-button svg { transition:transform .3s ease-out }
+  .checkin-pass-button:is(:hover,:focus-visible) svg { transform:rotate(-10deg) scale(1.1) }
+  @keyframes checkin-sheen {
+    0% { transform:translateX(-120%) skewX(-25deg) }
+    27%,100% { transform:translateX(370%) skewX(-25deg) }
+  }
+  .checkin-copy-notice { animation:checkin-copy 2s ease-out both }
+  @keyframes checkin-copy {
+    0% { opacity:0; transform:translateY(5px) scale(.94) }
+    10%, 88% { opacity:1; transform:translateY(0) scale(1) }
+    100% { opacity:0; transform:translateY(-3px) }
+  }
+}

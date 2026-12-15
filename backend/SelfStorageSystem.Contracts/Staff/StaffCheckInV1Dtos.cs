@@ -54,6 +54,7 @@ public sealed class ConfirmCheckInRequest
 public sealed class IdentityVerificationInput
 {
     public string Method { get; set; } = "government_id";
+    public string? VerificationToken { get; set; }
     public string DocumentNumber { get; set; } = string.Empty;
     public bool FullNameMatched { get; set; }
     public string? Notes { get; set; }
@@ -96,3 +97,7 @@ public sealed record CreateCheckInTicketResponse(
     long FacilityId,
     long? StorageUnitId,
     string? UnitCode);
+
+public sealed record CheckInCodeResponse(string Code, DateTimeOffset ExpiresAt);
+public sealed record VerifyCheckInCodeRequest(long ReservationId, string Code);
+public sealed record VerifiedCheckInIdentity(string FullName, string IdentityNumberMasked, string VerificationToken);

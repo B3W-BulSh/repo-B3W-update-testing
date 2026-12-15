@@ -4,7 +4,8 @@ GO
 
 DECLARE @PwdHash nvarchar(255) = N'$2a$11$HWcRgUvFaROkssbvAG.1COvFAbaL1dHcF0tCNYHP5B3vyCsdSGZ0O';
 DECLARE @Now datetimeoffset = SYSUTCDATETIME();
-DECLARE @HireDate date = CAST(@Now AS date);
+DECLARE @HnAssignmentStart datetimeoffset = '2026-01-01T00:00:00+07:00';
+DECLARE @HireDate date = CAST(@HnAssignmentStart AS date);
 
 -- Ensure local Hanoi FM & Staff accounts exist for Cau Giay (HN-CG)
 IF NOT EXISTS (SELECT 1 FROM [core].[users] WHERE [email] = N'manager.hn@example.test')
@@ -142,7 +143,7 @@ BEGIN
        )
     BEGIN
         INSERT INTO [core].[staff_facility_assignments] ([employee_id], [facility_id], [assignment_role], [starts_at], [assigned_by], [created_at])
-        VALUES (@MgrHnId, @FacHnCgId, N'facility_manager', @Now, @OpsId, @Now);
+        VALUES (@MgrHnId, @FacHnCgId, N'facility_manager', @HnAssignmentStart, @OpsId, @Now);
     END
 
     IF @StaffHnId IS NOT NULL
@@ -152,7 +153,7 @@ BEGIN
        )
     BEGIN
         INSERT INTO [core].[staff_facility_assignments] ([employee_id], [facility_id], [assignment_role], [starts_at], [assigned_by], [created_at])
-        VALUES (@StaffHnId, @FacHnCgId, N'facility_staff', @Now, @MgrHnId, @Now);
+        VALUES (@StaffHnId, @FacHnCgId, N'facility_staff', @HnAssignmentStart, @MgrHnId, @Now);
     END
 
     IF @StaffHn2Id IS NOT NULL
@@ -162,7 +163,7 @@ BEGIN
        )
     BEGIN
         INSERT INTO [core].[staff_facility_assignments] ([employee_id], [facility_id], [assignment_role], [starts_at], [assigned_by], [created_at])
-        VALUES (@StaffHn2Id, @FacHnCgId, N'facility_staff', @Now, @MgrHnId, @Now);
+        VALUES (@StaffHn2Id, @FacHnCgId, N'facility_staff', @HnAssignmentStart, @MgrHnId, @Now);
     END
 END
 GO

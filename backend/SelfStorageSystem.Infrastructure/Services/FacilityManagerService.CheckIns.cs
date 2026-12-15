@@ -132,6 +132,13 @@ public partial class FacilityManagerService
         var now = DateTimeOffset.UtcNow;
         string? assignedStaffName = null;
 
+        var checkInAppointments = await _dbContext.Appointments
+            .Where(a => a.ReservationId == reservation.Id
+                && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                && a.Status != CheckInAppointmentHelper.StatusCompleted
+                && a.Status != CheckInAppointmentHelper.StatusCancelled)
+            .ToListAsync(cancellationToken);
+
         if (request.StaffUserId.HasValue)
         {
             var staffId = request.StaffUserId.Value;
@@ -141,15 +148,13 @@ public partial class FacilityManagerService
                 .FirstOrDefaultAsync(e => e.UserId == staffId, cancellationToken)
                 ?? throw AppException.FromError(ManagerErrors.StaffNotFound);
 
-            var isAssignedToFacility = await _dbContext.StaffFacilityAssignments
-                .AsNoTracking()
-                .AnyAsync(a => a.EmployeeId == staffId &&
-                               a.FacilityId == reservation.FacilityId &&
-                               a.StartsAt <= now &&
-                               (a.EndsAt == null || a.EndsAt > now), cancellationToken);
-
-            if (!isAssignedToFacility)
-                throw AppException.FromError(ManagerErrors.StaffNotAssignedToFacility);
+            // FR-2-01: expected arrival orders the queue. FR-5-14 checks eligibility now.
+            if (staffProfile.EmploymentStatus != "active" || staffProfile.User.Status != UserStatusConstants.Active ||
+                !await _dbContext.StaffFacilityAssignments.AsNoTracking().AnyAsync(a =>
+                    a.EmployeeId == staffId && a.FacilityId == reservation.FacilityId &&
+                    a.AssignmentRole == StaffAssignmentRoles.FacilityStaff &&
+                    a.StartsAt <= now && (a.EndsAt == null || now < a.EndsAt), cancellationToken))
+                throw AppException.FromError(ManagerErrors.StaffUnavailableAtCheckIn);
 
             reservation.AssignedStaffId = staffId;
             reservation.AssignedAt = now;
@@ -187,19 +192,21 @@ public partial class FacilityManagerService
 
         reservation.UpdatedAt = now;
 
-        var checkInAppointments = await _dbContext.Appointments
-            .Where(a => a.ReservationId == reservation.Id
-                && a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
-                && a.Status != CheckInAppointmentHelper.StatusCompleted
-                && a.Status != CheckInAppointmentHelper.StatusCancelled)
-            .ToListAsync(cancellationToken);
         foreach (var appt in checkInAppointments)
         {
             appt.AssignedStaffId = reservation.AssignedStaffId;
             appt.UpdatedAt = now;
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 51029 })
+        {
+            // The assignment can change between validation and the SQL write.
+            throw AppException.FromError(ManagerErrors.StaffUnavailableAtCheckIn, ex);
+        }
 
         if (_realtimeNotifier != null && request.StaffUserId.HasValue)
         {

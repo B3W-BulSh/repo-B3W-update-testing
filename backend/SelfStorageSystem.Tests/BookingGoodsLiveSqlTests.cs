@@ -82,9 +82,13 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var rows=lookup.ValueKind==JsonValueKind.Array?lookup:lookup.GetProperty("items");
         Goods(rows.EnumerateArray().Single(x=>x.GetProperty("reservationId").GetInt64()==id));
         // D13/D16 (#52): no check-in QR; staff works from the lookup row above.
+        original.Desk.Set(date, 11);
+        var pass = await Read(await customer.PostAsync($"/api/customer/reservations/{id}/check-in-code", null));
+        var identity = await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/verify-code",
+            new { reservationId = id, code = pass.GetProperty("code").GetString() }));
         var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
             ReservationId=id,
-            IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},
+            IdentityVerification=new IdentityVerificationInput {Method="government_id",VerificationToken=identity.GetProperty("verificationToken").GetString(),FullNameMatched=true},
             Inspection=new CheckInInspectionInput {OverallCondition="good",Items=[new CheckInInspectionItemInput {ItemName="Door Lock",Condition="good"}]}
         }));
         var agreement=confirmed.GetProperty("agreementId").GetInt64();

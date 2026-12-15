@@ -105,6 +105,15 @@ public class CustomerReservationsController : ControllerBase
         return Ok(ApiResponse.Ok("Reservation cancelled successfully. Storage unit has been released."));
     }
 
+    [HttpPost("{id:long}/check-in-code")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> IssueCheckInCode(long id, [FromServices] IFacilityStaffService service, CancellationToken ct)
+    {
+        if (!TryGetCustomerId(out var customerId)) return Unauthorized();
+        var result = await service.IssueCheckInCodeAsync(customerId, id, ct);
+        return Ok(ApiResponse<SelfStorageSystem.Contracts.Staff.CheckInCodeResponse>.Ok(result, "Check-in code issued."));
+    }
+
     private bool TryGetCustomerId(out long customerId)
     {
         customerId = 0;
