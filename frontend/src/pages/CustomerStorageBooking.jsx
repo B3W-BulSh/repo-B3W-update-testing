@@ -158,7 +158,8 @@ export default function CustomerStorageBooking() {
     const savedMonths = saved?.durationMonths ? Number(saved.durationMonths) : null;
     const durationMonths = urlMonths || (PRICING_DURATION_OPTIONS.some(o => o.months === savedMonths) ? savedMonths : 1);
     return {
-      deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : saved?.deliveryMethod === "dropoff" ? "dropoff" : "",
+      // Home pickup is locked (FB9), so a draft saved with "pickup" starts with no method chosen.
+      deliveryMethod: saved?.deliveryMethod === "dropoff" ? "dropoff" : "",
       pickupAddress: saved?.pickupAddress || "",
       pickupNote: saved?.pickupNote || "",
       durationMonths,
@@ -1039,13 +1040,15 @@ export default function CustomerStorageBooking() {
                       <fieldset className="booking-delivery-group">
                         <legend className="sr-only">{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
                         {[
-                          ["dropoff", isEn ? "Self drop-off at facility" : "Tự mang đến kho"],
-                          ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà"],
-                        ].map(([method, label]) => (
-                          <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}`}>
-                            <input type="radio" name="deliveryMethod" value={method} required
+                          ["dropoff", isEn ? "Self drop-off at facility" : "Tự mang đến kho", false],
+                          // FB9 (#237): home pickup is locked until transport pricing and dispatch exist.
+                          ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà", true],
+                        ].map(([method, label, comingSoon]) => (
+                          <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}${comingSoon ? " is-locked" : ""}`}>
+                            <input type="radio" name="deliveryMethod" value={method} required disabled={comingSoon}
                               checked={draft.deliveryMethod === method} onChange={() => patch({ deliveryMethod: method })} />
                             {label}
+                            {comingSoon && <span className="booking-coming-soon">Coming soon</span>}
                           </label>
                         ))}
                       </fieldset>
@@ -1102,6 +1105,7 @@ export default function CustomerStorageBooking() {
                                 <button
                                   type="button"
                                   className="booking-primary-btn"
+                                  disabled
                                   onClick={() =>
                                     navigate("/contact", {
                                       state: {
@@ -1118,6 +1122,7 @@ export default function CustomerStorageBooking() {
                                   }
                                 >
                                   {isEn ? "Request pickup consultation" : "Yêu cầu tư vấn lấy hàng"}
+                                  <span className="booking-coming-soon">Coming soon</span>
                                 </button>
                                 <button
                                   type="button"

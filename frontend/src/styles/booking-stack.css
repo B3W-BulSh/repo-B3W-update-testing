@@ -203,3 +203,36 @@ html[data-customer-theme=dark] .booking-invoice .is-saving dd {color:#83e4c5}
   .booking-details-layout {grid-template-columns:minmax(0,1fr)}
   .booking-invoice {position:static}
 }
+
+/* FB5 + FB6 (#237): Step 1 payment bar is lighter, framed in dark green, with a larger burgundy amount. */
+.booking-price-bar {
+  background:#ffffff;border:2px solid #1f6b45;
+  box-shadow:0 8px 28px #0b3d2421;
+}
+.booking-price-bar-meta small {font-size:13px}
+.booking-price-bar-meta strong {font-size:28px;font-weight:800;line-height:1.15;color:var(--ct-price,#7a1426)}
+html[data-customer-theme=dark] .booking-price-bar {background:#1a3553;border-color:#4fbf86;box-shadow:0 8px 28px #0006}
+
+/* FB9 (#237): home pickup and its consultation request are locked until the service launches. */
+.booking-delivery-panel .booking-delivery-option.is-locked {cursor:not-allowed;color:var(--ct-muted);background:var(--ct-panel);border-style:dashed}
+.booking-delivery-panel .booking-delivery-option.is-locked input {cursor:not-allowed}
+.booking-coming-soon {
+  margin-left:auto;padding:2px 9px;border-radius:999px;white-space:nowrap;
+  font-size:11px;font-weight:750;letter-spacing:.02em;
+  background:#fff0d3;color:#854409;border:1px solid #f1c983;
+}
+html[data-customer-theme=dark] .booking-coming-soon {background:#50311c;color:#ffcf86;border-color:#8a5a2b}
+.booking-pickup-actions button:disabled {cursor:not-allowed;opacity:.65;display:inline-flex;align-items:center;gap:8px}
+
+/* FB10 (#237): consent and terms text use the full text colour instead of a faded one. */
+.booking-consents label {color:var(--ct-text);font-weight:500}
+.booking-consents .bt-open {font-weight:700}
+
+/* Light mode: the depot backdrop's cream overlay matched the cream panels, so panel edges vanished
+   on the left. Thin the overlay and lift the panels with a clearer border and shadow. */
+html[data-customer-theme="light"] .booking-storage .booking-backdrop {
+  background:linear-gradient(100deg,#efe6d6c4,#f6efe25c),url(../assets/customer/day-depot.png) center / cover no-repeat;
+}
+html[data-customer-theme="light"] .booking-stack .booking-panel {
+  border-color:#d9d1c2;box-shadow:0 1px 3px #3a2a1212,0 10px 28px #3a2a121a;
+}

@@ -119,3 +119,8 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
 
 .proof-upload p[role=alert] {overflow-wrap:anywhere}
 .proof-pdf {display:grid;place-items:center;aspect-ratio:1;border-radius:6px;background:var(--ct-panel);color:var(--ct-accent);border:1px solid var(--ct-line);font-weight:700}
+
+/* FB6 + FB7 (#237): plan fees in burgundy; the "Up to …" limit is larger and bold. */
+.booking-protection .plan-cards button:not(:disabled) strong {color:var(--ct-price,#7a1426)}
+.booking-protection .plan-cards button small.plan-limit {font-size:13px;font-weight:750}
+.booking-protection .plan-cards button:not(:disabled) small.plan-limit {color:var(--ct-text)}

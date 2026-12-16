@@ -426,7 +426,7 @@ html body .gobox-pricing-page .pricing-rate strong {
   font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 700;
   letter-spacing: -.02em;
-  color: #91452f !important;
+  color: var(--ct-price, #7a1426) !important;
   font-variant-numeric: tabular-nums;
 }
 
@@ -741,7 +741,7 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
 .pricing-location-rate strong {
   font-size: 18px;
   font-weight: 700;
-  color: #91452f;
+  color: var(--ct-price, #7a1426);
   font-variant-numeric: tabular-nums;
 }
 
@@ -909,4 +909,19 @@ html body .gobox-pricing-dialog .pricing-type-badge-standard {
 
 @media (max-width: 520px) {
   .pricing-facility-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* FB4 (#237): "Rent here" is navy, "Full" (and other sold-out buttons) is grey. */
+html body .gobox-pricing-dialog .pricing-rent-here:not(:disabled) {
+  background: #1b2f57 !important;
+  border-color: #1b2f57;
+  color: #ffffff !important;
+}
+html body .gobox-pricing-dialog .pricing-rent-here:hover:not(:disabled) {
+  background: #2a4479 !important;
+}
+html body :is(.gobox-pricing-page, .gobox-pricing-dialog) .pricing-primary:disabled {
+  background: #eceef1 !important;
+  color: #6b7280 !important;
+  border-color: #d9dce1 !important;
 }

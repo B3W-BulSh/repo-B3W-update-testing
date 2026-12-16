@@ -5,6 +5,7 @@ html:not([data-customer-theme]) dialog.booking-terms {
   --ct-text: #282828;
   --ct-muted: #655e54;
   --ct-accent: #91452f;
+  --ct-price: #7a1426;
   --ct-button: #282828;
   --ct-on-button: #fffefa;
   --ct-panel: #fffefa;
@@ -26,6 +27,7 @@ html[data-customer-theme="dark"] {
   --ct-text: #f2f7ff;
   --ct-muted: #bfd0e3;
   --ct-accent: #ffe0a3;
+  --ct-price: #ffb4c0;
   --ct-button: #ffdc96;
   --ct-on-button: #0b233a;
   --ct-bar: #071a30f5;
@@ -352,7 +354,7 @@ html[data-customer-theme="dark"][data-gobox-portal] {
     .pricing-detail-weight,.pricing-location-rate,.pricing-location-address,.pricing-period-note) { color: var(--ct-muted); }
   & :is(.pricing-specs > div,.pricing-location-row,.pricing-address-list [data-highlighted],
     .pricing-close-icon:hover,.pricing-detail-link:hover,.pricing-filter-toggle:hover,.pricing-filter-toggle.is-open) { background: var(--ct-soft); }
-  & .gobox-pricing-page main .pricing-rate strong, & .pricing-location-rate strong { color: var(--ct-accent) !important; }
+  & .gobox-pricing-page main .pricing-rate strong, & .pricing-location-rate strong { color: var(--ct-price) !important; }
   & :is(.gobox-pricing-page,.gobox-pricing-dialog) .pricing-primary:not(:disabled) {
     background: var(--ct-button) !important; color: var(--ct-on-button) !important;
     &:hover { background: #ffebc1 !important; }

@@ -69,3 +69,15 @@ dialog.booking-terms {
   .booking-terms footer button {flex:1;padding:10px 4px}
   .bt-summary {padding:12px}
 }
+/* FB10 (#237): terms body text was too faint; use the full text colour. */
+.bt-section li,.bt-summary p {color:var(--ct-text)}
+.bt-section li {font-weight:500}
+/* Each terms section is a raised card so it does not melt into the dialog background. */
+.bt-section {background:#ffffff;border-color:#cfc9bd;box-shadow:0 1px 3px #0000000f}
+html[data-customer-theme=dark] .bt-section {background:#1c3858;border-color:#55779b;box-shadow:0 2px 8px #00000040}
+/* Section heading bars always use the warm tint the old hover state had, so each section reads as its own block. */
+.booking-terms .bt-heading {background:var(--ct-soft);color:var(--ct-accent)}
+.booking-terms .bt-heading:hover {background:color-mix(in srgb,var(--ct-soft) 80%,var(--ct-accent))}
+/* Dark --ct-soft equals the section body colour, so dark headings take a warm amber tint instead. */
+html[data-customer-theme=dark] .booking-terms .bt-heading {background:color-mix(in srgb,var(--ct-accent) 20%,var(--ct-panel))}
+html[data-customer-theme=dark] .booking-terms .bt-heading:hover {background:color-mix(in srgb,var(--ct-accent) 30%,var(--ct-panel))}

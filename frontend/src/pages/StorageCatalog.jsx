@@ -42,8 +42,8 @@ function PricingPhoto({ type }) {
     <img
       className="pricing-photo"
       src={src}
-      width="1448"
-      height="1086"
+      width="1280"
+      height="960"
       loading="lazy"
       alt={
         lang === "vi"
