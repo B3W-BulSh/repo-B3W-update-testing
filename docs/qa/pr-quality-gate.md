@@ -73,10 +73,7 @@ Ruleset của `dev` không bật "Require review from Code Owners", nên `CODEOW
 - Luôn làm trước bước 5. QA report chỉ có giá trị khi commit đã test là commit đầu PR và không thiếu commit nào của `dev`.
 - Nếu sau QA có PR khác vào `dev`: CI chạy lại khi nhánh được cập nhật. Chỉ chạy lại QA khi PR mới vào `dev` đụng cùng vùng (cùng thư mục, hoặc cùng `backend/` hay `database/`).
 
-**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được.
-
-- Hoặc một thành viên khác duyệt;
-- hoặc Tester dùng quyền admin để merge, **chỉ sau khi** PR đã có QA report và (nếu có cờ U) kết quả duyệt UX, và ghi lý do trong comment.
+**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được. Một thành viên khác phải duyệt ([WORKFLOW.md](../../WORKFLOW.md) mục 4.2, bước 8). Tài liệu này không cho phép dùng quyền admin để vượt bước duyệt.
 
 ## 4. Duyệt UX (PR có cờ U)
 
@@ -134,15 +131,32 @@ Script không push, không merge, không sửa nhánh PR. Các bước:
 3. `database/`: cài mới, chạy lại lần hai, và nâng cấp từ DB dựng bằng script của `dev`.
 4. `backend/`: `dotnet test` gồm LiveSql (bỏ `Quarantine`).
 5. `frontend/`: `npm ci`, lint, unit test, build.
-6. Có `backend/` hoặc `frontend/`: chạy backend (cổng 51393) và Vite (cổng 5181), rồi chạy Playwright project `chromium` và `api`. Không chụp ảnh, không quay video.
-7. Dọn môi trường: chỉ dừng process do script tạo, chỉ xoá DB tên `GoBox_Test_<32 hex>`.
+6. Có `backend/` hoặc `frontend/`: chạy backend (cổng 51393) và Vite (cổng 5181), rồi chạy Playwright project `chromium` và `api` với 4 worker (đổi bằng `-Workers`). Không chụp ảnh, không quay video. Khi Vite vừa khởi động mà chạy nhiều worker (16 worker trên máy 32 luồng), mỗi lần lại có test khác bị timeout. Với 4 worker, hai lần chạy từ Vite nguội đều pass.
+7. Dọn môi trường:
+   - chỉ dừng process do script tạo (khớp cả PID và thời điểm khởi động);
+   - chỉ xoá DB tên `GoBox_QA_<32 hex>`;
+   - chỉ gỡ thư mục mà git ghi nhận là worktree của repo.
+
+DB tạm không dùng tiền tố `GoBox_Test_`, vì test LiveSql tự xoá các DB tên đó sau 30 phút. Khi đang giữ môi trường bằng `-KeepEnv`, DB đó có thể bị xoá giữa chừng.
+
+Trước khi chạy, script dọn lần chạy cũ cùng `-Name` nếu còn sót. Biến môi trường script đặt và thư mục hiện tại được trả lại như cũ khi script kết thúc.
+
+Mã thoát:
+
+- `0`: mọi bước tự động pass;
+- `1`: có bước fail, hoặc merge `dev` bị conflict;
+- `2`: script dừng vì lỗi của chính nó, ví dụ không fetch được PR hay không tạo được worktree. Report ghi `Result: ERROR` kèm lý do.
+
+**Cấu hình backend:** script dựng `appsettings.json` từ `appsettings.example.json` của PR, với `JwtSettings:Secret` và SePay `ApiKey` sinh ngẫu nhiên. Mail trong file mẫu là placeholder, nên ở môi trường Development backend chỉ ghi log mail, không gửi. Script không dùng `appsettings.json` thật của máy.
 
 **Cần có:** git, .NET 8 SDK, Node 22.12+, SQL Server với Windows authentication và `sqlcmd`, trình duyệt Playwright (`npx playwright install chromium`) hoặc biến `PW_CHROMIUM_PATH`.
+
+Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), bất kể `-SqlServer`. Máy chạy QA cần SQL Server ở `localhost`.
 
 **Biến môi trường tuỳ chọn:**
 
 - `QA_OUT`: thư mục report và log (mặc định `%TEMP%\gobox-qa\<Name>`);
-- `QA_APPSETTINGS`: `appsettings.json` dùng cho backend. Mặc định là bản ở worktree chính; không có thì dùng `appsettings.example.json`. Script không in nội dung file này.
+- `QA_APPSETTINGS`: file `appsettings.json` của bạn, dùng thay file mẫu. Mail và thanh toán trong file này được dùng nguyên trạng, nên **không** truyền file có key thật. Script không in nội dung file này.
 
 **QA report:** script ghi `qa-report.md` gồm commit đầu PR, commit `dev`, số commit PR thiếu so với `dev`, phạm vi, và bảng kết quả từng bước. Agent dán nội dung đó vào comment PR và bổ sung:
 
