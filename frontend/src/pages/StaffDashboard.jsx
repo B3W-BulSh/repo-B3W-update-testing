@@ -831,11 +831,11 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                 })}
               </section>
 
-              <section className={`${CARD_CLASS} flex flex-col overflow-hidden`} aria-label={L("Nhiệm vụ và sự cố hôm nay", "Today's tasks and incidents")}>
+              <section className={`${CARD_CLASS} flex flex-col overflow-hidden`} aria-label={L("Nhiệm vụ và yêu cầu hôm nay", "Today's tasks and requests")}>
                 <div role="tablist" aria-label={L("Phân mục tổng quan", "Overview sections")} className="flex shrink-0 flex-wrap gap-6 border-b border-[#c8c1b6] bg-[#f7f5ef] px-5 dark:border-zinc-800 dark:bg-zinc-800/50">
                   {[
                     { key: "tasks", label: L("Nhiệm vụ", "Tasks"), count: totalTasks },
-                    { key: "incidents", label: L("Sự cố", "Incidents"), count: myAssignedTickets.length },
+                    { key: "incidents", label: L("Yêu cầu", "Requests"), count: myAssignedTickets.length },
                   ].map((item) => {
                     const on = overviewTab === item.key;
                     return (
@@ -924,7 +924,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1.5 text-[11px] text-[#655e54] mt-0.5">
-                                      <span>{task.facilityCode || "HCM-TD"}</span>
+                                      <span>{task.facilityName || staffFacility?.facilityName || staffFacility?.name || task.facilityCode || "—"}</span>
                                       <span>•</span>
                                       {isDone ? (
                                         <span className="font-semibold text-emerald-700">✓ {L("Đã khắc phục xong", "Resolved")}</span>
@@ -989,7 +989,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
                       {filteredIncidents.length === 0 ? (
                         <div className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54]">
-                          {L("Không có sự cố nào phù hợp.", "No incidents found.")}
+                          {L("Không có yêu cầu nào phù hợp.", "No requests found.")}
                         </div>
                       ) : (
                         <div className="space-y-2.5">

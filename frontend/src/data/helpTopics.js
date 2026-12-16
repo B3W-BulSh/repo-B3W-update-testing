@@ -89,7 +89,7 @@ export const HELP_TOPICS = [
         id: "huy-dat",
         q: "Tôi có thể hủy đơn đặt kho không?",
         a: [
-          "Nếu chưa chuyển tiền, chọn “Hủy giữ chỗ” trên trang thanh toán QR. Nếu đã thanh toán, mở “Kho của tôi” và chọn “Hủy trước ngày nhận kho” nếu có. Kiểm tra khoản hoàn dự kiến trước khi xác nhận.",
+          "Nếu chưa chuyển tiền, chọn “Hủy giữ chỗ” trên trang thanh toán QR. Nếu đã thanh toán, mở “Kho của tôi” và chọn “Trả kho” nếu có. Kiểm tra khoản hoàn dự kiến trước khi xác nhận.",
         ],
       },
     ],

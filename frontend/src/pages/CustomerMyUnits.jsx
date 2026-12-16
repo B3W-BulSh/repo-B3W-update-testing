@@ -308,7 +308,7 @@ export default function CustomerMyUnits() {
                           } else {
                             navigate("/customer/support", { state: { agreementId: rental.agreementId, requestKind: "preStartCancellation" } });
                           }
-                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{activeGalleryUnit?.status === "upcoming" ? text("Hủy trước ngày nhận kho", "Cancel before move-in") : text("Trả kho", "Move out")}</button>}
+                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{text("Trả kho", "Move out")}</button>}
                         <button type="button" disabled={vacant} className="rental-transfer-button" onClick={() => setRentalAction({ kind: "transfer", unit: activeGalleryUnit })}><span className="material-symbols-outlined" aria-hidden="true">swap_horiz</span>{text("Chuyển kho", "Transfer")}</button>
                       </div>
                     )}
