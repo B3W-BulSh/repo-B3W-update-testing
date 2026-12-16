@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 // facilities loaded via ManagerFacilityContext
 import managerService from "../api/managerCoreService";
-import apiClient from "../api/apiClient";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
@@ -201,90 +200,8 @@ export default function ManagerPricing() {
 
   // Feedback states
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [storageCategories, setStorageCategories] = useState([]);
-  const [newCatName, setNewCatName] = useState("");
-  const [newCatSurcharge, setNewCatSurcharge] = useState("0");
-
-  const loadDynamicPricingConfig = async () => {
-    try {
-      const res = await apiClient.get("/v1/admin/pricing-config");
-      const d = res?.data ?? res;
-      if (d) {
-        setStorageCategories(d.categories || []);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    loadDynamicPricingConfig();
-  }, []);
-
-  const sanitizeNonNegative = (val) => {
-    if (val === "") return "";
-    const cleaned = String(val).replace(/-/g, "");
-    const num = Number(cleaned);
-    if (Number.isNaN(num) || num < 0) return "0";
-    return cleaned;
-  };
-
-  const blockNegativeKeys = (e) => {
-    if (["-", "+", "e", "E"].includes(e.key)) {
-      e.preventDefault();
-    }
-  };
-
-  const handleSaveCategorySurcharge = async (cat) => {
-    const val = Number(cat.surchargeAmount);
-    if (Number.isNaN(val) || val < 0) {
-      setError(`Phụ phí cho loại "${cat.name}" không được là số âm.`);
-      return;
-    }
-    try {
-      setSaving(true);
-      await apiClient.put(`/v1/admin/storage-categories/${cat.id}`, {
-        name: cat.name,
-        surchargeAmount: val || 0,
-        isActive: cat.isActive ?? true,
-      });
-      setNotice(`Đã lưu phụ phí cho loại "${cat.name}".`);
-      await loadDynamicPricingConfig();
-    } catch (err) {
-      setError(err?.message || "Không thể lưu phụ phí loại kho.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCreateCategory = async (e) => {
-    e.preventDefault();
-    if (!newCatName.trim()) return;
-    const val = Number(newCatSurcharge);
-    if (Number.isNaN(val) || val < 0) {
-      setError("Phụ phí loại kho mới không được là số âm.");
-      return;
-    }
-    try {
-      setSaving(true);
-      await apiClient.post("/v1/admin/storage-categories", {
-        name: newCatName.trim(),
-        surchargeAmount: val || 0,
-        isActive: true,
-      });
-      setNewCatName("");
-      setNewCatSurcharge("0");
-      setNotice("Đã thêm loại kho mới.");
-      await loadDynamicPricingConfig();
-    } catch (err) {
-      setError(err?.message || "Không thể thêm loại kho.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   // TAB 1: FEES & SURCHARGES
   const [feeFilters, setFeeFilters] = useState(initialFeeFilters);
@@ -545,95 +462,6 @@ export default function ManagerPricing() {
     <div className="space-y-4">
       {/* #157: facility rates used by booking quotes (BOM/Admin set a new price from a date). */}
       <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
-
-      <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-              <span className="material-symbols-outlined text-[22px]">calculate</span>
-            </div>
-            <div>
-              <h3 className="text-[15px] font-bold text-[#0b1c30]">
-                Phụ phí loại kho
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Giá thuê nguyên ô được quản lý tại biểu giá cơ sở.
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {storageCategories.map((cat) => (
-            <div
-              key={cat.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 transition hover:border-blue-300 hover:bg-white"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-xs font-bold text-[#0b1c30]">{cat.name}</div>
-                <div className="text-[10px] text-slate-500">Phụ phí cộng thêm</div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="relative flex items-center">
-                  <span className="pl-2 text-[11px] font-bold text-slate-400">+</span>
-                  <input
-                    type="number"
-                    min="0"
-                    onKeyDown={blockNegativeKeys}
-                    value={cat.surchargeAmount}
-                    onChange={(e) =>
-                      setStorageCategories((prev) =>
-                        prev.map((c) => (c.id === cat.id ? { ...c, surchargeAmount: sanitizeNonNegative(e.target.value) } : c))
-                      )
-                    }
-                    className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs font-semibold text-slate-900 outline-none focus:border-blue-500"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleSaveCategorySurcharge(cat)}
-                  className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-zinc-800"
-                >
-                  Lưu
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <form
-          onSubmit={handleCreateCategory}
-          className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3 text-xs"
-        >
-          <span className="font-bold text-slate-700">Thêm loại kho mới:</span>
-          <input
-            type="text"
-            value={newCatName}
-            onChange={(e) => setNewCatName(e.target.value)}
-            placeholder="Tên loại kho (VD: Kho hóa chất, Kho đông lạnh...)"
-            className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-zinc-900"
-          />
-          <input
-            type="number"
-            min="0"
-            onKeyDown={blockNegativeKeys}
-            value={newCatSurcharge}
-            onChange={(e) => setNewCatSurcharge(sanitizeNonNegative(e.target.value))}
-            placeholder="Phụ phí (+VNĐ)"
-            className="w-36 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-zinc-900"
-          />
-          <button
-            type="submit"
-            disabled={saving || !newCatName.trim()}
-            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-50"
-          >
-            <span className="material-symbols-outlined text-[15px]">add</span>
-            Thêm loại kho
-          </button>
-        </form>
-      </div>
 
       {/* Top Facility Bar Action: Refresh button placed in FacilitySwitcher */}
       <FacilityBarActions>
