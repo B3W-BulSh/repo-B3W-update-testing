@@ -225,7 +225,13 @@ export default function ManagerPricing() {
     name: "",
     discountType: "percentage",
     discountValue: "",
+    maxDiscountAmount: "",
     usageLimit: "100",
+    perCustomerLimit: "1",
+    validFrom: new Date().toISOString().slice(0, 10),
+    validTo: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    unitTypeId: "",
+    minMonths: "",
   });
   const [savingPromo, setSavingPromo] = useState(false);
 
@@ -420,37 +426,74 @@ export default function ManagerPricing() {
 
   const handleCreatePromo = async (e) => {
     e.preventDefault();
-    if (!promoForm.code.trim() || !promoForm.discountValue) {
-      setError("Please provide a voucher code and discount value.");
+    const normalizedCode = promoForm.code.trim().toUpperCase();
+    if (!normalizedCode || !promoForm.discountValue) {
+      setError("Vui lòng nhập mã voucher và giá trị giảm.");
+      return;
+    }
+    if (!/^[A-Z0-9_-]{3,30}$/.test(normalizedCode)) {
+      setError("Mã voucher phải dài 3–30 ký tự (chỉ gồm A-Z, 0-9, '-', '_').");
       return;
     }
     setSavingPromo(true);
     setError("");
 
     try {
+      const rules = [];
+      if (facilityId) {
+        rules.push({ ruleType: "facility", operator: "eq", ruleValue: String(facilityId) });
+      }
+      if (promoForm.unitTypeId) {
+        rules.push({ ruleType: "unit_type", operator: "eq", ruleValue: String(promoForm.unitTypeId) });
+      }
+      if (promoForm.minMonths) {
+        rules.push({ ruleType: "minimum_months", operator: "gte", ruleValue: String(promoForm.minMonths) });
+      }
+
+      const validFromIso = promoForm.validFrom
+        ? new Date(`${promoForm.validFrom}T00:00:00+07:00`).toISOString()
+        : new Date().toISOString();
+      const validToIso = promoForm.validTo
+        ? new Date(`${promoForm.validTo}T23:59:59+07:00`).toISOString()
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
       const payload = {
-        code: promoForm.code.trim().toUpperCase(),
-        name: promoForm.name.trim() || promoForm.code.trim().toUpperCase(),
+        code: normalizedCode,
+        name: promoForm.name.trim() || normalizedCode,
         discountType: promoForm.discountType,
         discountValue: Number(promoForm.discountValue),
-        facilityId: facilityId || null,
+        maxDiscountAmount:
+          promoForm.discountType === "percentage" && promoForm.maxDiscountAmount
+            ? Number(promoForm.maxDiscountAmount)
+            : undefined,
         usageLimit: promoForm.usageLimit ? Number(promoForm.usageLimit) : undefined,
+        perCustomerLimit: promoForm.perCustomerLimit ? Number(promoForm.perCustomerLimit) : undefined,
+        validFrom: validFromIso,
+        validTo: validToIso,
+        isActive: true,
+        rules,
       };
 
       await managerService.createPromotion(payload);
-      setNotice(`Voucher "${payload.code}" created successfully.`);
+      setNotice(`Đã tạo voucher "${payload.code}" thành công.`);
       setShowPromoModal(false);
       setPromoForm({
         code: "",
         name: "",
         discountType: "percentage",
         discountValue: "",
+        maxDiscountAmount: "",
         usageLimit: "100",
+        perCustomerLimit: "1",
+        validFrom: new Date().toISOString().slice(0, 10),
+        validTo: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        unitTypeId: "",
+        minMonths: "",
       });
       loadRatesAndPromos();
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setError(err?.message || "Failed to create voucher.");
+      setError(err?.message || "Không thể tạo voucher.");
     } finally {
       setSavingPromo(false);
     }

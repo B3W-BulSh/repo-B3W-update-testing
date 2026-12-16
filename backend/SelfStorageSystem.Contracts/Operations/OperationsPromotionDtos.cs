@@ -14,6 +14,7 @@ public class OperationsPromotionDto
     public decimal DiscountValue { get; set; }
     public decimal? MaxDiscountAmount { get; set; }
     public int? UsageLimit { get; set; }
+    public int UsedCount { get; set; }
     public int? PerCustomerLimit { get; set; }
     public DateTimeOffset ValidFrom { get; set; }
     public DateTimeOffset ValidTo { get; set; }
@@ -66,11 +67,21 @@ public class OperationsCreatePromotionRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        var normalizedCode = (Code ?? string.Empty).Trim().ToUpperInvariant();
+        if (normalizedCode.Length < OperationsConstants.MinPromotionCodeLength ||
+            normalizedCode.Length > OperationsConstants.MaxPromotionCodeLength ||
+            !System.Text.RegularExpressions.Regex.IsMatch(normalizedCode, OperationsConstants.PromotionCodeRegex))
+        {
+            yield return new ValidationResult(
+                $"Promotion code must be {OperationsConstants.MinPromotionCodeLength}-{OperationsConstants.MaxPromotionCodeLength} characters using only A-Z, 0-9, '-', or '_'.",
+                new[] { nameof(Code) });
+        }
         if (ValidFrom == default)
             yield return new ValidationResult("ValidFrom is required.", new[] { nameof(ValidFrom) });
         if (ValidTo <= ValidFrom)
             yield return new ValidationResult("ValidTo must be later than ValidFrom.", new[] { nameof(ValidTo) });
-        if (DiscountType == PromotionDiscountTypeConstants.Percentage && DiscountValue > OperationsConstants.MaxPercentageDiscount)
+        if (string.Equals(DiscountType?.Trim(), PromotionDiscountTypeConstants.Percentage, StringComparison.OrdinalIgnoreCase) &&
+            DiscountValue > OperationsConstants.MaxPercentageDiscount)
             yield return new ValidationResult($"Percentage discounts cannot exceed {OperationsConstants.MaxPercentageDiscount}.", new[] { nameof(DiscountValue) });
         if (decimal.Round(DiscountValue, OperationsConstants.MoneyDecimalPlaces) != DiscountValue)
             yield return new ValidationResult("DiscountValue supports at most two decimal places.", new[] { nameof(DiscountValue) });

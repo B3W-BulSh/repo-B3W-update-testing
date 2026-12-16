@@ -27,6 +27,8 @@ public static class OperationsConstants
     public const int MoneyDecimalPlaces = 2;
     public const int RatePercentDecimalPlaces = 4;
     public const decimal MaxPercentageDiscount = 100m;
+    public const int MinPromotionCodeLength = 3;
+    public const int MaxPromotionCodeLength = 30;
     public const int MaxPromotionRules = 3;
     public const int MaxRuleValueMonths = 12;
 
@@ -43,6 +45,7 @@ public static class OperationsConstants
     public const string FeeTypeRegex = "^(late_fee|damage_fee|lost_key_fee|maintenance_fee|other)$";
     public const string CalculationMethodRegex = "^(flat|percentage|per_day)$";
     public const string DiscountTypeRegex = "^(percentage|fixed)$";
+    public const string PromotionCodeRegex = "^[A-Z0-9_-]{3,30}$";
     public const string PromotionRuleTypeRegex = "^(facility|unit_type|minimum_months)$";
     public const string PromotionOperatorRegex = "^(eq|gte)$";
 }
