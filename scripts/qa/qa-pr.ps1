@@ -101,7 +101,7 @@ $areas = @{
 }
 if ($Scope -eq 'All') { $areas.database = $true; $areas.backend = $true; $areas.frontend = $true }
 $scopeText = (@($areas.Keys | Where-Object { $areas[$_] } | Sort-Object)) -join ', '
-Write-Report ('- Files changed by the PR: {0}. Scope ({1}): {2}.' -f $changed.Count, $Scope, $(if ($scopeText) { $scopeText } else { 'docs only, nothing to build' }))
+Write-Report ('- Files changed by the PR: {0}. Scope ({1}): {2}.' -f $changed.Count, $Scope, $(if ($scopeText) { $scopeText } else { 'no database/, backend/ or frontend/ changes, nothing to build' }))
 Write-Report ''
 Write-Report '| Step | Result | Detail |'
 Write-Report '|---|---|---|'
