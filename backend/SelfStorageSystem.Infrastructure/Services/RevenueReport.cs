@@ -13,6 +13,14 @@ internal sealed class RevenueReport
     public RevenueBreakdownDto Lifetime { get; } = new();
     public RevenueBreakdownDto ThisMonth { get; } = new();
     public RevenueBreakdownDto LastMonth { get; } = new();
+    private readonly Dictionary<int, RevenueBreakdownDto[]> _months = new();
+    public Dictionary<int, decimal?[]> MonthlyRevenue()
+    {
+        _months.TryAdd(_today.Year, new RevenueBreakdownDto[12]);
+        return _months.ToDictionary(pair => pair.Key, pair => pair.Value.Select((month, i) =>
+            pair.Key == _today.Year && i >= _today.Month ? (decimal?)null : month?.NetRevenue ?? 0m).ToArray());
+    }
+
     public decimal DepositHeld => Lifetime.OpeningDeposit + Lifetime.DepositCollected - Lifetime.DepositReturned - Lifetime.DepositApplied;
 
     private readonly DateOnly _today = BusinessDate.Today();
@@ -22,6 +30,9 @@ internal sealed class RevenueReport
         var date = BusinessDate.FromInstant(instant);
         if (date > _today) return;
         entry(Lifetime);
+        if (!_months.TryGetValue(date.Year, out var months))
+            _months[date.Year] = months = new RevenueBreakdownDto[12];
+        entry(months[date.Month - 1] ??= new RevenueBreakdownDto());
         var monthsAgo = (_today.Year - date.Year) * 12 + _today.Month - date.Month;
         if (monthsAgo == 0) entry(ThisMonth);
         if (monthsAgo == 1) entry(LastMonth);

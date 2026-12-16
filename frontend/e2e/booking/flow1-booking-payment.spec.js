@@ -38,7 +38,8 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const position = reservation.unitCode.split("-").at(-1);
     const name = "GoBox - " + position;
     await page.locator(".mu-table").getByRole("button", { name, exact: true }).click();
-    await expect(page.locator(".mu-selected > header h2")).toHaveText(name);
+    await expect(page.locator(".mu-selected")).toHaveAccessibleName(name);
+    await expect(page.locator(".mu-table tr[data-selected=true] .mu-status")).toBeVisible();
     await expect(page.locator(".mu-actions .mu-enter")).toHaveCount(0);
     const map = page.locator(".mu-scene");
     await expect(map.locator(".orbit-plate, .iso-bay-label")).toHaveCount(12);
@@ -103,7 +104,8 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const dialog = page.locator("dialog.booking-terms");
     await expect(dialog.locator(".bt-links button")).toHaveCount(10);
     await expect(dialog.getByRole("button",{name:"Tôi đồng ý"})).toBeDisabled();
-    await expect(dialog.locator(".bt-summary dl")).toContainText("Thanh toán lần đầu");
+    await expect(dialog.locator(".bt-summary")).toHaveCount(0);
+    await expect(dialog).not.toContainText("Tóm tắt đơn của bạn");
     await dialog.getByText("Thu gọn tất cả").click();
     await dialog.locator(".bt-links button").nth(4).click();
     await expect(dialog.locator("#bt-4")).toBeVisible();

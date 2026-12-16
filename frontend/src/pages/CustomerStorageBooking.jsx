@@ -39,6 +39,7 @@ import {
   writeScopedStorage,
 } from "../domain/usecases/pricingBookingFlow";
 import BookingGoods from "../components/BookingGoods";
+import BookingGlassButton from "../components/BookingGlassButton";
 import BookingTerms from "../components/BookingTerms";
 import BookingQuote from "../components/BookingQuote";
 import BookingInvoicePreview from "../components/BookingInvoicePreview";
@@ -839,19 +840,19 @@ export default function CustomerStorageBooking() {
       <Header active="rent" />
       <BookingStepper
         backAction={!catalogLoading && !catalogError && !invalidSelection && (
-          <button
+          <BookingGlassButton glass={!isQuoteStep}
             type="button"
             disabled={submitting}
             onClick={() => (isQuoteStep ? navigateStep("details") : handleChangeSelection())}
           >
             <ArrowLeft size={16} aria-hidden="true" />
             {isQuoteStep ? (isEn ? "Back to details" : "Quay lại thông tin") : (isEn ? "Change selection" : "Đổi lựa chọn")}
-          </button>
+          </BookingGlassButton>
         )}
         nextAction={!isQuoteStep && !catalogLoading && !catalogError && !invalidSelection && (
-          <button type="submit" form="booking-form" disabled={submitting}>
+          <BookingGlassButton type="submit" form="booking-form" disabled={submitting}>
             {isEn ? "Review & payment" : "Kiểm tra & thanh toán"} <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          </BookingGlassButton>
         )}
         currentStep={isQuoteStep ? 2 : 1}
         lang={lang}
@@ -1143,8 +1144,7 @@ export default function CustomerStorageBooking() {
                         <button type="button" className="bt-open" aria-haspopup="dialog" onClick={()=>setTermsOpen(true)}>
                           {isEn ? "View rental and goods handling terms" : "Xem điều khoản thuê kho và xử lý tài sản"}
                         </button>
-                        {termsOpen && <BookingTerms en={isEn} draft={draft} quote={quote} loading={pricingLoading}
-                          unit={[facility.name, selectedSize?.name, draft.date?.toLocaleDateString("en-GB")].filter(Boolean).join(" · ")}
+                        {termsOpen && <BookingTerms en={isEn}
                           onClose={()=>setTermsOpen(false)}
                           onAccept={()=>{setAcceptedTerms(termsKey);setTermsOpen(false);}}/>}
                       </div>

@@ -543,8 +543,12 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </legend>
               {!manual && !verified && <>
                 <label htmlFor="desk-code" className="text-sm font-semibold">{L("Mã Check-in của khách", "Customer check-in code")}</label>
+                <p id="desk-code-hint" className="mb-2 text-sm">
+                  {L("Yêu cầu khách mở mã của đúng đơn", "Ask the customer to show the code for reservation")}{" "}
+                  <strong>{checkInTarget.reservationCode}</strong>
+                </p>
                 <div className="flex gap-2">
-                  <input id="desk-code" maxLength={8} autoComplete="off" spellCheck={false}
+                  <input id="desk-code" aria-describedby="desk-code-hint" maxLength={8} autoComplete="off" spellCheck={false}
                     value={code} disabled={checking} placeholder="A2BC3DEF"
                     onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } }}

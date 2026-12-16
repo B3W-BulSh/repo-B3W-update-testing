@@ -1,15 +1,15 @@
 /* Public storefront trial; customer/staff portals retain their existing theme. */
 .public-font-trial {
   color-scheme: light;
-  --g5-bg: #fdfcf7; --g5-surface: #fdfcf7; --g5-ink: #282828;
-  --g5-muted: #5c5b57; --g5-line: #deddd7; --g5-accent: #282828;
-  --ds-primary: #282828; --ds-primary-hover: #484741; --ds-primary-active: #282828;
-  --ds-primary-soft: #eeede6; --ds-navy: #282828; --ds-list: #f1f0ea;
+  --g5-bg: var(--gb-cream); --g5-surface: var(--gb-cream); --g5-ink: #282828;
+  --g5-muted: #5c5b57; --g5-line: var(--gb-line); --g5-accent: var(--gb-brick);
+  --ds-primary: var(--gb-brick); --ds-primary-hover: var(--gb-action-hover); --ds-primary-active: var(--gb-action-pressed);
+  --ds-primary-soft: var(--gb-selection); --ds-navy: #282828; --ds-list: #f1f0ea;
   --ds-focus: #706e62;
-  background: #fdfcf7 !important; color: #282828 !important;
+  background: var(--gb-cream) !important; color: #282828 !important;
 }
 body:has(.public-font-trial) .g5-header {
-  background: #fdfcf7 !important; color: #282828; border-color: #deddd7 !important;
+  background: var(--gb-cream) !important; color: #282828; border-color: var(--gb-line) !important;
   box-shadow: none !important;
 }
 body:has(.public-font-trial) .g5-header nav a,
@@ -21,8 +21,8 @@ body:has(.public-font-trial) .g5-header nav [aria-current="page"] { background: 
 .public-font-trial .g5-mark-box { fill: #0065ff; }
 .public-font-trial .g5-logo-text small { color: #505f79; }
 .public-font-trial :is(main,header) [class*="dark:text-"] { color: #282828; }
-.public-font-trial :is(main,header) [class*="dark:bg-"] { background-color: #fdfcf7; }
-.public-font-trial :is(main,header) [class*="dark:border-"] { border-color: #deddd7; }
+.public-font-trial :is(main,header) [class*="dark:bg-"] { background-color: var(--gb-cream); }
+.public-font-trial :is(main,header) [class*="dark:border-"] { border-color: var(--gb-line); }
 .public-font-trial main :is(input,select,button,a,li,[role="search"]) { border-radius: 0 !important; }
 .public-font-trial main [role="search"] { box-shadow: none; }
 .public-font-trial .g5-section-title::after { display: none; }
@@ -33,7 +33,7 @@ body:has(.public-font-trial) .g5-header nav [aria-current="page"] { background: 
 .public-font-trial .g5-storage-item h3 { padding: 16px 0; font-family: var(--gobox-system-font); font-size: 16px; }
 .public-font-trial :is(.g5-storage-marquee,.g5-storage-item,.g5-about-visual img,.g5-network-map,.g5-network-map iframe,.g5-network-location,.g5-network-amenities) { border-radius: 0 !important; }
 .public-font-trial .g5-storage-marquee:focus-within .g5-storage-track { animation-play-state: paused; }
-.public-font-trial .g5-about { border-top: 1px solid #deddd7; padding: clamp(56px, 5vw, 88px) 24px; }
+.public-font-trial .g5-about { border-top: 1px solid var(--gb-line); padding: clamp(56px, 5vw, 88px) 24px; }
 .public-font-trial .g5-about-copy h2 { font-size: clamp(32px,4vw,48px); }
 .public-font-trial .g5-about-copy p { font-size: 15px; line-height: 1.8; }
 .public-font-trial .g5-network > .g5-section-heading { display: none; }
@@ -41,11 +41,11 @@ body:has(.public-font-trial) .g5-header nav [aria-current="page"] { background: 
 .public-font-trial .g5-network-map { padding: 20px; }
 .public-font-trial .g5-network-map iframe { height: 440px; }
 .public-font-trial .g5-network-tabs button[aria-pressed="true"],
-.public-font-trial .g5-network-controls button[aria-pressed="true"] { background: #282828; color: #fdfcf7; }
-.public-font-trial .g5-network-check { border-color: #deddd7; background: #f1f0ea; color: #282828; }
-.public-font-trial .gobox-pricing-heading { background: #fdfcf7; color: #282828; }
+.public-font-trial .g5-network-controls button[aria-pressed="true"] { background: #282828; color: var(--gb-cream); }
+.public-font-trial .g5-network-check { border-color: var(--gb-line); background: #f1f0ea; color: #282828; }
+.public-font-trial .gobox-pricing-heading { background: var(--gb-cream); color: #282828; }
 .public-font-trial .gobox-pricing-heading h1 { font-size: clamp(36px,5vw,56px); }
-body:has(.public-font-trial) footer.ds-footer { background: #f1f0ea !important; color: #282828 !important; border-top: 1px solid #deddd7; }
+body:has(.public-font-trial) footer.ds-footer { background: #f1f0ea !important; color: #282828 !important; border-top: 1px solid var(--gb-line); }
 body:has(.public-font-trial) footer.ds-footer :is(a,p,li,h2,span) { color: #282828; }
 body:has(.public-font-trial) footer.ds-footer h2 { font-family: var(--gobox-system-font); }
 body:has(.public-font-trial) footer.ds-footer svg { color: #172b4d; }
@@ -68,8 +68,8 @@ body:has(.public-font-trial) footer.ds-footer .grid > div:first-child > p { disp
   min-height: 48px;
   padding: 12px 32px;
   overflow: hidden;
-  border: 1px solid #fdfcf7;
-  background: #fdfcf7;
+  border: 1px solid var(--gb-white);
+  background: var(--gb-white);
   color: #282828;
 }
 .gobox-banner-cta::before {
@@ -83,7 +83,7 @@ body:has(.public-font-trial) footer.ds-footer .grid > div:first-child > p { disp
 }
 .banner-label-window { position: relative; overflow: hidden; }
 .banner-label-stack { display: block; transition: transform var(--fluid-time); }
-.banner-label-stack > span { position: absolute; inset: 100% 0 auto; color: #fdfcf7; }
+.banner-label-stack > span { position: absolute; inset: 100% 0 auto; color: var(--gb-white); }
 .gobox-banner-cta:is(:hover, :focus-visible, :active) {
   animation: banner-fluid-pulse var(--fluid-time);
   &::before { transform: translateY(0); border-radius: 0; }
@@ -124,30 +124,30 @@ body:has(.public-font-trial) footer.ds-footer .grid > div:first-child > p { disp
 /* Override legacy dark-mode rules only inside the public storefront. */
 html .public-font-trial, html.dark .public-font-trial,
 html body:has(.public-font-trial) .g5-header, html.dark body:has(.public-font-trial) .g5-header {
-  --g5-surface: #fdfcf7; --g5-ink: #282828; --g5-line: #deddd7;
-  background: #fdfcf7 !important; color: #282828 !important;
+  --g5-surface: var(--gb-cream); --g5-ink: #282828; --g5-line: var(--gb-line);
+  background: var(--gb-cream) !important; color: #282828 !important;
 }
 html body:has(.public-font-trial) .g5-header :is(.g5-logo,.g5-mark,.g5-logo-text),
 html.dark body:has(.public-font-trial) .g5-header :is(.g5-logo,.g5-mark,.g5-logo-text) { color: #172b4d !important; }
 html body:has(.public-font-trial) .g5-header nav a, html.dark body:has(.public-font-trial) .g5-header nav a { color: #282828 !important; }
 html body:has(.public-font-trial) .g5-header nav [aria-current="page"], html.dark body:has(.public-font-trial) .g5-header nav [aria-current="page"] { background: transparent !important; }
 
-html body:has(.public-font-trial) .g5-header { --ds-primary: #282828; --ds-primary-soft: #eeede6; --ds-primary-active: #282828; --g5-ink: #282828; }
-html .public-font-trial main { background: #fdfcf7 !important; color: #282828 !important; }
+html body:has(.public-font-trial) .g5-header { --ds-primary: var(--gb-brick); --ds-primary-soft: var(--gb-selection); --ds-primary-active: var(--gb-action-pressed); --g5-ink: #282828; }
+html .public-font-trial main { background: var(--gb-cream) !important; color: #282828 !important; }
 html .public-font-trial :is(main, .gobox-pricing-heading) :is(h1,h2,h3,p,label,legend,strong,select,input) { color: #282828 !important; }
-html .public-font-trial main :is(.bg-white,[class*="dark:bg-"],select,input) { background-color: #fdfcf7 !important; border-color: #deddd7 !important; }
+html .public-font-trial main :is(.bg-white,[class*="dark:bg-"],select,input) { background-color: var(--gb-cream) !important; border-color: var(--gb-line) !important; }
 html .public-font-trial main .bg-ds-primary { background: #282828 !important; color: #fff !important; }
 html body:has(.public-font-trial) footer.ds-footer { background: #f1f0ea !important; }
 html body:has(.public-font-trial) footer.ds-footer :is(a,p,li,h2,span) { color: #282828 !important; }
 html body:has(.public-font-trial) .g5-header :is(.g5-logo span,.g5-logo small) { color: #172b4d !important; }
 html body:has(.public-font-trial) .g5-header .g5-mark-box { fill: #0065ff !important; }
-html.dark body .public-font-trial main [role="search"] input[type="search"] { background: #fdfcf7 !important; color: #282828 !important; }
+html.dark body .public-font-trial main [role="search"] input[type="search"] { background: var(--gb-cream) !important; color: #282828 !important; }
 html body .public-font-trial main [role="search"] input::placeholder { color: #5c5b57 !important; }
 /* Public header utilities align with the viewport edge, not the content column. */
 .gobox-public-header > div:first-child { max-width: none; width: 100%; padding-inline: 24px; }
 .gobox-language-menu { position: relative; flex-shrink: 0; }
-html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 8px; background: #fdfcf7 !important; cursor: pointer; }
-.gobox-language-options { position: absolute; z-index: 500; top: 100%; right: 0; min-width: 180px; padding: 8px; border: 1px solid #deddd7; border-radius: 8px; background: #fdfcf7; box-shadow: 0 8px 24px #28282818; }
+html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid var(--gb-line); border-radius: 8px; background: var(--gb-cream) !important; cursor: pointer; }
+.gobox-language-options { position: absolute; z-index: 500; top: 100%; right: 0; min-width: 180px; padding: 8px; border: 1px solid var(--gb-line); border-radius: 8px; background: var(--gb-cream); box-shadow: 0 8px 24px #28282818; }
 html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-options button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 4px; background: transparent !important; color: #282828 !important; cursor: pointer; font-size: 14px; white-space: nowrap; }
 .gobox-language-options button span:last-child { margin-left: auto; }
 html body :is(.gobox-public-header, .gobox-auth-page-header) .gobox-language-options button:hover,
@@ -192,20 +192,20 @@ html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):
 html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) .gobox-wordmark { filter: brightness(0) invert(1); }
 html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) :is(nav a,button[aria-expanded],button[aria-expanded] span) { color: white !important; }
 html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) .gobox-language-trigger { background: transparent !important; border-color: #ffffff70; }
-html body:has(.public-font-trial) header.gobox-overlay-header:is(:hover,:focus-within,.is-scrolled,:has([aria-expanded="true"])) { background: #fdfcf7 !important; }
+html body:has(.public-font-trial) header.gobox-overlay-header:is(:hover,:focus-within,.is-scrolled,:has([aria-expanded="true"])) { background: var(--gb-cream) !important; }
 .public-font-trial .gobox-banner-slide::after { background: linear-gradient(rgba(0,0,0,.48),rgba(0,0,0,.08) 30%,rgba(0,0,0,.15) 45%,rgba(0,0,0,.58)); }
 @media(max-width:767px) {
   .gobox-wordmark { width: 165px; height: 55px; }
   .gobox-public-header > div:first-child { min-height: 72px; }
   html body:has(.public-font-trial) header.gobox-overlay-header { position: sticky; }
-  html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) { background: #fdfcf7 !important; }
+  html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) { background: var(--gb-cream) !important; }
   html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) .gobox-wordmark { filter: brightness(0); }
   html body:has(.public-font-trial) header.gobox-overlay-header:not(.is-scrolled):not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) :is(nav a,button[aria-expanded],button[aria-expanded] span) { color: #282828 !important; }
 }
 @media(prefers-reduced-motion:reduce) { html body .gobox-public-header { transition: none; } }
 .public-font-trial .gobox-feedback { padding: clamp(36px, 3vw, 52px) 0 0; background: #f1f0ea; }
 .gobox-feedback > h2 { max-width: 1000px; margin: 0 auto clamp(24px, 2.5vw, 36px); padding-inline: 24px; text-align: center; font-size: clamp(22px,2vw,30px); line-height: 1.4; text-wrap: balance; }
-.gobox-feedback-card { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: #fdfcf7; border-block: 1px solid #deddd7; border-inline: 0; }
+.gobox-feedback-card { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--gb-cream); border-block: 1px solid var(--gb-line); border-inline: 0; }
 .gobox-feedback-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(32px,4vw,72px); }
 .gobox-feedback-pending { margin: 0 0 24px; font-size: 14px; }
 .gobox-feedback-message { margin: 0 0 40px; max-width: 48ch; font-size: clamp(22px,1.8vw,30px); line-height: 1.65; }
@@ -224,20 +224,20 @@ html body:has(.public-font-trial) header.gobox-overlay-header:is(:hover,:focus-w
 }
 .gobox-feedback-testimonial { margin: 0 0 32px; }
 .gobox-feedback-testimonial blockquote { margin: 0 0 28px; }
-html .public-font-trial main strong.gobox-feedback-highlight { color: #9b442c !important; font-weight: 600; }
+html .public-font-trial main strong.gobox-feedback-highlight { color: var(--gb-brick) !important; font-weight: 600; }
 .gobox-feedback-attribution { display: flex; flex-direction: column; gap: 8px; }
 .gobox-feedback-attribution strong { font-size: 20px; font-weight: 600; }
 .gobox-feedback-attribution span { font-size: 15px; color: #5c5b57; }
 /* Home palette: ivory content, warm-grey feedback, charcoal closing section. */
 html body:has(.gobox-home-content) footer.ds-footer {
   background: #282828 !important;
-  color: #fdfcf7 !important;
+  color: var(--gb-cream) !important;
   border-top-color: #282828 !important;
 }
-html body:has(.gobox-home-content) footer.ds-footer :is(a,p,li,h2,span) { color: #fdfcf7 !important; }
+html body:has(.gobox-home-content) footer.ds-footer :is(a,p,li,h2,span) { color: var(--gb-cream) !important; }
 html body:has(.gobox-home-content) footer.ds-footer > div > p { color: #c8c6be !important; }
 body:has(.gobox-home-content) footer.ds-footer .gobox-footer-wordmark { filter: brightness(0) invert(1); }
-body:has(.gobox-home-content) footer.ds-footer a:focus-visible { outline-color: #fdfcf7; }
+body:has(.gobox-home-content) footer.ds-footer a:focus-visible { outline-color: var(--gb-cream); }
 
 /* Slightly larger navigation, with room around each destination. */
 @media(min-width:1100px) {

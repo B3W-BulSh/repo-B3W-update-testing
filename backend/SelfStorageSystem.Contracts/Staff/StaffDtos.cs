@@ -290,7 +290,11 @@ public record StaffTaskDto(
     string Status,
     short ProgressPercent,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    long? MaintenanceUnitId = null,
+    string? MaintenanceLocation = null,
+    string? MaintenanceCategory = null,
+    string? MaintenanceDescription = null
 );
 
 public record UpdateStaffTaskStatusRequest(

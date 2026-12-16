@@ -37,6 +37,16 @@ html[data-manager-theme] .admin-shell:not(.admin-task-shell) {
       & :is(a,button):hover, & [aria-pressed=true] { background: var(--ct-soft); }
     }
     & .gobox-language-menu { position: relative; }
+    & .gobox-language-options {
+      min-width: 184px;
+      & button {
+        display: flex; align-items: center; gap: 10px; width: 100%;
+        min-height: 44px; padding: 8px 10px; border-radius: 6px;
+        font-size: 14px; font-weight: 500; line-height: 1.5;
+        white-space: nowrap; cursor: pointer;
+      }
+      & svg { flex: none; }
+    }
     & .admin-profile-menu { width: min(260px, 85vw); }
     & :focus-visible { outline: 2px solid var(--ct-accent); outline-offset: 3px; }
   }

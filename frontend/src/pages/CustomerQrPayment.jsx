@@ -14,6 +14,7 @@ import {
 import { apiErrorText } from "../domain/usecases/apiErrorText";
 import { useCustomerText } from "../hooks/useCustomerText";
 import Header from "../components/Header";
+import PaidAgreement from "../components/PaidAgreement";
 import BookingStepper from "../components/BookingStepper";
 import paymentApi from "../services/api/paymentApi";
 import reservationApi from "../services/api/reservationApi";
@@ -63,6 +64,7 @@ export default function CustomerQrPayment() {
   const [statusError, setStatusError] = useState("");
   const cancelLockRef = useRef(false);
 
+  const holdElapsed = left <= 0;
   const paid = outcome === "succeeded";
   useEffect(() => {
     if (!paid) return;
@@ -102,7 +104,7 @@ export default function CustomerQrPayment() {
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order?.paymentId, outcome, subscribe]);
+  }, [order?.paymentId, outcome, subscribe, holdElapsed]);
 
   // Scroll to top when payment outcome transitions (e.g. pending -> succeeded/failed/cancelled) so Step 3 & status banner are visible.
   useEffect(() => {
@@ -114,6 +116,8 @@ export default function CustomerQrPayment() {
   useEffect(() => {
     if (!order || outcome !== "pending") return undefined;
     if (left <= 0) {
+      // Let the final status check settle before discarding a paid reservation.
+      if (order.paymentId) return undefined;
       setOutcome("expired");
       clearBookingSessionData();
       return undefined;
@@ -243,6 +247,14 @@ export default function CustomerQrPayment() {
         </div>
       </section>
     );
+  } else if (holdElapsed && outcome === "pending" && order.paymentId) {
+    body = (
+      <section className="qr-card" role="status">
+        <h1>{isEn ? "Checking payment status" : "Đang kiểm tra trạng thái thanh toán"}</h1>
+        <p>{isEn ? "The hold timer has ended. Please do not pay again." : "Đã hết thời gian giữ chỗ. Vui lòng không chuyển khoản thêm."}</p>
+        <Link className="receipt-billing" to="/customer/billing">{isEn ? "View transactions" : "Xem giao dịch"}</Link>
+      </section>
+    );
   } else if (outcome === "reconciliation") {
     body = (
       <section className="qr-card" role="alert">
@@ -352,7 +364,7 @@ export default function CustomerQrPayment() {
             <div className="slip-controls">
               <span className="slip-brand" aria-hidden="true">GoBox</span>
               {paid ? (
-                <div className="printer-confirmed"><Check size={16} aria-hidden="true" /> PAYMENT OK</div>
+                <div className="printer-confirmed"><Check size={16} aria-hidden="true" /> {isEn ? "Paid" : "Đã thanh toán"}</div>
               ) : <div className="qr-timer-bar">
                 <div className="qr-timer-row">
                   <span>
@@ -389,6 +401,7 @@ export default function CustomerQrPayment() {
                     <div key={label}><dt>{label}</dt><dd>{tx(value)}</dd></div>
                   ))}
                 </dl>
+                <PaidAgreement key={order.reservationId || order.code} order={order} />
                 <div className="slip-seals">
                   <span className="handover-label">{isEn ? "Awaiting handover" : "Chờ bàn giao kho"}</span>
                   <strong className="paid-stamp" aria-hidden="true">{isEn ? "PAID" : "ĐÃ THANH TOÁN"}</strong>

@@ -1,3 +1,4 @@
+import { useManagerText } from "../hooks/useManagerText";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ArrowRightLeft, Bell, CheckCircle2, ChevronRight, Map, Search, X, Warehouse } from "lucide-react";
@@ -52,7 +53,7 @@ function Unit({ unit, code, type, caption, t }) {
   return <span className="tr-unit">
     {caption && <small>{caption}</small>}
     {model ? <img key={model.image} src={model.image} alt="" loading="lazy"/> : <Warehouse size={32} aria-hidden/>}
-    <span><strong>{code || t("Chưa chỉ định ô","Unassigned")}</strong>{name && <small>{name}</small>}</span>
+    <span><strong>{code || t("fm.action.unassigned_transferrequests")}</strong>{name && <small>{name}</small>}</span>
   </span>;
 }
 
@@ -61,10 +62,10 @@ function Journey({ item, units, target, detail, t }) {
   const destination = target || units.find(u=>u.id === item.toUnitId);
   return <span className="tr-journey">
     <Unit unit={source} code={item.fromUnitCode || "#"+item.fromUnitId} t={t}
-      caption={detail && t("Ô kho cũ","From")}/>
+      caption={detail && t("fm.action.from")}/>
     <ArrowRight className="tr-arrow" size={detail ? 28 : 20} aria-hidden/>
     <Unit unit={destination} code={target?.unitCode || item.toUnitCode} type={item.requestedUnitTypeName}
-      t={t} caption={detail && t("Ô kho đích","To")}/>
+      t={t} caption={detail && t("fm.action.to")}/>
   </span>;
 }
 
@@ -75,64 +76,64 @@ function TransferDialog({ item, units, direction, facility, options, autoPick, d
   const editable = hasTransferActions(item.status) && !incoming;
   const target = editable && options.find(u=>String(u.id) === draft.targetUnitId);
   const needPick = !item.toUnitCode && !target && !autoPick;
-  const suggested = item.toUnitCode ? t("Giữ ô gợi ý","Keep suggestion")+" ("+item.toUnitCode+")"
-    : autoPick ? t("Để hệ thống chọn ô","Automatic selection")
-    : options.length ? t("Chọn ô kho","Select unit") : t("Không có ô trống phù hợp","No matching units available");
+  const suggested = item.toUnitCode ? t("fm.action.keep_suggestion")+" ("+item.toUnitCode+")"
+    : autoPick ? t("fm.action.automatic_selection")
+    : options.length ? t("fm.action.select_unit") : t("fm.action.no_matching_units_available");
   return <dialog ref={ref} className="fm-handover-dialog tr-dialog" aria-labelledby="tr-title" data-lenis-prevent
     onCancel={e=>{e.preventDefault(); if (!busy) close();}}
     onClick={e=>{if(e.target === ref.current && !busy) close();}}>
     <div>
       <div className="fm-heading">
-        <h2 id="tr-title">{t("Chi tiết chuyển ô kho","Transfer details")}</h2>
-        <button disabled={busy} onClick={close} aria-label={t("Đóng","Close")}><X size={19}/></button>
+        <h2 id="tr-title">{t("fm.action.transfer_details")}</h2>
+        <button disabled={busy} onClick={close} aria-label={t("fm.action.close")}><X size={19}/></button>
       </div>
       <div className="tr-sub"><span>#{item.id} · {t(...transferDirections[direction])}</span><Status status={item.status} t={t}/></div>
       <Journey item={item} units={units} target={target} detail t={t}/>
       <div className="tr-data">
         <dl>
-          <dt>{t("Khách hàng","Customer")}</dt><dd>{item.customerName || "—"}</dd>
-          <dt>{t("Điện thoại","Phone")}</dt><dd>{item.customerPhone || "—"}</dd>
-          <dt>{t("Hợp đồng","Agreement")}</dt><dd>{item.agreementId && !incoming ?
+          <dt>{t("fm.action.customer")}</dt><dd>{item.customerName || "—"}</dd>
+          <dt>{t("fm.action.phone")}</dt><dd>{item.customerPhone || "—"}</dd>
+          <dt>{t("fm.action.agreement")}</dt><dd>{item.agreementId && !incoming ?
             <Link target="_blank" rel="noopener" to={"/manager/agreements/"+item.agreementId}>{item.agreementNo || "#"+item.agreementId} <ArrowUpRight size={14}/></Link> : item.agreementNo || "—"}</dd>
-          {item.createdAt && <><dt>{t("Ngày tạo","Created")}</dt><dd>{timestamp(item.createdAt)}</dd></>}
+          {item.createdAt && <><dt>{t("fm.action.created_transferrequests")}</dt><dd>{timestamp(item.createdAt)}</dd></>}
         </dl>
         <dl>
-          <dt>{t("Cơ sở đích","Destination")}</dt><dd>{facility}</dd>
-          <dt>{t("Trả ô cũ","Move out")}</dt><dd>{day(item.moveOutDate)}</dd>
-          <dt>{t("Nhận ô mới","Move in")}</dt><dd>{day(item.moveInDate)}</dd>
-          {item.requestedEffectiveDate && !item.moveOutDate && <><dt>{t("Ngày dự kiến","Requested date")}</dt><dd>{day(item.requestedEffectiveDate)}</dd></>}
-          <dt>{t("Số lần đổi lịch","Reschedules")}</dt><dd>{item.rescheduleCount ?? "—"}</dd>
+          <dt>{t("fm.action.destination")}</dt><dd>{facility}</dd>
+          <dt>{t("fm.action.move_out_transferrequests")}</dt><dd>{day(item.moveOutDate)}</dd>
+          <dt>{t("fm.action.move_in")}</dt><dd>{day(item.moveInDate)}</dd>
+          {item.requestedEffectiveDate && !item.moveOutDate && <><dt>{t("fm.action.requested_date")}</dt><dd>{day(item.requestedEffectiveDate)}</dd></>}
+          <dt>{t("fm.action.reschedules")}</dt><dd>{item.rescheduleCount ?? "—"}</dd>
         </dl>
       </div>
       <dl className="tr-cost">
-        <dt>{t("Chênh lệch tiền thuê","Rent difference")}</dt><dd>{amount(item.diffRentAmount)}</dd>
-        <dt>{t("Chênh lệch tiền cọc","Deposit difference")}</dt><dd>{amount(item.diffDepositAmount)}</dd>
+        <dt>{t("fm.action.rent_difference")}</dt><dd>{amount(item.diffRentAmount)}</dd>
+        <dt>{t("fm.action.deposit_difference")}</dt><dd>{amount(item.diffDepositAmount)}</dd>
       </dl>
-      <h3>{t("Lý do và ghi chú","Reason and notes")}</h3>
-      <p>{item.reason || t("Không ghi rõ","Not specified")}</p>
+      <h3>{t("fm.action.reason_and_notes")}</h3>
+      <p>{item.reason || t("fm.action.not_specified")}</p>
       {item.reviewNotes && <p>{item.reviewNotes}</p>}
-      {item.reviewedAt && <p>{t("Xét duyệt lúc","Reviewed")} {timestamp(item.reviewedAt)}</p>}
-      {incoming && hasTransferActions(item.status) && <p className="tr-info">{t("Cơ sở gửi phụ trách xét duyệt yêu cầu này.","The sending facility reviews this request.")}</p>}
+      {item.reviewedAt && <p>{t("fm.action.reviewed")} {timestamp(item.reviewedAt)}</p>}
+      {incoming && hasTransferActions(item.status) && <p className="tr-info">{t("fm.action.the_sending_facility_reviews_this_request")}</p>}
       {editable && <fieldset disabled={busy}>
         <div className="tr-sub">
-          <label htmlFor="tr-unit">{t("Ô kho chuyển đến","Destination unit")} · {item.requestedUnitTypeName}</label>
-          {direction === "local" && <Link to="/manager/units" target="_blank" rel="noopener"><Map size={15}/> {t("Xem bản đồ","View map")}</Link>}
+          <label htmlFor="tr-unit">{t("fm.action.destination_unit")} · {item.requestedUnitTypeName}</label>
+          {direction === "local" && <Link to="/manager/units" target="_blank" rel="noopener"><Map size={15}/> {t("fm.action.view_map")}</Link>}
         </div>
         <select id="tr-unit" value={draft.targetUnitId || ""} onChange={e=>change(item.id,"targetUnitId",e.target.value)}>
           <option value="">{suggested}</option>
           {options.map(u=><option key={u.id} value={u.id}>{u.unitCode} · {u.unitTypeName}</option>)}
         </select>
-        <label>{t("Phản hồi cho khách","Customer feedback")}
-          <textarea rows={2} value={draft.reviewNotes || ""} placeholder={t("Nhập phản hồi…","Enter feedback…")}
+        <label>{t("fm.action.customer_feedback")}
+          <textarea rows={2} value={draft.reviewNotes || ""} placeholder={t("fm.action.enter_feedback")}
             onChange={e=>change(item.id,"reviewNotes",e.target.value)}/>
         </label>
         {error && <p role="alert">{error}</p>}
         <div className="tr-actions">
-          <button onClick={()=>{if(window.confirm(t("Từ chối yêu cầu chuyển kho này?","Reject this transfer?"))) decide(item.id,DECISION_STATUS.REJECTED);}}>
-            {t("Từ chối","Reject")}
+          <button onClick={()=>{if(window.confirm(t("fm.action.reject_this_transfer"))) decide(item.id,DECISION_STATUS.REJECTED);}}>
+            {t("fm.action.reject")}
           </button>
           <button disabled={needPick} onClick={()=>decide(item.id,DECISION_STATUS.APPROVED)}>
-            <CheckCircle2 size={16}/>{busy ? t("Đang xử lý…","Processing…") : t("Duyệt yêu cầu","Approve")}
+            <CheckCircle2 size={16}/>{busy ? t("fm.action.processing") : t("fm.action.approve")}
           </button>
         </div>
       </fieldset>}
@@ -147,7 +148,7 @@ export default function ManagerTransferRequests() {
 
 function TransferWorkspace() {
   const en = useLanguage().lang === "en";
-  const t = useCallback((vi,english)=>en ? english : vi,[en]);
+  const t = useManagerText();
   const [detailId,setDetailId] = useState(null);
   const [direction,setDirection] = useState("");
   const [status,setStatus] = useState("");
@@ -229,7 +230,7 @@ function TransferWorkspace() {
       previousPendingIdsRef.current = new Set(currentPending.map((r) => r.id));
       isInitialLoadRef.current = false;
     } catch (err) {
-      if (seq === latest.current) setError(err?.message || t("Không tải được yêu cầu chuyển kho.","Could not load transfers."));
+      if (seq === latest.current) setError(err?.message || t("fm.action.could_not_load_transfers"));
     } finally {
       if (seq === latest.current) { setLoading(false); setRefreshing(false); }
     }
@@ -285,14 +286,14 @@ function TransferWorkspace() {
       setUnitRefresh(n=>n+1);
       setNotice(
         decision === DECISION_STATUS.APPROVED
-          ? t("Đã duyệt yêu cầu chuyển ô kho","Approved transfer")+" #"+id
-          : t("Đã từ chối yêu cầu chuyển ô kho","Rejected transfer")+" #"+id
+          ? t("fm.action.approved_transfer")+" #"+id
+          : t("fm.action.rejected_transfer")+" #"+id
       );
 
       await loadRequests(false);
       if (refreshContextTransfers) refreshContextTransfers();
     } catch (err) {
-      setDecisionError(err?.message || t("Không thể xử lý yêu cầu chuyển kho.","Could not process transfer."));
+      setDecisionError(err?.message || t("fm.action.could_not_process_transfer"));
     } finally {
       setDecidingId(null);
     }
@@ -312,7 +313,7 @@ function TransferWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requests, facilityId]);
   const facilityLabel = (id, fallbackName) =>
-    fallbackName || facilities.find((f) => String(f.id) === String(id))?.name || (id ? t("Cơ sở #","Facility #")+id : "—");
+    fallbackName || facilities.find((f) => String(f.id) === String(id))?.name || (id ? t("fm.action.facility")+id : "—");
 
   const directionOf = r => transferDirection(r,facilityId,ownCodes);
   const item = requests.find(r=>r.id===detailId);
@@ -328,7 +329,7 @@ function TransferWorkspace() {
   const clear = () => {setFilterTab("all");setStatus("");setDirection("");setSearchQuery("");};
 
   return <div className="fm-dashboard fm-layout fm-transfers">
-    <ManagerPageHeader title={t("Chuyển ô kho","Unit transfers")} en={en} updatedAt={lastUpdated}
+    <ManagerPageHeader title={t("fm.action.unit_transfers")} en={en} updatedAt={lastUpdated}
       loading={loading || refreshing} refresh={()=>{setUnitRefresh(n=>n+1);loadRequests();}}/>
     <section className="fm-attention">
       <div className="fm-filters">
@@ -339,29 +340,29 @@ function TransferWorkspace() {
       </div>
       <div className="tr-tools">
         <label><Search size={17}/><input type="search" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}
-          aria-label={t("Tìm yêu cầu","Find transfer")} placeholder={t("Tên, SĐT, hợp đồng hoặc mã ô kho","Name, phone, agreement or unit")}/></label>
-        <select aria-label={t("Hướng chuyển","Direction")} value={direction} onChange={e=>setDirection(e.target.value)}>
-          <option value="">{t("Tất cả hướng chuyển","All directions")}</option>
+          aria-label={t("fm.action.find_transfer")} placeholder={t("fm.action.name_phone_agreement_or_unit")}/></label>
+        <select aria-label={t("fm.action.direction")} value={direction} onChange={e=>setDirection(e.target.value)}>
+          <option value="">{t("fm.action.all_directions")}</option>
           {Object.entries(transferDirections).filter(([key])=>key!=="unknown").map(([key,labels])=>
             <option key={key} value={key}>{t(...labels)}</option>)}
         </select>
-        <select aria-label={t("Trạng thái","Status")} value={status} onChange={e=>setStatus(e.target.value)}>
-          <option value="">{t("Tất cả trạng thái","All statuses")}</option>
+        <select aria-label={t("fm.action.status")} value={status} onChange={e=>setStatus(e.target.value)}>
+          <option value="">{t("fm.action.all_statuses")}</option>
           {Object.entries(transferStates).filter(([, [group]])=>filterTab==="all" || group===filterTab)
             .map(([key,[,vi,eng]])=><option key={key} value={key}>{t(vi,eng)}</option>)}
         </select>
-        {(searchQuery || direction || status || filterTab!=="all") && <button onClick={clear}>{t("Xóa lọc","Reset")}</button>}
+        {(searchQuery || direction || status || filterTab!=="all") && <button onClick={clear}>{t("fm.action.reset")}</button>}
       </div>
       {notice && <div role="status" className="tr-info"><CheckCircle2 size={18}/>{notice}</div>}
       {incomingAlert && <button className="tr-info" onClick={()=>open(incomingAlert.id)}>
-        <Bell size={17}/>{t("Yêu cầu mới","New transfer")} · {incomingAlert.customerName} · {incomingAlert.fromUnitCode} <ChevronRight size={16}/>
+        <Bell size={17}/>{t("fm.action.new_transfer")} · {incomingAlert.customerName} · {incomingAlert.fromUnitCode} <ChevronRight size={16}/>
       </button>}
       {error && <p role="alert">{error}</p>}
-      {loading ? <div className="fm-clear" role="status">{t("Đang tải yêu cầu…","Loading transfers…")}</div> :
+      {loading ? <div className="fm-clear" role="status">{t("fm.action.loading_transfers")}</div> :
         !rows.length && !error ? <div className="fm-clear" role="status">
           <ArrowRightLeft size={29}/>
-          <strong>{!facilityId ? t("Chưa chọn cơ sở","No facility selected") : requests.length ?
-            t("Không có yêu cầu phù hợp","No matching transfers") : t("Chưa có yêu cầu chuyển ô kho","No transfer requests yet")}</strong>
+          <strong>{!facilityId ? t("fm.action.no_facility_selected") : requests.length ?
+            t("fm.action.no_matching_transfers") : t("fm.action.no_transfer_requests_yet")}</strong>
         </div> :
         rows.map(r=>{
           const route = directionOf(r);
@@ -371,8 +372,8 @@ function TransferWorkspace() {
             <Journey item={r} units={units} t={t}/>
             <span className="tr-route"><strong>{t(...transferDirections[route])}</strong>
               {route==="outgoing" && <small>{facilityLabel(r.requestedFacilityId,r.requestedFacilityName)}</small>}
-              <small>{t("Trả","Out")} · {day(r.moveOutDate)}</small>
-              <small>{t("Nhận","In")} · {day(r.moveInDate)}</small></span>
+              <small>{t("fm.action.out")} · {day(r.moveOutDate)}</small>
+              <small>{t("fm.action.in")} · {day(r.moveInDate)}</small></span>
             <Status status={r.status} t={t}/><ChevronRight size={18}/>
           </button>;
         })}

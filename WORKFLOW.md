@@ -120,9 +120,24 @@ git commit -m "feat(be): ..."
 # 4. Trước khi push: lấy thay đổi mới nhất của dev để giảm conflict
 git pull origin dev
 
+# Chuẩn bị hoặc kiểm tra tiêu đề PR theo mẫu bên dưới trước khi push.
 # 5. Push nhánh của mình
 git push -u origin feature/<tên-việc-ngắn>
 ```
+
+**Quy tắc đặt tiêu đề PR**
+
+Trước khi push, chuẩn bị tiêu đề cho PR mới hoặc kiểm tra tiêu đề PR đang mở. Khi tạo PR, dùng đúng mẫu sau.
+
+`[DD/MM][Tên] - Loại(phạm vi): Nội dung tổng quát`
+
+- Ghi ngày/tháng bằng hai chữ số và tên người thực hiện trong hai cặp ngoặc vuông liền nhau.
+- Dùng `Fix` khi sửa lỗi hoặc `Feature` khi thêm tính năng. Chọn phạm vi `fe` (frontend), `be` (backend) hoặc `srs` (tài liệu yêu cầu).
+- Tóm tắt thay đổi chính sau dấu hai chấm.
+
+Ví dụ
+
+`[16/12][Ngoc Thach] - Fix(fe): Error 404 khi kết nối backend trả kết quả cho frontend`
 
 6. Trên GitHub mở PR với **base = `dev`**, compare = nhánh của bạn. Ghi rõ PR làm gì, test thế nào, và PR sửa issue nào: viết `Fixes #<số>` (mỗi issue một dòng) để issue và PR được liên kết với nhau.
 7. Chờ CI xanh. Nếu đỏ, bấm **Details** xem log, sửa trên nhánh của mình rồi push lại. Không merge khi CI đỏ, không nhờ admin bypass để vượt CI.

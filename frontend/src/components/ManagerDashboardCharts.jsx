@@ -1,3 +1,4 @@
+import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -79,6 +80,7 @@ function CountUp({ value, run, duration = 900, delay = 0, format = (v) => Math.r
 
 /* ---------- Cột doanh thu 12 tháng: các cột mọc từ thấp lên cao ---------- */
 export function RevenueBars({ values, compare, animate = true, height = 190, highlight }) {
+  const { t } = useLanguage();
   const max = Math.max(...values.map((v) => v || 0), ...(compare || []).map((v) => v || 0), 1);
   return (
     <div>
@@ -88,7 +90,7 @@ export function RevenueBars({ values, compare, animate = true, height = 190, hig
           const ch = compare?.[i] ? (compare[i] / max) * height : 0;
           const isHi = i === highlight;
           return (
-            <div key={i} className="relative flex h-full flex-1 flex-col items-center justify-end" title={`${MONTHS[i]}: ${v ? fmtTy(v) : "chưa có"}`}>
+            <div key={i} className="relative flex h-full flex-1 flex-col items-center justify-end" title={`${MONTHS[i]}: ${v ? fmtTy(v) : t("fm.missing")}`}>
               <span
                 className="mb-1 whitespace-nowrap text-[10px] font-semibold text-[#655e54] transition-opacity duration-500"
                 style={{ opacity: animate && v ? 1 : 0, transitionDelay: `${350 + i * 60}ms` }}
@@ -129,6 +131,7 @@ export function RevenueBars({ values, compare, animate = true, height = 190, hig
 
 /* ---------- Thanh lấp đầy theo loại kho: quét từ trái sang + số chạy ---------- */
 export function TypeFillBars({ groups, animate = true, alertRate = 90, onClick }) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-3 pt-1">
       {groups.map((g, i) => (
@@ -138,7 +141,7 @@ export function TypeFillBars({ groups, animate = true, alertRate = 90, onClick }
           data-scroll-item
           onClick={onClick}
           className="flex w-full items-center gap-2.5 text-left text-xs"
-          title="Xem chi tiết lấp đầy"
+          title={t("fm.fill_detail")}
         >
           <span
             className="w-28 truncate text-[#282828] transition-[opacity,transform] duration-500"
@@ -166,6 +169,7 @@ export function TypeFillBars({ groups, animate = true, alertRate = 90, onClick }
 
 /* ---------- Chọn năm: ‹  Năm 2026 ⌄  › ---------- */
 function YearPicker({ years, year, onYear }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const sorted = [...years].sort((a, b) => a - b); // cũ → mới
   const idx = sorted.indexOf(year);
@@ -178,7 +182,7 @@ function YearPicker({ years, year, onYear }) {
     "flex h-8 w-8 items-center justify-center rounded-md border border-[#d2cfc6] bg-[#fffefa] text-[#4e493f] transition hover:bg-[#f1f0ea] disabled:cursor-not-allowed disabled:opacity-40";
   return (
     <div className="relative ml-auto flex items-center gap-1.5 rounded-lg border border-[#deddd7] bg-[#f7f5ef] p-1">
-      <button type="button" className={arrow} onClick={() => go(-1)} disabled={idx <= 0} aria-label="Năm trước">
+      <button type="button" className={arrow} onClick={() => go(-1)} disabled={idx <= 0} aria-label={t("fm.prev_year")}>
         <ChevronLeft size={16} />
       </button>
       <button
@@ -188,11 +192,11 @@ function YearPicker({ years, year, onYear }) {
         aria-expanded={open}
         className="flex min-w-[132px] items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold text-[#282828] hover:bg-[#eeeae2]"
       >
-        Năm {year}
-        {year === newest && <span className="text-[11px] font-normal text-[#835132]">(năm nay)</span>}
+        {t("fm.year")} {year}
+        {year === newest && <span className="text-[11px] font-normal text-[#835132]">({t("fm.current_year")})</span>}
         <ChevronDown size={14} className={`text-[#655e54] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      <button type="button" className={arrow} onClick={() => go(1)} disabled={idx >= sorted.length - 1} aria-label="Năm sau">
+      <button type="button" className={arrow} onClick={() => go(1)} disabled={idx >= sorted.length - 1} aria-label={t("fm.next_year")}>
         <ChevronRight size={16} />
       </button>
       {open && (
@@ -213,8 +217,8 @@ function YearPicker({ years, year, onYear }) {
                     y === year ? "bg-[#f1f0ea] font-bold text-[#282828]" : "text-[#4e493f] hover:bg-[#f7f5ef]"
                   }`}
                 >
-                  Năm {y}
-                  {y === newest && <span className="text-[11px] font-normal text-[#835132]">năm nay</span>}
+                  {t("fm.year")} {y}
+                  {y === newest && <span className="text-[11px] font-normal text-[#835132]">{t("fm.current_year")}</span>}
                 </button>
               </li>
             ))}
@@ -227,6 +231,7 @@ function YearPicker({ years, year, onYear }) {
 
 /* ---------- Popup thống kê (nền tối phía sau) ---------- */
 export function StatsModal({ open, onClose, title, subtitle, years, year, onYear, children }) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -254,7 +259,7 @@ export function StatsModal({ open, onClose, title, subtitle, years, year, onYear
             {subtitle && <p className="text-xs text-[#655e54]">{subtitle}</p>}
           </div>
           <YearPicker years={years} year={year} onYear={onYear} />
-          <button type="button" onClick={onClose} className="rounded-md p-1.5 text-[#655e54] hover:bg-[#f1f0ea]" aria-label="Đóng">
+          <button type="button" onClick={onClose} className="rounded-md p-1.5 text-[#655e54] hover:bg-[#f1f0ea]" aria-label={t("fm.close")}>
             <X size={18} />
           </button>
         </div>
@@ -298,10 +303,11 @@ function useReplay(dep) {
 
 /* ---------- Chi tiết doanh thu theo năm ---------- */
 export function RevenueDetail({ byYear, year }) {
+  const { t } = useLanguage();
   const values = byYear?.[year];
   const prev = byYear?.[year - 1];
   const run = useReplay(year);
-  if (!values) return <p className="py-10 text-center text-sm text-[#655e54]">Chưa có dữ liệu doanh thu năm {year}.</p>;
+  if (!values) return <p className="py-10 text-center text-sm text-[#655e54]">{t("fm.no_revenue")} {year}.</p>;
 
   const total = sum(values);
   const months = values.filter((v) => v != null).length;
@@ -316,15 +322,15 @@ export function RevenueDetail({ byYear, year }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Tổng doanh thu" value={fmtTy(total)} sub={months < 12 ? `${months} tháng đầu năm` : "Cả năm"} tone="!text-[#91452f]" />
-        <StatTile label="Trung bình / tháng" value={fmtTr(total / Math.max(months, 1))} />
-        <StatTile label="Tháng cao nhất" value={MONTHS[best]} sub={fmtTr(values[best])} />
-        <StatTile label={`So với ${year - 1}`} value={<Delta pct={prevSame ? ((total - prevSame) / prevSame) * 100 : null} />} sub={prevSame ? `${year - 1}: ${fmtTy(prevSame)}` : "Không có dữ liệu"} />
+        <StatTile label={t("fm.total")} value={fmtTy(total)} sub={months < 12 ? `${months} ${t("fm.months")}` : t("fm.whole")} tone="!text-[#91452f]" />
+        <StatTile label={t("fm.average")} value={fmtTr(total / Math.max(months, 1))} />
+        <StatTile label={t("fm.best_month")} value={MONTHS[best]} sub={fmtTr(values[best])} />
+        <StatTile label={`${t("fm.compare")} ${year - 1}`} value={<Delta pct={prevSame ? ((total - prevSame) / prevSame) * 100 : null} />} sub={prevSame ? `${year - 1}: ${fmtTy(prevSame)}` : t("fm.no_data")} />
       </div>
 
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-3 text-[11px] text-[#655e54]">
-          <span className="font-bold text-[#282828]">Doanh thu theo tháng · {year}</span>
+          <span className="font-bold text-[#282828]">{t("fm.by_month")} · {year}</span>
           <span className="ml-auto inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-[#282828]" /> {year}
           </span>
@@ -333,7 +339,7 @@ export function RevenueDetail({ byYear, year }) {
               <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-[#b8ad9c]" /> {year - 1}
             </span>
           )}
-          <span>Đơn vị: triệu ₫</span>
+          <span>{t("fm.scale")}</span>
         </div>
         <RevenueBars values={values} compare={prev} animate={run} height={200} highlight={best} />
       </div>
@@ -342,16 +348,16 @@ export function RevenueDetail({ byYear, year }) {
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-[#f1f0ea] text-left text-[#4e493f]">
-              <th className="px-3 py-2 font-bold">Quý</th>
+              <th className="px-3 py-2 font-bold">{t("fm.quarter")}</th>
               <th className="px-3 py-2 text-right font-bold">Doanh thu {year}</th>
               <th className="px-3 py-2 text-right font-bold">{year - 1}</th>
-              <th className="px-3 py-2 text-right font-bold">Tăng / giảm</th>
+              <th className="px-3 py-2 text-right font-bold">{t("fm.change")}</th>
             </tr>
           </thead>
           <tbody>
             {quarters.map((q, i) => (
               <tr key={i} className="border-b border-[#deddd7]">
-                <td className="px-3 py-2 font-semibold text-[#282828]">Quý {i + 1}</td>
+                <td className="px-3 py-2 font-semibold text-[#282828]">{t("fm.quarter")} {i + 1}</td>
                 <td className="px-3 py-2 text-right font-semibold text-[#282828]">{q ? fmtTr(q) : "—"}</td>
                 <td className="px-3 py-2 text-right text-[#655e54]">{prevQuarters ? fmtTr(prevQuarters[i]) : "—"}</td>
                 <td className="px-3 py-2 text-right">
@@ -368,6 +374,7 @@ export function RevenueDetail({ byYear, year }) {
 
 /* ---------- Chi tiết lấp đầy theo loại kho theo năm ---------- */
 export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
+  const { t } = useLanguage();
   const types = byYear?.[year];
   const prevTypes = byYear?.[year - 1];
   const run = useReplay(year);
@@ -381,7 +388,7 @@ export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
       }),
     [types, prevTypes]
   );
-  if (!types) return <p className="py-10 text-center text-sm text-[#655e54]">Chưa có dữ liệu lấp đầy năm {year}.</p>;
+  if (!types) return <p className="py-10 text-center text-sm text-[#655e54]">{t("fm.no_fill")} {year}.</p>;
 
   const overall = avg(rows.map((r) => r.avg));
   const prevOverall = prevTypes ? avg(rows.map((r) => r.prevAvg)) : null;
@@ -392,13 +399,13 @@ export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Lấp đầy trung bình" value={`${overall.toFixed(1)}%`} sub="Trung bình các loại kho" tone="!text-[#835132]" />
-        <StatTile label="Cao nhất" value={`${hi.avg.toFixed(0)}%`} sub={label(hi)} />
-        <StatTile label="Thấp nhất" value={`${lo.avg.toFixed(0)}%`} sub={label(lo)} />
+        <StatTile label={t("fm.average_occupancy")} value={`${overall.toFixed(1)}%`} sub={t("fm.average_across_unit_types")} tone="!text-[#835132]" />
+        <StatTile label={t("fm.highest")} value={`${hi.avg.toFixed(0)}%`} sub={label(hi)} />
+        <StatTile label={t("fm.lowest")} value={`${lo.avg.toFixed(0)}%`} sub={label(lo)} />
         <StatTile
           label={`So với ${year - 1}`}
           value={prevOverall != null ? <Delta pct={overall - prevOverall} /> : "—"}
-          sub={prevOverall != null ? `${year - 1}: ${prevOverall.toFixed(1)}% (điểm %)` : "Không có dữ liệu"}
+          sub={prevOverall != null ? `${year - 1}: ${prevOverall.toFixed(1)}% (điểm %)` : t("fm.no_data")}
         />
       </div>
 
@@ -406,10 +413,10 @@ export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-[#f1f0ea] text-left text-[#4e493f]">
-              <th className="px-3 py-2 font-bold">Loại kho</th>
-              <th className="px-3 py-2 font-bold">Lấp đầy trung bình</th>
-              <th className="px-3 py-2 font-bold">Theo tháng (T1 → T12)</th>
-              <th className="px-3 py-2 text-right font-bold">So với {year - 1}</th>
+              <th className="px-3 py-2 font-bold">{t("fm.kind")}</th>
+              <th className="px-3 py-2 font-bold">{t("fm.average_occupancy")}</th>
+              <th className="px-3 py-2 font-bold">{t("fm.monthly_jan_dec")}</th>
+              <th className="px-3 py-2 text-right font-bold">{t("fm.compared_with")} {year - 1}</th>
             </tr>
           </thead>
           <tbody>
@@ -435,7 +442,7 @@ export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
                     {r.months.map((v, m) => (
                       <span
                         key={m}
-                        title={`${MONTHS[m]}: ${v == null ? "chưa có" : `${v}%`}`}
+                        title={`${MONTHS[m]}: ${v == null ? t("fm.missing") : `${v}%`}`}
                         className="w-2 rounded-t-sm transition-[height] duration-500 ease-out"
                         style={{
                           height: run && v != null ? `${Math.max(8, v)}%` : "0%",
@@ -452,7 +459,7 @@ export function OccupancyDetail({ byYear, year, alertRate = 90 }) {
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-[11px] text-[#9a9389]">Cột đậm: tháng lấp đầy từ {alertRate}% trở lên. So với năm trước tính theo điểm phần trăm.</p>
+        <p className="mt-2 text-[11px] text-[#9a9389]">{t("fm.bold_bars_indicate_months_with_occupancy_of")} {alertRate}{t("fm.or_higher_year_over_year_changes_are_in_percentage")}</p>
       </div>
     </div>
   );

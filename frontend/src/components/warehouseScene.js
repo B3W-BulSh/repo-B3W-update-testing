@@ -12,7 +12,7 @@ const types = {
   "FRZ-L": [10, 8, 5.6, [667, 334, 923, 347, 923, 484, 667, 473]],
 };
 
-export function warehouseScene(slots, render, outlineColor = 0xd6492b) {
+export function warehouseScene(slots, render, outlineColor = 0xd6492b, gateColor = 0x7038a0, gateFloor = 0x9062b5) {
   const scene = new THREE.Scene();
   const loader = new THREE.TextureLoader();
   const faces = new Map();
@@ -43,7 +43,6 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b) {
   }
   // One shared entrance on the left perimeter, beside the middle row as in the SVG.
   const gate = new THREE.Vector3(-27.25, 5.4, 2.5);
-  const gateColor = 0x7038a0;
   for (const side of [-1, 1]) {
     block(0, 0.15, side * 21.75, 55, 0.3, 0.45, 0xb8ada1);
     const edge = side * 21.5;
@@ -60,7 +59,7 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b) {
   block(25, 0.04, 0, 0.14, 0.05, 39, 0xefac40);
   block(gate.x, 5, gate.z, 1.5, 0.8, 8.3, gateColor);
   block(gate.x, 4.58, gate.z, 1.1, 0.09, 6.3, 0xfff8cf);
-  block(gate.x, -0.14, gate.z, 6.6, 0.4, 6.5, 0x9062b5);
+  block(gate.x, -0.14, gate.z, 6.6, 0.4, 6.5, gateFloor);
   for (const side of [-1, 1]) {
     const z = gate.z + side * 1.5;
     block(gate.x, 0.09, z, 3, 0.04, 0.32, 0xffffff);
@@ -208,6 +207,7 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b) {
   batch.receiveShadow = true;
   scene.add(batch);
   const outline = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: outlineColor }));
+  outline.visible = false;
   scene.add(outline);
   const tint = new THREE.Color(), grey = new THREE.Color(0x989898);
   function highlight(id, currentSlots) {
@@ -225,7 +225,7 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b) {
       batch.instanceColor.needsUpdate = true;
       target.door.material.color.setScalar(dim ? 0.32 : 1);
     });
-    const item = targets.find((t) => t.hit.userData.id === id);
+    const item = targets.find((t, i) => t.hit.userData.id === id && currentSlots[i].highlightModel !== false);
     outline.visible = !!item;
     if (!item) return;
     outline.position.set(item.anchor.x, 0.09, item.anchor.z);

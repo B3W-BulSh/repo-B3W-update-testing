@@ -194,8 +194,8 @@ export default function CustomerMyUnits() {
 
   const text = (vi, en) => lang === "vi" ? vi : en;
   const tabs = [
-    { id: "active", label: `${text("Đang sử dụng", "Current")} (${units.filter(u => u.status !== "terminated").length})` },
-    { id: "ended", label: `${text("Lịch sử", "History")} (${units.filter(u => u.status === "terminated").length})` },
+    { id: "active", label: text("Đang sử dụng", "Current"), count: units.filter(u => u.status !== "terminated").length },
+    { id: "ended", label: text("Lịch sử", "History"), count: units.filter(u => u.status === "terminated").length },
   ];
   const filteredUnits = units.filter(u => activeTab === "ended" ? u.status === "terminated" : u.status !== "terminated");
 
@@ -259,7 +259,7 @@ export default function CustomerMyUnits() {
                   aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
                 >
-                  {tab.label}
+                  {tab.label} <b>{tab.count}</b>
                 </button>
               ))}
             </div>
@@ -293,7 +293,7 @@ export default function CustomerMyUnits() {
       </main>
 
       {rentalAction && (
-        <RentalActionDialog action={rentalAction.kind} initialTab={rentalAction.tab} unit={rentalAction.unit} onClose={() => setRentalAction(null)} />
+        <RentalActionDialog action={rentalAction.kind} unit={rentalAction.unit} onClose={() => setRentalAction(null)} />
       )}
       {renewalUnit && (
         <RentalRenewal
@@ -317,6 +317,7 @@ export default function CustomerMyUnits() {
         <UnitLocationMapDialog
           key={locationMapUnit.agreementId}
           agreementId={locationMapUnit.agreementId}
+          highlightModel={locationMapUnit.highlightModel}
           fallbackUnitCode={locationMapUnit.unitCode}
           fallbackFacilityName={locationMapUnit.facilityName}
           onClose={() => setLocationMapUnit(null)}

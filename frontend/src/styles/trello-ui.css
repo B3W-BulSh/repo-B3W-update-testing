@@ -1,25 +1,14 @@
-/* LEGACY compatibility layer; design authority is docs/design/HOME_CORE.md.
-   Retained for management screens awaiting migration. Do not use as a new UI reference.
-   Trello-inspired visual layer, based on docs/trello.com-DESIGN.md.
-   Loaded after genesis-ui.css and overrides its look only: no markup, routes or behaviour.
-   Do not remove globally while Manager/Admin remain on the legacy shell.
-   Demo: design canvas artboard "06 · Trang chủ GoBox".
-
-   Rules from the design doc:
-   - one action colour: #0065FF (hover #0747A6, pressed #0052CC)
-   - navy #172B4D for text, footer and dark bands
-   - corners 4px or 6px (pills only for chips/badges), flat surfaces, hairline borders
-   - Inter for text, Inter Tight for headings, no negative tracking */
+/* Legacy layout compatibility. See docs/design/HOME_CORE.md for current colors. */
 
 
 /* ---- Tokens ---- */
 html:not(.dark) {
-  --g5-bg: #FFFFFF;
-  --g5-surface: #FFFFFF;
-  --g5-ink: #172B4D;
-  --g5-muted: #505F79;
-  --g5-line: #DCDFE4;
-  --g5-accent: #0065FF;
+  --g5-bg: var(--gb-cream);
+  --g5-surface: var(--gb-paper);
+  --g5-ink: var(--gb-ink);
+  --g5-muted: var(--gb-muted);
+  --g5-line: var(--gb-line);
+  --g5-accent: var(--gb-brick);
   --color-zinc-50: #F7F8F9;
   --color-zinc-100: #F1F2F4;
   --color-zinc-200: #DCDFE4;
@@ -41,13 +30,13 @@ html.dark {
   --g5-accent: #579DFF;
 }
 :root {
-  --ds-primary: #0065FF;
-  --ds-primary-hover: #0747A6;
-  --ds-primary-active: #0052CC;
-  --ds-primary-soft: #DEEBFF;
-  --ds-navy: #172B4D;
-  --ds-list: #F1F2F4;
-  --ds-focus: #388BFF;
+  --ds-primary: var(--gb-brick);
+  --ds-primary-hover: var(--gb-action-hover);
+  --ds-primary-active: var(--gb-action-pressed);
+  --ds-primary-soft: var(--gb-selection);
+  --ds-navy: var(--gb-ink);
+  --ds-list: var(--gb-support);
+  --ds-focus: var(--gb-teal);
   --font-display: "Inter Tight", "Inter", sans-serif;
   --color-blue-50: #E9F2FF; --color-blue-100: #DEEBFF; --color-blue-200: #CCE0FF; --color-blue-300: #85B8FF;
   --color-blue-400: #579DFF; --color-blue-500: #388BFF; --color-blue-600: #0065FF; --color-blue-700: #0052CC;

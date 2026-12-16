@@ -7,9 +7,12 @@ test("Manager giữ thanh điều hướng, giao diện và quyền sửa hồ s
   await page.emulateMedia({ colorScheme: "dark" });
   await loginViaUi(page, manager.email);
   await expect(page).toHaveURL(appUrl(manager.dashboard), { timeout: 15000 });
+  // Wait for the dashboard after the login handoff reloads the app.
+  await expect(page.locator(".fm-primary .fm-total")).toBeVisible({ timeout: 15000 });
   const bar = page.locator(".admin-topbar");
   await expect(bar.locator(".dashboard-theme")).toHaveCount(0);
   await bar.locator(".admin-profile-trigger").click();
+  await expect(bar.locator(".admin-profile-trigger")).toHaveAttribute("aria-expanded", "true");
   await bar.locator('a[href="/account/profile"]').click();
   await expect(page).toHaveURL(appUrl("/account/profile"));
   await expect(page.locator("html")).toHaveAttribute("data-manager-theme", "light");

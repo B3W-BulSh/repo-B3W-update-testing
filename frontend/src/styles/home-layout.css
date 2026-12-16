@@ -10,7 +10,7 @@ html .g5-home main.gobox-home-content {
   --section-space: clamp(96px,11vw,160px);
   --photo-space: clamp(112px,12.5vw,180px);
   --heading-size: clamp(40px,4vw,64px);
-  background: #f7f5ef url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='155' height='155'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.045'/%3E%3C/svg%3E") !important;
+  background: var(--gb-cream) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='155' height='155'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.045'/%3E%3C/svg%3E") !important;
 
   & :is(#storage-ideas-title,#gobox-feedback-title,.gobox-suggestions h2) {
     font-size: var(--heading-size);

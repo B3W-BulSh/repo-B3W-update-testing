@@ -65,7 +65,7 @@ html[data-customer-theme=dark] .coverage-excess {color:#ffca86}
   align-items: center;
   gap: 5px;
   font-weight: 600;
-  color: #2d6a4f;
+  color: var(--gb-teal);
 }
 .booking-page .proof-upload input.proof-file { display: none !important; }
 .proof-upload .proof-add {
@@ -77,7 +77,7 @@ html[data-customer-theme=dark] .coverage-excess {color:#ffca86}
   padding: 7px 12px;
   border-radius: 8px;
   background: var(--ct-panel);
-  color: #93472f;
+  color: var(--gb-brick);
   font-weight: 700;
 }
 .proof-upload .proof-add svg, .proof-upload [role="status"] svg { color: inherit; }
@@ -119,10 +119,10 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
 .booking-protection .plan-cards button,
 .booking-protection .plan-sum {
   --plan-title: #262626;
-  --plan-price: #2d6a4f;
-  --plan-limit: #2d6a4f;
+  --plan-price: var(--gb-teal);
+  --plan-limit: var(--gb-teal);
   --plan-muted: #626262;
-  --plan-ring: #2d6a4f;
+  --plan-ring: var(--gb-teal);
   --check-ink: white;
   --plan-shadow: 0 0 0 transparent;
   border-color: #d8d4cc;
@@ -130,21 +130,21 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
   transition: transform 200ms ease-out, box-shadow 200ms ease-out, border-color 200ms ease-out;
 }
 .booking-protection :is(.plan-sum, .plan-cards button)[data-plan="ADVANCED"] {
-  --plan-title: #294b65;
-  --plan-price: #93472f;
-  --plan-muted: #626d75;
-  background: linear-gradient(135deg, #f0f5f9 0%, #e7eff5 50%, #d7e4ef 100%);
-  border-color: #b5c8d8;
+  --plan-title: var(--gb-teal);
+  --plan-price: var(--gb-brick);
+  --plan-muted: var(--gb-muted);
+  background: linear-gradient(135deg, var(--gb-paper) 0%, var(--gb-cream) 50%, var(--gb-support) 100%);
+  border-color: var(--gb-line);
 }
 .booking-protection :is(.plan-sum, .plan-cards button)[data-plan="PREMIUM"] {
-  --plan-title: #e8ce96;
+  --plan-title: var(--gb-cream);
   --plan-price: #fff;
-  --plan-limit: #e8ce96;
-  --plan-muted: #bbc9dc;
-  --plan-ring: #e8ce96;
-  --check-ink: #111b30;
-  background: linear-gradient(135deg, #111b30 0%, #293f60 50%, #111b30 100%);
-  border-color: #b89a5e;
+  --plan-limit: var(--gb-cream);
+  --plan-muted: var(--gb-support);
+  --plan-ring: var(--gb-cream);
+  --check-ink: var(--gb-teal-dark);
+  background: linear-gradient(135deg, var(--gb-teal-dark) 0%, var(--gb-teal) 50%, var(--gb-teal-dark) 100%);
+  border-color: var(--gb-teal);
 }
 .plan-cards button[data-plan] > b {
   display: flex;
@@ -199,7 +199,7 @@ html[data-customer-theme=dark] .booking-protection small.popular-label {backgrou
   pointer-events: none;
 }
 .booking-protection :is(.plan-cards button, .proof-add):focus-visible {
-  outline: 3px solid #294b65;
+  outline: 3px solid var(--gb-teal);
   outline-offset: 3px;
 }
 @media (hover: hover) and (pointer: fine) {

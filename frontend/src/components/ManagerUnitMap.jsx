@@ -1,3 +1,4 @@
+import { useLanguage } from "../context/LanguageContext";
 import { lazy, Suspense, useRef, useState } from "react";
 import { RotateCcw, RotateCw, Plus, Minus, Maximize2, ChevronLeft, ChevronRight } from "lucide-react";
 import ManagerPageHeader from "./ManagerPageHeader";
@@ -9,25 +10,27 @@ import {
 import "../styles/manager-unit-map.css";
 
 const WarehouseOrbit = lazy(() => import("./WarehouseOrbit"));
-const colors = { available: "#087960", occupied: "#a24a28", maintenance: "#bd6100", reserved: "#315bbc" };
+const colors = { paid: "#295f56", available: "#087960", occupied: "#a24a28", maintenance: "#bd6100", reserved: "#315bbc" };
 const color = (status) => colors[status] || "#636573";
 
-export default function ManagerUnitMap({ units, facility, lang, statusNames, selectedId, select, updatedAt, refreshing, refresh }) {
+export default function ManagerUnitMap({ units, facility, lang, statusNames, selectedId, select, updatedAt, refreshing, refresh, eligibleIds }) {
   const [filter, setFilter] = useState(null);
-  const counts = new Map(["available","reserved","occupied","maintenance"].map(key => [key, 0]));
-  for (const { physicalStatus } of units) counts.set(physicalStatus, (counts.get(physicalStatus) || 0) + 1);
+  const counts = new Map(["available","occupied","maintenance"].map(key => [key, 0]));
+  const displayUnits = units.map(u => u.paidAwaitingCheckIn ? {...u, physicalStatus:"paid"} : u);
+  for (const { physicalStatus } of displayUnits) counts.set(physicalStatus, (counts.get(physicalStatus) || 0) + 1);
   const active = counts.get(filter) ? filter : null;
   const [turns, setTurns] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [reset, setReset] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
   const [flat, setFlat] = useState(false);
   const [pageIndex, setPage] = useState(0);
   const viewport = useRef(null);
-  const t = (vi, en) => (lang === "vi" ? vi : en);
+  const { t } = useLanguage();
   const pages = Math.ceil(units.length / capacity);
   const page = Math.max(0, Math.min(pageIndex, pages - 1));
   // Same ordinal order as CustomerRentalService. Hidden units follow listed units.
-  const sorted = [...units].sort(
+  const sorted = displayUnits.sort(
     (a, b) =>
       Number(b.isListed) - Number(a.isListed) ||
       (a.unitCode < b.unitCode ? -1 : a.unitCode > b.unitCode ? 1 : a.id - b.id),
@@ -48,7 +51,8 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
     const u = slice[index];
     return {
       ...slot,
-      dim: !!active && active !== u.physicalStatus && selectedId !== u.id,
+      selectable: eligibleIds?.has(u.id),
+      dim: eligibleIds ? !eligibleIds.has(u.id) : !!active && active !== u.physicalStatus && selectedId !== u.id,
       statusColor: color(u.physicalStatus),
       label: u.unitCode + " · " + (statusNames[u.physicalStatus] || u.physicalStatus),
     };
@@ -61,14 +65,14 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
     viewport.current?.scrollTo(0, 0);
   }
   const actions = [
-    [RotateCcw, t("Xoay trái", "Rotate left"), () => setTurns((n) => (n + 3) % 4)],
-    [RotateCw, t("Xoay phải", "Rotate right"), () => setTurns((n) => (n + 1) % 4)],
-    [Minus, t("Thu nhỏ", "Zoom out"), () => setZoom(Math.max(1, zoom - 0.25)), zoom <= 1],
-    [Plus, t("Phóng to", "Zoom in"), () => setZoom(Math.min(3, zoom + 0.25)), zoom >= 3],
+    [RotateCcw, t("fm.action.rotate_left"), () => setTurns((n) => (n + 3) % 4)],
+    [RotateCw, t("fm.action.rotate_right"), () => setTurns((n) => (n + 1) % 4)],
+    [Minus, t("fm.action.zoom_out"), () => setZoom(Math.max(1, zoom - 0.25)), zoom <= 1],
+    [Plus, t("fm.action.zoom_in"), () => setZoom(Math.min(3, zoom + 0.25)), zoom >= 3],
   ];
   return (
     <div className="fm-map-page">
-    <ManagerPageHeader title={t("Ô kho & mặt bằng","Units & layout")} en={lang === "en"} updatedAt={updatedAt} refresh={refresh} loading={refreshing}/>
+    {!eligibleIds && <ManagerPageHeader title={t("fm.action.units_layout")} en={lang === "en"} updatedAt={updatedAt} refresh={refresh} loading={refreshing}/>}
     <section className="unit-map">
       <header>
         <div>
@@ -90,13 +94,13 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
             ))}
             <button
               type="button"
-              title={t("Đặt lại góc nhìn", "Reset view")}
-              aria-label={t("Đặt lại góc nhìn", "Reset view")}
+              title={t("fm.action.reset_view")}
+              aria-label={t("fm.action.reset_view")}
               onClick={home}
             >
               <Maximize2 size={17} />
             </button>
-            <button
+            {!eligibleIds && <button
               type="button"
               onClick={() => {
                 home();
@@ -104,19 +108,19 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
               }}
             >
               {flat ? "3D" : "2.5D"}
-            </button>
+            </button>}
           </div>
         )}
       </header>
       <div className="unit-viewport" ref={viewport} data-lenis-prevent>
-        {!slots.length ? (
-          <p>{t("Chưa có ô kho", "No units")}</p>
+        {unavailable ? <p role="status">{t("fm.action.3d_unavailable_choose_a_unit_below")}</p> : !slots.length ? (
+          <p>{t("fm.action.no_units")}</p>
         ) : flat ? (
           <div className="unit-flat" style={{ width: zoom * 100 + "%", minWidth: 560 * zoom }}>
             <FacilityIsometricMap
               facilityTitle={facility}
               slots={slots}
-              tooltipText={t("Chọn ô kho", "Select unit")}
+              tooltipText={t("fm.action.select_unit")}
               onSelect={select}
               turns={turns}
               lang={lang}
@@ -125,11 +129,12 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
             />
           </div>
         ) : (
-          <Suspense fallback={<p>{t("Đang tải 3D…", "Loading 3D…")}</p>}>
+          <Suspense fallback={<p>{t("fm.action.loading_3d")}</p>}>
             <WarehouseOrbit
               {...{ slots, lang, zoom, setZoom, turns, reset }}
               onSelect={select}
               fallback={() => {
+                if (eligibleIds) return setUnavailable(true);
                 setFlat(true);
                 home();
               }}
@@ -137,8 +142,8 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
           </Suspense>
         )}
       </div>
-      <footer>
-        {[...counts].map(([key, count]) => (
+      {(!eligibleIds || pages > 1) && <footer>
+        {!eligibleIds && [...counts].map(([key, count]) => (
           <button key={key} type="button" className="unit-filter" aria-pressed={active === key}
             disabled={!count} onClick={() => {
               const next = active === key ? null : key;
@@ -155,7 +160,7 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
           <div className="unit-tools">
             <button
               disabled={!page}
-              aria-label={t("Trang trước", "Previous")}
+              aria-label={t("fm.action.previous")}
               onClick={() => {
                 home();
                 setPage(page - 1);
@@ -166,7 +171,7 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
             {page + 1}/{pages}
             <button
               disabled={page + 1 >= pages}
-              aria-label={t("Trang sau", "Next")}
+              aria-label={t("fm.action.next")}
               onClick={() => {
                 home();
                 setPage(page + 1);
@@ -176,7 +181,7 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
             </button>
           </div>
         )}
-      </footer>
+      </footer>}
     </section>
     </div>
   );

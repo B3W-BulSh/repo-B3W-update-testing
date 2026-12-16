@@ -41,7 +41,7 @@ html .warehouse-orbit span.orbit-plate {
 html .warehouse-orbit button.orbit-plate {
   cursor: pointer;
 }
-html .warehouse-orbit .orbit-plate:is(:hover, :focus-visible, .orbit-selected) {
+html .warehouse-orbit .orbit-plate:is(button:hover, :focus-visible, .orbit-selected) {
   background: var(--unit-selected, #9c3926) !important;
   color: white !important;
   border-color: #ffefde !important;
@@ -103,10 +103,10 @@ html .warehouse-orbit .orbit-gate {
   line-height: 16px;
   padding: 4px 9px;
   color: #fff !important;
-  background: #7038a0;
-  border: 1px solid #f6eaff;
+  background: var(--gate-color, #7038a0);
+  border: 1px solid var(--gate-soft, #f6eaff);
   border-radius: 6px;
-  box-shadow: 0 2px 6px #30164833;
+  box-shadow: 0 2px 6px #28291f26;
 }
 .orbit-gate::after {
   content: "";
@@ -115,6 +115,6 @@ html .warehouse-orbit .orbit-gate {
   left: clamp(3px, calc(50% + var(--offset)), 100% - 4px);
   height: var(--stem);
   width: 2px;
-  background: #7038a0;
+  background: var(--gate-color, #7038a0);
   box-shadow: 0 0 0 1px #ffffff85;
 }

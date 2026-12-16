@@ -27,7 +27,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import managerService from "../api/managerCoreService";
-import { formatStatusToEnglish, formatVnd } from "../lib/utils";
+import { formatVnd } from "../lib/utils";
 
 function formatDateTime(value) {
   if (!value) return "—";
@@ -61,7 +61,7 @@ function formatDateOnly(value) {
   });
 }
 
-function calculateDuration(start, end) {
+function calculateDuration(start, end, lang) {
   if (!start || !end) return "";
   const s = new Date(start);
   const e = new Date(end);
@@ -69,6 +69,7 @@ function calculateDuration(start, end) {
   const diffTime = e.getTime() - s.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   const months = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth());
+  if (lang === "en") return diffDays + " days";
   if (months > 0) return `${months} tháng (~${diffDays} ngày)`;
   return `${diffDays} ngày`;
 }
@@ -83,7 +84,7 @@ function getStatusBadgeClass(status) {
 }
 
 export default function ManagerAgreementDetailPage() {
-  const { t } = useLanguage();
+  const { t, translateStatus, lang } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
   const [agreement, setAgreement] = useState(null);
@@ -98,7 +99,7 @@ export default function ManagerAgreementDetailPage() {
       const data = await managerService.getAgreementDetail(id);
       setAgreement(data);
     } catch (err) {
-      setError(err?.message || "Không thể tải chi tiết hợp đồng thuê kho.");
+      setError(err?.message || t("fm.could_not_load_the_rental_agreement"));
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ export default function ManagerAgreementDetailPage() {
           <span>{t("common.back", "Quay lại danh sách hợp đồng")}</span>
         </button>
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">
-          {error || "Không tìm thấy thông tin hợp đồng."}
+          {error || t("fm.agreement_not_found")}
         </div>
       </div>
     );
@@ -184,18 +185,18 @@ export default function ManagerAgreementDetailPage() {
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-lg font-bold text-slate-900">
-                Chi tiết hợp đồng #{agreement.agreementNo || agreement.id}
+                {t("fm.agreement_details")}{agreement.agreementNo || agreement.id}
               </h1>
               <span
                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize border ${getStatusBadgeClass(
                   agreement.status
                 )}`}
               >
-                {formatStatusToEnglish(agreement.status)}
+                {translateStatus(agreement.status)}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Thời gian khởi tạo: {formatDateTime(agreement.createdAt)} · Giờ Việt Nam (UTC+7)
+              {t("fm.created_at")} {formatDateTime(agreement.createdAt)} {t("fm.vietnam_time_utc_7")}
             </p>
           </div>
         </div>
@@ -217,7 +218,7 @@ export default function ManagerAgreementDetailPage() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
           >
             <Printer size={15} />
-            <span>In hợp đồng / Xuất PDF</span>
+            <span>{t("fm.print_agreement_export_pdf")}</span>
           </button>
         </div>
       </div>
@@ -233,32 +234,31 @@ export default function ManagerAgreementDetailPage() {
                 <span>GOBOX SELF STORAGE SYSTEM</span>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Hệ thống dịch vụ lưu trữ thông minh &amp; quản lý tự động 24/7
+                {t("fm.smart_storage_and_automated_management_24_7")}
               </p>
               <p className="text-[11px] text-slate-500">
-                Hotline hỗ trợ: <strong className="text-slate-800">1900 8888</strong> • Email: <strong className="text-slate-800">support@g1storage.vn</strong>
               </p>
             </div>
 
             <div className="text-left sm:text-right">
               <p className="font-bold uppercase tracking-wider text-slate-800 text-[11px]">
-                CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+                {t("fm.socialist_republic_of_vietnam")}
               </p>
               <p className="text-[11px] font-semibold italic text-slate-600">
-                Độc lập – Tự do – Hạnh phúc
+                {t("fm.independence_freedom_happiness")}
               </p>
               <div className="mt-1 font-mono text-[11px] text-slate-500">
-                Mã HĐ: <strong className="text-slate-900 font-bold">{agreement.agreementNo || agreement.id}</strong>
+                {t("fm.agreement_id")} <strong className="text-slate-900 font-bold">{agreement.agreementNo || agreement.id}</strong>
               </div>
             </div>
           </div>
 
           <div className="mt-6 text-center">
             <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-slate-900">
-              HỢP ĐỒNG CHO THUÊ Ô KHO LƯU TRỮ CÁ NHÂN
+              {t("fm.personal_storage_unit_rental_agreement")}
             </h2>
             <p className="text-xs text-slate-500 mt-1 italic">
-              (Số: <span className="font-mono font-bold text-slate-700">{agreement.agreementNo || agreement.id}</span> — Căn cứ Bộ luật Dân sự và Quy chế hoạt động của GoBox Self Storage)
+              {t("fm.no")} <span className="font-mono font-bold text-slate-700">{agreement.agreementNo || agreement.id}</span> {t("fm.under_the_civil_code_and_gobox_self_storage_operati")}
             </p>
           </div>
         </header>
@@ -267,13 +267,13 @@ export default function ManagerAgreementDetailPage() {
         <section className="page-break-inside-avoid">
           <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <Clock size={16} className="text-blue-600" />
-            <span>Mốc thời gian &amp; Lịch trình hiệu lực hợp đồng</span>
+            <span>{t("fm.agreement_dates_and_term")}</span>
           </h3>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-slate-50/70 p-3.5 rounded-xl border border-slate-100 text-xs">
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Thời điểm khởi tạo
+                {t("fm.created")}
               </span>
               <div className="font-semibold text-slate-800">
                 {formatDateTime(agreement.createdAt)}
@@ -282,16 +282,16 @@ export default function ManagerAgreementDetailPage() {
 
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Thời điểm ký kết
+                {t("fm.signed")}
               </span>
               <div className="font-semibold text-slate-800">
-                {formatDateTime(agreement.signedAt || agreement.createdAt)}
+                {formatDateTime(agreement.signedAt)}
               </div>
             </div>
 
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Ngày bắt đầu thuê
+                {t("fm.rental_start")}
               </span>
               <div className="font-bold text-blue-700">
                 {formatDateOnly(agreement.startDate)}
@@ -303,13 +303,13 @@ export default function ManagerAgreementDetailPage() {
 
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Ngày kết thúc thời hạn
+                {t("fm.rental_end")}
               </span>
               <div className="font-bold text-slate-900">
                 {formatDateOnly(agreement.endDate)}
               </div>
               <div className="text-[10px] text-slate-400">
-                Thời hạn: {calculateDuration(agreement.startDate, agreement.endDate)}
+                {t("fm.term")} {calculateDuration(agreement.startDate, agreement.endDate, lang)}
               </div>
             </div>
           </div>
@@ -323,7 +323,7 @@ export default function ManagerAgreementDetailPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               01
             </span>
-            <span>Điều 1: Thông tin các bên tham gia hợp đồng</span>
+            <span>{t("fm.article_1_parties_to_the_agreement")}</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -332,34 +332,34 @@ export default function ManagerAgreementDetailPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-800 flex items-center gap-1.5">
                   <Building2 size={15} />
-                  <span>Bên A: Bên cho thuê kho</span>
+                  <span>{t("fm.party_a_storage_provider")}</span>
                 </span>
-                <span className="text-[10px] font-semibold text-slate-400">Đơn vị vận hành</span>
+                <span className="text-[10px] font-semibold text-slate-400">{t("fm.operator")}</span>
               </div>
 
               <div className="text-xs space-y-1.5 text-slate-700">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Cơ sở lưu trữ:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.storage_facility")}</span>
                   <strong className="text-slate-900">
-                    {agreement.facilityName || (agreement.facilityId ? `Cơ sở #${agreement.facilityId}` : "Cơ sở Thu Duc Self Storage")}
+                    {agreement.facilityName || (agreement.facilityId ? agreement.facilityId : "—")}
                   </strong>
                   {agreement.facilityCode && <span className="ml-1.5 font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{agreement.facilityCode}</span>}
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Địa chỉ cơ sở:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.facility_address")}</span>
                   <span className="text-slate-800">
-                    {[agreement.facilityAddress, agreement.facilityWard, agreement.facilityDistrict, agreement.facilityCity].filter(Boolean).join(", ") || "Số 123 Đường Võ Văn Ngân, P. Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh"}
+                    {[agreement.facilityAddress, agreement.facilityWard, agreement.facilityDistrict, agreement.facilityCity].filter(Boolean).join(", ") || "—"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Khung giờ hoạt động:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.opening_hours")}</span>
                   <span className="text-slate-800">
-                    {agreement.facilityOpeningTime ? `${agreement.facilityOpeningTime} - ${agreement.facilityClosingTime}` : "06:00 - 22:00 (Ra vào bằng mã số / thẻ từ 24/7)"}
+                    {agreement.facilityOpeningTime && agreement.facilityClosingTime ? `${agreement.facilityOpeningTime} - ${agreement.facilityClosingTime}` : "—"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Đại diện cơ sở:</span>
-                  <span className="font-semibold text-slate-800">Quản lý vận hành cơ sở (Facility Manager)</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.representative")}</span>
+                  <span className="font-semibold text-slate-800">{t("fm.facility_manager")}</span>
                 </div>
               </div>
             </div>
@@ -369,38 +369,38 @@ export default function ManagerAgreementDetailPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                   <User size={15} />
-                  <span>Bên B: Khách hàng thuê kho</span>
+                  <span>{t("fm.party_b_customer")}</span>
                 </span>
-                <span className="text-[10px] font-semibold text-slate-400">Chủ thể thuê</span>
+                <span className="text-[10px] font-semibold text-slate-400">{t("fm.tenant")}</span>
               </div>
 
               <div className="text-xs space-y-1.5 text-slate-700">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Họ và tên khách hàng:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.full_name")}</span>
                   <strong className="text-slate-900 text-sm">{agreement.customerName || "—"}</strong>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Số điện thoại:</span>
+                    <span className="text-slate-400 block text-[11px]">{t("fm.phone")}</span>
                     <strong className="text-slate-800">{agreement.customerPhone || "—"}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Số CCCD / CMND:</span>
-                    <strong className="text-slate-800">{agreement.customerIdentityNumber || "Đã xác thực trên hệ thống"}</strong>
+                    <span className="text-slate-400 block text-[11px]">{t("fm.id_number")}</span>
+                    <strong className="text-slate-800">{agreement.customerIdentityNumber || "—"}</strong>
                   </div>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Email liên hệ:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.contact_email")}</span>
                   <span className="font-medium text-slate-800">{agreement.customerEmail || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Địa chỉ thường trú / Liên lạc:</span>
-                  <span className="text-slate-800">{agreement.customerAddress || "Địa chỉ đã cập nhật trong hồ sơ cá nhân"}</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.residential_or_contact_address")}</span>
+                  <span className="text-slate-800">{agreement.customerAddress || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Liên hệ khẩn cấp:</span>
+                  <span className="text-slate-400 block text-[11px]">{t("fm.emergency_contact")}</span>
                   <span className="text-slate-700">
-                    {agreement.emergencyContactName ? `${agreement.emergencyContactName} (SĐT: ${agreement.emergencyContactPhone || "—"})` : "Chưa đăng ký"}
+                    {agreement.emergencyContactName ? `${agreement.emergencyContactName} (${agreement.emergencyContactPhone || "—"})` : t("fm.not_registered")}
                   </span>
                 </div>
               </div>
@@ -414,25 +414,25 @@ export default function ManagerAgreementDetailPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               02
             </span>
-            <span>Điều 2: Quy cách ô kho thuê &amp; Vị trí mặt bằng</span>
+            <span>{t("fm.article_2_unit_specifications_and_location")}</span>
           </h3>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-slate-50/70 p-4 rounded-xl border border-slate-100 text-xs">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Mã định danh ô kho
+                {t("fm.unit_code")}
               </span>
               <div className="font-mono text-base font-black text-slate-900 mt-0.5">
-                {agreement.unitCode ? `Kho ${agreement.unitCode}` : "Chưa chỉ định ô kho"}
+                {agreement.unitCode ? agreement.unitCode : t("fm.no_unit_assigned")}
               </div>
             </div>
 
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Phân loại quy chuẩn
+                {t("fm.unit_type")}
               </span>
               <div className="font-bold text-slate-800 mt-0.5">
-                {agreement.unitTypeName || "Kho Tiêu chuẩn (Standard)"}
+                {agreement.unitTypeName || "—"}
               </div>
               <div className="text-[10px] text-slate-500">
                 {agreement.climateControlled ? "Có điều hòa & hút ẩm 24/7" : "Kho thoáng khí tự nhiên"}
@@ -441,22 +441,22 @@ export default function ManagerAgreementDetailPage() {
 
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Vị trí &amp; Phân khu
+                {t("fm.location_and_zone")}
               </span>
               <div className="font-semibold text-slate-800 mt-0.5">
-                {agreement.floorLabel ? `Tầng ${agreement.floorLabel}` : "Tầng 1"} · {agreement.zoneLabel ? `Phân khu ${agreement.zoneLabel}` : "Khu vực kho A"}
+                {agreement.floorLabel ? agreement.floorLabel : "—"} · {agreement.zoneLabel ? agreement.zoneLabel : "—"}
               </div>
             </div>
 
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Diện tích &amp; Thể tích
+                {t("fm.area_and_volume")}
               </span>
               <div className="font-semibold text-slate-800 mt-0.5">
                 {agreement.unitAreaM2 ? `${agreement.unitAreaM2} m²` : "—"} · {agreement.unitVolumeM3 ? `${agreement.unitVolumeM3} m³` : "—"}
               </div>
               <div className="text-[10px] text-slate-400">
-                {agreement.unitLengthM && agreement.unitWidthM ? `${agreement.unitLengthM}m × ${agreement.unitWidthM}m × ${agreement.unitHeightM || 2.5}m` : "Kích thước tiêu chuẩn"}
+                {agreement.unitLengthM && agreement.unitWidthM && agreement.unitHeightM ? `${agreement.unitLengthM}m × ${agreement.unitWidthM}m × ${agreement.unitHeightM}m` : t("fm.dimensions")}
               </div>
             </div>
           </div>
@@ -468,33 +468,33 @@ export default function ManagerAgreementDetailPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               03
             </span>
-            <span>Điều 3: Giá thuê, Tiền cọc bảo đảm &amp; Nghĩa vụ thanh toán</span>
+            <span>{t("fm.article_3_rent_security_deposit_and_payment_obligati")}</span>
           </h3>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Giá thuê định kỳ / tháng
+                {t("fm.monthly_rent")}
               </span>
               <div className="text-base font-extrabold text-slate-900">
                 {formatVnd(agreement.monthlyRent || 0)}
               </div>
-              <div className="text-[10px] text-slate-500">Chu kỳ thanh toán hàng tháng</div>
+              <div className="text-[10px] text-slate-500">{t("fm.monthly_billing")}</div>
             </div>
 
             <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Tiền đặt cọc bảo đảm
+                {t("fm.security_deposit")}
               </span>
               <div className="text-base font-extrabold text-emerald-700">
                 {formatVnd(agreement.depositAmount || 0)}
               </div>
-              <div className="text-[10px] text-slate-500">Bảo lưu hoàn trả sau thanh lý hợp đồng</div>
+              <div className="text-[10px] text-slate-500">{t("fm.refundable_upon_settlement")}</div>
             </div>
 
             <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Tổng công nợ còn lại
+                {t("fm.outstanding_balance")}
               </span>
               <div className={`text-base font-extrabold ${agreement.totalDebt > 0 ? "text-rose-600" : "text-slate-800"}`}>
                 {formatVnd(agreement.totalDebt || 0)}
@@ -510,26 +510,26 @@ export default function ManagerAgreementDetailPage() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                 <Receipt size={14} />
-                <span>Danh sách hóa đơn phát sinh</span>
+                <span>{t("fm.invoices")}</span>
               </span>
               <span className="text-[11px] text-slate-400">
-                {(agreement.invoices ?? []).length} hóa đơn ghi nhận
+                {(agreement.invoices ?? []).length} {t("fm.invoices_59")}
               </span>
             </div>
 
             {(agreement.invoices ?? []).length === 0 ? (
-              <p className="text-xs text-slate-400 italic">Chưa có hóa đơn nào được phát hành cho hợp đồng này.</p>
+              <p className="text-xs text-slate-400 italic">{t("fm.no_invoices_have_been_issued_for_this_agreement")}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-2">Mã hóa đơn</th>
-                      <th className="px-3 py-2">Ngày phát hành</th>
-                      <th className="px-3 py-2">Hạn nộp tiền</th>
-                      <th className="px-3 py-2 text-right">Đã thanh toán</th>
-                      <th className="px-3 py-2 text-right">Tổng số tiền</th>
-                      <th className="px-3 py-2 text-center">Trạng thái</th>
+                      <th className="px-3 py-2">{t("fm.invoice_number")}</th>
+                      <th className="px-3 py-2">{t("fm.issued")}</th>
+                      <th className="px-3 py-2">{t("fm.due_date")}</th>
+                      <th className="px-3 py-2 text-right">{t("fm.paid")}</th>
+                      <th className="px-3 py-2 text-right">{t("fm.total_amount")}</th>
+                      <th className="px-3 py-2 text-center">{t("fm.status")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -546,7 +546,7 @@ export default function ManagerAgreementDetailPage() {
                             String(inv.status).toLowerCase() === "overdue" ? "bg-rose-50 text-rose-700 border border-rose-200" :
                             "bg-amber-50 text-amber-700 border border-amber-200"
                           }`}>
-                            {formatStatusToEnglish(inv.status)}
+                            {translateStatus(inv.status)}
                           </span>
                         </td>
                       </tr>
@@ -564,23 +564,23 @@ export default function ManagerAgreementDetailPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               04
             </span>
-            <span>Điều 4: Danh mục tài sản &amp; Hàng hóa khai báo lưu kho</span>
+            <span>{t("fm.article_4_declared_property_and_stored_goods")}</span>
           </h3>
 
           <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                 <Boxes size={14} />
-                <span>Chi tiết tài sản đăng ký lưu kho</span>
+                <span>{t("fm.declared_items")}</span>
               </span>
               <span className="text-[11px] text-slate-400">
-                {(agreement.storedItems ?? []).length} mục hàng hóa
+                {(agreement.storedItems ?? []).length} {t("fm.items")}
               </span>
             </div>
 
             {(agreement.storedItems ?? []).length === 0 ? (
               <p className="text-xs text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-100">
-                Khách hàng chưa khai báo danh mục đồ vật chi tiết trên hệ thống. Trách nhiệm tự bảo quản và quản lý tài sản thuộc về Bên B theo Nội quy cơ sở kho.
+                {t("fm.no_detailed_items_have_been_declared_party_b_remains")}
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -588,11 +588,11 @@ export default function ManagerAgreementDetailPage() {
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <th className="px-3 py-2">#</th>
-                      <th className="px-3 py-2">Tên đồ vật / Kiện hàng</th>
-                      <th className="px-3 py-2">Số lượng</th>
-                      <th className="px-3 py-2">Phân loại</th>
-                      <th className="px-3 py-2">Cấp độ rủi ro</th>
-                      <th className="px-3 py-2 text-right">Giá trị ước tính</th>
+                      <th className="px-3 py-2">{t("fm.item_or_package")}</th>
+                      <th className="px-3 py-2">{t("fm.quantity")}</th>
+                      <th className="px-3 py-2">{t("fm.category")}</th>
+                      <th className="px-3 py-2">{t("fm.risk_level")}</th>
+                      <th className="px-3 py-2 text-right">{t("fm.estimated_value")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -629,43 +629,43 @@ export default function ManagerAgreementDetailPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               05
             </span>
-            <span>Điều 5: Nội quy cơ sở kho &amp; An toàn phòng cháy chữa cháy (PCCC)</span>
+            <span>{t("fm.article_5_facility_rules_and_fire_safety")}</span>
           </h3>
 
           <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs leading-relaxed">
             <div className="flex items-center gap-2 font-bold text-rose-900 text-xs">
               <Flame size={16} className="text-rose-600" />
-              <span>5.1. Danh mục hàng hóa và chất TUYỆT ĐỐI CẤM lưu trữ trong ô kho:</span>
+              <span>{t("fm.5_1_the_following_items_are_strictly_prohibited_in_s")}</span>
             </div>
 
             <ul className="list-disc pl-5 space-y-1 text-slate-700 text-[11px]">
               <li>
-                <strong className="text-rose-800">Chất dễ cháy nổ:</strong> Xăng, dầu, bình gas, cồn công nghiệp, hóa chất ăn mòn, chất oxy hóa mạnh, pháo nổ, diêm quẹt và các chất dễ tự bốc cháy.
+                <strong className="text-rose-800">{t("fm.flammable_or_explosive_materials")}</strong> {t("fm.petrol_oil_gas_cylinders_industrial_alcohol_corrosiv")}
               </li>
               <li>
-                <strong className="text-rose-800">Vũ khí &amp; Vật liệu cấm:</strong> Súng đạn, vũ khí quân dụng, công cụ hỗ trợ chưa được cấp phép của cơ quan công an.
+                <strong className="text-rose-800">{t("fm.weapons_and_prohibited_materials")}</strong> {t("fm.firearms_ammunition_military_weapons_and_restricted")}
               </li>
               <li>
-                <strong className="text-rose-800">Hàng sinh vật &amp; Thực phẩm tươi sống:</strong> Động vật sống, côn trùng, thực phẩm tươi sống dễ ôi thiu phát sinh vi khuẩn, nấm mốc hoặc mùi nồng nặc gây ảnh hưởng kho xung quanh.
+                <strong className="text-rose-800">{t("fm.living_organisms_and_perishable_food")}</strong> {t("fm.live_animals_insects_and_perishable_food_that_may_ha")}
               </li>
               <li>
-                <strong className="text-rose-800">Hàng hóa bất hợp pháp:</strong> Hàng lậu, hàng giả, hàng quốc cấm, ma túy, chất kích thích hoặc tài sản có nguồn gốc phạm pháp.
+                <strong className="text-rose-800">{t("fm.illegal_goods")}</strong> {t("fm.smuggled_counterfeit_or_banned_goods_narcotics_stimu")}
               </li>
               <li>
-                <strong className="text-rose-800">Tài sản đặc thù:</strong> Tiền mặt số lượng lớn, vàng bạc kim khí quý không khai báo bảo hiểm chuyên dụng riêng biệt.
+                <strong className="text-rose-800">{t("fm.special_assets")}</strong> {t("fm.large_amounts_of_cash_gold_silver_or_precious_metals")}
               </li>
             </ul>
 
             <div className="border-t border-rose-200/70 pt-2.5 flex items-center gap-2 font-bold text-slate-900 text-xs">
               <ShieldCheck size={16} className="text-blue-600" />
-              <span>5.2. Quy tắc an ninh, bảo mật &amp; PCCC tại cơ sở:</span>
+              <span>{t("fm.5_2_security_and_fire_safety_rules")}</span>
             </div>
 
             <ul className="list-disc pl-5 space-y-1 text-slate-700 text-[11px]">
-              <li>Nghiêm cấm tuyệt đối việc hút thuốc lá, sử dụng nguồn nhiệt, ngọn lửa trần hoặc đấu nối nguồn điện tùy tiện trong khuôn viên ô kho.</li>
-              <li>Bên B có nghĩa vụ tự bảo quản mã khóa PIN, thẻ từ và chìa khóa ô kho riêng. Mọi hành vi cấp quyền cho bên thứ ba phải được khai báo với ban quản lý cơ sở.</li>
-              <li>Luôn giữ lối đi chung thông thoáng, không để vật cản trước cửa ô kho hoặc các lối thoát hiểm của tòa nhà.</li>
-              <li>Nghiêm cấm dùng ô kho làm nơi cư trú, nơi lưu trú qua đêm, phòng làm việc cố định hoặc các hoạt động chế biến sản xuất.</li>
+              <li>{t("fm.smoking_heat_sources_open_flames_and_unauthorised_el")}</li>
+              <li>{t("fm.party_b_must_safeguard_their_pin_access_card_and_key")}</li>
+              <li>{t("fm.keep_shared_aisles_unit_entrances_and_emergency_exit")}</li>
+              <li>{t("fm.do_not_use_the_unit_as_a_residence_overnight_accommo")}</li>
             </ul>
           </div>
         </section>
@@ -675,24 +675,24 @@ export default function ManagerAgreementDetailPage() {
           <div className="space-y-2">
             <h4 className="font-bold text-slate-900 uppercase text-xs flex items-center gap-1.5">
               <Scale size={15} className="text-blue-600" />
-              <span>Điều 6: Quyền và nghĩa vụ của các bên</span>
+              <span>{t("fm.article_6_rights_and_obligations")}</span>
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1.5">
-                <span className="font-bold text-blue-800 text-[11px] block">6.1. Về phía Bên A (GoBox Self Storage):</span>
+                <span className="font-bold text-blue-800 text-[11px] block">{t("fm.6_1_party_a_gobox_self_storage")}</span>
                 <p className="text-[11px] text-slate-600">
-                  - Bảo đảm cơ sở vật chất, hệ thống chiếu sáng, camera an ninh 24/7 và hệ thống PCCC hoạt động ổn định.<br />
-                  - Tạo điều kiện thuận lợi cho Bên B ra vào ô kho trong khung giờ hoạt động niêm yết.<br />
-                  - Được quyền mở cửa kiểm tra ô kho trong các tình huống khẩn cấp (khói, báo cháy, nghi vấn vi phạm pháp luật hoặc theo lệnh của cơ quan chức năng).
+                  {t("fm.maintain_the_premises_lighting_round_the_clock_surv")}<br />
+                  {t("fm.provide_access_during_posted_operating_hours")}<br />
+                  {t("fm.may_open_and_inspect_the_unit_in_emergencies_includ")}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1.5">
-                <span className="font-bold text-emerald-800 text-[11px] block">6.2. Về phía Bên B (Khách hàng thuê):</span>
+                <span className="font-bold text-emerald-800 text-[11px] block">{t("fm.6_2_party_b_customer")}</span>
                 <p className="text-[11px] text-slate-600">
-                  - Sử dụng ô kho đúng mục đích và tuân thủ nghiêm chỉnh Nội quy cơ sở kho.<br />
-                  - Thanh toán tiền thuê đúng hạn định ghi trên hóa đơn phát hành hàng tháng.<br />
-                  - Chịu trách nhiệm bảo quản tài sản bên trong và bồi thường thiệt hại nếu gây hư hỏng thiết bị, tường vách kho của Bên A.
+                  {t("fm.use_the_unit_for_its_intended_purpose_and_comply_wi")}<br />
+                  {t("fm.pay_rent_by_the_due_date_on_each_monthly_invoice")}<br />
+                  {t("fm.safeguard_stored_property_and_compensate_party_a_fo")}
                 </p>
               </div>
             </div>
@@ -701,12 +701,12 @@ export default function ManagerAgreementDetailPage() {
           <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-1.5">
             <h4 className="font-bold text-slate-900 uppercase text-xs flex items-center gap-1.5">
               <AlertTriangle size={15} className="text-amber-600" />
-              <span>Điều 7: Chế tài quá hạn thanh toán &amp; Quy chế thanh lý tài sản</span>
+              <span>{t("fm.article_7_overdue_payments_and_disposal_of_property")}</span>
             </h4>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              - Trường hợp chậm nộp tiền thuê sau <strong>01 ngày</strong> kể từ ngày đến hạn: Hệ thống sẽ tự động tạm dừng quyền truy cập mở cửa ô kho cho đến khi hóa đơn được thanh toán đầy đủ.<br />
-              - Trường hợp quá hạn quá <strong>30 ngày</strong>: Bên A có quyền đơn phương chấm dứt hợp đồng, khấu trừ toàn bộ tiền cọc để bù trừ công nợ và tiến hành niêm phong ô kho.<br />
-              - Sau thời gian thông báo tối thiểu 15 ngày bằng văn bản/email/điện thoại mà Bên B không thanh lý công nợ và không đến nhận lại đồ đạc, Bên A có quyền thực hiện quy trình xử lý và thanh lý tài sản tồn đọng theo Quy định vận hành của hệ thống và luật pháp hiện hành.
+              {t("fm.if_rent_remains_unpaid")} <strong>{t("fm.one_day")}</strong> {t("fm.after_the_due_date_access_will_be_suspended_until_th")}<br />
+              {t("fm.if_payment_is_overdue_by_more_than")} <strong>{t("fm.30_days")}</strong>{t("fm.party_a_may_terminate_the_agreement_apply_the_full")}<br />
+              {t("fm.after_at_least_15_days_notice_by_letter_email_or_ph")}
             </p>
           </div>
         </section>
@@ -718,25 +718,25 @@ export default function ManagerAgreementDetailPage() {
             <div className="space-y-12">
               <div>
                 <p className="font-bold uppercase tracking-wider text-slate-900">
-                  ĐẠI DIỆN BÊN CHO THUÊ (BÊN A)
+                  {t("fm.storage_provider_party_a")}
                 </p>
                 <p className="text-[11px] text-slate-500 italic">
-                  (Ký, đóng dấu điện tử và xác nhận qua hệ thống)
+                  {t("fm.signature_electronic_seal_and_system_confirmation")}
                 </p>
               </div>
 
-              <div className="inline-block rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-2.5 text-blue-900">
+              {agreement.signedAt && <div className="inline-block rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-2.5 text-blue-900">
                 <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-blue-800">
                   <CheckCircle2 size={16} className="text-blue-600" />
-                  <span>ĐÃ KÝ ĐIỆN TỬ BỞI HỆ THỐNG GOBOX</span>
+                  <span>{t("fm.signed_electronically_by_gobox")}</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
-                  Thời điểm: {formatDateTime(agreement.createdAt)}
+                  {t("fm.time")} {formatDateTime(agreement.createdAt)}
                 </div>
-              </div>
+              </div>}
 
               <p className="font-bold text-slate-800">
-                BAN QUẢN LÝ CƠ SỞ KHO GOBOX
+                {t("fm.gobox_facility_management")}
               </p>
             </div>
 
@@ -744,31 +744,31 @@ export default function ManagerAgreementDetailPage() {
             <div className="space-y-12">
               <div>
                 <p className="font-bold uppercase tracking-wider text-slate-900">
-                  ĐẠI DIỆN BÊN THUÊ KHO (BÊN B)
+                  {t("fm.tenant_party_b")}
                 </p>
                 <p className="text-[11px] text-slate-500 italic">
-                  (Khách hàng ký nhận hoặc xác thực điện tử)
+                  {t("fm.customer_signature_or_electronic_verification")}
                 </p>
               </div>
 
-              <div className="inline-block rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-emerald-900">
+              {agreement.signedAt && <div className="inline-block rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-emerald-900">
                 <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-emerald-800">
                   <CheckCircle2 size={16} className="text-emerald-600" />
-                  <span>XÁC THỰC KÝ ĐIỆN TỬ QUA TÀI KHOẢN</span>
+                  <span>{t("fm.electronic_account_verification")}</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
-                  Thời điểm: {formatDateTime(agreement.signedAt || agreement.createdAt)}
+                  {t("fm.time")} {formatDateTime(agreement.signedAt)}
                 </div>
-              </div>
+              </div>}
 
               <p className="font-bold text-slate-800">
-                {agreement.customerName || "KHÁCH HÀNG"}
+                {agreement.customerName || t("fm.customer")}
               </p>
             </div>
           </div>
 
           <div className="mt-8 border-t border-slate-100 pt-3 text-center text-[10px] text-slate-400 italic">
-            Hợp đồng này được lưu trữ điện tử trên hệ thống quản lý GoBox Self Storage và có giá trị pháp lý tương đương bản in giấy theo Luật Giao dịch điện tử.
+            {t("fm.this_agreement_is_stored_electronically_in_gobox_sel")}
           </div>
         </section>
       </div>

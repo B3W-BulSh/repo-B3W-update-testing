@@ -20,6 +20,7 @@ const ZOOM_STEP = 0.25;
 
 export default function UnitLocationMapDialog({
   agreementId,
+  highlightModel = false,
   fallbackUnitCode = "",
   fallbackFacilityName = "",
   onClose,
@@ -102,9 +103,10 @@ export default function UnitLocationMapDialog({
   }, [agreementId, reloadToken]);
 
   const viewState = useMemo(() => classifyUnitLocationState(mapData), [mapData]);
+  const highlight = highlightModel || pinnedTooltip || focus > 0;
   const slots = useMemo(
-    () => (viewState === "ready" ? buildCustomerSlots(mapData?.units, turns) : []),
-    [viewState, mapData?.units, turns]
+    () => (viewState === "ready" ? buildCustomerSlots(mapData?.units, turns).map(slot => ({ ...slot, highlightModel: highlight })) : []),
+    [viewState, mapData?.units, turns, highlight]
   );
   const customerSlot = useMemo(() => slots.find((s) => s.isCustomerUnit) || null, [slots]);
 

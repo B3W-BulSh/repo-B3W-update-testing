@@ -1,3 +1,4 @@
+import { useManagerText } from "../hooks/useManagerText";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -18,7 +19,6 @@ import { useSignalR } from "../context/SignalRContext";
 import tickets from "../api/managerTicketService";
 import users from "../api/managerUserService";
 import core from "../api/managerCoreService";
-import support from "../api/staffSupportService";
 import {
   getTicketStage,
   bucket,
@@ -50,22 +50,22 @@ function stage(x, t) {
   const s = getTicketStage(x);
   if (s.isClosed)
     return x.status?.toLowerCase() === "cancelled"
-      ? t("Đã hủy", "Cancelled")
-      : t("Đã đóng", "Closed");
-  if (s.isResolved) return t("Đã xử lý", "Resolved");
-  if (s.isSevere) return t("Cần đổi ô", "Relocation");
+      ? t("fm.action.cancelled")
+      : t("fm.action.closed");
+  if (s.isResolved) return t("fm.action.resolved");
+  if (s.isSevere) return t("fm.action.relocation");
   const label = {
-    open: t("Mới", "Open"),
-    pending_manager_review: t("Chờ quản lý", "Pending review"),
-    assigned: t("Đã phân công", "Assigned"),
-    waiting_for_customer: t("Chờ khách", "Waiting for customer"),
-    waiting_for_maintenance: t("Chờ bảo trì", "Waiting for maintenance"),
-    assessed: t("Đã đánh giá", "Assessed"),
+    open: t("fm.action.open"),
+    pending_manager_review: t("fm.action.pending_review"),
+    assigned: t("fm.action.assigned"),
+    waiting_for_customer: t("fm.action.waiting_for_customer"),
+    waiting_for_maintenance: t("fm.action.waiting_for_maintenance"),
+    assessed: t("fm.action.assessed"),
   }[x.status?.toLowerCase()];
   if (label) return label;
   return s.isAssigned
-    ? t("Đang xử lý", "In progress")
-    : t("Chưa phân công", "Unassigned");
+    ? t("fm.action.in_progress")
+    : t("fm.action.unassigned");
 }
 function Tags({ x, t }) {
   return (
@@ -78,22 +78,22 @@ function Tags({ x, t }) {
 function category(v, t) {
   return (
     {
-      unit: t("Sự cố ô kho / cơ sở", "Unit or facility issue"),
-      access: t("Khóa / ra vào / an ninh", "Lock, access or security"),
-      stored_item: t("Hàng hóa (hư hỏng, mất)", "Stored goods (damage, loss)"),
-      payment: t("Thanh toán", "Payment"),
-      maintenance: t("Bảo trì / vệ sinh", "Maintenance or cleaning"),
-      other: t("Khác", "Other"),
+      unit: t("fm.action.unit_or_facility_issue"),
+      access: t("fm.action.lock_access_or_security"),
+      stored_item: t("fm.action.stored_goods_damage_loss"),
+      payment: t("fm.action.payment"),
+      maintenance: t("fm.action.maintenance_or_cleaning"),
+      other: t("fm.action.other"),
     }[v?.toLowerCase()] || v
   );
 }
 function priority(p, t) {
   return (
     {
-      urgent: t("Khẩn cấp", "Urgent"),
-      high: t("Ưu tiên cao", "High"),
-      normal: t("Thông thường", "Normal"),
-      low: t("Thấp", "Low"),
+      urgent: t("fm.action.urgent"),
+      high: t("fm.action.high"),
+      normal: t("fm.action.normal"),
+      low: t("fm.action.low"),
     }[p?.toLowerCase()] ||
     p ||
     "—"
@@ -112,7 +112,7 @@ export default function ManagerTicketsPage() {
 }
 function InboxPage({ facilityId, initial }) {
   const en = useLanguage().lang === "en";
-  const t = (vi, eng) => (en ? eng : vi);
+  const t = useManagerText();
   const { subscribe, joinFacility, recentEvent } = useSignalR();
   const [items, setItems] = useState([]),
     [staff, setStaff] = useState([]),
@@ -167,16 +167,16 @@ function InboxPage({ facilityId, initial }) {
     pick(null);
   }
   const groups = {
-    all: t("Tất cả", "All"),
-    waiting: t("Chưa phân công", "Unassigned"),
-    working: t("Đang xử lý", "In progress"),
-    history: t("Lịch sử", "History"),
+    all: t("fm.action.all"),
+    waiting: t("fm.action.unassigned"),
+    working: t("fm.action.in_progress"),
+    history: t("fm.action.history"),
   };
   const fields = {
-    priority: t("Ưu tiên", "Priority"),
-    category: t("Loại", "Category"),
-    assignedEmployeeName: t("Nhân viên", "Staff"),
-    status: t("Trạng thái", "Status"),
+    priority: t("fm.action.priority"),
+    category: t("fm.action.category"),
+    assignedEmployeeName: t("fm.action.staff"),
+    status: t("fm.action.status"),
   };
   const matches = items.filter(
     (x) =>
@@ -211,7 +211,7 @@ function InboxPage({ facilityId, initial }) {
     <div className="fm-dashboard fm-layout fm-inbox">
       <div className="ib-head">
         <ManagerPageHeader
-          title={t("Yêu cầu hỗ trợ", "Support inbox")}
+          title={t("fm.action.support_inbox")}
           en={en}
           loading={busy}
           refresh={load}
@@ -219,7 +219,7 @@ function InboxPage({ facilityId, initial }) {
         />
         <button className="ib-main" onClick={() => create(true)}>
           <Plus size={17} />
-          {t("Tạo yêu cầu", "New ticket")}
+          {t("fm.action.new_ticket")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -229,20 +229,17 @@ function InboxPage({ facilityId, initial }) {
             <div className="ib-search">
               <Search size={18} />
               <input
-                aria-label={t("Tìm yêu cầu", "Search tickets")}
+                aria-label={t("fm.action.search_tickets")}
                 type="search"
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
                   pick(null);
                 }}
-                placeholder={t(
-                  "Mã yêu cầu, tên khách, ô kho…",
-                  "Ticket, customer, unit…",
-                )}
+                placeholder={t("fm.action.ticket_customer_unit")}
               />
               <button
-                aria-label={t("Bộ lọc", "Filters")}
+                aria-label={t("fm.action.filters")}
                 aria-expanded={expanded}
                 onClick={() => expand(!expanded)}
               >
@@ -301,7 +298,7 @@ function InboxPage({ facilityId, initial }) {
             </div>
             {filtered && (
               <button className="ib-link" onClick={reset}>
-                {t("Xóa bộ lọc", "Clear filters")}
+                {t("fm.action.clear_filters")}
               </button>
             )}
           </div>
@@ -327,12 +324,12 @@ function InboxPage({ facilityId, initial }) {
             {!current && (
               <p className="ib-empty">
                 {busy
-                  ? t("Đang tải…", "Loading…")
+                  ? t("fm.action.loading_ticketspage")
                   : error
-                    ? t("Không thể tải danh sách", "List unavailable")
+                    ? t("fm.action.list_unavailable")
                     : filtered
-                      ? t("Không tìm thấy yêu cầu", "No matches")
-                      : t("Chưa có yêu cầu hỗ trợ", "No tickets yet")}
+                      ? t("fm.action.no_matches")
+                      : t("fm.action.no_tickets_yet")}
               </p>
             )}
           </div>
@@ -347,7 +344,7 @@ function InboxPage({ facilityId, initial }) {
         ) : (
           <div className="ib-placeholder">
             <Inbox size={38} strokeWidth={1.3} />
-            {t("Chi tiết yêu cầu", "Ticket details")}
+            {t("fm.action.ticket_details")}
           </div>
         )}
       </section>
@@ -374,7 +371,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
     (u) =>
       u.id === x.storageUnitId || (u.unitCode && u.unitCode === x.unitCode),
   );
-  const [tab, show] = useState("chat"),
+  const [tab, show] = useState("info"),
     [relocate, open] = useState(false);
   const [employee, setEmployee] = useState(""),
     [notes, note] = useState("");
@@ -400,9 +397,9 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
     }
   }
   const fields = [
-    [t("Khách hàng", "Customer"), x.customerName],
+    [t("fm.action.customer"), x.customerName],
     [
-      t("Hợp đồng", "Agreement"),
+      t("fm.action.agreement"),
       x.agreementId ? (
         <Link to={"/manager/agreements/" + x.agreementId}>
           {x.agreementNo || "#" + x.agreementId} ↗
@@ -411,18 +408,18 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
         x.agreementNo
       ),
     ],
-    [t("Loại yêu cầu", "Category"), category(x.category, t)],
-    [t("Tạo lúc", "Created"), date(x.createdAt, en)],
-    [t("Phân công", "Assigned"), date(x.assignedAt, en)],
-    [t("Cập nhật", "Updated"), date(x.updatedAt, en)],
-    [t("Đã xử lý", "Resolved"), date(x.resolvedAt, en)],
-    [t("Kết quả", "Resolution"), x.resolution],
+    [t("fm.action.category_ticketspage"), category(x.category, t)],
+    [t("fm.action.created"), date(x.createdAt, en)],
+    [t("fm.action.assigned_ticketspage"), date(x.assignedAt, en)],
+    [t("fm.action.updated"), date(x.updatedAt, en)],
+    [t("fm.action.resolved"), date(x.resolvedAt, en)],
+    [t("fm.action.resolution"), x.resolution],
   ];
   return (
     <article className="ib-detail" data-lenis-prevent>
       <button className="ib-back" onClick={back}>
         <ArrowLeft size={16} />
-        {t("Danh sách", "Back to list")}
+        {t("fm.action.back_to_list")}
       </button>
       <div className="ib-line">
         <b>{x.ticketNo || "#" + x.id}</b>
@@ -441,18 +438,24 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
         </div>
         {x.unitCode && (
           <Link to="/manager/units">
-            {t("Bản đồ", "Map")} <ArrowUpRight size={15} />
+            {t("fm.action.map")} <ArrowUpRight size={15} />
           </Link>
         )}
       </div>
-      <p className="ib-body">{x.description}</p>
+      <div className="ib-columns">
+        <section>
+          <h3 className="font-bold">{t("fm.action.messages")}</h3>
+          <blockquote className="ib-body border-l-4 border-[#295F56] pl-3 my-3">“{x.description}”</blockquote>
+          <Chat key={x.id} id={x.id} {...{ locked, t, en, updated }} />
+        </section>
+        <div>
       {s.isSevere && (
         <button className="ib-main" onClick={() => open(true)}>
-          {t("Đổi ô khẩn cấp", "Emergency relocation")}
+          {t("fm.action.emergency_relocation")}
         </button>
       )}
       <div className="ib-owner">
-        <strong>{t("Người phụ trách", "Assigned to")}</strong>
+        <strong>{t("fm.action.assigned_to")}</strong>
         <div className="ib-line">
           {x.assignedEmployeeName && (
             <StaffAvatar name={x.assignedEmployeeName} size={30} />
@@ -463,7 +466,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
             <>
               <select
                 disabled={busy || !staff.length}
-                aria-label={t("Chọn nhân viên", "Select staff")}
+                aria-label={t("fm.action.select_staff")}
                 value={employee}
                 onChange={(e) => {
                   setEmployee(e.target.value);
@@ -474,8 +477,8 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
                 <option value="">
                   {x.assignedEmployeeName ||
                     (!staff.length
-                      ? t("Chưa có danh sách nhân viên", "No staff available")
-                      : t("Chọn nhân viên", "Select staff"))}
+                      ? t("fm.action.no_staff_available")
+                      : t("fm.action.select_staff"))}
                 </option>
                 {staff
                   .filter((m) => m.id !== x.assignedEmployeeId)
@@ -493,11 +496,11 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
                     act(
                       () =>
                         tickets.assignStaff(x.id, { staffId: employee, notes }),
-                      t("Đã phân công nhân viên", "Assignment saved"),
+                      t("fm.action.assignment_saved"),
                     )
                   }
                 >
-                  {t("Lưu", "Save")}
+                  {t("fm.action.save")}
                 </button>
               )}
             </>
@@ -509,21 +512,18 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
               onClick={() =>
                 act(
                   () => tickets.closeTicket(x.id),
-                  t("Đã đóng yêu cầu", "Ticket closed"),
+                  t("fm.action.ticket_closed"),
                 )
               }
             >
-              {t("Đóng yêu cầu", "Close ticket")}
+              {t("fm.action.close_ticket")}
             </button>
           )}
         </div>
         {changed && (
           <input
-            aria-label={t("Ghi chú phân công", "Assignment notes")}
-            placeholder={t(
-              "Ghi chú phân công (tùy chọn)",
-              "Assignment notes (optional)",
-            )}
+            aria-label={t("fm.action.assignment_notes")}
+            placeholder={t("fm.action.assignment_notes_optional")}
             value={notes}
             onChange={(e) => note(e.target.value)}
           />
@@ -538,19 +538,15 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
       )}
       <nav className="ib-tabs">
         {Object.entries({
-          chat: t("Trao đổi", "Messages"),
           fees:
-            t("Phụ phí", "Charges") + (count != null ? " (" + count + ")" : ""),
-          info: t("Thông tin", "Details"),
+            t("fm.action.charges") + (count != null ? " (" + count + ")" : ""),
+          info: t("fm.action.details"),
         }).map(([id, name]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => show(id)}>
             {name}
           </button>
         ))}
       </nav>
-      <div hidden={tab !== "chat"}>
-        <Chat id={x.id} {...{ locked, t, en, updated }} />
-      </div>
       <div hidden={tab !== "fees"}>
         <Charges ticketId={x.id} {...{ locked, t, en, updated, setCount }} />
       </div>
@@ -564,6 +560,8 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
           ))}
         </dl>
       )}
+        </div>
+      </div>
       {relocate && (
         <EmergencyReassignModal
           isOpen
@@ -579,6 +577,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
 
 function Chat({ id, t, en, locked, updated }) {
   const thread = useRef(null);
+  const [readError, setReadError] = useState("");
   const [messages, set] = useState(null),
     [error, fail] = useState("");
   const [drafts, write] = useState({ internal: "", public: "" }),
@@ -589,18 +588,25 @@ function Chat({ id, t, en, locked, updated }) {
   useEffect(() => {
     let active = true;
     fail("");
-    tickets
+    const readMessages = () => tickets
       .getTicketMessages(id)
       .then((rows) => {
-        if (active) set(rows);
+        if (!active) return;
+        setReadError("");
+        set(previous => previous?.length === rows.length && previous?.at(-1)?.id === rows.at(-1)?.id ? previous : rows);
       })
       .catch((e) => {
-        if (active) fail(e.message);
+        if (active) setReadError(e.message);
       });
+    readMessages();
+    const timer = setInterval(() => {
+      if (!document.hidden && !locked) readMessages();
+    }, 15000);
     return () => {
+      clearInterval(timer);
       active = false;
     };
-  }, [id, updated, revision]);
+  }, [id, updated, revision, locked]);
   useEffect(() => {
     if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
   }, [messages]);
@@ -608,7 +614,7 @@ function Chat({ id, t, en, locked, updated }) {
     wait(true);
     fail("");
     try {
-      await support.sendMessage(id, {
+      await tickets.sendMessage(id, {
         body: drafts[mode].trim(),
         isInternal: internal,
       });
@@ -628,22 +634,22 @@ function Chat({ id, t, en, locked, updated }) {
             <small>
               <strong>{m.authorName || m.authorRole}</strong> ·{" "}
               {m.isInternal
-                ? t("Nội bộ", "Internal")
-                : t("Công khai", "Public")}{" "}
+                ? t("fm.action.internal")
+                : t("fm.action.public")}{" "}
               · {date(m.createdAt, en)}
             </small>
             <p className="ib-body">{m.body}</p>
           </div>
         ))}
-        {!error && !messages?.length && (
+        {!readError && !messages?.length && (
           <p className="ib-empty">
             {messages
-              ? t("Chưa có trao đổi", "No messages yet")
-              : t("Đang tải…", "Loading…")}
+              ? t("fm.action.no_messages_yet")
+              : t("fm.action.loading_ticketspage")}
           </p>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {(readError || error) && <p role="alert">{readError || error}</p>}
       {!locked && (
         <div className="ib-compose" data-private={internal}>
           <div className="ib-groups">
@@ -653,7 +659,7 @@ function Chat({ id, t, en, locked, updated }) {
               onClick={() => switchTo("internal")}
             >
               <LockKeyhole size={14} />
-              {t("Ghi chú nội bộ", "Internal note")}
+              {t("fm.action.internal_note")}
             </button>
             <button
               disabled={busy}
@@ -661,22 +667,20 @@ function Chat({ id, t, en, locked, updated }) {
               onClick={() => switchTo("public")}
             >
               <MessageSquare size={14} />
-              {t("Trả lời khách", "Reply to customer")}
+              {t("fm.action.reply_to_customer")}
             </button>
           </div>
           <textarea
             disabled={busy}
+            maxLength={255}
             rows={3}
-            aria-label={t("Nội dung", "Message")}
+            aria-label={t("fm.action.message")}
             value={drafts[mode]}
             onChange={(e) => write({ ...drafts, [mode]: e.target.value })}
             placeholder={
               internal
-                ? t(
-                    "Chỉ nhân viên đọc được ghi chú này…",
-                    "Only staff can see this note…",
-                  )
-                : t("Viết phản hồi cho khách hàng…", "Write a customer reply…")
+                ? t("fm.action.only_staff_can_see_this_note")
+                : t("fm.action.write_a_customer_reply")
             }
           />
           <button
@@ -686,8 +690,8 @@ function Chat({ id, t, en, locked, updated }) {
           >
             <Send size={15} />
             {internal
-              ? t("Lưu ghi chú", "Save note")
-              : t("Gửi cho khách", "Send to customer")}
+              ? t("fm.action.save_note")
+              : t("fm.action.send_to_customer")}
           </button>
         </div>
       )}

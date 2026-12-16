@@ -56,11 +56,11 @@ export default function CreateTicket({ facilityId, staff, t, close, done }) {
       <div>
         <div className="fm-heading">
           <h2 id="new-request">
-            {t("Tạo yêu cầu hỗ trợ", "New support ticket")}
+            {t("fm.action.new_support_ticket")}
           </h2>
           <button
             disabled={busy}
-            aria-label={t("Đóng", "Close")}
+            aria-label={t("fm.action.close")}
             onClick={close}
           >
             <X size={19} />
@@ -68,14 +68,14 @@ export default function CreateTicket({ facilityId, staff, t, close, done }) {
         </div>
         <form onSubmit={submit}>
           <label>
-            {t("Hợp đồng và khách hàng", "Agreement and customer")}
+            {t("fm.action.agreement_and_customer")}
             <select name="agreement" required>
               <option value="">
                 {!list
-                  ? t("Đang tải…", "Loading…")
+                  ? t("fm.action.loading_createticketmodal")
                   : list.length
-                    ? t("Chọn hợp đồng", "Choose agreement")
-                    : t("Chưa có hợp đồng", "No agreements")}
+                    ? t("fm.action.choose_agreement")
+                    : t("fm.action.no_agreements")}
               </option>
               {list
                 ?.filter((a) => a.customerId)
@@ -89,46 +89,46 @@ export default function CreateTicket({ facilityId, staff, t, close, done }) {
             </select>
           </label>
           <label>
-            {t("Tiêu đề", "Subject")}
+            {t("fm.action.subject")}
             <input required name="subject" />
           </label>
           <div className="ib-pair">
             <label>
-              {t("Loại yêu cầu", "Category")}
+              {t("fm.action.category_createticketmodal")}
               <select name="category" defaultValue="unit">
                 <option value="unit">
-                  {t("Sự cố ô kho / cơ sở", "Unit or facility issue")}
+                  {t("fm.action.unit_or_facility_issue")}
                 </option>
                 <option value="access">
-                  {t("Khóa / ra vào / an ninh", "Lock, access or security")}
+                  {t("fm.action.lock_access_or_security")}
                 </option>
                 <option value="stored_item">
-                  {t("Hàng hóa (hư hỏng, mất)", "Stored goods (damage, loss)")}
+                  {t("fm.action.stored_goods_damage_loss")}
                 </option>
-                <option value="payment">{t("Thanh toán", "Payment")}</option>
+                <option value="payment">{t("fm.action.payment")}</option>
                 <option value="maintenance">
-                  {t("Bảo trì / vệ sinh", "Maintenance or cleaning")}
+                  {t("fm.action.maintenance_or_cleaning")}
                 </option>
-                <option value="other">{t("Khác", "Other")}</option>
+                <option value="other">{t("fm.action.other")}</option>
               </select>
             </label>
             <label>
-              {t("Mức ưu tiên", "Priority")}
+              {t("fm.action.priority_createticketmodal")}
               <select name="priority">
-                <option value="normal">{t("Thông thường", "Normal")}</option>
-                <option value="high">{t("Cao", "High")}</option>
-                <option value="urgent">{t("Khẩn cấp", "Urgent")}</option>
+                <option value="normal">{t("fm.action.normal")}</option>
+                <option value="high">{t("fm.action.high_createticketmodal")}</option>
+                <option value="urgent">{t("fm.action.urgent")}</option>
               </select>
             </label>
           </div>
           <label>
-            {t("Mô tả", "Description")}
+            {t("fm.action.description")}
             <textarea required name="description" rows={4} />
           </label>
           <label>
-            {t("Người phụ trách", "Assigned to")}
+            {t("fm.action.assigned_to")}
             <select name="employee">
-              <option value="">{t("Phân công sau", "Assign later")}</option>
+              <option value="">{t("fm.action.assign_later")}</option>
               {staff.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.fullName}
@@ -138,7 +138,7 @@ export default function CreateTicket({ facilityId, staff, t, close, done }) {
           </label>
           {error && <p role="alert">{error}</p>}
           <button className="ib-main" disabled={!list?.length || busy}>
-            {t("Tạo yêu cầu", "Create ticket")}
+            {t("fm.action.create_ticket")}
           </button>
         </form>
       </div>

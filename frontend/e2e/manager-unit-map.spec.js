@@ -69,7 +69,7 @@ test("Orbit a single map and inspect models without writing demo data", async ({
     await expect(page.locator(".unit-info .unit-current-status").first()).toHaveText(label.split(" · ")[1]);
     await page.keyboard.press("Escape");
   }
-  const occupied = page.locator('.orbit-plate[aria-label*="Đang thuê"]');
+  const occupied = page.locator('.orbit-plate[aria-label$=" · Đang thuê"]');
   const rented = (await occupied.count()) > 0;
   await (rented ? occupied.first() : bays.first()).press("Enter");
   await page.locator(".unit-info .unit-primary").click();

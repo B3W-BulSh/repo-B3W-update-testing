@@ -54,7 +54,7 @@ public class CapabilitiesServiceTests
         Assert.Contains(RoleConstants.FacilityManager, result.Roles);
         Assert.Contains("pricing:fees_view", result.Permissions);
         Assert.Contains("facility:dashboard", result.Permissions);
-        Assert.Contains("shift:view", result.Permissions);
+        Assert.DoesNotContain("shift:view", result.Permissions);
         Assert.DoesNotContain("pricing:rates_manage", result.Permissions);
         Assert.NotNull(result.AssignedFacilityIds);
         Assert.Contains(1L, result.AssignedFacilityIds);
@@ -92,7 +92,7 @@ public class CapabilitiesServiceTests
     }
 
     [Fact]
-    public async Task GetUserCapabilities_FacilityStaff_ReturnsStaffCapabilitiesIncludingShiftView()
+    public async Task GetUserCapabilities_FacilityStaff_ReturnsStaffCapabilitiesWithoutShiftView()
     {
         // Arrange
         await using var db = CreateInMemoryDbContext();
@@ -125,7 +125,7 @@ public class CapabilitiesServiceTests
         Assert.NotNull(result);
         Assert.Equal(15, result.UserId);
         Assert.Contains(RoleConstants.FacilityStaff, result.Roles);
-        Assert.Contains("shift:view", result.Permissions);
+        Assert.DoesNotContain("shift:view", result.Permissions);
         Assert.Contains("handover:check", result.Permissions);
         Assert.Contains("qr:verify", result.Permissions);
         Assert.DoesNotContain("pricing:rates_manage", result.Permissions);

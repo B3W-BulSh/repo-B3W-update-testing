@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Bell, ArrowRightLeft, CalendarDays, CalendarCheck, ChartNoAxesCombined, CircleDollarSign, FileSignature, Headset, LayoutGrid, PackageOpen, ReceiptText, UserRoundCog, Users, Warehouse } from "lucide-react";
+import { ArrowRightLeft, CalendarCheck, ChartNoAxesCombined, CircleDollarSign, FileSignature, Headset, LayoutGrid, PackageOpen, ReceiptText, UserRoundCog, Users, Warehouse } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import BrandLogo from "./BrandLogo";
@@ -7,13 +7,13 @@ import BrandLogo from "./BrandLogo";
 const sections = [
   ["Tổng quan", "Overview", ["dashboard"]],
   ["Vận hành", "Operations", ["units", "reservations", "transfer-requests", "expiring-contracts", "tickets"]],
-  ["Nhân sự", "People", ["shifts", "users"]],
+  ["Nhân sự", "People", ["users"]],
   ["Tài chính", "Finance", ["refund-approvals", "agreements", "delinquent-cases"]],
 ];
 const icons = {
   dashboard: ChartNoAxesCombined, reservations: CalendarCheck, units: LayoutGrid,
   "transfer-requests": ArrowRightLeft, tickets: Headset, "expiring-contracts": PackageOpen,
-  shifts: CalendarDays, users: Users, "refund-approvals": CircleDollarSign,
+  users: Users, "refund-approvals": CircleDollarSign,
   agreements: FileSignature, "delinquent-cases": ReceiptText,
 };
 
@@ -40,12 +40,12 @@ export function ManagerRail({ groups, active, close }) {
   const { lang, t } = useLanguage();
   const { activeFacility } = useManagerFacility();
   const navigation = useSections(groups, active);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const currentPath = pathname === "/manager/dashboard" && new URLSearchParams(search).get("tab") === "tasks" ? pathname+"?tab=tasks" : pathname;
   const overview = active === "manager-dashboard";
   const shortcuts = [
     ["/manager/dashboard", ChartNoAxesCombined, lang === "en" ? "Metrics" : "Số liệu"],
-    ["/manager/dashboard/attention", Bell, lang === "en" ? "Needs attention" : "Cần xử lý"],
-    ["/manager/dashboard/handovers", PackageOpen, lang === "en" ? "Pending handovers" : "Chờ bàn giao"],
+    ["/manager/dashboard?tab=tasks", PackageOpen, t("work.board")],
   ];
   const current = navigation.find(section => section.current);
   return <aside className="fm-rail">
@@ -58,7 +58,7 @@ export function ManagerRail({ groups, active, close }) {
       {overview ? <>
         <h2>{current?.label}</h2>
         {shortcuts.map(([id, Icon, label]) => (
-          <Link key={id} to={id} onClick={close} aria-current={pathname === id ? "location" : undefined}>
+          <Link key={id} to={id} onClick={close} aria-current={currentPath === id ? "location" : undefined}>
             <Icon size={17}/>{label}
           </Link>
         ))}

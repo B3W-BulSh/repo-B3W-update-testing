@@ -4,6 +4,13 @@
   background: var(--g5-bg) !important;
   color: var(--g5-ink);
 }
+.admin-task-shell :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.admin-button-primary) {
+  background: var(--gb-brick);
+  color: var(--gb-on-solid);
+}
+.admin-task-shell :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.admin-button-primary):hover:not(:disabled) {
+  background: var(--gb-action-hover);
+}
 .admin-task-shell > .flex { flex: 1; width: 0; min-width: 0; }
 .admin-task-shell .admin-topbar {
   background: var(--g5-surface) !important;
@@ -26,9 +33,10 @@
 .admin-task-shell .admin-task-sidebar nav a { padding: 11px 12px; border-radius: 9px; }
 .admin-task-shell .admin-task-sidebar a:hover,
 .admin-task-shell .admin-task-sidebar a[aria-current="page"] {
-  background: var(--g5-line); color: var(--g5-ink); box-shadow: none;
+  background: var(--gb-support); color: var(--gb-teal); box-shadow: none;
 }
-.admin-task-shell .admin-task-sidebar a[aria-current="page"] { font-weight: 700; }
+.admin-task-shell .admin-task-sidebar a[aria-current="page"] { font-weight: 700; color: var(--gb-brick); background: var(--gb-selection); }
+.admin-task-shell .gb-nav-indicator { background: var(--gb-selection); }
 .admin-task-label { display: flex; align-items: center; gap: 11px; }
 .admin-task-label .material-symbols-outlined { font-size: 21px; flex-shrink: 0; }
 .admin-task-shell .reference-dashboard { width: 100%; }
@@ -47,7 +55,7 @@
 .admin-task-shell .reference-card { border-radius: 14px; }
 .admin-task-shell .reference-card :is(h2,h3,strong),
 .admin-task-shell .reference-card-label { color: var(--g5-ink) !important; }
-.admin-task-shell .reference-card-link { color: var(--g5-ink) !important; border-color: var(--g5-line) !important; }
+.admin-task-shell .reference-card-link { color: var(--gb-brick) !important; border-color: var(--g5-line) !important; }
 .admin-task-shell .reference-card-link:hover { background: var(--g5-line) !important; }
 .admin-task-page .reference-overview-grid { display: block; }
 .admin-task-overview .reference-summary-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -60,7 +68,7 @@
 .admin-task-shell .reference-search input { color: var(--g5-ink) !important; }
 .admin-task-shell .reference-table { background: var(--g5-surface) !important; }
 .admin-task-shell .reference-table :is(th,td) { border-color: var(--g5-line) !important; color: var(--g5-ink) !important; }
-.admin-task-shell .reference-table th { background: var(--g5-bg) !important; color: var(--g5-muted) !important; }
+.admin-task-shell .reference-table th { background: var(--gb-support) !important; color: var(--g5-muted) !important; }
 .admin-task-shell .reference-table tbody tr:hover { background: var(--g5-bg) !important; }
 @media (min-width: 1024px) {
   .admin-reference.admin-task-shell > .admin-desktop-sidebar { display: block !important; width: 252px; }
@@ -88,7 +96,7 @@
 .admin-task-shell .reference-chart-axis,
 .admin-task-shell .reference-ring-legend { color: var(--g5-muted) !important; }
 .admin-task-shell .reference-summary-icon,
-.admin-task-shell .reference-chart-icon { color: var(--g5-ink); background: var(--g5-line); }
+.admin-task-shell .reference-chart-icon { color: var(--gb-teal); background: var(--gb-support); }
 .admin-task-shell .admin-task-sidebar > div:nth-child(2) { background: var(--g5-bg); color: var(--g5-muted); }
 
 .admin-task-revenue .revenue-breakdown {

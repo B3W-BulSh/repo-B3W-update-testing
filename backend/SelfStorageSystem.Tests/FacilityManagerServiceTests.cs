@@ -17,6 +17,32 @@ namespace SelfStorageSystem.Tests;
 
 public class FacilityManagerServiceTests
 {
+    [Fact]
+    public async Task TicketReply_EnforcesFacilityAndKeepsInternalNotesSeparate()
+    {
+        await using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var ticket = new SupportTicket
+        {
+            Id = 70, FacilityId = 1, CustomerId = 50, TicketNo = "TCK-70",
+            Subject = "Door", Description = "Broken latch", Category = "damage",
+            Priority = "medium", Status = TicketStatusConstants.InProgress
+        };
+        db.SupportTickets.Add(ticket);
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<AppForbiddenException>(() => service.AddTicketMessageAsync(70, new("Other facility"), 99, false));
+        await Assert.ThrowsAsync<AppValidationException>(() => service.AddTicketMessageAsync(70, new(new string('x', 256)), 10, false));
+        await service.AddTicketMessageAsync(70, new("Note", true), 10, false);
+        await service.AddTicketMessageAsync(70, new("Reply"), 10, false);
+        Assert.Equal("Reply", (await db.TicketMessages.SingleAsync(m => !m.IsInternal)).Body);
+        Assert.Equal("Note", (await db.TicketMessages.SingleAsync(m => m.IsInternal)).Body);
+        ticket.Status = TicketStatusConstants.Closed;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<AppValidationException>(() => service.AddTicketMessageAsync(70, new("Late"), 10, false));
+        Assert.Equal(2, await db.TicketMessages.CountAsync());
+    }
+
     private SelfStorageDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<SelfStorageDbContext>()
@@ -578,316 +604,6 @@ public class FacilityManagerServiceTests
         Assert.Equal("inspection", ticket.Category);
         Assert.NotNull(ticket.TicketAssignment);
         Assert.Equal(30, ticket.TicketAssignment.EmployeeId);
-    }
-
-    [Fact]
-    public async Task ShiftScheduling_PastDate_WithoutAllowPast_ThrowsError_WithAllowPast_Succeeds()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var staffUser = new User
-        {
-            Id = 30,
-            Email = "staff30@storage.local",
-            Status = UserStatusConstants.Active,
-            PasswordHash = "hash",
-            CreatedAt = DateTimeOffset.UtcNow,
-            EmployeeProfile = new EmployeeProfile
-            {
-                UserId = 30,
-                EmployeeCode = "EMP-030",
-                FullName = "Staff Member",
-                HireDate = new DateOnly(2025, 1, 1),
-                EmploymentStatus = "active"
-            }
-        };
-        db.Users.Add(staffUser);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
-        {
-            Id = 30,
-            FacilityId = 1,
-            EmployeeId = 30,
-            AssignmentRole = RoleConstants.FacilityStaff,
-            StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
-        });
-        await db.SaveChangesAsync();
-
-        var pastStart = DateTimeOffset.UtcNow.AddHours(-5);
-        var pastEnd = DateTimeOffset.UtcNow.AddHours(-1);
-
-        // 1. CreateShift without AllowPast -> throws
-        var exCreate = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-            {
-                ShiftName = "Past Shift",
-                StartsAt = pastStart,
-                EndsAt = pastEnd,
-                AllowPast = false
-            }, 10, false));
-        var errorCreate = Assert.IsAssignableFrom<IHasAppError>(exCreate);
-        Assert.Equal(ManagerErrors.PastShiftCreationNotAllowed.Code, errorCreate.Error.Code);
-
-        // 2. CreateShift with AllowPast = true -> succeeds
-        var pastShift = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Past Shift Allowed",
-            StartsAt = pastStart,
-            EndsAt = pastEnd,
-            AllowPast = true
-        }, 10, false);
-        Assert.NotNull(pastShift);
-
-        // 3. AssignShift without AllowPast to past shift -> throws
-        var exAssign = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-            {
-                ShiftId = pastShift.Id,
-                EmployeeId = 30,
-                DutyRole = DutyRoleConstants.Staff,
-                AllowPast = false
-            }, 10, false));
-        var errorAssign = Assert.IsAssignableFrom<IHasAppError>(exAssign);
-        Assert.Equal(ManagerErrors.PastShiftAssignmentNotAllowed.Code, errorAssign.Error.Code);
-
-        // 4. AssignShift with AllowPast = true -> succeeds
-        var assignment = await service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-        {
-            ShiftId = pastShift.Id,
-            EmployeeId = 30,
-            DutyRole = DutyRoleConstants.Staff,
-            AllowPast = true
-        }, 10, false);
-        Assert.NotNull(assignment);
-        Assert.Equal(30, assignment.EmployeeId);
-    }
-
-    [Fact]
-    public async Task ShiftAssignment_OverlappingShiftInSameTimeSlot_ThrowsConflict()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var staffUser = new User
-        {
-            Id = 30,
-            Email = "staff30@storage.local",
-            Status = UserStatusConstants.Active,
-            PasswordHash = "hash",
-            CreatedAt = DateTimeOffset.UtcNow,
-            EmployeeProfile = new EmployeeProfile
-            {
-                UserId = 30,
-                EmployeeCode = "EMP-030",
-                FullName = "Staff Member",
-                HireDate = new DateOnly(2025, 1, 1),
-                EmploymentStatus = "active"
-            }
-        };
-        db.Users.Add(staffUser);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
-        {
-            Id = 30,
-            FacilityId = 1,
-            EmployeeId = 30,
-            AssignmentRole = RoleConstants.FacilityStaff,
-            StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
-        });
-        await db.SaveChangesAsync();
-
-        var baseTime = DateTimeOffset.UtcNow.AddDays(2);
-        // Shift 1: 10:00 - 14:00
-        var shift1 = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Shift 10-14",
-            StartsAt = baseTime.AddHours(10),
-            EndsAt = baseTime.AddHours(14)
-        }, 10, false);
-
-        // Shift 2: 12:00 - 16:00 (overlaps with Shift 1 between 12:00 and 14:00)
-        var shift2 = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Shift 12-16",
-            StartsAt = baseTime.AddHours(12),
-            EndsAt = baseTime.AddHours(16)
-        }, 10, false);
-
-        // Act 1: Assign to Shift 1 -> succeeds
-        var assign1 = await service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-        {
-            ShiftId = shift1.Id,
-            EmployeeId = 30,
-            DutyRole = DutyRoleConstants.Staff
-        }, 10, false);
-        Assert.NotNull(assign1);
-
-        // Act 2: Assign to Shift 2 -> overlapping conflict error
-        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-            {
-                ShiftId = shift2.Id,
-                EmployeeId = 30,
-                DutyRole = DutyRoleConstants.Staff
-            }, 10, false));
-
-        var error = Assert.IsAssignableFrom<IHasAppError>(ex);
-        Assert.Equal(ManagerErrors.OverlappingShiftAssignment.Code, error.Error.Code);
-    }
-
-    [Fact]
-    public async Task BatchSaveShiftAssignments_ValidAddAndDelete_ExecutesSuccessfully()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var staffUser = new User
-        {
-            Id = 30,
-            Email = "staff30@storage.local",
-            Status = UserStatusConstants.Active,
-            PasswordHash = "hash",
-            CreatedAt = DateTimeOffset.UtcNow,
-            EmployeeProfile = new EmployeeProfile
-            {
-                UserId = 30,
-                EmployeeCode = "EMP-030",
-                FullName = "Staff Member",
-                HireDate = new DateOnly(2025, 1, 1),
-                EmploymentStatus = "active"
-            }
-        };
-        db.Users.Add(staffUser);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
-        {
-            Id = 30,
-            FacilityId = 1,
-            EmployeeId = 30,
-            AssignmentRole = RoleConstants.FacilityStaff,
-            StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
-        });
-        await db.SaveChangesAsync();
-
-        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
-        var shiftMorning = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Morning",
-            StartsAt = tomorrow.AddHours(8),
-            EndsAt = tomorrow.AddHours(12)
-        }, 10, false);
-
-        var shiftAfternoon = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Afternoon",
-            StartsAt = tomorrow.AddHours(13),
-            EndsAt = tomorrow.AddHours(17)
-        }, 10, false);
-
-        // Pre-assign morning shift
-        await service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-        {
-            ShiftId = shiftMorning.Id,
-            EmployeeId = 30,
-            DutyRole = DutyRoleConstants.Staff
-        }, 10, false);
-
-        // Act: Batch Save (Remove morning, add afternoon)
-        var batchRequest = new ManagerBatchSaveShiftAssignmentsRequest
-        {
-            AssignmentsToDelete = new List<ManagerBatchDeleteShiftAssignmentItem>
-            {
-                new() { ShiftId = shiftMorning.Id, EmployeeId = 30 }
-            },
-            AssignmentsToAdd = new List<ManagerBatchShiftAssignmentItem>
-            {
-                new() { ShiftId = shiftAfternoon.Id, EmployeeId = 30, DutyRole = DutyRoleConstants.ShiftLead }
-            }
-        };
-
-        var batchResult = await service.BatchSaveShiftAssignmentsAsync(1, batchRequest, 10, false);
-
-        // Assert
-        Assert.Equal(1, batchResult.DeletedCount);
-        Assert.Equal(1, batchResult.AddedCount);
-        Assert.Single(batchResult.Assignments);
-        Assert.Equal(shiftAfternoon.Id, batchResult.Assignments[0].ShiftId);
-
-        var roster = await service.GetShiftRosterAsync(1, null, null, null, 10, false);
-        Assert.Single(roster);
-        Assert.Equal("Afternoon", roster[0].ShiftName);
-        Assert.Equal(DutyRoleConstants.ShiftLead, roster[0].DutyRole);
-    }
-
-    [Fact]
-    public async Task BatchSaveShiftAssignments_OverlappingInBatch_ThrowsConflict()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var staffUser = new User
-        {
-            Id = 30,
-            Email = "staff30@storage.local",
-            Status = UserStatusConstants.Active,
-            PasswordHash = "hash",
-            CreatedAt = DateTimeOffset.UtcNow,
-            EmployeeProfile = new EmployeeProfile
-            {
-                UserId = 30,
-                EmployeeCode = "EMP-030",
-                FullName = "Staff Member",
-                HireDate = new DateOnly(2025, 1, 1),
-                EmploymentStatus = "active"
-            }
-        };
-        db.Users.Add(staffUser);
-        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
-        {
-            Id = 30,
-            FacilityId = 1,
-            EmployeeId = 30,
-            AssignmentRole = RoleConstants.FacilityStaff,
-            StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
-        });
-        await db.SaveChangesAsync();
-
-        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
-        var shift1 = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Shift 08-12",
-            StartsAt = tomorrow.AddHours(8),
-            EndsAt = tomorrow.AddHours(12)
-        }, 10, false);
-
-        var shift2 = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Shift 10-14",
-            StartsAt = tomorrow.AddHours(10),
-            EndsAt = tomorrow.AddHours(14)
-        }, 10, false);
-
-        // Act: Batch Save tries to assign employee 30 to both overlapping shifts
-        var batchRequest = new ManagerBatchSaveShiftAssignmentsRequest
-        {
-            AssignmentsToAdd = new List<ManagerBatchShiftAssignmentItem>
-            {
-                new() { ShiftId = shift1.Id, EmployeeId = 30, DutyRole = DutyRoleConstants.Staff },
-                new() { ShiftId = shift2.Id, EmployeeId = 30, DutyRole = DutyRoleConstants.Staff }
-            }
-        };
-
-        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.BatchSaveShiftAssignmentsAsync(1, batchRequest, 10, false));
-
-        var error = Assert.IsAssignableFrom<IHasAppError>(ex);
-        Assert.Equal(ManagerErrors.OverlappingShiftAssignment.Code, error.Error.Code);
     }
 
     [Fact]
@@ -2081,13 +1797,126 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
+    public async Task WorkBoard_CancelInternalTask_AuditsAndRemovesFromBothQueues()
+    {
+        using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var manager = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var staff = new FacilityStaffService(db);
+        var now = DateTimeOffset.UtcNow;
+        var task = new StaffTask { Id = 51, FacilityId = 1, CreatedBy = 10, AssignedEmployeeId = 10,
+            TaskType = "maintenance", Title = "Check", Status = "in_progress", ProgressPercent = 50,
+            CreatedAt = now, UpdatedAt = now, DueAt = now.AddHours(2) };
+        db.StaffTasks.Add(task);
+        await db.SaveChangesAsync();
+        Task Cancel(string reason) => manager.CancelStaffTaskAsync(1, task.Id, new(reason), 10, false);
+        Assert.True(Assert.Single((await manager.GetFacilityDashboardAsync(1,10,false)).DailySchedule.WorkItems,
+            w => w.Source == "task").CanCancel);
+        await Assert.ThrowsAsync<AppValidationException>(() => Cancel("  "));
+        await Assert.ThrowsAsync<AppValidationException>(() => Cancel(new string('x', 501)));
+        await Assert.ThrowsAsync<AppNotFoundException>(() => manager.CancelStaffTaskAsync(2, task.Id, new("reason"), 10, true));
+        await Assert.ThrowsAsync<AppConflictException>(() => staff.UpdateStaffTaskStatusAsync(10, task.Id, new("cancelled")));
+        await Cancel("  Duplicate  ");
+        Assert.Equal("cancelled", task.Status);
+        Assert.Equal(50, task.ProgressPercent);
+        Assert.Empty(await staff.GetStaffTasksAsync(10, 1));
+        Assert.DoesNotContain((await manager.GetFacilityDashboardAsync(1,10,false)).DailySchedule.WorkItems,
+            w => w.Source == "task" && w.Id == task.Id);
+        await Assert.ThrowsAsync<AppConflictException>(() => Cancel("Again"));
+        await Assert.ThrowsAsync<AppConflictException>(() => staff.UpdateStaffTaskStatusAsync(10, task.Id, new("done")));
+        var audit = Assert.Single(db.AuditLogs, a => a.Action == "staff_task_cancelled");
+        Assert.Equal(10L, audit.ActorUserId);
+        Assert.Contains("Duplicate", audit.NewValues);
+        Assert.Contains("in_progress", audit.OldValues);
+    }
+
+    [Theory]
+    [InlineData("maintenance", "done", false)]
+    [InlineData("maintenance", "todo", true)]
+    [InlineData("other", "blocked", true)]
+    [InlineData("check_in", "todo", false)]
+    [InlineData("check_out", "in_progress", false)]
+    [InlineData("inspection", "todo", false)]
+    public void WorkBoard_CancellationScope(string type, string status, bool allowed)
+    {
+        var task = new StaffTask { TaskType = type, Status = status };
+        Assert.Equal(allowed, task.CanCancel());
+        task.TicketId = 1;
+        Assert.False(task.CanCancel());
+        task.TicketId = null;
+        task.MaintenanceWorkOrderId = 1;
+        Assert.False(task.CanCancel());
+        task.MaintenanceWorkOrderId = null;
+        task.ShiftId = 1;
+        Assert.False(task.CanCancel());
+    }
+
+    [Fact]
+    public async Task WorkBoard_ProjectsOnlyUnassignedBookingsAndInternalTasksWithoutCustomerTickets()
+    {
+        using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new User { Id = 11, Email = "staff@example.test", PasswordHash = "test", Status = "active" });
+        db.EmployeeProfiles.Add(new EmployeeProfile { UserId = 11, EmployeeCode = "S11", FullName = "Staff", EmploymentStatus = "active" });
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { EmployeeId = 11, FacilityId = 1,
+            AssignmentRole = "facility_staff", StartsAt = now.AddDays(-1) });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 20, FullName = "Tenant" });
+        foreach (int id in new[] { 1, 2, 3, 4 })
+            db.Reservations.Add(new Reservation { Id = id, FacilityId = id == 3 ? 2 : 1, ReservationCode = $"R{id}",
+                Status = id == 4 ? "pending" : "confirmed", CustomerId = 20, AssignedStaffId = id == 2 ? 11 : null,
+                StartDate = new DateOnly(2026,12,16), CreatedAt = DateTimeOffset.Parse("2026-12-15T12:00:00+07:00") });
+        await db.SaveChangesAsync();
+        var request = new ManagerCreateStaffTaskRequest { InternalOnly = true, AssignedEmployeeId = 11,
+            Title = "Check door", TaskType = "maintenance", DueAt = now.AddHours(1) };
+        db.StorageUnits.Add(new StorageUnit { Id = 1, UnitCode = "A1", UnitTypeId = 1, FacilityId = 1, PhysicalStatus = "occupied" });
+        db.StorageUnits.Add(new StorageUnit { Id = 2, UnitCode = "A2", UnitTypeId = 1, FacilityId = 2, PhysicalStatus = "available" });
+        await db.SaveChangesAsync();
+        Task Create() => service.CreateStaffTaskAsync(1, request, 10, false);
+        await Assert.ThrowsAsync<AppValidationException>(Create);
+        request.MaintenanceCategory = "door";
+        request.MaintenanceDescription = "  Check the door hinge  ";
+        await Assert.ThrowsAsync<AppValidationException>(Create);
+        request.MaintenanceUnitId = 2;
+        await Assert.ThrowsAsync<AppValidationException>(Create);
+        request.MaintenanceUnitId = 1;
+        await Create();
+        Assert.Empty(db.SupportTickets);
+        var result = await service.GetFacilityDashboardAsync(1, 10, false);
+        var work = result.DailySchedule.WorkItems;
+        Assert.Equal(2, work.Count);
+        Assert.Equal(1L, Assert.Single(work, w => w.Source == "reservation").Id);
+        Assert.Equal("Staff", Assert.Single(work, w => w.Type == "maintenance").Assignee);
+        var maintenance = work.Single(w => w.Type == "maintenance");
+        Assert.Equal("A1", maintenance.MaintenanceLocation);
+        Assert.Equal("door", maintenance.MaintenanceCategory);
+        Assert.Equal("Check the door hinge", maintenance.MaintenanceDescription);
+        var staffService = new FacilityStaffService(db);
+        var assigned = Assert.Single(await staffService.GetStaffTasksAsync(11, 1));
+        Assert.Equal("A1", assigned.MaintenanceLocation);
+        var updated = await staffService.UpdateStaffTaskStatusAsync(11, assigned.Id, new("in_progress", 50));
+        Assert.Equal("door", updated.MaintenanceCategory);
+        Assert.Equal("Check the door hinge", updated.MaintenanceDescription);
+        request.MaintenanceLocation = "Lobby";
+        await Assert.ThrowsAsync<AppValidationException>(Create);
+        request.MaintenanceUnitId = null;
+        System.ComponentModel.DataAnnotations.Validator.ValidateObject(request,
+            new System.ComponentModel.DataAnnotations.ValidationContext(request), validateAllProperties: true);
+        await Create();
+        Assert.Contains(db.StaffTasks, t => t.MaintenanceLocation == "Lobby");
+        request.AssignedEmployeeId = 10;
+        await Assert.ThrowsAsync<AppNotFoundException>(() => service.CreateStaffTaskAsync(1, request, 10, false));
+    }
+
+    [Fact]
     public async Task Dashboard_TodayCheckInsAndOuts_FiltersOnlyCurrentDay()
     {
         // Arrange
         using var db = CreateInMemoryDbContext();
         await SeedFacilityAndManagerAsync(db, 1L, 10L);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         var tomorrow = today.AddDays(1);
 
         db.Reservations.Add(new Reservation
@@ -2143,6 +1972,13 @@ public class FacilityManagerServiceTests
         // Assert - Only today items counted
         Assert.Equal(1, dashboard.DailySchedule.TodayCheckInsCount);
         Assert.Equal(1, dashboard.DailySchedule.TodayCheckOutsCount);
+        var work = dashboard.DailySchedule.WorkItems;
+        Assert.Equal("check_out", Assert.Single(work, w => w.Source == "return" && w.Id == 200).Type);
+        db.MoveOutRequests.Single(m => m.Id == 200).Status = MoveOutStatusConstants.InspectionPending;
+        await db.SaveChangesAsync();
+        var updated = await service.GetFacilityDashboardAsync(1, 10, false);
+        Assert.Equal("inspection", Assert.Single(updated.DailySchedule.WorkItems,
+            w => w.Source == "return" && w.Id == 200).Type);
     }
 
     [Fact]
@@ -2457,87 +2293,5 @@ public class FacilityManagerServiceTests
         var dto = Assert.Single(paged.Items, u => u.Id == 200L);
         Assert.Equal("https://cdn.example.com/unit-a200.jpg", dto.ImageUrl);
         Assert.Equal("Kho sạch sẽ gần thang máy", dto.Notes);
-    }
-
-    [Fact]
-    public async Task AssignShiftAsync_TargetsOnlyRequestedStaff_AndNotifiesAssignedStaff()
-    {
-        await using var db = CreateInMemoryDbContext();
-        var notifier = new RecordingRealtimeNotifier();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance, notifier);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        foreach (var (uid, code, name) in new[] { (31L, "EMP-031", "Target Staff"), (32L, "EMP-032", "Other Staff") })
-        {
-            db.Users.Add(new User
-            {
-                Id = uid,
-                Email = $"staff{uid}@storage.local",
-                Status = UserStatusConstants.Active,
-                PasswordHash = "hash",
-                CreatedAt = DateTimeOffset.UtcNow,
-                EmployeeProfile = new EmployeeProfile
-                {
-                    UserId = uid,
-                    EmployeeCode = code,
-                    FullName = name,
-                    HireDate = new DateOnly(2025, 1, 1),
-                    EmploymentStatus = "active"
-                }
-            });
-            db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
-            {
-                Id = uid,
-                FacilityId = 1,
-                EmployeeId = uid,
-                AssignmentRole = RoleConstants.FacilityStaff,
-                StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
-            });
-        }
-        await db.SaveChangesAsync();
-
-        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
-        var shift = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
-        {
-            ShiftName = "Morning Shift",
-            StartsAt = tomorrow.AddHours(6),
-            EndsAt = tomorrow.AddHours(14)
-        }, 10, false);
-
-        var assigned = await service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
-        {
-            ShiftId = shift.Id,
-            EmployeeId = 31L,
-            DutyRole = DutyRoleConstants.Staff
-        }, 10, false);
-
-        Assert.Equal(31L, assigned.EmployeeId);
-        var dbAssignments = await db.ShiftAssignments.Where(x => x.ShiftId == shift.Id).ToListAsync();
-        Assert.Single(dbAssignments);
-        Assert.Equal(31L, dbAssignments[0].EmployeeId);
-        Assert.Single(notifier.NotifiedStaffIds, 31L);
-
-        // Shifts starting before toDate and ending after toDate must still appear in roster
-        var roster = await service.GetShiftRosterAsync(1, tomorrow, tomorrow.AddHours(10), null, 10, false);
-        Assert.Single(roster, r => r.ShiftId == shift.Id && r.EmployeeId == 31L);
-    }
-
-    private sealed class RecordingRealtimeNotifier : IRealtimeNotifier
-    {
-        public List<long> NotifiedStaffIds { get; } = [];
-        public Task SendNotificationToUserAsync(long userId, string title, string message, object? extra = null) => Task.CompletedTask;
-        public Task SendPaymentPartialReceivedAsync(long userId, object payload) => Task.CompletedTask;
-        public Task SendPaymentSucceededAsync(long userId, object payload) => Task.CompletedTask;
-        public Task SendReservationConfirmedAsync(long userId, long facilityId, object payload) => Task.CompletedTask;
-        public Task SendTicketUpdateAsync(long facilityId, object ticketData) => Task.CompletedTask;
-        public Task SendTransferRequestUpdateAsync(long facilityId, object transferData) => Task.CompletedTask;
-        public Task SendTaskAssignmentAsync(long staffId, object taskData)
-        {
-            NotifiedStaffIds.Add(staffId);
-            return Task.CompletedTask;
-        }
-        public Task SendRefundUpdateAsync(long customerId, object refundData) => Task.CompletedTask;
-        public Task SendUnitStatusChangeAsync(long facilityId, object unitData) => Task.CompletedTask;
-        public Task BroadcastAsync(string eventName, object payload) => Task.CompletedTask;
     }
 }

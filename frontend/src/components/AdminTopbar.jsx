@@ -1,6 +1,7 @@
+import ManagerBell from "./ManagerBell";
 import BrandLogo from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
@@ -11,6 +12,7 @@ import ProtectedImage from "./ProtectedImage";
 export default function AdminTopbar({
   children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
   const { t } = useLanguage();
+  const { key } = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
   const triggerRef = useRef(null);
@@ -64,7 +66,8 @@ export default function AdminTopbar({
 
         {managerView ? (
           <>
-            <FlagLanguageSwitcher />
+            <ManagerBell key={key} />
+            <FlagLanguageSwitcher openOnHover={false} />
           </>
         ) : <LanguageSwitcher className="mx-1" />}
 

@@ -11,35 +11,6 @@ public static class ManagerConstants
     public const int DelinquencyThresholdDays = 30;
 }
 
-public static class StaffShiftStatusConstants
-{
-    public const string Planned = "planned";
-    public const string Open = "open";
-    public const string Completed = "completed";
-    public const string Cancelled = "cancelled";
-
-    public static readonly string[] All = { Planned, Open, Completed, Cancelled };
-}
-
-public static class DutyRoleConstants
-{
-    public const string Staff = "staff";
-    public const string ShiftLead = "shift_lead";
-    public const string ManagerOnCall = "manager_on_call";
-
-    public static readonly string[] All = { Staff, ShiftLead, ManagerOnCall };
-}
-
-public static class ShiftAssignmentStatusConstants
-{
-    public const string Scheduled = "scheduled";
-    public const string CheckedIn = "checked_in";
-    public const string CheckedOut = "checked_out";
-    public const string Absent = "absent";
-
-    public static readonly string[] All = { Scheduled, CheckedIn, CheckedOut, Absent };
-}
-
 public static class StaffTaskTypeConstants
 {
     public const string CheckIn = "check_in";

@@ -103,7 +103,7 @@ function ManagerAgreements() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-slate-900">{t("manager.agreements", "Quản lý hợp đồng thuê")}</h1>
-        <p className="text-xs text-slate-500">Giám sát thông tin hợp đồng, thời hạn thuê, bảng giá và nội quy kho</p>
+        <p className="text-xs text-slate-500">{t("fm.review_rental_terms_pricing_and_facility_rules")}</p>
       </div>
 
       {error && (
@@ -131,7 +131,7 @@ function ManagerAgreements() {
             <option value="active">{t("status.active", "Hiệu lực")}</option>
             <option value="overdue">{t("status.overdue", "Quá hạn")}</option>
             <option value="terminated">{t("status.terminated", "Đã thanh lý")}</option>
-            <option value="cancelled">Đã hủy</option>
+            <option value="cancelled">{t("fm.cancelled")}</option>
           </SelectDropdown>
         </div>
 
@@ -139,15 +139,15 @@ function ManagerAgreements() {
           <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-3">Mã hợp đồng</th>
+                <th className="px-4 py-3">{t("fm.agreement_id_123")}</th>
                 <th className="px-4 py-3">{t("common.customer", "Khách hàng")}</th>
-                <th className="px-4 py-3">Số điện thoại</th>
+                <th className="px-4 py-3">{t("fm.phone_124")}</th>
                 <th className="px-4 py-3">{t("common.unit", "Ô kho")}</th>
-                <th className="px-4 py-3">Thời hạn thuê</th>
-                <th className="px-4 py-3 text-right">Giá / tháng</th>
-                <th className="px-4 py-3 text-right">Công nợ</th>
-                <th className="px-4 py-3 text-center">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="px-4 py-3">{t("fm.rental_term")}</th>
+                <th className="px-4 py-3 text-right">{t("fm.monthly_rate")}</th>
+                <th className="px-4 py-3 text-right">{t("fm.balance_due")}</th>
+                <th className="px-4 py-3 text-center">{t("fm.status")}</th>
+                <th className="px-4 py-3 text-right">{t("fm.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -162,8 +162,8 @@ function ManagerAgreements() {
                     <td colSpan={9} className="p-4">
                       <EmptyState
                         icon="description"
-                        title="Không có hợp đồng nào"
-                        description="Hiện chưa có hợp đồng thuê nào phù hợp với bộ lọc tìm kiếm tại cơ sở này."
+                        title={t("fm.no_agreements")}
+                        description={t("fm.no_agreements_at_this_facility_match_your_filters")}
                       />
                     </td>
                   </tr>
@@ -194,9 +194,9 @@ function ManagerAgreements() {
                         <Link
                           to={`/manager/agreements/${agreement.id}`}
                           className="rounded-md bg-blue-50 border border-blue-200 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
-                          title="Trang chi tiết hợp đồng"
+                          title={t("fm.agreement_details_page")}
                         >
-                          Chi tiết
+                          {t("fm.details")}
                         </Link>
                       </div>
                     </td>
@@ -217,10 +217,10 @@ function ManagerAgreements() {
                 <FileText className="text-blue-600" size={20} />
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Hợp đồng: {detail?.agreementNo || detailId}
+                    {t("fm.agreement")} {detail?.agreementNo || detailId}
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    {detail?.createdAt ? `Lập lúc: ${formatDateTime(detail.createdAt)}` : "Hồ sơ hợp đồng lưu trữ"}
+                    {detail?.createdAt ? `Lập lúc: ${formatDateTime(detail.createdAt)}` : t("fm.storage_agreement")}
                   </p>
                 </div>
                 {detail?.status && (
@@ -247,22 +247,22 @@ function ManagerAgreements() {
                 <span className="material-symbols-outlined animate-spin text-[24px] text-blue-600">
                   progress_activity
                 </span>
-                <span>Đang tải thông tin hợp đồng...</span>
+                <span>{t("fm.loading_agreement")}</span>
               </div>
             ) : detail ? (
               <div className="space-y-4 text-xs">
                 {/* Milestone Bar */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px]">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Thời điểm tạo</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">{t("fm.created_136")}</span>
                     <strong className="text-slate-800">{formatDateTime(detail.createdAt)}</strong>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Ký kết</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">{t("fm.signed_137")}</span>
                     <strong className="text-slate-800">{formatDateTime(detail.signedAt || detail.createdAt)}</strong>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Thời hạn thuê</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">{t("fm.rental_term")}</span>
                     <strong className="text-slate-800">{formatDate(detail.startDate)} → {formatDate(detail.endDate)}</strong>
                   </div>
                 </div>
@@ -279,18 +279,18 @@ function ManagerAgreements() {
                   <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t("common.unit", "Ô kho & Cơ sở")}</div>
                     <div className="mt-0.5 font-mono font-black text-slate-900 text-sm">
-                      {detail.unitCode ? `Kho ${detail.unitCode}` : "Chưa gán kho"}
+                      {detail.unitCode ? `Kho ${detail.unitCode}` : t("fm.unassigned")}
                     </div>
-                    <div className="text-[11px] text-slate-600">{detail.unitTypeName || "Tiêu chuẩn"}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{detail.facilityName || `Cơ sở #${detail.facilityId || ""}`}</div>
+                    <div className="text-[11px] text-slate-600">{detail.unitTypeName || t("fm.standard")}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{detail.facilityName || `${t("fm.branch")} #${detail.facilityId || ""}`}</div>
                   </div>
 
                   <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tài chính &amp; Tiền cọc</div>
-                    <div className="mt-0.5 font-bold text-slate-900">{formatVnd(detail.monthlyRent)}/tháng</div>
-                    <div className="text-[11px] text-emerald-700">Cọc: {formatVnd(detail.depositAmount)}</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t("fm.finances_and_deposit")}</div>
+                    <div className="mt-0.5 font-bold text-slate-900">{formatVnd(detail.monthlyRent)}{t("fm.month")}</div>
+                    <div className="text-[11px] text-emerald-700">{t("fm.deposit")} {formatVnd(detail.depositAmount)}</div>
                     <div className={`text-[11px] font-bold ${detail.totalDebt > 0 ? "text-rose-600" : "text-slate-500 font-normal"}`}>
-                      Nợ: {formatVnd(detail.totalDebt || 0)}
+                      {t("fm.balance_due_143")} {formatVnd(detail.totalDebt || 0)}
                     </div>
                   </div>
                 </div>
@@ -298,16 +298,16 @@ function ManagerAgreements() {
                 {/* Invoices List */}
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Lịch sử hóa đơn ({detail.invoices?.length || 0})
+                    {t("fm.invoice_history")}{detail.invoices?.length || 0})
                   </div>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto">
                     {(detail.invoices ?? []).length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">Không có hóa đơn ghi nhận.</p>
+                      <p className="text-xs text-slate-400 italic">{t("fm.no_invoices_recorded")}</p>
                     ) : (
                       detail.invoices.map((invoice) => (
                         <div key={invoice.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/50 p-2 text-xs">
                           <span className="font-mono font-semibold text-slate-800">
-                            {invoice.invoiceNo} <span className="font-normal text-slate-400">· Hạn {formatDate(invoice.dueDate)}</span>
+                            {invoice.invoiceNo} <span className="font-normal text-slate-400">{t("fm.due")} {formatDate(invoice.dueDate)}</span>
                           </span>
                           <span className="font-bold text-slate-900">
                             {formatVnd(invoice.paidAmount)} / {formatVnd(invoice.totalAmount)}
@@ -322,11 +322,11 @@ function ManagerAgreements() {
                 {/* Stored Inventory Items */}
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Danh mục đồ vật khai báo ({detail.storedItems?.length || 0})
+                    {t("fm.declared_items_147")}{detail.storedItems?.length || 0})
                   </div>
                   <div className="space-y-1.5 max-h-28 overflow-y-auto">
                     {(detail.storedItems ?? []).length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">Khách hàng chưa khai báo danh mục đồ vật chi tiết.</p>
+                      <p className="text-xs text-slate-400 italic">{t("fm.the_customer_has_not_submitted_an_itemised_list")}</p>
                     ) : (
                       detail.storedItems.map((item) => (
                         <div key={item.id} className="rounded-lg border border-slate-100 bg-slate-50/50 p-2 flex items-center justify-between">
@@ -335,7 +335,7 @@ function ManagerAgreements() {
                             <span className="ml-2 text-slate-500 text-[11px]">×{item.quantity} · {item.category}</span>
                           </div>
                           <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                            Rủi ro: {item.riskClassification || "None"}
+                            {t("fm.risk")} {item.riskClassification || "None"}
                           </span>
                         </div>
                       ))
@@ -347,8 +347,8 @@ function ManagerAgreements() {
                 <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-xs text-blue-900 flex items-start gap-2.5">
                   <ShieldAlert size={18} className="text-blue-600 shrink-0 mt-0.5" />
                   <div className="text-[11px] leading-relaxed">
-                    <strong className="block font-bold text-blue-950">Nội quy lưu trữ cốt lõi:</strong>
-                    Nghiêm cấm lưu trữ chất dễ cháy nổ, bình gas, vũ khí, hàng lậu, động vật sống hoặc dùng ô kho làm nơi cư trú. Quá hạn thanh toán sau 01 ngày hệ thống sẽ tạm dừng quyền mở cửa kho.
+                    <strong className="block font-bold text-blue-950">{t("fm.storage_rules")}</strong>
+                    {t("fm.flammable_materials_gas_cylinders_weapons_smuggled_g")}
                   </div>
                 </div>
 
@@ -358,13 +358,13 @@ function ManagerAgreements() {
                     to={`/manager/agreements/${detail.id}`}
                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 text-xs shadow-xs transition cursor-pointer"
                   >
-                    <span>Xem toàn bộ hợp đồng, điều khoản &amp; nội quy chi tiết</span>
+                    <span>{t("fm.view_the_full_agreement_terms_and_rules")}</span>
                     <ExternalLink size={15} />
                   </Link>
                 </div>
               </div>
             ) : (
-              <p className="mt-4 text-xs text-slate-400">Không có dữ liệu hợp đồng.</p>
+              <p className="mt-4 text-xs text-slate-400">{t("fm.no_agreement_data")}</p>
             )}
           </div>
         </div>

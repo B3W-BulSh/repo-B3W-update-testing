@@ -60,8 +60,8 @@ export default function Charges({
       {!error && !items?.length && (
         <p className="ib-empty">
           {items
-            ? t("Chưa có đề xuất phụ phí", "No charges proposed")
-            : t("Đang tải…", "Loading…")}
+            ? t("fm.action.no_charges_proposed")
+            : t("fm.action.loading_ticketchargesection")}
         </p>
       )}
       {items?.map((item) => {
@@ -72,9 +72,9 @@ export default function Charges({
               <strong>{Number(item.amount).toLocaleString("vi-VN")} ₫</strong>
               <span>
                 {{
-                  pending: t("Chờ duyệt", "Pending"),
-                  approved: t("Đã duyệt", "Approved"),
-                  rejected: t("Đã từ chối", "Rejected"),
+                  pending: t("fm.action.pending"),
+                  approved: t("fm.action.approved"),
+                  rejected: t("fm.action.rejected"),
                 }[status] || status}
               </span>
             </div>
@@ -97,14 +97,14 @@ export default function Charges({
                   disabled={busy}
                   onClick={() => decide(item.id, "rejected")}
                 >
-                  {t("Từ chối", "Reject")}
+                  {t("fm.action.reject")}
                 </button>
                 <button
                   className="ib-main"
                   disabled={busy}
                   onClick={() => decide(item.id, "approved")}
                 >
-                  {t("Duyệt phụ phí", "Approve charge")}
+                  {t("fm.action.approve_charge")}
                 </button>
               </div>
             )}

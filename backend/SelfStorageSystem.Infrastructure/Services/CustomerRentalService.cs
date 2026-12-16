@@ -236,6 +236,7 @@ public partial class CustomerRentalService : ICustomerRentalService
                 AreaM2 = unitType?.AreaM2,
                 VolumeM3 = unitType?.VolumeM3,
                 FacilityToday = localToday,
+                CheckInReservationCode = reservation?.ReservationCode,
                 CheckInReservationId = r.Status == RentalAgreementStatusConstants.Draft && r.CheckedInAt == null
                     && reservation?.Status == ReservationStatusConstants.Confirmed ? reservation.Id : null,
                 CancellableReservationId = r.Status == RentalAgreementStatusConstants.Draft && r.CheckedInAt == null

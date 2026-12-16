@@ -168,7 +168,9 @@ public partial class FacilityManagerService : IFacilityManagerService
         var ids = rawUnits.Select(u => u.Id).ToArray();
         var allocations = await _dbContext.UnitAllocations.AsNoTracking()
             .Where(a => ids.Contains(a.StorageUnitId) && a.Status == AllocationStatusConstants.Active && a.EndedAt == null)
-            .Select(a => new { a.StorageUnitId, a.AllocationKind, a.AllocationStartDate })
+            .Select(a => new { a.StorageUnitId, a.AllocationKind, a.AllocationStartDate,
+                Paid = a.Reservation != null && a.Reservation.Status == ReservationStatusConstants.Confirmed &&
+                    a.Reservation.Invoices.Any(i => i.Status == InvoiceStatusConstants.Paid) })
             .ToListAsync(cancellationToken);
         var currentRentals = await CurrentRentalAllocations(facilityId).AsNoTracking()
             .Where(a => ids.Contains(a.StorageUnitId))
@@ -206,6 +208,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 Id = u.Id,
                 CurrentRental = currentRentals.FirstOrDefault(r => r.StorageUnitId == u.Id)?.Rental,
                 HasAllocation = allocations.Any(a => a.StorageUnitId == u.Id),
+                PaidAwaitingCheckIn = allocations.Any(a => a.StorageUnitId == u.Id && a.Paid),
                 NextReservation = allocations.Where(a => a.StorageUnitId == u.Id && a.AllocationKind == AllocationKindConstants.Reservation)
                     .Min(a => (DateOnly?)a.AllocationStartDate),
                 MaintenanceReason = u.PhysicalStatus == StorageUnitStatusConstants.Maintenance

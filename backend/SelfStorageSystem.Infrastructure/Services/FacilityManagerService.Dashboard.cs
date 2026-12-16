@@ -128,13 +128,13 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var openTickets = await _dbContext.SupportTickets
 
-            .CountAsync(t => t.FacilityId == facilityId && t.Status != TicketStatusConstants.Resolved && t.Status != TicketStatusConstants.Closed, cancellationToken);
+            .CountAsync(t => t.FacilityId == facilityId && t.Status != TicketStatusConstants.Cancelled && t.Status != TicketStatusConstants.Resolved && t.Status != TicketStatusConstants.Closed, cancellationToken);
 
 
 
         var urgentTickets = await _dbContext.SupportTickets
 
-            .CountAsync(t => t.FacilityId == facilityId && t.Priority == TicketPriorityConstants.Urgent && t.Status != TicketStatusConstants.Resolved && t.Status != TicketStatusConstants.Closed, cancellationToken);
+            .CountAsync(t => t.FacilityId == facilityId && t.Priority == TicketPriorityConstants.Urgent && t.Status != TicketStatusConstants.Cancelled && t.Status != TicketStatusConstants.Resolved && t.Status != TicketStatusConstants.Closed, cancellationToken);
 
 
 
@@ -172,6 +172,12 @@ public partial class FacilityManagerService : IFacilityManagerService
             OccupiedUnits = occupied,
 
             ReservedUnits = reserved,
+            PaidAwaitingCheckInCount = await _dbContext.UnitAllocations
+                .Where(a => a.StorageUnit.FacilityId == facilityId && a.StorageUnit.PhysicalStatus == StorageUnitStatusConstants.Reserved &&
+                    a.Status == AllocationStatusConstants.Active && a.EndedAt == null && a.Reservation != null &&
+                    a.Reservation.Status == ReservationStatusConstants.Confirmed && a.Reservation.Invoices.Any(i => i.Status == InvoiceStatusConstants.Paid))
+                .Select(a => a.StorageUnitId).Distinct().CountAsync(cancellationToken),
+            RevenueByYear = revenue.MonthlyRevenue(),
 
             AvailableUnits = available,
 
@@ -183,6 +189,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             {
 
+                ClosingTime = facility.ClosingTime ?? new TimeOnly(21, 0),
+                WorkItems = await ReadWorkAsync(facilityId, facility.ClosingTime ?? new TimeOnly(21, 0), cancellationToken),
                 TodayCheckInsCount = todayCheckIns,
 
                 TodayCheckOutsCount = todayCheckOuts,

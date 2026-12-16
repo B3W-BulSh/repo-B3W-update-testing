@@ -11,6 +11,7 @@ public class ManagerStorageUnitDto
     public ManagerCurrentRentalDto? CurrentRental { get; set; }
     public string? MaintenanceReason { get; set; }
     public bool HasAllocation { get; set; }
+    public bool PaidAwaitingCheckIn { get; set; }
     public DateOnly? NextReservation { get; set; }
     public long Id { get; set; }
     public long FacilityId { get; set; }

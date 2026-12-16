@@ -74,7 +74,6 @@ export function getDefaultRouteForUser(user) {
 }
 
 export const CAPABILITIES = Object.freeze({
-  SHIFT_VIEW: "shift:view",
   HANDOVER_CHECK: "handover:check",
   QR_VERIFY: "qr:verify",
   QR_CONFIRM: "qr:confirm",
@@ -116,8 +115,5 @@ export function hasCapability(user, capability) {
   }
   const roles = (user?.roles || []).map((r) => String(r).toLowerCase());
   if (hasAnyRole(roles, ADMIN_ROLES)) return true;
-  if (capability === CAPABILITIES.SHIFT_VIEW && (hasAnyRole(roles, STAFF_ROLES) || hasAnyRole(roles, MANAGER_ROLES))) {
-    return true;
-  }
   return false;
 }

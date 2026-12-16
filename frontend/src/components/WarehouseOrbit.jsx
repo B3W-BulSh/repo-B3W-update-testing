@@ -65,8 +65,9 @@ export default function WarehouseOrbit({
       if (!frame && !disposed) frame = requestAnimationFrame(draw);
     }
     const gateLabel = el.querySelector(".orbit-gate");
+    const color = name => getComputedStyle(el).getPropertyValue(name).trim() || undefined;
     const { scene, targets, gate, highlight, dispose } = warehouseScene(latest.current.slots, requestRender,
-      getComputedStyle(el).getPropertyValue("--unit-selected").trim() || undefined);
+      color("--unit-selected"), color("--gate-color"), color("--gate-floor"));
     const labels = Array.from(el.querySelectorAll("[data-unit-id]"));
     const ray = new THREE.Raycaster();
     const meshes = targets.flatMap((item) => item.bounds);
@@ -286,7 +287,8 @@ export default function WarehouseOrbit({
                 : undefined
             }
           >
-            {showPin && s.isCustomerUnit && <UnitMapPin />}
+            {showPin && s.isCustomerUnit && <UnitMapPin checked size={34}/>}
+            {showPin && s.rentalId && !s.isCustomerUnit && <span aria-hidden="true">✓ </span>}
             {s.statusColor && <i style={{ background: s.statusColor }} />}
             {s.isCustomerUnit && tooltip ? (
               tooltip

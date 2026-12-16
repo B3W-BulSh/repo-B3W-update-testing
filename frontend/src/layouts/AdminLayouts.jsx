@@ -1,3 +1,4 @@
+import { ManagerAlertsProvider } from "../context/ManagerAlerts";
 import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "../components/AdminSidebar";
@@ -46,7 +47,7 @@ function ManagementShell({ children }) {
   // Trang Manager không hiện thanh "Facility" nữa (cơ sở được phân công tự chọn trong ManagerFacilityContext).
   // Chỉ trang giá của Ops vẫn cần chọn cơ sở.
 
-  return (
+  const shell = (
     <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : "fm-shell"} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
       <AdminSidebar
         navGroups={sidebarNav}
@@ -82,6 +83,7 @@ function ManagementShell({ children }) {
       </div>
     </div>
   );
+  return isAdminView ? shell : <ManagerAlertsProvider>{shell}</ManagerAlertsProvider>;
 }
 
 /**

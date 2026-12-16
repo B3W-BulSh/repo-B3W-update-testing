@@ -1,3 +1,4 @@
+import MaintenanceDetails from "../components/MaintenanceDetails";
 import { getUnitStatistics } from "../domain/usecases/unitStatistics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -677,8 +678,8 @@ export default function StaffDashboard({ initialTab = "overview" }) {
   }, [incidentFilter, myAssignedTickets, activeTickets, completedTickets]);
 
   const kpiCards = [
-    { id: "checkin", tab: "checkin", icon: ClipboardCheck, label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, valueClass: "!text-[#835132]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
-    { id: "moveout", tab: "moveout", icon: PackageCheck, label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, valueClass: "!text-[#91452f]", sub: L("ô chờ kiểm tra", "units to inspect") },
+    { id: "checkin", tab: "checkin", icon: ClipboardCheck, label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, valueClass: "!text-[var(--gb-teal)]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
+    { id: "moveout", tab: "moveout", icon: PackageCheck, label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, valueClass: "!text-[var(--gb-brick)]", sub: L("ô chờ kiểm tra", "units to inspect") },
     { id: "tasks", tab: null, overviewTab: "tasks", icon: Ticket, label: L("Nhiệm vụ cần làm", "Tasks to do"), value: pendingTasks, valueClass: "", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
     { id: "units", tab: "units", icon: Activity, label: L("Tỷ lệ lấp đầy", "Occupancy rate"), value: `${occupancyRate}%`, valueClass: "", showBar: true, sub: L(`${vacantUnits} / ${totalUnits} ô còn trống`, `${vacantUnits} / ${totalUnits} units available`) },
   ];
@@ -761,9 +762,9 @@ export default function StaffDashboard({ initialTab = "overview" }) {
           </div>
         </div>
 
-        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
+        <main id="admin-content" className="admin-content flex flex-col min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {activeTab === "overview" && (
-            <div className="space-y-4 gb-page-in">
+            <div className="flex flex-1 flex-col space-y-4 gb-page-in">
               <div className="mb-4 flex flex-wrap items-end gap-3">
                 <div className="min-w-0">
                   <h1 className="m-0 text-[22px] font-bold leading-tight tracking-tight text-[#1c1b19] dark:text-zinc-100">
@@ -788,7 +789,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                   <button
                     type="button"
                     onClick={() => selectTab("shifts")}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#282828] px-3.5 py-2 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f]"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-ds-primary px-3.5 py-2 text-xs font-semibold text-[#fffefa] transition hover:bg-[#4e493f]"
                   >
                     <CalendarClock size={15} aria-hidden="true" />
                     {L("Xem lịch làm việc", "View work schedule")}
@@ -821,7 +822,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                       {card.showBar && (
                         <div className="relative mt-2.5 h-1.5 rounded-full bg-[#f1f0ea] dark:bg-zinc-800">
                           <div
-                            className="h-full rounded-full bg-[#282828] dark:bg-zinc-200"
+                            className="h-full rounded-full bg-[var(--gb-teal)] dark:bg-zinc-200"
                             style={{ width: `${Math.max(0, Math.min(100, Number(occupancyRate) || 0))}%` }}
                           />
                         </div>
@@ -831,8 +832,8 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                 })}
               </section>
 
-              <section className={`${CARD_CLASS} flex flex-col overflow-hidden`} aria-label={L("Nhiệm vụ và sự cố hôm nay", "Today's tasks and incidents")}>
-                <div role="tablist" aria-label={L("Phân mục tổng quan", "Overview sections")} className="flex shrink-0 flex-wrap gap-6 border-b border-[#c8c1b6] bg-[#f7f5ef] px-5 dark:border-zinc-800 dark:bg-zinc-800/50">
+              <section className={`${CARD_CLASS} flex flex-1 flex-col overflow-visible`} aria-label={L("Nhiệm vụ và sự cố hôm nay", "Today's tasks and incidents")}>
+                <div role="tablist" aria-label={L("Phân mục tổng quan", "Overview sections")} className="flex shrink-0 flex-wrap gap-6 rounded-t-lg border-b border-[#c8c1b6] bg-[#f7f5ef] px-5 dark:border-zinc-800 dark:bg-zinc-800/50">
                   {[
                     { key: "tasks", label: L("Nhiệm vụ", "Tasks"), count: totalTasks },
                     { key: "incidents", label: L("Sự cố", "Incidents"), count: myAssignedTickets.length },
@@ -847,7 +848,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                         onClick={() => setOverviewTab(item.key)}
                         className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 pt-3 text-xs font-bold uppercase tracking-wide transition-colors cursor-pointer ${
                           on
-                            ? "border-[#835132] text-[#835132]"
+                            ? "border-[var(--gb-teal)] text-[var(--gb-teal)]"
                             : "border-transparent text-[#4e493f] hover:text-[#1c1b19] dark:text-zinc-400 dark:hover:text-zinc-100"
                         }`}
                       >
@@ -951,6 +952,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                                 </div>
 
                                 <div className="space-y-2">
+                                  <MaintenanceDetails task={task}/>
                                   <StaffTaskStatus task={task} onUpdated={handleUpdateTask} />
                                   {linkedTicket && (
                                     <div className="flex justify-end pt-1">

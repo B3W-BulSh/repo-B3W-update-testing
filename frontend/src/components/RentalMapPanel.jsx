@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 import { Expand, MapPin, RotateCw, Scan } from "lucide-react";
 import rentalService from "../api/customerRentalService";
 import { buildCustomerSlots, classifyUnitLocationState, formatCustomerUnitName } from "../domain/usecases/unitLocationMap";
@@ -6,7 +7,8 @@ import FacilityIsometricMap from "./FacilityIsometricMap";
 
 const WarehouseOrbit = lazy(() => import("./WarehouseOrbit"));
 
-export default function RentalMapPanel({ unit, units, lang, text, select, expand }) {
+export default function RentalMapPanel({ unit, units, lang, text, select, expand, highlightModel }) {
+  const { t } = useLanguage();
   const [result, setMap] = useState(null);
   const [retry, setRetry] = useState(0);
   const [flat, setFlat] = useState(false);
@@ -29,8 +31,8 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
     const matches = units.filter(u => u.storageUnitId
       ? Number(u.storageUnitId) === slot.unitId : u.unitCode === slot.unitCode);
     const match = matches.find(u => u.id === unit.id) || matches[0];
-    return { ...slot, isCustomerUnit: match?.id === unit.id, selectable: !!match,
-      rentalId: match?.id, statusColor: flat && match ? "#158066" : undefined };
+    return { ...slot, highlightModel, isCustomerUnit: match?.id === unit.id, selectable: !!match,
+      rentalId: match?.id, statusColor: flat && match && match.id !== unit.id ? "var(--unit-owned)" : undefined };
   }) : [];
   const current = slots.find(s => s.isCustomerUnit);
   function pick(id) {
@@ -47,6 +49,7 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
         <button type="button" data-testid="btn-unit-location" title={text("Phóng to","Expand map")} onClick={expand}><Expand size={17}/></button>
       </div>
     </header>
+    <div className="mu-map-body">
     <div className="mu-scene">
       {!map ? loading : !current ? <div role="status">
         <p>{text("Chưa có sơ đồ cho ô kho này.","Map unavailable for this unit.")}</p>
@@ -58,7 +61,11 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
           <WarehouseOrbit showPin {...{slots, lang, zoom, setZoom, turns, reset}} onSelect={pick} fallback={() => setFlat(true)} />
         </Suspense>}
     </div>
-    <footer><span><i/>{text("Đang chọn","Selected")}</span><span><i/>{text("Ô của bạn","Your units")}</span>
-      <small>{text("Sơ đồ minh họa","Illustrative layout")}</small></footer>
+    {units.length > 1 && <nav className="mu-switch" aria-label={t("work.quick")}>
+      {units.map(row => <button key={row.id} type="button" aria-pressed={row.id === unit.id}
+        onClick={() => select(row.id)}>{formatCustomerUnitName(row.unitCode)}</button>)}
+    </nav>}
+    </div>
+    <footer><span><i/>{text("Đang chọn","Selected")}</span><span><i/>{text("Ô của bạn","Your units")}</span></footer>
   </section>;
 }

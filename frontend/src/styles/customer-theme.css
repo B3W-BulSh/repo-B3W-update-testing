@@ -3,20 +3,20 @@ html[data-manager-theme],
 html[data-customer-theme],
 html:not([data-customer-theme]) dialog.booking-terms {
   --ct-text: #282828;
-  --ct-muted: #655e54;
-  --ct-accent: #91452f;
-  --ct-button: #282828;
-  --ct-on-button: #fffefa;
-  --ct-panel: #fffefa;
-  --ct-bg: #faf8f4;
-  --ct-line: #deddd7;
-  --ct-soft: #f5e9df;
-  --ct-bar: #fffefaf5;
+  --ct-muted: var(--gb-muted);
+  --ct-accent: var(--gb-brick);
+  --ct-button: var(--gb-brick);
+  --ct-on-button: var(--gb-paper);
+  --ct-panel: var(--gb-paper);
+  --ct-bg: var(--gb-cream);
+  --ct-line: var(--gb-line);
+  --ct-soft: var(--gb-support);
+  --ct-bar: color-mix(in srgb, var(--gb-paper) 96%, transparent);
   --ct-logo: brightness(0);
-  --ct-glass: #fffefadc;
+  --ct-glass: color-mix(in srgb, var(--gb-paper) 86%, transparent);
 }
 html[data-customer-theme][data-gobox-portal="customer"] {
-  --g5-bg: #fdfcf7;
+  --g5-bg: var(--gb-cream);
   &:has(.warehouse-page.night-dashboard) { --g5-bg: var(--ct-bg); }
   --g5-surface: var(--ct-panel);
   --g5-ink: var(--ct-text);
@@ -29,6 +29,17 @@ html[data-customer-theme][data-gobox-portal="customer"] {
   --color-ds-sunken: var(--ct-bg);
   --color-ds-list: var(--ct-soft);
   & body { background: var(--g5-bg); color: var(--ct-text); }
+  & header.gobox-customer-header {
+    --ct-bar: var(--gb-cream);
+    --ct-panel: var(--ct-bar);
+    --ct-soft: var(--ct-bar);
+    --ct-logo: brightness(0);
+    & nav { --ct-text: #282828; }
+    & nav a { font-weight: 500; }
+    @media (hover: hover) {
+      &:hover { --ct-bar: var(--gb-white); }
+    }
+  }
   & :is(header.gobox-customer-header, header.help-bar) {
     --customer-nav-line: var(--ct-accent);
     background: var(--ct-bar) !important;
@@ -61,7 +72,7 @@ html[data-customer-theme][data-gobox-portal="customer"] {
     background: var(--g5-bg);
   }
   & body:has(.warehouse-page.night-dashboard) header.gobox-customer-header:not(.is-scrolled) {
-    background: var(--ct-glass) !important;
+    background: var(--ct-bar) !important;
     backdrop-filter: blur(6px);
     border-color: color-mix(in srgb, var(--ct-text) 16%, transparent);
   }
@@ -85,15 +96,15 @@ html[data-customer-theme][data-gobox-portal="customer"] {
 }
 /* Invert only the navigation palette. The page keeps its selected theme. */
 html[data-customer-theme="light"] {
-  --nav-hover-bg: #282828;
-  --nav-hover-text: #fffefa;
-  --nav-hover-accent: #ffb99e;
-  --nav-hover-soft: #46352f;
-  --nav-hover-line: #75645d;
+  --nav-hover-bg: var(--gb-teal);
+  --nav-hover-text: var(--gb-paper);
+  --nav-hover-accent: var(--gb-cream);
+  --nav-hover-soft: var(--gb-teal-dark);
+  --nav-hover-line: var(--gb-line);
   --nav-hover-logo: brightness(0) invert(1);
 }
 html[data-customer-theme][data-gobox-portal="customer"] body
-  :is(header.gobox-customer-header,header.help-bar):is(:hover,:has(:focus-visible,[aria-expanded="true"])) {
+  header.help-bar:is(:hover,:has(:focus-visible,[aria-expanded="true"])) {
   --ct-bar: var(--nav-hover-bg);
   --ct-glass: var(--nav-hover-bg);
   --ct-panel: var(--nav-hover-bg);
@@ -131,7 +142,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] .booking-storage
   & .booking-step-item.is-current .booking-step-node {
     border-color: var(--ct-accent);
     color: var(--ct-accent);
-    box-shadow: 0 0 0 4px #91452f22;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--gb-brick) 13%, transparent);
   }
   & .booking-step-connector-fill { background: var(--ct-accent); }
   & .booking-step-item.is-current .booking-step-label,
@@ -154,7 +165,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] {
   & :is(.text-\[\#0b1c30\],.text-\[\#122033\]) { color: var(--ct-text); }
   & :is(.text-\[\#3a475a\],.text-\[\#475467\],.text-\[\#58657a\],.text-\[\#64748b\],.text-\[\#667085\],.text-\[\#8996a9\]) { color: var(--ct-muted); }
   & :is(.bg-\[\#0b1c30\],.bg-\[\#154ec1\],.bg-blue-600,.bg-blue-500) { background-color: var(--ct-button); color: var(--ct-on-button); }
-  & :is(.bg-\[\#0b1c30\],.bg-\[\#154ec1\],.bg-blue-600,.bg-blue-500):hover { background-color: #4e493f; }
+  & :is(.bg-\[\#0b1c30\],.bg-\[\#154ec1\],.bg-blue-600,.bg-blue-500):hover { background-color: var(--gb-action-hover); }
   & :is(.bg-\[\#edf3ff\],.bg-\[\#f8f9fc\],.bg-\[\#f8faff\]) { background-color: var(--ct-bg); }
   & :is(.border-\[\#dfe7f5\],.border-\[\#e4e7ec\],.border-\[\#e8effd\],.border-\[\#eaecf0\],.border-\[\#edf2fc\],.border-\[\#f2f4fa\]) { border-color: var(--ct-line); }
   & .text-\[\#1d5fe5\] { color: var(--ct-accent); }
@@ -174,7 +185,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] {
   }
   & .customer-profile main {
     & :is(button,a).bg-white:hover { background: var(--ct-soft); }
-    & button.bg-zinc-900:hover:not(:disabled) { background: #4e493f !important; }
+    & button.bg-zinc-900:hover:not(:disabled) { background: var(--gb-action-hover) !important; }
     & :focus-visible { outline-color: var(--ct-accent); }
   }
   & :is(main,.voucher-wallet) :is(h1,h2,h3):not(.booking-review *, .unit-home *, .slip-printer *) {
@@ -183,7 +194,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] {
   & .voucher-ticket {
     color: var(--ct-text);
     background: linear-gradient(105deg,#f2d6c2,#fff4e6);
-    & > strong { color: var(--ct-accent); border-color: #91452f55; }
+    & > strong { color: var(--ct-accent); border-color: color-mix(in srgb, var(--gb-brick) 33%, transparent); }
     & small { color: var(--ct-muted); }
     & > button { background: var(--ct-button); color: var(--ct-on-button); }
     & > button:hover { background: var(--ct-accent); }
@@ -216,7 +227,7 @@ html[data-customer-theme="light"][data-gobox-portal="customer"] {
     & .text-red-600, & button.bg-white.text-rose-600 { color: #ae2e24; }
   }
   & .customer-profile main > .rounded-2xl, & .customer-returns .return-content > :is(section,article,details,p), & .voucher-wallet {
-    background: #fffefaf5; border-color: var(--ct-line); box-shadow: 0 12px 40px #42281618;
+    background: color-mix(in srgb, var(--gb-paper) 96%, transparent); border-color: var(--ct-line); box-shadow: 0 12px 40px #42281618;
   }
 }
 

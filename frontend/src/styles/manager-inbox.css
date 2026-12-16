@@ -391,3 +391,14 @@
     object-fit: contain;
   }
 }
+
+.ib-columns {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.ib-columns > * { min-width: 0; }
+@media (min-width: 1180px) {
+  .ib-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

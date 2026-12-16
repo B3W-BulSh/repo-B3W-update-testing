@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
-export default function BookingCostBreakdown({ isEn, total, children, typingRoot, disabled = false }) {
+export default function BookingCostBreakdown({ isEn, total, children }) {
   const id = useId();
   const [costsOpen, setCostsOpen] = useState(true);
   return (
-    <div ref={typingRoot} className="pc-costs">
+    <div className="pc-costs">
       <button type="button" className="pc-cost-toggle" aria-expanded={costsOpen}
-        aria-controls={id} disabled={disabled}
+        aria-controls={id}
         onClick={() => setCostsOpen(open => !open)}>
         {isEn ? "Cost breakdown" : "Chi tiết chi phí"}
         <ChevronDown size={18} aria-hidden="true" />

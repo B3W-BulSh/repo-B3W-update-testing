@@ -37,7 +37,7 @@ test("Mobile: gói thuê, trần bảo hiểm và chứng từ lỗi", async ({ 
   await expect(premiumName).toHaveCSS("animation-iteration-count", "infinite");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(premiumName).toHaveCSS("animation-name", "none");
-  await expect(premiumName).toHaveCSS("color", "rgb(232, 206, 150)");
+  await expect(premiumName).toHaveCSS("color", "rgb(245, 239, 227)");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   for (const plan of await plans.all()) {
     await plan.click();
@@ -130,7 +130,8 @@ test("Điều khoản trên điện thoại khi hệ thống dùng màu sáng ho
     await expect(bookingPage.toQuote).toBeInViewport();
     await page.locator(".bt-open").click();
     const dialog = page.locator("dialog.booking-terms");
-    await expect(dialog.locator(".bt-summary dl")).toBeVisible();
+    await expect(dialog.locator(".bt-summary")).toHaveCount(0);
+    await expect(dialog).not.toContainText("Tóm tắt đơn của bạn");
     expect(await dialog.locator(".bt-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await dialog.locator(".bt-links button").last().click();
     await expect(dialog.getByRole("button",{name:"Tôi đồng ý"})).toBeEnabled();
@@ -186,7 +187,7 @@ test("Khách xem chính sách ở footer Home mà không cần đăng nhập", a
 
 async function expectBookingBackdrop(page) {
   const pageRoot = page.locator(".booking-storage");
-  await expect(pageRoot).toHaveCSS("background-color", "rgb(253, 252, 247)");
+  await expect(pageRoot).toHaveCSS("background-color", "rgb(245, 239, 227)");
   await expect(pageRoot).toHaveCSS("background-image", "none");
   await expect(pageRoot.locator(".booking-backdrop")).toHaveCount(0);
 }
@@ -222,7 +223,7 @@ test("Thông tin khách hàng đủ tương phản ở cả hai chế độ màu
 
 test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh toán", async ({ bookingPage }) => {
   const { page, toQuote } = bookingPage;
-  await bookingPage.goToDetails({ facility: FACILITIES.thuDuc, size: "Kho Nhỏ" });
+  await bookingPage.goToDetails({ facility: FACILITIES.cauGiay, size: "Kho Nhỏ" });
   await bookingPage.chooseGoods("Đồ nội thất");
   await bookingPage.chooseMoveInToday();
   const name = page.locator("#booking-fullName");
@@ -240,19 +241,13 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await toQuote.click();
   await expect(page.locator(".pc-case, .pc-screen, .pc-keyboard")).toHaveCount(0);
   const manifest = page.locator(".pc-manifest");
-  await expect(manifest).toContainText("1/2");
-  await expect(manifest).not.toContainText(fields.email);
+  await expect(manifest).toHaveCount(1);
+  await expect(manifest).toContainText(fields.email);
   // Delivery describes how goods reach the unit, so it sits with the storage facts.
   await expect(manifest).toContainText("Tự mang đến kho");
   await expect(manifest.locator(".goods-tags span").first()).toHaveCSS("color", "rgb(40, 40, 40)");
-  const next = manifest.getByRole("button", { name: /Tiếp tục/ });
-  await next.click();
-  await expect(manifest).toContainText("2/2");
-  await expect(manifest).not.toContainText("Tự mang đến kho");
-  await manifest.getByRole("button", { name: /Quay lại/ }).click();
   await expect(manifest).toContainText("Đồ nội thất");
-  await next.click();
-  const summary = page.locator(".booking-review-contact");
+  const summary = manifest.locator(".booking-review-contact");
   await expect(summary).toBeVisible();
   await expectBookingBackdrop(page);
   // The review shows the full ID/passport number so the customer can check it before paying.
@@ -262,6 +257,9 @@ test("Sửa liên hệ riêng cho đơn và kiểm tra thông tin trước thanh
   await expect(summary).not.toContainText("••••");
   await page.locator(".pc-action").click();
   await expect(page.locator(".pc-due output")).toBeVisible();
+  await page.locator(".pc-return").click();
+  await expect(summary).toContainText(fields.email);
+  await manifest.locator(".pc-action").click();
   await page.getByRole("button", { name: "Hoàn tất", exact: true }).click();
   const method = page.locator(".booking-review .quote-card");
   await expect(method.locator("h2")).toHaveCSS("color", "rgb(40, 40, 40)");

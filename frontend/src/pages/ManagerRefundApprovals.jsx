@@ -144,7 +144,7 @@ export default function ManagerRefundApprovals() {
 
   async function handleReject(id) {
     const draft = drafts[id] || {};
-    const confirmReject = window.confirm("Bạn có chắc chắn muốn từ chối yêu cầu hoàn cọc này?");
+    const confirmReject = window.confirm(t("fm.reject_this_deposit_refund_request"));
     if (!confirmReject) return;
 
     setDecidingId(id);
@@ -152,13 +152,13 @@ export default function ManagerRefundApprovals() {
     try {
       await managerService.decideRefundApproval(id, {
         decision: DECISION_STATUS.REJECTED,
-        reason: draft.reason || "Từ chối hoàn cọc theo quyết định của Quản lý cơ sở.",
+        reason: draft.reason || t("fm.deposit_refund_rejected_by_the_facility_manager"),
       });
-      setNotice("Đã từ chối yêu cầu hoàn cọc.");
+      setNotice(t("fm.deposit_refund_rejected"));
       await load();
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setError(err?.message || "Không thể từ chối yêu cầu hoàn cọc.");
+      setError(err?.message || t("fm.could_not_reject_the_refund"));
     } finally {
       setDecidingId(null);
     }
@@ -232,11 +232,11 @@ export default function ManagerRefundApprovals() {
       await managerService.processRefundPayout(refund.refundId, payload);
 
 
-      setNotice(t("refunds.payout_success", `Đã xác nhận hoàn cọc thành công cho hợp đồng ${refund.agreementNo || ""}.`));
+      setNotice(t("fm.refundPaid") + " " + (refund.agreementNo || ""));
       await load();
       setTimeout(() => setNotice(""), 5000);
     } catch (err) {
-      setError(err?.message || "Không thể hoàn tất hoàn cọc. Vui lòng thử lại.");
+      setError(err?.message || t("fm.could_not_complete_the_refund_please_try_again"));
     } finally {
       setSubmittingPayoutId(null);
     }
@@ -251,7 +251,7 @@ export default function ManagerRefundApprovals() {
   function handlePayoutSuccess(updatedRefund) {
     setPayoutModalOpen(false);
     setSelectedRefundForPayout(null);
-    setNotice(`Đã xác nhận hoàn cọc thành công cho hợp đồng ${updatedRefund?.agreementNo || ""}.`);
+    setNotice(t("fm.refundPaid") + " " + (updatedRefund?.agreementNo || ""));
     load();
     setTimeout(() => setNotice(""), 5000);
   }
@@ -318,14 +318,14 @@ export default function ManagerRefundApprovals() {
 
     const bank = refundBank(refund);
     const bankReady = hasRefundBank(refund);
-    const bankName = bank.bankName || "Khách chưa cung cấp tài khoản";
+    const bankName = bank.bankName || t("fm.bank_details_not_provided");
     const accountNumber = bank.accountNumber || "—";
     const accountHolder = bank.accountHolder || "—";
     const cleanCustomerName = fixMojibake(refund.customerName);
     let displayReason = fixMojibake(refund.reason);
     try {
       const reason = JSON.parse(refund.reason);
-      if (reason && typeof reason === "object") displayReason = reason.note || "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.";
+      if (reason && typeof reason === "object") displayReason = reason.note || t("fm.customer_requested_a_bank_transfer");
     } catch { /* Legacy free-text reason. */ }
 
     const refundDisplay = resolveRefundDisplay(refund);
@@ -372,7 +372,7 @@ export default function ManagerRefundApprovals() {
                   {t("common.reason", "Lý do / Ghi chú")}:
                 </span>
                 <span className="text-slate-800">
-                  {displayReason || t("refund.default_reason", "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.")}
+                  {displayReason || "—"}
                 </span>
               </div>
             </div>
@@ -440,7 +440,7 @@ export default function ManagerRefundApprovals() {
                       type="button"
                       onClick={() => handleCopyAccount(accountNumber, refund.refundId)}
                       className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
-                      title="Sao chép số tài khoản"
+                      title={t("fm.copy_account_number")}
                     >
                       {copiedId === refund.refundId ? (
                         <Check size={13} className="text-emerald-600" />
@@ -504,7 +504,7 @@ export default function ManagerRefundApprovals() {
                               alt="UNC Preview"
                               className="h-8 w-8 object-cover rounded border border-emerald-300 cursor-pointer hover:opacity-80 shrink-0"
                               onClick={() => setPreviewImageModal(attachedFiles[refund.refundId].previewUrl)}
-                              title="Bấm để xem ảnh lớn"
+                              title={t("fm.view_larger_image")}
                             />
                           ) : (
                             <FileText size={18} className="text-emerald-600 shrink-0" />
@@ -524,7 +524,7 @@ export default function ManagerRefundApprovals() {
                               type="button"
                               onClick={() => setPreviewImageModal(attachedFiles[refund.refundId].previewUrl)}
                               className="rounded p-1 text-emerald-700 hover:bg-emerald-200/60 transition cursor-pointer"
-                              title="Xem trước ảnh"
+                              title={t("fm.preview_image")}
                             >
                               <Eye size={14} />
                             </button>
@@ -533,7 +533,7 @@ export default function ManagerRefundApprovals() {
                             type="button"
                             onClick={() => handleCardFileRemove(refund.refundId)}
                             className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 transition cursor-pointer"
-                            title="Xóa file"
+                            title={t("fm.remove_file")}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -571,7 +571,7 @@ export default function ManagerRefundApprovals() {
                     <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
                       <span>{t("common.notes", "Ghi chú phê duyệt")}</span>
                       <input
-                        placeholder="Ghi chú xác nhận đã chuyển khoản..."
+                        placeholder={t("fm.enter_transfer_confirmation_notes")}
                         value={draft.reason || ""}
                         onChange={(e) => updateDraft(refund.refundId, "reason", e.target.value)}
                         className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
@@ -588,7 +588,7 @@ export default function ManagerRefundApprovals() {
                       <input
                         type="number"
                         min="0"
-                        placeholder="Mặc định đề xuất"
+                        placeholder={t("fm.recommended_amount")}
                         value={draft.overrideAmount || ""}
                         onChange={(e) => updateDraft(refund.refundId, "overrideAmount", e.target.value)}
                         className="w-32 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
@@ -649,7 +649,7 @@ export default function ManagerRefundApprovals() {
                   </span>
                   {refund.transactionReference && (
                     <span className="font-mono bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 rounded text-[11px]">
-                      Mã GD: {refund.transactionReference}
+                      {t("fm.transaction_id")} {refund.transactionReference}
                     </span>
                   )}
                 </div>
@@ -667,7 +667,7 @@ export default function ManagerRefundApprovals() {
                       type="button"
                       onClick={() => openProtectedFile(refund.proofImageUrl)}
                       className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-0.5 cursor-pointer"
-                      title="Mở tab mới"
+                      title={t("fm.open_in_new_tab")}
                     >
                       <ExternalLink size={13} />
                     </button>
@@ -717,10 +717,10 @@ export default function ManagerRefundApprovals() {
       <div className="overflow-hidden rounded-2xl border border-[#c8c1b6] bg-[#fffefa] shadow-[0_1px_2px_rgba(28,27,25,0.06),0_8px_24px_rgba(28,27,25,0.07)]">
         <div className="flex items-center justify-between gap-3 border-b border-[#d6d1c6] bg-[#ebe8e0] px-4 py-3">
           <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-[#1c1b19]">
-            <span>Yêu cầu hoàn cọc ({refunds.length})</span>
+            <span>{t("fm.deposit_refunds")}{refunds.length})</span>
             {pendingCount > 0 && (
               <span className="rounded-full border border-[#fedf89] bg-[#fef0c7] px-2 py-0.5 text-[11px] font-bold text-[#93370d]">
-                {pendingCount} cần xử lý
+                {pendingCount} {t("fm.pending")}
               </span>
             )}
           </div>
@@ -728,7 +728,7 @@ export default function ManagerRefundApprovals() {
             <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
-              placeholder="Tìm theo mã HĐ, tên, số điện thoại..."
+              placeholder={t("fm.search_by_agreement_id_name_or_phone")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full rounded-lg border border-[#d6d1c6] bg-[#fffefa] py-2 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-[#835132] focus:outline-none"
@@ -742,7 +742,7 @@ export default function ManagerRefundApprovals() {
           </div>
         ) : filteredRefunds.length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400">
-            {searchTerm ? "Không tìm thấy yêu cầu hoàn cọc phù hợp." : "Không có yêu cầu hoàn cọc nào cho cơ sở này."}
+            {searchTerm ? t("fm.no_matching_refunds") : t("fm.no_refund_requests_at_this_facility")}
           </div>
         ) : (
           <div ref={refundRows.wrapRef} onClick={refundRows.onClick} className="relative divide-y divide-[#e3e0d8]">
@@ -754,7 +754,7 @@ export default function ManagerRefundApprovals() {
                   key={refund.refundId}
                   data-row-id={refund.refundId}
                   onClick={() => setDetailId(refund.refundId)}
-                  title="Bấm để xem chi tiết"
+                  title={t("fm.view_details")}
                   className={`flex cursor-pointer select-none items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-[#f7f5ef] ${
                     pending ? "shadow-[inset_4px_0_0_#f59e0b]" : ""
                   }`}
@@ -769,14 +769,14 @@ export default function ManagerRefundApprovals() {
                           {refund.customerPhone}
                         </>
                       ) : (
-                        <span className="italic text-slate-400">Chưa có SĐT</span>
+                        <span className="italic text-slate-400">{t("fm.no_phone_number")}</span>
                       )}
                     </span>
-                    <span className="w-[150px] shrink-0 whitespace-nowrap text-slate-600">Ngày tạo: {refund.createdAt ? new Date(refund.createdAt).toLocaleDateString("vi-VN") : "—"}</span>
+                    <span className="w-[150px] shrink-0 whitespace-nowrap text-slate-600">{t("fm.created_249")} {refund.createdAt ? new Date(refund.createdAt).toLocaleDateString("vi-VN") : "—"}</span>
                   </div>
                   <div className="ml-auto flex shrink-0 items-center gap-2">
                     {pending && (
-                      <span className="rounded-full border border-[#fedf89] bg-[#fef0c7] px-2.5 py-0.5 text-[11px] font-bold text-[#93370d]">Cần xử lý</span>
+                      <span className="rounded-full border border-[#fedf89] bg-[#fef0c7] px-2.5 py-0.5 text-[11px] font-bold text-[#93370d]">{t("fm.needs_attention")}</span>
                     )}
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
@@ -793,7 +793,7 @@ export default function ManagerRefundApprovals() {
                       }}
                       className="rounded-lg border border-[#d6d1c6] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-[#f1f0ea]"
                     >
-                      Xem chi tiết
+                      {t("fm.view_details_250")}
                     </button>
                   </div>
                 </div>
@@ -811,13 +811,13 @@ export default function ManagerRefundApprovals() {
             onClick={(e) => e.target === e.currentTarget && setDetailId(null)}
             role="dialog"
             aria-modal="true"
-            aria-label={`Chi tiết hoàn cọc ${detailRefund.agreementNo || detailRefund.refundId}`}
+            aria-label={`${t("fm.refundDetails")} ${detailRefund.agreementNo || detailRefund.refundId}`}
           >
             <div data-lenis-prevent className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-[#d6d1c6] bg-[#fffefa] p-5 pt-12 shadow-2xl">
               <button
                 type="button"
                 onClick={() => setDetailId(null)}
-                aria-label="Đóng"
+                aria-label={t("fm.close")}
                 className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-[#f1f0ea] hover:text-slate-900"
               >
                 <X size={18} />
@@ -870,7 +870,7 @@ export default function ManagerRefundApprovals() {
                 <div className="overflow-auto max-h-[70vh] flex justify-center">
                   <ProtectedImage
                     src={previewImageModal}
-                    alt="Biên lai UNC"
+                    alt={t("fm.transfer_receipt")}
                     className="object-contain max-h-[70vh] w-auto rounded-lg"
                   />
                 </div>
