@@ -59,6 +59,12 @@ Nếu dev server báo `504 Outdated Optimize Dep`, dừng server rồi chạy l�
 `npm run dev -- --host localhost --port 5173 --strictPort --force`.
 Không chạy một Vite server kiểm thử thứ hai dùng chung cache với dev server.
 
+Làm như vậy nếu một trang hiện trắng và console báo `Invalid hook call` hoặc
+`Cannot read properties of null (reading 'useMemo')`. Trình duyệt đang tải hai bản
+React, do Vite đóng gói lại dependency khi đang chạy (#260). Để tránh lỗi này, mọi
+package mà `src/` import đều nằm trong `optimizeDeps.include` của `vite.config.js`.
+Khi import một package hoặc subpath mới, thêm nó vào danh sách đó.
+
 ## Làm việc tiếp từ bản nền
 
 FE1 tiếp tục UI, components/layouts/context, theme và màn hình customer/auth/profile.

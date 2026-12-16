@@ -35,6 +35,36 @@ export default defineConfig(({ mode, command }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
+    // Pre-bundle every package the app imports, so each dev session bundles all of them at
+    // startup. Otherwise a package first reached from a lazy page is pre-bundled again in the
+    // middle of a session, and the browser can load two copies of React: blank page,
+    // "Invalid hook call" (#260). When src/ imports a new package or subpath, add it here.
+    optimizeDeps: {
+      include: [
+        '@ark-ui/react/combobox',
+        '@ark-ui/react/date-picker',
+        '@ark-ui/react/portal',
+        '@microsoft/signalr',
+        'axios',
+        'clsx',
+        'framer-motion',
+        'lenis',
+        'lucide-react',
+        'motion/react',
+        'qrcode',
+        'react',
+        'react-day-picker',
+        'react-day-picker/locale',
+        'react-dom',
+        'react-dom/client',
+        'react-router-dom',
+        'react/jsx-dev-runtime',
+        'react/jsx-runtime',
+        'tailwind-merge',
+        'three',
+        'three/addons/controls/OrbitControls.js',
+      ],
+    },
     build: {
       target: 'esnext',
       chunkSizeWarningLimit: 1200,
