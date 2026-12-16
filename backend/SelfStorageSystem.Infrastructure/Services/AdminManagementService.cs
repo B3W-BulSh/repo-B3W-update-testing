@@ -653,6 +653,15 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
             throw AppException.FromError(AdminErrors.InvalidAssignmentRole);
         }
 
+        var employee = await _dbContext.EmployeeProfiles
+            .Include(ep => ep.User)
+            .FirstOrDefaultAsync(ep => ep.UserId == request.EmployeeId, cancellationToken);
+
+        if (employee == null)
+        {
+            throw AppException.FromError(AdminErrors.EmployeeProfileNotFound);
+        }
+
         var hasMatchingRole = normalizedAssignmentRole switch
         {
             StaffAssignmentRoles.FacilityManager => userRoleCodes.Contains(RoleConstants.FacilityManager),
@@ -662,22 +671,13 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
 
         if (!hasMatchingRole)
         {
-            throw AppException.FromError(AdminErrors.InvalidAssignmentRole);
+            throw AppException.FromError(AdminErrors.UserMissingAssignmentRole);
         }
 
         var startsAt = request.StartsAt ?? DateTimeOffset.UtcNow;
         if (request.EndsAt.HasValue && request.EndsAt.Value <= startsAt)
         {
             throw AppException.FromError(AdminErrors.InvalidAssignmentDates);
-        }
-
-        var employee = await _dbContext.EmployeeProfiles
-            .Include(ep => ep.User)
-            .FirstOrDefaultAsync(ep => ep.UserId == request.EmployeeId, cancellationToken);
-
-        if (employee == null)
-        {
-            throw AppException.FromError(AdminErrors.EmployeeProfileNotFound);
         }
 
         if (employee.EmploymentStatus == EmploymentStatusConstants.Terminated ||
@@ -1031,13 +1031,41 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
         };
     }
 
+    public Task<AdminDashboardOverviewDto> GetDashboardOverviewAsync(
+        CancellationToken cancellationToken = default)
+        => GetDashboardOverviewAsync(new AdminDashboardQueryParameters(), cancellationToken);
+
     public async Task<AdminDashboardOverviewDto> GetDashboardOverviewAsync(
+        AdminDashboardQueryParameters query,
         CancellationToken cancellationToken = default)
     {
-        var revenue = await RevenueReport.CalculateAsync(_dbContext, null, cancellationToken);
+        query ??= new AdminDashboardQueryParameters();
+        var revenue = await RevenueReport.CalculateAsync(
+            _dbContext, query.FacilityId, cancellationToken, query.UnitTypeId, query.From, query.To);
 
-        var invoiceStatusCounts = await _dbContext.Invoices
-            .AsNoTracking()
+        var invoicesQuery = _dbContext.Invoices.AsNoTracking().AsQueryable();
+        if (query.FacilityId.HasValue)
+        {
+            invoicesQuery = invoicesQuery.Where(i =>
+                (i.Agreement != null && i.Agreement.FacilityId == query.FacilityId.Value) ||
+                (i.Reservation != null && i.Reservation.FacilityId == query.FacilityId.Value));
+        }
+        if (query.UnitTypeId.HasValue)
+        {
+            invoicesQuery = invoicesQuery.Where(i =>
+                (i.Agreement != null && i.Agreement.UnitAllocations.Any(a => a.StorageUnit.UnitTypeId == query.UnitTypeId.Value)) ||
+                (i.Reservation != null && i.Reservation.UnitTypeId == query.UnitTypeId.Value));
+        }
+        if (query.From.HasValue)
+        {
+            invoicesQuery = invoicesQuery.Where(i => i.IssueDate >= query.From.Value);
+        }
+        if (query.To.HasValue)
+        {
+            invoicesQuery = invoicesQuery.Where(i => i.IssueDate <= query.To.Value);
+        }
+
+        var invoiceStatusCounts = await invoicesQuery
             .GroupBy(i => i.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
@@ -1047,11 +1075,25 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
         var overdueInvoices = invoiceStatusCounts.Where(x => x.Status == InvoiceStatusConstants.Overdue).Sum(x => x.Count);
         var openInvoices = invoiceStatusCounts.Where(x => x.Status == InvoiceStatusConstants.Open || x.Status == InvoiceStatusConstants.PartiallyPaid).Sum(x => x.Count);
 
-        // 2. Capacity & Occupancy KPIs
-        var totalFacilities = await _dbContext.Facilities.CountAsync(cancellationToken);
+        // 2. Capacity & Occupancy KPIs (FR-4-11: occupied / (all - maintenance - out_of_service))
+        var facilitiesQuery = _dbContext.Facilities.AsNoTracking().AsQueryable();
+        if (query.FacilityId.HasValue)
+        {
+            facilitiesQuery = facilitiesQuery.Where(f => f.Id == query.FacilityId.Value);
+        }
+        var totalFacilities = await facilitiesQuery.CountAsync(cancellationToken);
 
-        var unitStatusCounts = await _dbContext.StorageUnits
-            .AsNoTracking()
+        var unitsQuery = _dbContext.StorageUnits.AsNoTracking().AsQueryable();
+        if (query.FacilityId.HasValue)
+        {
+            unitsQuery = unitsQuery.Where(u => u.FacilityId == query.FacilityId.Value);
+        }
+        if (query.UnitTypeId.HasValue)
+        {
+            unitsQuery = unitsQuery.Where(u => u.UnitTypeId == query.UnitTypeId.Value);
+        }
+
+        var unitStatusCounts = await unitsQuery
             .GroupBy(u => u.PhysicalStatus)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
@@ -1060,30 +1102,54 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
         var occupiedUnits = unitStatusCounts.Where(x => x.Status == StorageUnitStatusConstants.Occupied).Sum(x => x.Count);
         var reservedUnits = unitStatusCounts.Where(x => x.Status == StorageUnitStatusConstants.Reserved).Sum(x => x.Count);
         var availableUnits = unitStatusCounts.Where(x => x.Status == StorageUnitStatusConstants.Available).Sum(x => x.Count);
-        var maintenanceUnits = unitStatusCounts.Where(x =>
+        var excludedFromOccupancy = unitStatusCounts.Where(x =>
             x.Status == StorageUnitStatusConstants.Maintenance ||
-            x.Status == StorageUnitStatusConstants.OutOfService ||
+            x.Status == StorageUnitStatusConstants.OutOfService).Sum(x => x.Count);
+        var maintenanceUnits = excludedFromOccupancy + unitStatusCounts.Where(x =>
             x.Status == StorageUnitStatusConstants.PendingInspection).Sum(x => x.Count);
 
-        var systemOccupancyRate = totalUnits > 0
-            ? Math.Round((double)occupiedUnits / totalUnits * 100.0, 2)
+        var operationalUnits = totalUnits - excludedFromOccupancy;
+        var systemOccupancyRate = operationalUnits > 0
+            ? Math.Round((double)occupiedUnits / operationalUnits * 100.0, 2)
             : 0.0;
 
-        // 3. User & Staff KPIs
+        // 3. User, Staff & Renewal Rate KPIs
         var totalUsers = await _dbContext.Users.CountAsync(cancellationToken);
         var totalCustomers = await _dbContext.CustomerProfiles.CountAsync(cancellationToken);
         var totalStaff = await _dbContext.EmployeeProfiles.CountAsync(cancellationToken);
-        var activeRentals = await _dbContext.RentalAgreements.CountAsync(r => r.Status == RentalAgreementStatusConstants.Active, cancellationToken);
 
-        // 4. Facility Breakdown (Optimized: grouped unit counts instead of 5 correlated subqueries per row)
-        var facilities = await _dbContext.Facilities
-            .AsNoTracking()
+        var agreementsQuery = _dbContext.RentalAgreements.AsNoTracking().AsQueryable();
+        if (query.FacilityId.HasValue)
+        {
+            agreementsQuery = agreementsQuery.Where(r => r.FacilityId == query.FacilityId.Value);
+        }
+        if (query.UnitTypeId.HasValue)
+        {
+            agreementsQuery = agreementsQuery.Where(r => r.UnitAllocations.Any(a => a.StorageUnit.UnitTypeId == query.UnitTypeId.Value));
+        }
+
+        var activeRentals = await agreementsQuery.CountAsync(r =>
+            r.Status == RentalAgreementStatusConstants.Active ||
+            r.Status == RentalAgreementStatusConstants.ExpiringSoon, cancellationToken);
+
+        var renewedAgreements = await agreementsQuery.CountAsync(r =>
+            _dbContext.RentalRenewals.Any(rr => rr.AgreementId == r.Id), cancellationToken);
+        var endedAgreements = await agreementsQuery.CountAsync(r =>
+            r.Status == RentalAgreementStatusConstants.Completed ||
+            r.Status == RentalAgreementStatusConstants.Terminated ||
+            r.Status == RentalAgreementStatusConstants.Cancelled, cancellationToken);
+        var renewalDenominator = renewedAgreements + endedAgreements;
+        var renewalRate = renewalDenominator > 0
+            ? Math.Round((double)renewedAgreements / renewalDenominator * 100.0, 2)
+            : 0.0;
+
+        // 4. Facility Breakdown (Optimized: grouped unit counts)
+        var facilities = await facilitiesQuery
             .OrderBy(f => f.Name)
             .Select(f => new { f.Id, f.Code, f.Name, f.City, f.Status })
             .ToListAsync(cancellationToken);
 
-        var facilityUnitStats = await _dbContext.StorageUnits
-            .AsNoTracking()
+        var facilityUnitStats = await unitsQuery
             .GroupBy(u => new { u.FacilityId, u.PhysicalStatus })
             .Select(g => new { g.Key.FacilityId, g.Key.PhysicalStatus, Count = g.Count() })
             .ToListAsync(cancellationToken);
@@ -1097,7 +1163,10 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
                     Total = g.Sum(x => x.Count),
                     Occupied = g.Where(x => x.PhysicalStatus == StorageUnitStatusConstants.Occupied).Sum(x => x.Count),
                     Reserved = g.Where(x => x.PhysicalStatus == StorageUnitStatusConstants.Reserved).Sum(x => x.Count),
-                    Available = g.Where(x => x.PhysicalStatus == StorageUnitStatusConstants.Available).Sum(x => x.Count)
+                    Available = g.Where(x => x.PhysicalStatus == StorageUnitStatusConstants.Available).Sum(x => x.Count),
+                    Excluded = g.Where(x =>
+                        x.PhysicalStatus == StorageUnitStatusConstants.Maintenance ||
+                        x.PhysicalStatus == StorageUnitStatusConstants.OutOfService).Sum(x => x.Count)
                 });
 
         var facilityBreakdown = facilities.Select(f =>
@@ -1107,7 +1176,8 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
             var occupied = stats?.Occupied ?? 0;
             var reserved = stats?.Reserved ?? 0;
             var available = stats?.Available ?? 0;
-            var occupancyRate = total > 0 ? Math.Round((double)occupied / total * 100.0, 2) : 0.0;
+            var opUnits = total - (stats?.Excluded ?? 0);
+            var occupancyRate = opUnits > 0 ? Math.Round((double)occupied / opUnits * 100.0, 2) : 0.0;
 
             return new AdminFacilityOccupancyBreakdownDto
             {
@@ -1157,7 +1227,20 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
                 TotalStaff = totalStaff,
                 ActiveRentals = activeRentals
             },
-            FacilityBreakdown = facilityBreakdown
+            FacilityBreakdown = facilityBreakdown,
+            MonthlyTrend = revenue.MonthlyTrend.Select(t => new AdminMonthlyRevenueTrendDto
+            {
+                Month = t.Month,
+                GrossReceipts = t.Breakdown.GrossReceipts,
+                RentalRevenue = t.Breakdown.RentalRevenue,
+                InsurancePremium = t.Breakdown.InsurancePremium,
+                FeeIncome = t.Breakdown.FeeIncome,
+                Refunded = t.Breakdown.Refunded,
+                NetRevenue = t.Breakdown.NetRevenue
+            }).ToList(),
+            RenewalRate = renewalRate,
+            RenewedAgreements = renewedAgreements,
+            EndedAgreements = endedAgreements
         };
     }
 

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import apiClient from "../api/apiClient";
 import { ShieldCheck, Upload, X, CheckCircle2 } from "lucide-react";
 import { Calendar } from "./ui/Calendar";
 import { PRICING_DURATION_OPTIONS } from "../domain/usecases/pricingBookingFlow";
@@ -102,6 +103,26 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     else if (e.key === "Delete" && start < shown.length && /\D/.test(shown[start])) el.setSelectionRange(start + 1, start + 1);
   }
   const value = Number(draft.declaredValue);
+  const [dynamicPlans, setDynamicPlans] = useState(plans);
+  useEffect(() => {
+    let active = true;
+    apiClient.get("/v1/insurance-plans")
+      .then((res) => {
+        const list = res?.data;
+        if (active && Array.isArray(list) && list.length > 0) {
+          setDynamicPlans(list.map((p) => ({
+            code: p.code,
+            vi: p.label,
+            en: p.label,
+            fee: Number(p.monthlyFee || 0),
+            limit: Number(p.coverCap || 0),
+          })));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const text = (vi,eng) => en ? eng : vi;
   const proofMissing = showMissing && !busy && proofs.length === 0;
   async function choose(e) {
@@ -140,7 +161,7 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     <h3><ShieldCheck size={19}/>{text("Bảo hiểm hàng hóa","Goods protection")}</h3>
     <p>{text("Gói cơ bản do cơ sở chịu trách nhiệm. Phí bảo hiểm được thu một lần cho cả kỳ thuê.","The facility covers the basic plan. Paid plans are charged once for the full term.")}</p>
     <div className="plan-cards" role="group" aria-label={text("Gói bảo hiểm","Protection plan")}>
-      {plans.map(plan => {
+      {dynamicPlans.map(plan => {
         const unavailable = value > plan.limit;
         const suggested = recommended?.code === plan.code;
         return (

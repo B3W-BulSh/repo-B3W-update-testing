@@ -17,46 +17,58 @@ public sealed class PricingConfigController(SelfStorageDbContext dbContext) : Co
     public sealed record UpsertStorageCategoryRequest(string Name, decimal SurchargeAmount, bool IsActive = true);
 
     [HttpGet("api/v1/pricing-config")]
-    [HttpGet("api/v1/admin/pricing-config")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetPricingConfig(CancellationToken ct)
+    public Task<IActionResult> GetPricingConfig(CancellationToken ct)
+        => BuildPricingConfigResponseAsync(ct);
+
+    [HttpGet("api/v1/insurance-plans")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetInsurancePlans(CancellationToken ct)
     {
-        var config = await dbContext.PricingConfigs.OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
-        if (config == null)
-        {
-            config = new PricingConfig { PricePerSquareMeter = 100m, UpdatedAt = DateTimeOffset.UtcNow };
-            dbContext.PricingConfigs.Add(config);
-            await dbContext.SaveChangesAsync(ct);
-        }
+        var plans = await SelfStorageSystem.Infrastructure.Services.BookingPolicy.ResolvePlansAsync(
+            dbContext,
+            SelfStorageSystem.Infrastructure.Services.PolicyVersionHelper.GetBusinessToday(),
+            ct);
+        return Ok(ApiResponse<object>.Ok(
+            plans.Select(p => new { code = p.Code, label = p.Label, monthlyFee = p.MonthlyFee, coverCap = p.Limit }),
+            "Insurance plans retrieved successfully."));
+    }
 
-        var categories = await dbContext.StorageCategories.OrderBy(x => x.Id).ToListAsync(ct);
-        if (categories.Count == 0)
-        {
-            var defaultCategories = new List<StorageCategory>
-            {
-                new() { Name = "Kho hàng khô", SurchargeAmount = 0m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow },
-                new() { Name = "Kho mát điều hòa", SurchargeAmount = 500m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow },
-                new() { Name = "Kho lạnh / Thủy hải sản", SurchargeAmount = 1000m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow },
-                new() { Name = "Kho hóa chất", SurchargeAmount = 2000m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow },
-                new() { Name = "Kho sưởi ấm", SurchargeAmount = 800m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow },
-                new() { Name = "Kho tài liệu / Hồ sơ", SurchargeAmount = 300m, IsActive = true, CreatedAt = DateTimeOffset.UtcNow }
-            };
-            dbContext.StorageCategories.AddRange(defaultCategories);
-            await dbContext.SaveChangesAsync(ct);
-            categories = defaultCategories;
-        }
+    [HttpGet("api/v1/admin/pricing-config")]
+    [Authorize(Roles = RoleConstants.OperationsOrManager)]
+    public Task<IActionResult> GetAdminPricingConfig(CancellationToken ct)
+        => BuildPricingConfigResponseAsync(ct);
 
-        return Ok(ApiResponse<object>.Ok(new
-        {
-            pricePerSquareMeter = config.PricePerSquareMeter,
-            updatedAt = config.UpdatedAt,
-            categories = categories.Select(c => new
+    private async Task<IActionResult> BuildPricingConfigResponseAsync(CancellationToken ct)
+    {
+        var config = await dbContext.PricingConfigs.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
+        var pricePerSquareMeter = config?.PricePerSquareMeter ?? 100m;
+        var updatedAt = config?.UpdatedAt;
+
+        var categories = await dbContext.StorageCategories.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
+        var categoryDtos = categories.Count > 0
+            ? categories.Select(c => new
             {
                 id = c.Id,
                 name = c.Name,
                 surchargeAmount = c.SurchargeAmount,
                 isActive = c.IsActive
-            })
+            }).ToList()
+            : new[]
+            {
+                new { id = 0L, name = "Kho hàng khô", surchargeAmount = 0m, isActive = true },
+                new { id = 0L, name = "Kho mát điều hòa", surchargeAmount = 500m, isActive = true },
+                new { id = 0L, name = "Kho lạnh / Thủy hải sản", surchargeAmount = 1000m, isActive = true },
+                new { id = 0L, name = "Kho hóa chất", surchargeAmount = 2000m, isActive = true },
+                new { id = 0L, name = "Kho sưởi ấm", surchargeAmount = 800m, isActive = true },
+                new { id = 0L, name = "Kho tài liệu / Hồ sơ", surchargeAmount = 300m, isActive = true }
+            }.ToList();
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            pricePerSquareMeter,
+            updatedAt,
+            categories = categoryDtos
         }, "Pricing config retrieved successfully."));
     }
 

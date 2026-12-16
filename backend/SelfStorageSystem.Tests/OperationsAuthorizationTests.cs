@@ -48,6 +48,9 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         (method == "PUT" && path.Contains("/pricing/")) ||
         (method is "POST" or "PUT" && path.Contains("/promotions"));
 
+    private static bool IsAdminAllowedRoute(string method, string path) =>
+        method == "PUT" && path.Contains("/pricing/rates");
+
     public static IEnumerable<object[]> ForbiddenRoutes() => Routes().SelectMany(route =>
     {
         var method = (string)route[0];
@@ -57,6 +60,10 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         {
             roles.Add(RoleConstants.FacilityManager);
         }
+        if (!IsAdminAllowedRoute(method, path))
+        {
+            roles.Add(RoleConstants.SystemAdministrator);
+        }
         return roles.Select(role => route.Take(3).Concat(new object[] { role }).ToArray());
     });
 
@@ -65,8 +72,10 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         var method = (string)route[0];
         var path = (string)route[1];
         var roles = IsBomOnlyRoute(method, path)
-            ? new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator }
-            : new[] { RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator };
+            ? (IsAdminAllowedRoute(method, path)
+                ? new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator }
+                : new[] { RoleConstants.BusinessOperationsManager })
+            : new[] { RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager };
         return roles.Select(role => route.Concat(new object[] { role }).ToArray());
     });
 

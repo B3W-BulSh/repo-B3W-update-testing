@@ -223,3 +223,118 @@ public class OperationsClosePriceRangeRequest
 {
     public DateOnly? ValidTo { get; set; }
 }
+
+public class OperationsUnitTypeDto
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? StorageMode { get; set; }
+    public string? SizeCode { get; set; }
+    public bool IsBookable { get; set; }
+    public decimal WidthM { get; set; }
+    public decimal LengthM { get; set; }
+    public decimal HeightM { get; set; }
+    public decimal AreaM2 { get; set; }
+    public decimal VolumeM3 { get; set; }
+    public bool ClimateControlled { get; set; }
+    public decimal? MaxWeightKg { get; set; }
+    public string? Description { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public class OperationsUpsertUnitTypeRequest : IValidatableObject
+{
+    [Required]
+    [MaxLength(50)]
+    public string Code { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(150)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string? StorageMode { get; set; }
+
+    [MaxLength(20)]
+    public string? SizeCode { get; set; }
+
+    public bool IsBookable { get; set; } = true;
+    public decimal WidthM { get; set; }
+    public decimal LengthM { get; set; }
+    public decimal HeightM { get; set; }
+    public decimal? AreaM2 { get; set; }
+    public decimal? VolumeM3 { get; set; }
+    public bool ClimateControlled { get; set; }
+    public decimal? MaxWeightKg { get; set; }
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (string.IsNullOrWhiteSpace(Code))
+            yield return new ValidationResult("Code is required.", new[] { nameof(Code) });
+        if (string.IsNullOrWhiteSpace(Name))
+            yield return new ValidationResult("Name is required.", new[] { nameof(Name) });
+        if (WidthM <= 0 || LengthM <= 0 || HeightM <= 0)
+            yield return new ValidationResult("WidthM, LengthM, and HeightM must be greater than 0.", new[] { nameof(WidthM), nameof(LengthM), nameof(HeightM) });
+        if (AreaM2.HasValue && AreaM2.Value <= 0)
+            yield return new ValidationResult("AreaM2 must be greater than 0.", new[] { nameof(AreaM2) });
+        if (VolumeM3.HasValue && VolumeM3.Value <= 0)
+            yield return new ValidationResult("VolumeM3 must be greater than 0.", new[] { nameof(VolumeM3) });
+        if (MaxWeightKg.HasValue && MaxWeightKg.Value <= 0)
+            yield return new ValidationResult("MaxWeightKg must be greater than 0.", new[] { nameof(MaxWeightKg) });
+    }
+}
+
+public class OperationsDelinquentCaseDto
+{
+    public long DelinquencyCaseId { get; set; }
+    public long AgreementId { get; set; }
+    public string AgreementNumber { get; set; } = string.Empty;
+    public long FacilityId { get; set; }
+    public string FacilityCode { get; set; } = string.Empty;
+    public string FacilityName { get; set; } = string.Empty;
+    public long CustomerId { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public int OverdueDays { get; set; }
+    public decimal OverdueAmount { get; set; }
+    public decimal LateFeeAmount { get; set; }
+    public bool IsWaived { get; set; }
+    public DateTimeOffset OpenedAt { get; set; }
+}
+
+public class OperationsWaiveLateFeeRequest : IValidatableObject
+{
+    [Required]
+    public string Reason { get; set; } = string.Empty;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var trimmed = (Reason ?? string.Empty).Trim();
+        if (trimmed.Length < 5 || trimmed.Length > 400)
+            yield return new ValidationResult("Reason must be between 5 and 400 characters.", new[] { nameof(Reason) });
+    }
+}
+
+public class OperationsCompensationClaimDto
+{
+    public long TicketId { get; set; }
+    public string TicketCode { get; set; } = string.Empty;
+    public long FacilityId { get; set; }
+    public string FacilityName { get; set; } = string.Empty;
+    public long? AgreementId { get; set; }
+    public string? AgreementNumber { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public decimal? ClaimedAmount { get; set; }
+    public decimal? ApprovedAmount { get; set; }
+    public decimal? PaidAmount { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

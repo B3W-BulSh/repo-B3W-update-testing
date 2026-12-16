@@ -1846,12 +1846,25 @@ public partial class CustomerRentalService : ICustomerRentalService
         if (targetType == null)
             throw AppException.FromError(RentalErrors.TargetUnitTypeNotFound);
 
-        var targetFacilityExists = await _dbContext.Facilities
+        var targetFacility = await _dbContext.Facilities
             .AsNoTracking()
-            .AnyAsync(f => f.Id == request.RequestedFacilityId, cancellationToken);
+            .FirstOrDefaultAsync(f => f.Id == request.RequestedFacilityId, cancellationToken);
 
-        if (!targetFacilityExists)
+        if (targetFacility == null)
             throw AppException.FromError(RentalErrors.TargetFacilityNotFound);
+
+        var currentFacilityCity = await _dbContext.Facilities
+            .AsNoTracking()
+            .Where(f => f.Id == agreement.FacilityId)
+            .Select(f => f.City)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.Equals(targetFacility.City?.Trim(), currentFacilityCity?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppException(SelfStorageSystem.Domain.Common.Error.Validation(
+                "Transfer.CrossCityNotAllowed",
+                "Hệ thống chỉ hỗ trợ chuyển ô kho trong cùng cơ sở hoặc cùng thành phố. Không hỗ trợ chuyển liên tỉnh."));
+        }
 
         var targetRate = await _dbContext.FacilityRates
             .AsNoTracking()

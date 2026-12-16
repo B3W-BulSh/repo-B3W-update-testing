@@ -17,6 +17,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
     private readonly SelfStorageDbContext _db;
     private readonly IReservationHoldExpiryService _holdExpiryService;
     private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IEmailService? _emailService;
     private readonly RentalSettings _rentalSettings;
     private readonly ILogger<StorageLifecycleService> _logger;
 
@@ -28,12 +29,14 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
         IRealtimeNotifier? realtimeNotifier = null,
         IOptions<RentalSettings>? rentalOptions = null,
         ILogger<StorageLifecycleService>? logger = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        IEmailService? emailService = null)
     {
         _clock = clock ?? TimeProvider.System;
         _db = db;
         _holdExpiryService = holdExpiryService ?? new ReservationHoldExpiryService(db);
         _realtimeNotifier = realtimeNotifier;
+        _emailService = emailService;
         _rentalSettings = rentalOptions?.Value ?? new RentalSettings();
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<StorageLifecycleService>.Instance;
     }
@@ -714,8 +717,12 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             var exists = await _db.Notifications.AnyAsync(n => n.DeduplicationKey == deduplicationKey, cancellationToken);
             if (exists) return;
 
-            var userExists = await _db.Users.AnyAsync(u => u.Id == recipientUserId, cancellationToken);
-            if (!userExists) return;
+            var userEmail = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == recipientUserId)
+                .Select(u => u.Email)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (userEmail == null) return;
 
             _db.Notifications.Add(new Notification
             {
@@ -736,6 +743,22 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             if (_realtimeNotifier != null)
             {
                 await _realtimeNotifier.SendNotificationToUserAsync(recipientUserId, subject, body, payload);
+            }
+
+            if (_emailService != null && !string.IsNullOrWhiteSpace(userEmail))
+            {
+                try
+                {
+                    await _emailService.SendEmailAsync(
+                        userEmail,
+                        subject,
+                        $"<p>{System.Net.WebUtility.HtmlEncode(body)}</p>",
+                        cancellationToken);
+                }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "Skipped lifecycle email for user {UserId}: {Message}", recipientUserId, emailEx.Message);
+                }
             }
         }
         catch (Exception ex)

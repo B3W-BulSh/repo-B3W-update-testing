@@ -31,7 +31,6 @@ public sealed class PricingEngine(
             throw AppException.FromError(ReservationErrors.InvalidDuration(_settings.MinDurationMonths, _settings.MaxDurationMonths));
 
         var percent = BookingPolicy.Discount(request.DurationMonths);
-        var premium = BookingPolicy.Plan(request.InsurancePlan).MonthlyFee * request.DurationMonths;
         var facility = await db.Facilities
             .AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == request.FacilityId && f.Status == FacilityStatusConstants.Active, cancellationToken)
@@ -46,6 +45,7 @@ public sealed class PricingEngine(
         var now = DateTimeOffset.UtcNow;
         var tz = TimeZoneHelper.ResolveTimeZone(facility.Timezone);
         var facilityToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+        var premium = (await BookingPolicy.ResolvePlanAsync(db, request.InsurancePlan, facilityToday, cancellationToken)).MonthlyFee * request.DurationMonths;
 
         if (request.StartDate < facilityToday)
             throw AppException.FromError(ReservationErrors.StartDateInPast);

@@ -1001,65 +1001,29 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
                 if (targetUnit == null)
-
                     throw new AppException(Error.NotFound("StorageUnit.NotFound", "Không tìm thấy ô kho chỉ định."));
 
+                if (targetUnit.FacilityId != transferReq.RequestedFacilityId)
+                    throw new AppException(Error.Validation("StorageUnit.DifferentFacility", "Ô kho chỉ định không thuộc cơ sở chuyển đến đã yêu cầu."));
 
-
-                if (targetUnit.FacilityId != transferReq.RequestedFacilityId && targetUnit.FacilityId != transferReq.FromUnit.FacilityId)
-
-                    throw new AppException(Error.Validation("StorageUnit.DifferentFacility", "Ô kho chỉ định không thuộc cơ sở chuyển đổi."));
-
-
+                if (targetUnit.UnitTypeId != transferReq.RequestedUnitTypeId)
+                    throw new AppException(Error.Validation("StorageUnit.DifferentUnitType", "Ô kho chỉ định không đúng loại kho đã yêu cầu."));
 
                 if (!string.Equals(targetUnit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase))
-
                     throw new AppException(Error.Validation("StorageUnit.NotAvailable", "Ô kho chỉ định hiện không sẵn sàng (Available)."));
-
             }
-
             else
-
             {
-
                 targetUnit = await _dbContext.StorageUnits
-
                     .Include(u => u.UnitType)
-
-                    .Where(u => (u.FacilityId == transferReq.RequestedFacilityId || u.FacilityId == transferReq.FromUnit.FacilityId)
-
+                    .Where(u => u.FacilityId == transferReq.RequestedFacilityId
                                 && u.UnitTypeId == transferReq.RequestedUnitTypeId
-
                                 && u.PhysicalStatus.ToLower() == StorageUnitStatusConstants.Available
-
                                 && u.Id != transferReq.FromUnitId)
-
                     .FirstOrDefaultAsync(cancellationToken);
 
-
-
                 if (targetUnit == null)
-
-                {
-
-                    targetUnit = await _dbContext.StorageUnits
-
-                        .Include(u => u.UnitType)
-
-                        .Where(u => (u.FacilityId == transferReq.RequestedFacilityId || u.FacilityId == transferReq.FromUnit.FacilityId)
-
-                                    && u.PhysicalStatus.ToLower() == StorageUnitStatusConstants.Available
-
-                                    && u.Id != transferReq.FromUnitId)
-
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                }
-
-
-
-                if (targetUnit == null)
-                    throw new AppException(Error.Validation("StorageUnit.NoneAvailable", "Không còn ô kho trống phù hợp tại cơ sở để thực hiện chuyển đổi."));
+                    throw new AppException(Error.Validation("StorageUnit.NoneAvailable", "Không còn ô kho trống phù hợp tại cơ sở đích để thực hiện chuyển đổi."));
             }
 
             if (targetUnit.FacilityId != transferReq.FromUnit.FacilityId)

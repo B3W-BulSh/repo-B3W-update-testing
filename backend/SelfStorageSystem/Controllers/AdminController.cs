@@ -11,7 +11,7 @@ namespace SelfStorageSystem.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = ManagerConstants.ManagerOrAdmin)]
+[Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
 public class AdminController : ControllerBase
 {
     private readonly IAdminManagementService _adminService;
@@ -197,9 +197,15 @@ public class AdminController : ControllerBase
     [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpGet("dashboard/overview")]
     [ProducesResponseType(typeof(ApiResponse<AdminDashboardOverviewDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDashboardOverview(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetDashboardOverview(
+        [FromQuery] AdminDashboardQueryParameters? query,
+        CancellationToken cancellationToken)
     {
-        var result = await _adminService.GetDashboardOverviewAsync(cancellationToken);
+        var hasFilters = query != null &&
+            (query.FacilityId.HasValue || query.UnitTypeId.HasValue || query.From.HasValue || query.To.HasValue);
+        var result = hasFilters
+            ? await _adminService.GetDashboardOverviewAsync(query!, cancellationToken)
+            : await _adminService.GetDashboardOverviewAsync(cancellationToken);
         return Ok(ApiResponse<AdminDashboardOverviewDto>.Ok(result, "Retrieved dashboard overview KPIs successfully."));
     }
 
@@ -240,7 +246,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Tạo cơ sở mới.
     /// </summary>
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPost("facilities")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -259,7 +265,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Cập nhật thông tin cơ sở.
     /// </summary>
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPut("facilities/{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -280,7 +286,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Cập nhật nhanh trạng thái cơ sở (active / inactive / maintenance).
     /// </summary>
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPut("facilities/{id:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -380,6 +386,102 @@ public class AdminController : ControllerBase
 
         var result = await _operationsService.ActivatePolicyVersionAsync(id, adminUserId, cancellationToken);
         return Ok(ApiResponse<OperationsPolicyVersionDto>.Ok(result, "Policy version activated successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpPut("/api/manager/facilities/{facilityId:long}/pricing/rates")]
+    [HttpPut("/api/manager/pricing/rates")]
+    [ProducesResponseType(typeof(ApiResponse<OperationsRateDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpsertFacilityRate(
+        [FromRoute] long? facilityId,
+        [FromBody] OperationsUpsertRateRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var actorUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        if (facilityId.HasValue)
+        {
+            request.FacilityId = facilityId.Value;
+        }
+
+        var result = await _operationsService.UpsertRateAsync(request, actorUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsRateDto>.Ok(result, "Facility rate saved successfully."));
+    }
+
+    // ==========================================
+    // 7. Danh mục Loại Kho UnitType (FR-4-02), Miễn phí trễ hạn (FR-4-12) & Bồi thường (FR-4-16)
+    // ==========================================
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpGet("unit-types")]
+    public async Task<IActionResult> GetUnitTypes(CancellationToken cancellationToken)
+    {
+        var result = await _operationsService.GetUnitTypesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<OperationsUnitTypeDto>>.Ok(result, "Retrieved unit types successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpPost("unit-types")]
+    public async Task<IActionResult> CreateUnitType(
+        [FromBody] OperationsUpsertUnitTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var actorUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+        var result = await _operationsService.CreateUnitTypeAsync(request, actorUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsUnitTypeDto>.Ok(result, "Unit type created successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpPut("unit-types/{id:long}")]
+    public async Task<IActionResult> UpdateUnitType(
+        [FromRoute] long id,
+        [FromBody] OperationsUpsertUnitTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var actorUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+        var result = await _operationsService.UpdateUnitTypeAsync(id, request, actorUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsUnitTypeDto>.Ok(result, "Unit type updated successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpGet("delinquent-cases")]
+    public async Task<IActionResult> GetDelinquentCases(
+        [FromQuery] long? facilityId,
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        var result = await _operationsService.GetDelinquentCasesAsync(facilityId, status, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<OperationsDelinquentCaseDto>>.Ok(result, "Retrieved delinquent cases successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpPost("delinquent-cases/{agreementId:long}/waive-late-fee")]
+    public async Task<IActionResult> WaiveLateFee(
+        [FromRoute] long agreementId,
+        [FromBody] OperationsWaiveLateFeeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var actorUserId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+        var result = await _operationsService.WaiveLateFeeAsync(agreementId, request, actorUserId, cancellationToken);
+        return Ok(ApiResponse<OperationsDelinquentCaseDto>.Ok(result, "Late fee waived successfully."));
+    }
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpGet("compensation-claims")]
+    public async Task<IActionResult> GetCompensationClaims(
+        [FromQuery] long? facilityId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _operationsService.GetCompensationClaimsAsync(facilityId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<OperationsCompensationClaimDto>>.Ok(result, "Retrieved compensation claims successfully."));
     }
 
     // ==========================================

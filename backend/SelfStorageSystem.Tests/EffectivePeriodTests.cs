@@ -89,7 +89,7 @@ public class EffectivePeriodTests
         const long customerId = 1001;
         const long agreementId = 701;
         var facility1 = new Facility { Id = 1, Name = "Facility A", Status = "active", Code = "FA", AddressLine = "1 St", City = "HCM", Timezone = "Asia/Ho_Chi_Minh" };
-        var facility2 = new Facility { Id = 2, Name = "Facility B", Status = "active", Code = "FB", AddressLine = "2 St", City = "HN", Timezone = "Asia/Ho_Chi_Minh" };
+        var facility2 = new Facility { Id = 2, Name = "Facility B", Status = "active", Code = "FB", AddressLine = "2 St", City = "HCM", Timezone = "Asia/Ho_Chi_Minh" };
         var small = new UnitType { Id = 10, Code = "SM", Name = "Small" };
         var large = new UnitType { Id = 20, Code = "LG", Name = "Large" };
         var current = new StorageUnit { Id = 101, FacilityId = 1, UnitTypeId = 10, UnitCode = "A-101", PhysicalStatus = StorageUnitStatusConstants.Occupied };
@@ -149,6 +149,22 @@ public class EffectivePeriodTests
 
         Assert.Equal(0m, result.DiffDepositAmount);
         Assert.Equal(0m, result.DiffRentAmount);
+    }
+
+    [Fact]
+    public async Task RequestUnitTransfer_CrossCity_ThrowsValidationException()
+    {
+        await using var db = CreateDb();
+        var today = VnToday();
+        var (customerId, agreementId) = await SeedTransferAsync(db, today);
+        var f2 = await db.Facilities.FindAsync(2L);
+        f2!.City = "HN";
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppException>(() =>
+            RentalService(db).RequestUnitTransferAsync(customerId, agreementId,
+                new CreateTransferRequest(RequestedUnitTypeId: 20, RequestedFacilityId: 2, MoveOutDate: today, MoveInDate: today, Reason: "Cross city"),
+                CancellationToken.None));
     }
 
     [Fact]

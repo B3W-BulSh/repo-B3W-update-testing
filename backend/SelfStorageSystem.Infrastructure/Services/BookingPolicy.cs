@@ -1,11 +1,22 @@
+using System.Text.Json;
 using SelfStorageSystem.Contracts.Customer.Reservations;
 using SelfStorageSystem.Domain.Common;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
-internal static class BookingPolicy
+public static class BookingPolicy
 {
+    public sealed record InsurancePlanSpec(string Code, string Label, decimal MonthlyFee, decimal Limit);
+
+    public static readonly IReadOnlyList<InsurancePlanSpec> DefaultInsurancePlans =
+    [
+        new("BASIC", "Cơ bản", 0m, 100_000m),
+        new("ADVANCED", "Nâng cao", 2_000m, 500_000m),
+        new("PREMIUM", "Cao cấp", 5_000m, 1_000_000m)
+    ];
+
     public static int Discount(int months) => months switch
     {
         1 => 0, 3 => 5, 6 => 10, 12 => 15,
@@ -24,10 +35,74 @@ internal static class BookingPolicy
         _ => throw AppException.FromError(Error.Validation("Booking.Plan", "Gói bảo hiểm không hợp lệ."))
     };
 
+    public static async Task<IReadOnlyList<InsurancePlanSpec>> ResolvePlansAsync(
+        SelfStorageDbContext db,
+        DateOnly today,
+        CancellationToken ct = default)
+    {
+        var policy = await PolicyVersionHelper.GetActivePolicyAsync(db, "insurance", today, ct);
+        if (policy == null || string.IsNullOrWhiteSpace(policy.Content))
+            return DefaultInsurancePlans;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(policy.Content);
+            if (!doc.RootElement.TryGetProperty("plans", out var plansEl) || plansEl.ValueKind != JsonValueKind.Array)
+                return DefaultInsurancePlans;
+
+            var parsed = new List<InsurancePlanSpec>();
+            foreach (var item in plansEl.EnumerateArray())
+            {
+                var code = item.TryGetProperty("code", out var cEl) ? cEl.GetString()?.Trim().ToUpperInvariant() : null;
+                var label = item.TryGetProperty("label", out var lEl) ? lEl.GetString()?.Trim() : null;
+                var fee = item.TryGetProperty("monthlyFee", out var fEl) && fEl.TryGetDecimal(out var f) ? f : -1m;
+                var cap = item.TryGetProperty("coverCap", out var capEl) && capEl.TryGetDecimal(out var cp) ? cp : 0m;
+                if (!string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(label) && fee >= 0m && cap > 0m)
+                {
+                    parsed.Add(new InsurancePlanSpec(code, label, fee, cap));
+                }
+            }
+            return parsed.Count > 0 && parsed.Any(p => p.MonthlyFee == 0m) ? parsed : DefaultInsurancePlans;
+        }
+        catch
+        {
+            return DefaultInsurancePlans;
+        }
+    }
+
+    public static async Task<(decimal MonthlyFee, decimal Limit, string Label)> ResolvePlanAsync(
+        SelfStorageDbContext db,
+        string? code,
+        DateOnly today,
+        CancellationToken ct = default)
+    {
+        if (code == null) return (0m, 0m, "");
+        var plans = await ResolvePlansAsync(db, today, ct);
+        var match = plans.FirstOrDefault(p => string.Equals(p.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (match == null)
+            throw AppException.FromError(Error.Validation("Booking.Plan", "Gói bảo hiểm không hợp lệ."));
+        return (match.MonthlyFee, match.Limit, match.Label);
+    }
+
     public static void Validate(CreateReservationRequest request)
     {
-        Discount(request.DurationMonths);
         var plan = Plan(request.InsurancePlan);
+        ValidateWithPlan(request, plan);
+    }
+
+    public static async Task ValidateAsync(
+        SelfStorageDbContext db,
+        CreateReservationRequest request,
+        DateOnly today,
+        CancellationToken ct = default)
+    {
+        var plan = await ResolvePlanAsync(db, request.InsurancePlan, today, ct);
+        ValidateWithPlan(request, plan);
+    }
+
+    private static void ValidateWithPlan(CreateReservationRequest request, (decimal MonthlyFee, decimal Limit, string Label) plan)
+    {
+        Discount(request.DurationMonths);
         // Legacy clients that send no declaration do not receive an insurance plan.
         if (request.InsurancePlan == null && request.DeclaredValue == null && request.EvidenceImages is { Count: 0 }) return;
         if (request.InsurancePlan == null || request.DeclaredValue is not (> 0 and <= 999_999_999_999_999m)

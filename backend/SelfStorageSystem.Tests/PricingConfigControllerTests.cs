@@ -144,5 +144,24 @@ public class PricingConfigControllerTests
             Assert.Equal(HttpStatusCode.Forbidden,
                 (await client.DeleteAsync("/api/v1/storage-categories/1")).StatusCode);
         }
+
+        // #248: /api/v1/admin/pricing-config requires auth, while /api/v1/pricing-config is anonymous and read-only.
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anonClient.GetAsync("/api/v1/admin/pricing-config")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await anonClient.GetAsync("/api/v1/pricing-config")).StatusCode);
+    }
+
+    [Fact]
+    public async Task GetPricingConfig_WhenEmpty_ReturnsDefaultsWithoutWritingDatabase()
+    {
+        await using var db = CreateDbContext();
+        var controller = new PricingConfigController(db);
+
+        var result = await controller.GetPricingConfig(CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Empty(await db.PricingConfigs.ToListAsync());
+        Assert.Empty(await db.StorageCategories.ToListAsync());
     }
 }
