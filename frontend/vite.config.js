@@ -35,10 +35,12 @@ export default defineConfig(({ mode, command }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
-    // Pre-bundle every package the app imports, so each dev session bundles all of them at
-    // startup. Otherwise a package first reached from a lazy page is pre-bundled again in the
-    // middle of a session, and the browser can load two copies of React: blank page,
-    // "Invalid hook call" (#260). When src/ imports a new package or subpath, add it here.
+    // Pre-bundle every package that the running app imports, so each dev session bundles all
+    // of them at startup. Otherwise a package first reached from a lazy page is pre-bundled
+    // again in the middle of a session, and the browser can load two copies of React: blank
+    // page, "Invalid hook call" (#260). When the app imports a new package or subpath, add it here.
+    // Not listed: gsap and html5-qrcode. Only QrCameraScanner.jsx, ui/music-portfolio.tsx and
+    // ui/lumina-interactive-list.tsx import them, and no page uses these files.
     optimizeDeps: {
       include: [
         '@ark-ui/react/combobox',

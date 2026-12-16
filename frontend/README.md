@@ -62,8 +62,11 @@ Không chạy một Vite server kiểm thử thứ hai dùng chung cache với d
 Làm như vậy nếu một trang hiện trắng và console báo `Invalid hook call` hoặc
 `Cannot read properties of null (reading 'useMemo')`. Trình duyệt đang tải hai bản
 React, do Vite đóng gói lại dependency khi đang chạy (#260). Để tránh lỗi này, mọi
-package mà `src/` import đều nằm trong `optimizeDeps.include` của `vite.config.js`.
-Khi import một package hoặc subpath mới, thêm nó vào danh sách đó.
+package mà ứng dụng đang dùng import đều nằm trong `optimizeDeps.include` của
+`vite.config.js`. Khi import một package hoặc subpath mới, thêm nó vào danh sách đó.
+Danh sách không có `gsap` và `html5-qrcode`: chỉ ba component chưa trang nào dùng
+import hai package này (xem comment trong `vite.config.js`). Khi đưa một trong ba
+component đó vào trang, thêm package của nó vào danh sách.
 
 ## Làm việc tiếp từ bản nền
 
