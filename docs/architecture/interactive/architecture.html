@@ -12,7 +12,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <meta name="color-scheme" content="dark light" />
 <meta name="generator" content="architecture-diagram-skill 1.7.0" />
-<title>Self Storage System · Architecture</title>
+<title>Self Storage System (GoBox) · Architecture</title>
 <!--
   ============================================================
   ARCHITECTURE DIAGRAM TEMPLATE — drop-in for any system
@@ -868,26 +868,21 @@
 <body>
 
 <header>
-  <!-- 1. Top-of-page text. Change SYSTEM_NAME, the accented words, and the subtitle. -->
-  <span class="eyebrow"><span class="dot"></span> SWP391 · Self Storage · repo A</span>
-  <h1>Self Storage System <span class="accent">kiến trúc và luồng chính</span></h1>
-  <p class="sub">Một Web API ASP.NET Core 8 (kèm SignalR và tác vụ nền) phục vụ web React cho 4 vai trò: Customer, Staff, Manager, Admin. Bấm từng luồng để xem request đi qua đâu. Các nhãn E-xx và #số là lỗi đang mở trên GitHub Issues.</p>
+  <span class="eyebrow"><span class="dot"></span> SWP391 · Self Storage System (GoBox)</span>
+  <h1>Self Storage System <span class="accent">Kiến trúc &amp; Luồng xử lý</span></h1>
+  <p class="sub">Cập nhật theo nhánh <code>dev</code> (<code>bf76670</code>) — bổ sung vòng đời <code>core.appointments</code> (#203), duyệt hoàn cọc tiền mặt (#177/#183), CORS nghiêm ngặt (#168), đại tu cổng Staff (#200) &amp; Manager (#208).</p>
 </header>
 
 <section class="controls" aria-label="Diagram controls">
-  <!-- 2. Mode toggle. Rename or add a 3rd button if you have 3 modes.
-       data-mode values become keys in JS — keep them snake_case. -->
-  <div class="modepick" role="group" aria-label="Môi trường">
-    <button data-mode="local" aria-pressed="true">Local (dev) <span class="pill">SQL Server</span></button>
-    <button data-mode="cloud" aria-pressed="false">Cloud (kế hoạch) <span class="pill">Render · Vercel · Supabase</span></button>
-  </div>
+  <!-- 2. Mode toggle: none. Since 18/12/2026 the team runs locally only (SQL Server,
+       localhost), so the diagram has one mode and the JS hides the mode badge. -->
 
   <!-- 3. Legend. One .item per role used in the diagram. Order = visual priority. -->
-  <div class="legend" role="group" aria-label="Chú giải">
-    <span class="item"><span class="swatch" style="background:var(--c-user)"></span> Web app</span>
-    <span class="item"><span class="swatch" style="background:var(--c-orch)"></span> API / SignalR</span>
+  <div class="legend" role="group" aria-label="Component legend">
+    <span class="item"><span class="swatch" style="background:var(--c-user)"></span> Frontend (5 vai trò)</span>
+    <span class="item"><span class="swatch" style="background:var(--c-orch)"></span> API / SignalR Hub</span>
     <span class="item"><span class="swatch" style="background:var(--c-vector)"></span> Database</span>
-    <span class="item"><span class="swatch" style="background:var(--c-seed)"></span> Tác vụ nền</span>
+    <span class="item"><span class="swatch" style="background:var(--c-seed)"></span> Background Jobs</span>
     <span class="item"><span class="swatch" style="background:var(--c-ext)"></span> Dịch vụ ngoài</span>
   </div>
 
@@ -912,15 +907,16 @@
 
 <!-- 4. Flow tabs. One per scenario. data-flow must match a key in the JS `flows` object.
      Aim for 3-6 flows; more than 6 clutters the bar. -->
-<nav class="flowtabs" aria-label="Kịch bản">
-  <button class="flowtab" data-flow="login" aria-pressed="true"><span class="num">1</span> Đăng nhập</button>
-  <button class="flowtab" data-flow="register_otp" aria-pressed="false"><span class="num">2</span> Đăng ký + OTP</button>
-  <button class="flowtab" data-flow="google" aria-pressed="false"><span class="num">3</span> Google</button>
-  <button class="flowtab" data-flow="book_pay" aria-pressed="false"><span class="num">4</span> Đặt kho + thanh toán</button>
-  <button class="flowtab" data-flow="jobs" aria-pressed="false"><span class="num">5</span> Tác vụ nền</button>
+<nav class="flowtabs" aria-label="Scenarios">
+  <button class="flowtab" data-flow="login" aria-pressed="false"><span class="num">1</span> Đăng nhập</button>
+  <button class="flowtab" data-flow="register" aria-pressed="false"><span class="num">2</span> Đăng ký + OTP</button>
+  <button class="flowtab" data-flow="google" aria-pressed="false"><span class="num">3</span> Google Sign-In</button>
+  <button class="flowtab" data-flow="book_pay" aria-pressed="true"><span class="num">4</span> Đặt kho &amp; VietQR</button>
+  <button class="flowtab" data-flow="checkin_moveout" aria-pressed="false"><span class="num">5</span> Bàn giao &amp; Trả kho</button>
+  <button class="flowtab" data-flow="jobs" aria-pressed="false"><span class="num">6</span> Tác vụ nền</button>
 </nav>
 
-<section aria-label="Shortcuts"><p class="scenario-note"><span class="kbd-hints">Click a node to jump to its step · Shortcuts: <kbd>Space</kbd> play/pause · <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> step · <kbd>1</kbd>&ndash;<kbd id="kbFlowMax">3</kbd> flow · <kbd>O</kbd> mode · <kbd>T</kbd> theme · <kbd>F</kbd> fullscreen · <kbd>R</kbd> reset layout · Drag a node (or focus it and press <kbd>Shift</kbd>+<kbd>&larr;&uarr;&darr;&rarr;</kbd>) to reposition</span><span class="touch-hint">Tap a node to jump to its step.</span> · <button type="button" class="linkbtn" id="btnShortcuts" aria-pressed="true">shortcuts<span data-state aria-hidden="true"> on</span></button></p></section>
+<section aria-label="Shortcuts"><p class="scenario-note"><span class="kbd-hints">Click a node to jump to its step · Shortcuts: <kbd>Space</kbd> play/pause · <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> step · <kbd>1</kbd>&ndash;<kbd id="kbFlowMax">6</kbd> flow · <kbd>O</kbd> mode · <kbd>T</kbd> theme · <kbd>F</kbd> fullscreen · <kbd>R</kbd> reset layout · Drag a node (or focus it and press <kbd>Shift</kbd>+<kbd>&larr;&uarr;&darr;&rarr;</kbd>) to reposition</span><span class="touch-hint">Tap a node to jump to its step.</span> · <button type="button" class="linkbtn" id="btnShortcuts" aria-pressed="true">shortcuts<span data-state aria-hidden="true"> on</span></button></p></section>
 
 <noscript><p class="nojs">This diagram is interactive and needs JavaScript. Enable it, or read the companion <code>architecture.md</code> for the same content as text.</p></noscript>
 
@@ -975,59 +971,10 @@
         Library of icons is in references/component-library.md.
       -->
 
-      <!-- Web app (React SPA) — entry point for all 4 roles -->
-      <div class="node" data-role="user" data-id="web" style="left: 2%; top: 38%;"
-           data-src="frontend/src/config/appConfig.js:7-9;frontend/src/api/apiClient.js:6-24;frontend/vite.config.js:43;frontend/vercel.json:1-8">
+      <!-- Row 1 (top: 8%): External services -->
+      <div class="node" data-role="ext" data-id="google" data-src="frontend/src/pages/AuthScene.jsx:86-99;backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:97-104" style="left: 26%; top: 8%;">
         <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        </div>
-        <div class="label">Web app (4 vai trò)</div>
-        <div class="tech" data-tech-local="React + Vite" data-tech-cloud="React · Vercel">React + Vite</div>
-        <div class="port" data-port-local=":5174" data-port-cloud="*.vercel.app">:5174</div>
-        <span class="step-badge">·</span>
-      </div>
-
-      <!-- SignalR hub (same process as the API) -->
-      <div class="node" data-role="orch" data-id="hub" style="left: 26%; top: 8%;"
-           data-src="backend/SelfStorageSystem/Program.cs:109;backend/SelfStorageSystem/Program.cs:322;backend/SelfStorageSystem/Services/RealtimeNotifier.cs:9-82">
-        <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        </div>
-        <div class="label">SignalR hub</div>
-        <div class="tech">realtime, cùng tiến trình API</div>
-        <div class="port">/hubs/notifications</div>
-        <span class="step-badge">·</span>
-      </div>
-
-      <!-- Web API: controllers + services + EF Core -->
-      <div class="node" data-role="orch" data-id="api" style="left: 26%; top: 38%;"
-           data-src="backend/SelfStorageSystem/Program.cs:152-212;backend/SelfStorageSystem/Program.cs:317-334;backend/SelfStorageSystem/Properties/launchSettings.json:9;backend/Dockerfile:37-40">
-        <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
-        </div>
-        <div class="label">Web API</div>
-        <div class="tech" data-tech-local="ASP.NET Core 8 · JWT" data-tech-cloud="ASP.NET Core 8 · Docker/Render">ASP.NET Core 8 · JWT</div>
-        <div class="port" data-port-local=":51283" data-port-cloud=":8080 (Render)">:51283</div>
-        <span class="step-badge">·</span>
-      </div>
-
-      <!-- Background workers (hosted services inside the API process) -->
-      <div class="node" data-role="seed" data-id="jobs" style="left: 26%; top: 70%;"
-           data-src="backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74">
-        <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        </div>
-        <div class="label">Tác vụ nền</div>
-        <div class="tech">3 HostedService, chạy theo chu kỳ</div>
-        <div class="port">cùng tiến trình API</div>
-        <span class="step-badge">·</span>
-      </div>
-
-      <!-- Google Identity -->
-      <div class="node" data-role="ext" data-id="google" style="left: 52%; top: 8%;"
-           data-src="frontend/src/pages/AuthScene.jsx:86-99;backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:97-104">
-        <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         </div>
         <div class="label">Google Identity</div>
         <div class="tech">Sign-In, ID token</div>
@@ -1035,21 +982,17 @@
         <span class="step-badge">·</span>
       </div>
 
-      <!-- Database -->
-      <div class="node" data-role="vector" data-id="db" style="left: 52%; top: 70%;"
-           data-src="backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:24">
+      <div class="node" data-role="ext" data-id="sepay" data-src="backend/SelfStorageSystem/Controllers/WebhooksV1Controller.cs:14-46;backend/SelfStorageSystem.Infrastructure/Common/VietQrUrlBuilder.cs:7-14" style="left: 52%; top: 8%;">
         <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
         </div>
-        <div class="label" data-label-local="SQL Server" data-label-cloud="PostgreSQL (Supabase)">SQL Server</div>
-        <div class="tech" data-tech-local="EF Core · 35 trigger" data-tech-cloud="EF Core · Npgsql (PR #1)">EF Core · 35 trigger</div>
-        <div class="port" data-port-local="local" data-port-cloud="pooler :5432">local</div>
+        <div class="label">SePay + Ngân hàng</div>
+        <div class="tech">VietQR, webhook</div>
+        <div class="port">POST /webhooks/sepay</div>
         <span class="step-badge">·</span>
       </div>
 
-      <!-- SMTP -->
-      <div class="node" data-role="ext" data-id="smtp" style="left: 78%; top: 8%;"
-           data-src="backend/SelfStorageSystem.Infrastructure/Services/EmailService.cs:85-99">
+      <div class="node" data-role="ext" data-id="smtp" data-src="backend/SelfStorageSystem.Infrastructure/Services/EmailService.cs:100-185" style="left: 78%; top: 8%;">
         <div class="icon">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         </div>
@@ -1059,23 +1002,57 @@
         <span class="step-badge">·</span>
       </div>
 
-      <!-- SePay -->
-      <div class="node" data-role="ext" data-id="sepay" style="left: 78%; top: 38%;"
-           data-src="backend/SelfStorageSystem/Controllers/WebhooksV1Controller.cs:14-46;backend/SelfStorageSystem.Infrastructure/Common/VietQrUrlBuilder.cs:7-14">
+      <!-- Row 2 (top: 38%): Mainline request path (Web -> Web API -> Database) -->
+      <div class="node" data-role="user" data-id="web" data-src="frontend/src/config/appConfig.js:7-9;frontend/src/api/apiClient.js:6-24;frontend/vite.config.js:43" style="left: 2%; top: 38%;">
         <div class="icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         </div>
-        <div class="label">SePay + ngân hàng</div>
-        <div class="tech">VietQR, webhook</div>
-        <div class="port">POST /webhooks/sepay</div>
+        <div class="label">Web app (5 vai trò)</div>
+        <div class="tech">React + Vite</div>
+        <div class="port">:5174</div>
         <span class="step-badge">·</span>
       </div>
 
-      <!--
-        TO ADD MORE NODES: duplicate any block above, update data-id (must be unique),
-        data-role (color), and the inline left/top %. Then reference the new data-id
-        from the flows[].steps[].from/to fields below.
-      -->
+      <div class="node" data-role="orch" data-id="api" data-src="backend/SelfStorageSystem/Program.cs:170-310;backend/SelfStorageSystem/Services/CorsOriginPolicy.cs:13-40;backend/SelfStorageSystem/Properties/launchSettings.json:9" style="left: 38%; top: 38%;">
+        <div class="icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </div>
+        <div class="label">Web API</div>
+        <div class="tech">ASP.NET Core 8 · JWT · CORS</div>
+        <div class="port">:51283</div>
+        <span class="step-badge">·</span>
+      </div>
+
+      <div class="node" data-role="vector" data-id="db" data-src="backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:24" style="left: 78%; top: 38%;">
+        <div class="icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+        </div>
+        <div class="label">SQL Server</div>
+        <div class="tech">EF Core · 24 ô · 35 trigger</div>
+        <div class="port">local</div>
+        <span class="step-badge">·</span>
+      </div>
+
+      <!-- Row 3 (top: 70%): Realtime Hub + Background Jobs -->
+      <div class="node" data-role="orch" data-id="hub" data-src="backend/SelfStorageSystem/Program.cs:309;backend/SelfStorageSystem/Services/RealtimeNotifier.cs:9-82" style="left: 26%; top: 70%;">
+        <div class="icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        </div>
+        <div class="label">SignalR hub</div>
+        <div class="tech">realtime, cùng tiến trình API</div>
+        <div class="port">/hubs/notifications</div>
+        <span class="step-badge">·</span>
+      </div>
+
+      <div class="node" data-role="seed" data-id="jobs" data-src="backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74" style="left: 52%; top: 70%;">
+        <div class="icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="label">Tác vụ nền</div>
+        <div class="tech">3 HostedService, chạy chu kỳ</div>
+        <div class="port">cùng tiến trình API</div>
+        <span class="step-badge">·</span>
+      </div>
 
       <!-- SVG wires, drawn after nodes so we can compute positions from JS -->
       <svg class="wires" id="wires" aria-hidden="true">
@@ -1111,7 +1088,7 @@
   <aside aria-label="Current step details" id="sidepanel">
     <div class="panel-head">
       <div class="panel-step">STEP <strong id="panelStepIdx">—</strong> / <span id="panelStepTotal">—</span></div>
-      <div class="panel-mode" id="panelMode" data-mode="local" data-slot="a">LOCAL</div>
+      <div class="panel-mode" id="panelMode" data-mode="offline" data-slot="a">OFFLINE</div>
     </div>
     <h2 class="panel-title" id="panelTitle">—</h2>
     <div class="panel-route" id="panelRoute"></div>
@@ -1136,442 +1113,464 @@
    ───────────────────────────────────────────────────────────────────── */
 
 const flows = {
-  /* ───── 1. Đăng nhập bằng mật khẩu ───── */
   login: {
     name: "Đăng nhập (POST /api/v1/auth/login)",
-    note: "Mọi vai trò dùng chung một form; vai trò nằm trong JWT trả về.",
+    note: "5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; tài khoản bị khóa vẫn cần lưu ý phiên cũ (FR-8-06).",
     steps: [
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Gửi email và mật khẩu",
-        route:"POST /api/v1/auth/login",
-        desc:"Trang <code>AuthScene</code> gọi API qua <code>apiClient</code>. Chưa có giới hạn số lần đăng nhập sai (E-04, issue #23).",
-        payload:
-`POST /api/v1/auth/login
+        from: "web", to: "api", color: "--c-user",
+        title: "Gửi email và mật khẩu",
+        route: "POST /api/v1/auth/login",
+        src: ["frontend/src/pages/AuthScene.jsx:140-185", "backend/SelfStorageSystem/Controllers/AuthController.cs:40-56"],
+        payload: `POST /api/v1/auth/login
 {
     "email": "customer.one@example.test",
-    "password": "********"
+    "password": "1"
 }`,
-        chips:["no rate limit","E-04 → #23"],
-        src:["backend/SelfStorageSystem/Controllers/AuthController.cs:73-78","frontend/src/api/apiClient.js:6"]
+        desc: "Web app gửi thông tin đăng nhập tới <code>AuthController</code>. Backend áp dụng rate limit theo IP và khóa tạm thời theo email nếu sai quá 5 lần.",
+        chips: ["JWT Bearer", "rate-limited"]
       },
       {
-        from:"api", to:"db", color:"--c-vector",
-        title:"Tìm user, kiểm tra mật khẩu, ghi lịch sử đăng nhập",
-        route:"EF Core",
-        desc:"<code>AuthService.LoginAsync</code> đọc user và vai trò, so hash mật khẩu, lưu IP và User-Agent vào lịch sử đăng nhập.",
-        payload:
-`AuthService.LoginAsync(request, ct, ipAddress, userAgent)
-  -> users, user_roles
-  -> login_histories (IP, User-Agent)`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:48"
+        from: "api", to: "db", color: "--c-vector",
+        title: "Kiểm tra user, BCrypt và ghi LoginHistory",
+        route: "AuthService.LoginAsync",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:110-165"],
+        payload: `// EF Core query + insert
+SELECT users + roles WHERE email = @p0
+VERIFY BCrypt(password, password_hash)
+INSERT INTO core.login_history (result, ip)`,
+        desc: "<code>AuthService</code> kiểm tra mật khẩu BCrypt, đọc danh sách vai trò và cơ sở được gán, đồng thời ghi <code>LoginHistory</code>.",
+        chips: ["BCrypt", "LoginHistory"]
       },
       {
-        from:"db", to:"api", color:"--c-vector",
-        title:"Trả về user và vai trò",
-        route:"rows",
-        desc:"Vai trò: Customer, Staff, Manager (facility_manager), Admin. Code kiểm tra cả mã lẫn tên vai trò (mục 4.4 trong ERROR_STATUS).",
-        payload:
-`{ "userId": 12, "roles": ["Customer"], "status": "Active" }`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:48"
-      },
-      {
-        from:"api", to:"web", color:"--c-user",
-        title:"Trả JWT",
-        route:"200 OK",
-        desc:"<code>JwtTokenService.GenerateToken</code> tạo token. Frontend lưu lại và gắn <code>Authorization: Bearer</code> vào mọi request sau đó.",
-        payload:
-`{
-    "success": true,
-    "data": {
-        "accessToken": "eyJhbGciOi...",
-        "roles": ["Customer"]
-    }
+        from: "db", to: "api", color: "--c-vector",
+        title: "Trả về hồ sơ, vai trò và cơ sở",
+        route: "rows",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:145-165"],
+        payload: `{
+    "userId": 1,
+    "roles": ["customer"],
+    "facilityIds": []
 }`,
-        chips:["JWT Bearer"],
-        src:["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:781","frontend/src/api/apiClient.js:24"]
+        desc: "Database trả thông tin định danh và phân quyền để backend đóng gói vào claim của JWT.",
+        chips: ["RBAC claims"]
+      },
+      {
+        from: "api", to: "web", color: "--c-orch",
+        title: "Cấp JWT và điều hướng portal",
+        route: "200 OK",
+        src: ["backend/SelfStorageSystem/Program.cs:170-245", "backend/SelfStorageSystem/Services/CorsOriginPolicy.cs:13-40", "frontend/src/api/apiClient.js:6-24"],
+        payload: `200 OK
+{
+    "token": "eyJhbGciOi...",
+    "expiresIn": 28800,
+    "roles": ["customer"]
+}`,
+        desc: "API trả JWT (mặc định 8 giờ) qua chính sách CORS nghiêm ngặt ngoài Development (#168). Frontend gắn <code>Authorization: Bearer</code> và mở đúng portal theo vai trò.",
+        chips: ["200 OK", "8h TTL", "CORS #168"]
       }
     ]
   },
 
-  /* ───── 2. Đăng ký có OTP qua email ───── */
-  register_otp: {
-    name: "Đăng ký + OTP email",
-    note: "OTP gửi qua SMTP. Trên Render gói free SMTP có thể bị chặn (E-16).",
+  register: {
+    name: "Đăng ký + OTP email (POST /api/v1/auth/register)",
+    note: "OTP gửi qua MailKit SMTP; có cơ chế chống spam khi bấm gửi lại mã.",
     steps: [
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Gửi form đăng ký",
-        route:"POST /api/v1/auth/register",
-        desc:"Khách nhập họ tên, email, mật khẩu. FluentValidation kiểm tra dữ liệu trước khi vào service.",
-        payload:
-`POST /api/v1/auth/register
+        from: "web", to: "api", color: "--c-user",
+        title: "Gửi form đăng ký tài khoản Customer",
+        route: "POST /api/v1/auth/register",
+        src: ["backend/SelfStorageSystem/Controllers/AuthController.cs:60-80"],
+        payload: `POST /api/v1/auth/register
 {
     "fullName": "Nguyen Van A",
-    "email": "new.user@example.test",
-    "password": "********"
+    "email": "new.customer@example.test",
+    "password": "Password@123"
 }`,
-        src:"backend/SelfStorageSystem/Controllers/AuthController.cs:33-39"
+        desc: "Khách điền thông tin đăng ký mới. Backend kiểm tra trùng email và quy tắc mật khẩu.",
+        chips: ["validation"]
       },
       {
-        from:"api", to:"db", color:"--c-vector",
-        title:"Tạo tài khoản chờ xác thực và mã OTP",
-        route:"EF Core",
-        desc:"<code>AuthService.RegisterAsync</code> lưu user ở trạng thái chờ và mã OTP có hạn dùng.",
-        payload:
-`AuthService.RegisterAsync(request, ct)
-  -> users (pending)
-  -> otp code + expiry`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:102"
+        from: "api", to: "db", color: "--c-vector",
+        title: "Lưu tài khoản chờ kích hoạt và mã OTP",
+        route: "EF Core",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:200-255"],
+        payload: `INSERT core.users (status = 'pending')
+INSERT auth_private.otp_codes (expires_at)`,
+        desc: "Hệ thống tạo bản ghi user ở trạng thái chờ xác thực cùng mã OTP 6 số có thời hạn.",
+        chips: ["OTP TTL"]
       },
       {
-        from:"api", to:"smtp", color:"--c-ext",
-        title:"Gửi email OTP",
-        route:"SMTP",
-        desc:"<code>EmailService.SendOtpEmailAsync</code> mở kết nối SMTP và gửi mã.",
-        payload:
-`_emailService.SendOtpEmailAsync(email, otp, ...)
-  -> SmtpClient.SendAsync(message)`,
-        chips:["timeout 15s (pg)"],
-        src:["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:219","backend/SelfStorageSystem.Infrastructure/Services/EmailService.cs:85-99"]
+        from: "api", to: "smtp", color: "--c-ext",
+        title: "Gửi email chứa mã OTP qua MailKit",
+        route: "SMTP",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/EmailService.cs:100-185"],
+        payload: `To: new.customer@example.test
+Subject: Ma xac thuc GoBox
+OTP: 482913`,
+        desc: "<code>EmailService</code> kiểm tra cấu hình SMTP hợp lệ (chặn giá trị placeholder #190/#196) và gửi mail OTP tới hộp thư khách hàng.",
+        chips: ["MailKit", "SMTP", "#190"]
       },
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Nhập mã OTP",
-        route:"POST /api/v1/auth/verify-otp",
-        desc:"Khách đọc mã trong email rồi nhập vào trang xác thực. Có thể gửi lại bằng <code>resend-otp</code>.",
-        payload:
-`POST /api/v1/auth/verify-otp
+        from: "web", to: "api", color: "--c-user",
+        title: "Khách nhập mã OTP để xác thực",
+        route: "POST /api/v1/auth/verify-otp",
+        src: ["backend/SelfStorageSystem/Controllers/AuthController.cs:85-105"],
+        payload: `POST /api/v1/auth/verify-otp
 {
-    "email": "new.user@example.test",
-    "otp": "123456"
+    "email": "new.customer@example.test",
+    "otp": "482913"
 }`,
-        src:["backend/SelfStorageSystem/Controllers/AuthController.cs:46-52","backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:229"]
+        desc: "Khách gửi mã OTP nhận được; có thể dùng <code>resend-otp</code> nếu hết hạn (bị giới hạn cooldown chống spam).",
+        chips: ["verify-otp"]
       },
       {
-        from:"api", to:"web", color:"--c-user",
-        title:"Kích hoạt tài khoản, trả JWT",
-        route:"200 OK",
-        desc:"OTP đúng và còn hạn thì tài khoản được kích hoạt và khách đăng nhập luôn.",
-        payload:
-`{ "success": true, "data": { "accessToken": "eyJhbGciOi..." } }`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:229"
+        from: "api", to: "web", color: "--c-orch",
+        title: "Kích hoạt tài khoản và trả JWT",
+        route: "200 OK",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:260-310"],
+        payload: `200 OK
+{
+    "status": "active",
+    "token": "eyJhbGciOi..."
+}`,
+        desc: "User chuyển sang <code>active</code> và đăng nhập ngay bằng JWT vừa cấp.",
+        chips: ["200 OK", "active"]
       }
     ]
   },
 
-  /* ───── 3. Đăng nhập Google ───── */
   google: {
-    name: "Đăng nhập Google",
-    note: "Chỉ chạy trên origin đã khai báo với Google (local: http://localhost:5173).",
+    name: "Đăng nhập Google (POST /api/v1/auth/google-login)",
+    note: "Chỉ hoạt động trên origin đã khai báo trên Google Cloud Console.",
     steps: [
       {
-        from:"web", to:"google", color:"--c-ext",
-        title:"Mở Google Sign-In",
-        route:"google.accounts.id",
-        desc:"<code>AuthScene</code> khởi tạo Google Identity Services. Client ID có giá trị dự phòng viết cứng trong code (E-05).",
-        payload:
-`window.google.accounts.id.initialize({
-    client_id: VITE_GOOGLE_CLIENT_ID || "<viết cứng, E-05>",
-    callback: handleGoogleCredential
+        from: "web", to: "google", color: "--c-ext",
+        title: "Mở Google Sign-In từ trình duyệt",
+        route: "google.accounts.id",
+        src: ["frontend/src/pages/AuthScene.jsx:86-99"],
+        payload: `google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID
 })`,
-        chips:["E-05"],
-        src:"frontend/src/pages/AuthScene.jsx:86-99"
+        desc: "Trình duyệt gọi thư viện Google Identity Services khi khách bấm đăng nhập Google.",
+        chips: ["OAuth2"]
       },
       {
-        from:"google", to:"web", color:"--c-ext",
-        title:"Google trả ID token",
-        route:"credential",
-        desc:"Người dùng chọn tài khoản Google; trình duyệt nhận <code>response.credential</code> (ID token dạng JWT do Google ký).",
-        payload:
-`{ "credential": "eyJhbGciOiJSUzI1NiIs..." }`,
-        src:"frontend/src/pages/AuthScene.jsx:62-66"
+        from: "google", to: "web", color: "--c-ext",
+        title: "Google trả ID token cho trình duyệt",
+        route: "credential",
+        src: ["frontend/src/pages/AuthScene.jsx:86-99"],
+        payload: `{
+    "credential": "eyJhbGciOiJSUzI1NiIs..."
+}`,
+        desc: "Sau khi khách chọn tài khoản Google, trình duyệt nhận JWT ID token.",
+        chips: ["ID token"]
       },
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Gửi ID token cho backend",
-        route:"POST /api/v1/auth/google-login",
-        desc:"Frontend không tự tin token; backend phải kiểm tra chữ ký.",
-        payload:
-`POST /api/v1/auth/google-login
-{ "idToken": "eyJhbGciOiJSUzI1NiIs..." }`,
-        src:"backend/SelfStorageSystem/Controllers/AuthController.cs:85-91"
+        from: "web", to: "api", color: "--c-user",
+        title: "Gửi ID token về Web API",
+        route: "POST /api/v1/auth/google-login",
+        src: ["backend/SelfStorageSystem/Controllers/AuthController.cs:115-130"],
+        payload: `POST /api/v1/auth/google-login
+{
+    "idToken": "eyJhbGciOiJSUzI1NiIs..."
+}`,
+        desc: "Frontend chuyển ID token lên backend để xác thực chữ ký và đối chiếu tài khoản.",
+        chips: ["POST"]
       },
       {
-        from:"api", to:"google", color:"--c-ext",
-        title:"Kiểm tra chữ ký token",
-        route:"GoogleJsonWebSignature.ValidateAsync",
-        desc:"Thư viện Google lấy khoá công khai của Google để kiểm tra chữ ký và audience (danh sách audience có Client ID viết cứng, E-05).",
-        payload:
-`GoogleJsonWebSignature.ValidateAsync(idToken, new ValidationSettings {
-    Audience = [ ...clientIds ]
-})`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:97-104"
+        from: "api", to: "google", color: "--c-ext",
+        title: "Xác thực chữ ký ID token",
+        route: "ValidateAsync",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:97-104"],
+        payload: `GoogleJsonWebSignature.ValidateAsync(idToken, settings)`,
+        desc: "<code>GoogleAuthService</code> kiểm tra chữ ký và audience của token với Google.",
+        chips: ["RS256"]
       },
       {
-        from:"api", to:"db", color:"--c-vector",
-        title:"Tìm hoặc tạo user theo email Google",
-        route:"EF Core",
-        desc:"<code>AuthService.GoogleLoginAsync</code> nối tài khoản Google với user trong hệ thống và ghi lịch sử đăng nhập.",
-        payload:
-`AuthService.GoogleLoginAsync(request, ct, ip, userAgent)`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:328"
+        from: "api", to: "db", color: "--c-vector",
+        title: "Tìm hoặc tạo mới Customer theo email",
+        route: "EF Core",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:110-165"],
+        payload: `SELECT / INSERT core.users (email_verified = 1)
+INSERT core.login_history`,
+        desc: "Backend tra cứu user theo email Google; nếu chưa có thì tự tạo tài khoản Customer.",
+        chips: ["upsert user"]
       },
       {
-        from:"api", to:"web", color:"--c-user",
-        title:"Trả JWT của hệ thống",
-        route:"200 OK",
-        desc:"Từ đây giống đăng nhập thường: frontend dùng JWT của hệ thống, không dùng token Google nữa.",
-        payload:
-`{ "success": true, "data": { "accessToken": "eyJhbGciOi..." } }`,
-        src:"backend/SelfStorageSystem.Infrastructure/Services/AuthService.cs:781"
+        from: "api", to: "web", color: "--c-orch",
+        title: "Trả JWT của GoBox",
+        route: "200 OK",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:170-190"],
+        payload: `200 OK
+{
+    "token": "eyJhbGciOi...",
+    "roles": ["customer"]
+}`,
+        desc: "Khách nhận JWT nội bộ của GoBox và vào thẳng dashboard.",
+        chips: ["200 OK"]
       }
     ]
   },
 
-  /* ───── 4. Đặt kho và thanh toán VietQR qua SePay ───── */
   book_pay: {
-    name: "Đặt kho + thanh toán VietQR",
-    note: "Luồng chính khi demo. Bước 4 trả 500 nếu không gửi storageUnitId (E-68, issue #16).",
+    name: "Đặt kho, Voucher & VietQR (Flow 1)",
+    note: "Gồm chọn giờ đến dự kiến lưu vào core.appointments (#199/#203), ví voucher (#144), cọc mặc định theo BOM (#158), demo chuyển khoản thật 5.000 đ qua SePay webhook và SignalR.",
     steps: [
       {
-        from:"web", to:"hub", color:"--c-orch",
-        title:"Mở kết nối realtime",
-        route:"WS /hubs/notifications",
-        desc:"Sau khi đăng nhập, frontend mở kết nối SignalR. Lần đầu lỗi thì thử lại sau 2s, 5s, 10s, 30s (PR #5). Sau khi <code>withAutomaticReconnect</code> bỏ cuộc thì không tự nối lại (E-12).",
-        payload:
-`new HubConnectionBuilder()
-    .withUrl(apiOrigin + "/hubs/notifications", { accessTokenFactory })
-    .withAutomaticReconnect()`,
-        chips:["E-12"],
-        src:"frontend/src/services/signalrService.js:47-64"
-      },
-      {
-        from:"web", to:"api", color:"--c-user",
-        title:"Xin báo giá",
-        route:"POST /api/v1/pricing/quote",
-        desc:"Khách chọn cơ sở, loại kho, thời hạn. Cách tính giảm giá ở đây khác <code>PricingEngine</code> (E-11). Cặp cơ sở × loại kho chưa có giá thì trả 404 (E-69).",
-        payload:
-`POST /api/v1/pricing/quote
+        from: "web", to: "api", color: "--c-user",
+        title: "Xin báo giá, chọn giờ đến và tạo đơn giữ chỗ 15 phút",
+        route: "POST /api/v1/pricing/quote → /reservations",
+        src: ["backend/SelfStorageSystem/Controllers/FacilitiesV1Controller.cs:68", "backend/SelfStorageSystem/Controllers/ReservationsV1Controller.cs:15-27", "backend/SelfStorageSystem.Infrastructure/Common/CheckInAppointmentHelper.cs:1-78", "frontend/src/domain/usecases/pricingBookingFlow.js:24-52"],
+        payload: `POST /api/v1/reservations
 {
     "facilityId": 1,
     "unitTypeId": 1,
-    "durationMonths": 3,
-    "voucherCode": null
+    "startDate": "2026-12-15",
+    "arrivalTime": "14:00",
+    "durationMonths": 1,
+    "promotionCode": "CHAOMUNG"
 }`,
-        chips:["E-11","E-69"],
-        src:"backend/SelfStorageSystem/Controllers/FacilitiesV1Controller.cs:68"
+        desc: "Khách chọn cơ sở, loại kho/ô, <strong>giờ đến dự kiến</strong> (mặc định <code>09:00</code>, clamp theo giờ mở cửa #199/#203), có thể chọn mã từ <code>/customer/vouchers</code> rồi xác nhận giữ chỗ 15 phút.",
+        chips: ["15m hold", "arrivalTime #203", "voucher #144"]
       },
       {
-        from:"api", to:"web", color:"--c-user",
-        title:"Trả báo giá",
-        route:"200 OK",
-        desc:"Tiền thuê, cọc, giảm giá và tổng tiền để khách xác nhận.",
-        payload:
-`{ "monthlyRate": 850000, "deposit": ..., "discount": ..., "total": ... }`,
-        src:"backend/SelfStorageSystem/Controllers/FacilitiesV1Controller.cs:68"
+        from: "api", to: "db", color: "--c-vector",
+        title: "Khóa ô kho, lưu lịch hẹn check-in và hóa đơn open",
+        route: "Serializable + UPDLOCK",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:83-227", "backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:749-826"],
+        payload: `BEGIN TRAN (Serializable)
+SELECT * FROM core.storage_units WITH (UPDLOCK, ROWLOCK)
+INSERT core.reservations (status='awaiting_deposit')
+INSERT core.appointments (type='check_in', status='scheduled')
+INSERT core.invoices (status='open', total=4500)`,
+        desc: "Transaction mức <code>Serializable</code> + <code>UPDLOCK</code> ngăn đặt trùng ô cuối cùng; lưu snapshot giá/cọc (#158) và tạo lịch hẹn <code>core.appointments</code> (#203).",
+        chips: ["UPDLOCK", "appointments #203"]
       },
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Tạo đơn đặt chỗ",
-        route:"POST /api/v1/reservations",
-        desc:"Có <code>storageUnitId</code> thì giữ đúng ô đó (201). Không có thì hệ thống tự chọn ô, nhưng hiện trả <strong>500</strong> trên SQL Server (E-68).",
-        payload:
-`POST /api/v1/reservations
+        from: "api", to: "web", color: "--c-orch",
+        title: "Trả thông tin hóa đơn và link ảnh VietQR",
+        route: "POST /api/v1/payments/checkout",
+        src: ["backend/SelfStorageSystem/Controllers/PaymentsV1Controller.cs:14", "backend/SelfStorageSystem.Infrastructure/Common/VietQrUrlBuilder.cs:7-14"],
+        payload: `200 OK
 {
-    "facilityId": 1,
-    "unitTypeId": 1,
-    "storageUnitId": 1,
-    "durationMonths": 3
+    "invoiceId": 412,
+    "amount": 5000,
+    "transferContent": "DH412",
+    "qrImageUrl": "https://img.vietqr.io/..."
 }`,
-        chips:["E-68 → #16"],
-        src:["backend/SelfStorageSystem/Controllers/ReservationsV1Controller.cs:15-27","backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:46"]
+        desc: "Frontend nhận link ảnh VietQR với đúng số tiền (vd <code>5.000 đ</code> demo không voucher) và mã nội dung <code>DH&lt;invoiceId&gt;</code>.",
+        chips: ["VietQR", "DH<id>"]
       },
       {
-        from:"api", to:"db", color:"--c-vector",
-        title:"Giữ ô trong transaction",
-        route:"Serializable + UPDLOCK",
-        desc:"Mở transaction <code>Serializable</code>, khoá dòng ô kho rồi ghi reservation ở trạng thái chờ thanh toán. Hint <code>READPAST</code> không hợp lệ với mức Serializable: đây là nguyên nhân E-68.",
-        payload:
-`BEGIN TRAN (Serializable)
-SELECT TOP 1 ... FROM [core].[storage_units] su
-    WITH (UPDLOCK, ROWLOCK, READPAST)   -- lỗi khi tự chọn ô
-INSERT reservation (hold, expires_at)`,
-        chips:["hold có hạn"],
-        src:["backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:101","backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:692"]
+        from: "web", to: "sepay", color: "--c-ext",
+        title: "Khách quét QR và chuyển khoản ngân hàng",
+        route: "app ngân hàng",
+        assumed: "Bước do người dùng thật thực hiện qua app ngân hàng khi demo (5.000 đ); không tự động hóa trong repo.",
+        payload: `// Chuyển khoản thật trên app ngân hàng
+Số tiền: 5.000 VND
+Nội dung: DH412`,
+        desc: "Khách quét mã VietQR hiển thị trên màn hình và chuyển đúng số tiền cùng nội dung <code>DH&lt;invoiceId&gt;</code>.",
+        chips: ["manual transfer", "5.000 đ"]
       },
       {
-        from:"web", to:"api", color:"--c-user",
-        title:"Lấy thông tin thanh toán",
-        route:"POST /api/v1/payments/checkout",
-        desc:"Tạo payment chờ và nội dung chuyển khoản duy nhất để đối chiếu sau này.",
-        payload:
-`POST /api/v1/payments/checkout
-{ "reservationId": 345, "paymentMethod": "sepay_vietqr" }`,
-        src:["backend/SelfStorageSystem/Controllers/PaymentsV1Controller.cs:14","backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:52"]
-      },
-      {
-        from:"api", to:"web", color:"--c-user",
-        title:"Trả link ảnh VietQR",
-        route:"200 OK",
-        desc:"<code>VietQrUrlBuilder</code> ghép URL ảnh QR (ngân hàng, số tài khoản, số tiền, nội dung). Trình duyệt hiện ảnh và hỏi trạng thái định kỳ.",
-        payload:
-`{
-    "paymentId": 901,
-    "vietQr": {
-        "qrUrl": "https://vietqr.app/img?bank=...&amount=...&addInfo=...",
-        "transferContent": "SS901..."
-    }
-}`,
-        src:["backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:636-651","backend/SelfStorageSystem.Infrastructure/Common/VietQrUrlBuilder.cs:9-14"]
-      },
-      {
-        from:"web", to:"sepay", color:"--c-ext",
-        title:"Khách quét QR và chuyển khoản",
-        route:"app ngân hàng",
-        desc:"Việc này xảy ra ngoài hệ thống: khách dùng app ngân hàng; SePay theo dõi tài khoản nhận tiền. Chưa có sandbox để test bước này (2.1, issue #32).",
-        payload:
-`Chuyển khoản: 1.768.000 đ
-Nội dung: SS901...`,
-        chips:["ngoài hệ thống","2.1 → #32"],
-        assumed:"Bước do khách và ngân hàng thực hiện; không có code trong repo. Suy ra từ VietQrUrlBuilder và webhook SePay."
-      },
-      {
-        from:"sepay", to:"api", color:"--c-ext",
-        title:"SePay gọi webhook",
-        route:"POST /api/v1/webhooks/sepay",
-        desc:"Kiểm tra API key ở header (<code>X-Api-Key</code> hoặc <code>Authorization: Apikey</code>). Khoá mẫu <code>CHANGE_ME</code> bị coi là chưa cấu hình (pg).",
-        payload:
-`POST /api/v1/webhooks/sepay
-Authorization: Apikey <SEPAY_API_KEY>
+        from: "sepay", to: "api", color: "--c-ext",
+        title: "SePay gọi webhook báo giao dịch thành công",
+        route: "POST /api/v1/webhooks/sepay",
+        src: ["backend/SelfStorageSystem/Controllers/WebhooksV1Controller.cs:22-46"],
+        payload: `POST /api/v1/webhooks/sepay
+X-Api-Key: ***
 {
-    "id": 123456,
-    "transferAmount": 1768000,
-    "content": "SS901 ..."
+    "id": 99001,
+    "transferAmount": 5000,
+    "content": "DH412"
 }`,
-        chips:["API key"],
-        src:"backend/SelfStorageSystem/Controllers/WebhooksV1Controller.cs:22-46"
+        desc: "<code>WebhooksV1Controller</code> kiểm tra <code>X-Api-Key</code> (401 nếu sai, 503 nếu chưa cấu hình) trước khi đẩy sang service xử lý.",
+        chips: ["X-Api-Key", "webhook"]
       },
       {
-        from:"api", to:"db", color:"--c-vector",
-        title:"Đối chiếu và ghi nhận tiền",
-        route:"ProcessSePayWebhook",
-        desc:"Tìm hoá đơn theo nội dung chuyển khoản, chống xử lý trùng, đánh dấu đã trả, xác nhận reservation. Hiện so khớp chuỗi con và dùng <code>GetHashCode()</code> (E-15, đang sửa ở PR #10).",
-        payload:
-`ProcessSePayWebhookWithResultAsync(payload)
-  -> match invoice by transfer content
-  -> idempotency check
-  -> payment = Paid, reservation = Confirmed`,
-        chips:["E-15 → #21"],
-        src:"backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:304"
+        from: "api", to: "db", color: "--c-vector",
+        title: "Đối chiếu DH<id>, xác nhận lịch hẹn & kích hoạt hợp đồng",
+        route: "ProcessSePayWebhookWithResultAsync",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:298-360", "backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:1379-1392"],
+        payload: `MatchInvoiceAsync("DH412") -> Invoice #412
+Idempotency check (IntegrationEvents)
+UPDATE invoice='paid', reservation='confirmed'
+UPDATE core.appointments SET status='confirmed'
+INSERT rental_agreements (status='scheduled')`,
+        desc: "Đối chiếu mã <code>DH&lt;id&gt;</code>, chống xử lý trùng webhook (BR-FIN-05), chuyển lịch hẹn <code>check_in</code> sang <code>confirmed</code> (#203) và tạo hợp đồng <code>scheduled</code>.",
+        chips: ["idempotent", "BR-FIN-05", "#203"]
       },
       {
-        from:"api", to:"hub", color:"--c-orch",
-        title:"Phát sự kiện realtime",
-        route:"IHubContext",
-        desc:"<code>RealtimeNotifier</code> gửi vào group <code>user_{id}</code> của khách và <code>facility_{id}</code> của staff cơ sở. Kèm email xác nhận.",
-        payload:
-`Clients.Group("user_12").SendAsync("PaymentSucceeded", payload)
-Clients.Group("facility_1").SendAsync("ReservationConfirmed", payload)`,
-        src:["backend/SelfStorageSystem.Infrastructure/Services/CustomerPaymentService.cs:1541-1553","backend/SelfStorageSystem/Services/RealtimeNotifier.cs:42-47"]
+        from: "api", to: "hub", color: "--c-orch",
+        title: "Phát sự kiện PaymentSucceeded qua SignalR",
+        route: "IHubContext",
+        src: ["backend/SelfStorageSystem/Services/RealtimeNotifier.cs:9-82"],
+        payload: `SendAsync("PaymentSucceeded", {
+    "reservationId": 205,
+    "status": "confirmed"
+})`,
+        desc: "Backend bắn sự kiện realtime tới group <code>user_{id}</code> và <code>facility_{id}</code> (FM nhận thông báo đơn mới).",
+        chips: ["SignalR"]
       },
       {
-        from:"hub", to:"web", color:"--c-user",
-        title:"Màn hình khách tự cập nhật",
-        route:"PaymentSucceeded",
-        desc:"Trang thanh toán chuyển sang trạng thái đã trả mà không cần tải lại. Staff cơ sở cũng thấy đơn mới.",
-        payload:
-`{ "event": "PaymentSucceeded", "paymentId": 901, "reservationId": 345 }`,
-        src:"backend/SelfStorageSystem/Services/RealtimeNotifier.cs:42"
+        from: "hub", to: "web", color: "--c-user",
+        title: "Trang QR tự chuyển sang Đã ghi nhận thanh toán",
+        route: "PaymentSucceeded",
+        src: ["frontend/src/pages/CustomerQrPayment.jsx:1-60", "backend/SelfStorageSystem/Services/RealtimeNotifier.cs:42-47"],
+        payload: `Event: PaymentSucceeded -> UI state = "paid"`,
+        desc: "Màn hình QR của khách cập nhật ngay lập tức (kèm polling dự phòng mỗi 5 giây) và hiển thị QR nhận kho.",
+        chips: ["realtime UI"]
       }
     ]
   },
 
-  /* ───── 5. Tác vụ nền ───── */
-  jobs: {
-    name: "Tác vụ nền (hết hạn giữ chỗ, chuyển ô)",
-    note: "Chạy chung tiến trình với API, không có khoá phân tán: chỉ được chạy 1 bản backend.",
+  checkin_moveout: {
+    name: "Bàn giao, Trả kho & Hoàn tiền (Flow 2–3)",
+    note: "Gồm cổng Manager mới (#208), cổng Staff mới (#200), lịch hẹn check-in (#203), bàn giao cấp PIN, nghiệm thu trả kho & duyệt chi tiền mặt (#177/#183), thu hồi PIN (#131) và chuyển ô (#216/#218).",
     steps: [
       {
-        from:"jobs", to:"jobs", color:"--c-seed",
-        title:"Đến chu kỳ chạy",
-        route:"Task.Delay(interval)",
-        desc:"3 worker: <code>ReservationHoldExpiryWorker</code>, <code>TransferExpiryWorker</code>, <code>StorageLifecycleBackgroundService</code>. Mỗi worker có chu kỳ riêng trong cấu hình.",
-        payload:
-`while (!stoppingToken.IsCancellationRequested) {
-    await DoWork();
-    await Task.Delay(interval, stoppingToken);
+        from: "web", to: "api", color: "--c-user",
+        title: "FM gán Staff phụ trách đơn đã xác nhận",
+        route: "POST /api/v1/manager/reservations/{id}/assign-staff",
+        src: ["backend/SelfStorageSystem/Controllers/ManagerV1Controller.cs:158-172", "backend/SelfStorageSystem.Infrastructure/Services/FacilityManagerService.CheckIns.cs:107-205", "frontend/src/pages/ManagerDashboard.jsx:343-420"],
+        payload: `POST /api/v1/manager/reservations/205/assign-staff
+{
+    "staffUserId": 4,
+    "note": "Khach den luc 14:00"
 }`,
-        chips:["≥10s"],
-        src:["backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74","backend/SelfStorageSystem.Infrastructure/BackgroundJobs/ReservationHoldExpiryWorker.cs:17-45"]
+        desc: "Trên giao diện Manager mới + bản đồ 2D (#208), FM gán Staff cho đơn <code>confirmed</code>; backend cập nhật <code>AssignedStaffId</code> trên cả <code>reservations</code> và <code>core.appointments</code> (#203).",
+        chips: ["FM #208", "appointments #203"]
       },
       {
-        from:"jobs", to:"db", color:"--c-vector",
-        title:"Giải phóng đơn giữ chỗ hết hạn",
-        route:"ReleaseExpiredHoldsAsync",
-        desc:"Đơn quá thời gian giữ chỗ thì huỷ và trả ô về <code>Available</code>. Nếu khách đã trả một phần thì hiện không hoàn tiền (E-02, issue #24).",
-        payload:
-`expiryService.ReleaseExpiredHoldsAsync(respectGracePeriod: true)`,
-        chips:["E-02 → #24"],
-        src:"backend/SelfStorageSystem.Infrastructure/BackgroundJobs/ReservationHoldExpiryWorker.cs:24-32"
+        from: "api", to: "hub", color: "--c-orch",
+        title: "Đẩy thông báo giao việc check-in tới Staff",
+        route: "checkin_assigned_staff",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/FacilityManagerService.CheckIns.cs:153-205"],
+        payload: `Notification("checkin_assigned_staff") -> user_4`,
+        desc: "Backend lưu thông báo in-app và gửi realtime qua SignalR cho nhân viên được giao.",
+        chips: ["SignalR"]
       },
       {
-        from:"jobs", to:"db", color:"--c-vector",
-        title:"Huỷ yêu cầu chuyển ô quá hạn",
-        route:"TransferExpiryWorker",
-        desc:"Tải yêu cầu <code>PendingPayment</code>/<code>Paid</code> rồi ghi đè thành huỷ, không kiểm tra lại trạng thái lúc ghi. Webhook trả tiền chạy xen giữa thì lần chuyển đã trả tiền bị huỷ (E-01, issue #20).",
-        payload:
-`// PendingPayment quá hạn giữ chỗ -> Cancelled, hoá đơn Voided
-// Paid nhưng MoveOutDate < hôm nay -> CancelledOverdueMoveOut (+ phạt)
-foreach (var transfer in unpaid / overdue) {
-    transfer.Status = Cancelled...;          // không kiểm tra lại lúc ghi
-    transfer.ToUnit.PhysicalStatus = Available;
+        from: "hub", to: "web", color: "--c-user",
+        title: "Cổng Staff nhận đơn kèm giờ đến dự kiến",
+        route: "StaffDashboard",
+        src: ["frontend/src/pages/StaffDashboard.jsx:858", "frontend/src/components/StaffReservationLookup.jsx:1-60"],
+        payload: `Staff queue updated: RSV-205 (Ô A-101 · 14:00)`,
+        desc: "Cổng Staff mới (#200) hiển thị bảng Nhận kho 7 cột (kèm <code>Giờ nhận</code> từ <code>expectedArrivalTime</code>) và lịch làm việc tuần.",
+        chips: ["Staff UI #200", "expectedArrivalTime"]
+      },
+      {
+        from: "web", to: "api", color: "--c-user",
+        title: "Staff quét QR, kiểm CCCD và hoàn tất bàn giao nhận kho",
+        route: "POST /api/v1/staff/check-ins/{id}/handover",
+        src: ["backend/SelfStorageSystem/Controllers/StaffV1Controller.cs:60-76", "backend/SelfStorageSystem.Infrastructure/Services/FacilityStaffService.CheckInV1.cs:137-205"],
+        payload: `POST /api/v1/staff/check-ins/205/handover
+{
+    "identityNumber": "079200000001",
+    "lockSerial": "LOCK-101",
+    "inspectionPassed": true
 }`,
-        chips:["E-01 → #20"],
-        src:["backend/SelfStorageSystem.Infrastructure/BackgroundJobs/TransferExpiryWorker.cs:31-56","backend/SelfStorageSystem.Infrastructure/BackgroundJobs/TransferExpiryWorker.cs:84-112"]
+        desc: "Staff quét QR (nhận <code>expectedArrivalTime</code> qua <code>StaffReservationSummaryDto</code>), đối chiếu CCCD, kiểm tra ô kho và xác nhận bàn giao.",
+        chips: ["QR + CCCD", "handover"]
+      },
+      {
+        from: "api", to: "db", color: "--c-vector",
+        title: "Kích hoạt hợp đồng, hoàn tất lịch hẹn & cấp PIN 6 số",
+        route: "EF Core",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/FacilityStaffService.CheckInV1.cs:540-560"],
+        payload: `UPDATE agreement='active', unit='occupied'
+UPDATE core.appointments SET status='completed'
+INSERT handover_records + access_credentials (PIN 6-digit)`,
+        desc: "Hợp đồng chuyển <code>active</code>, ô kho sang <code>occupied</code>, lịch hẹn check-in chuyển <code>completed</code> (#203), phát hành PIN 6 số và Gate QR TTL <code>120s</code>.",
+        chips: ["active", "PIN + QR", "#203"]
+      },
+      {
+        from: "web", to: "api", color: "--c-user",
+        title: "Hủy đơn / Trả kho → FM duyệt hoàn cọc & Staff chi tiền mặt",
+        route: "POST /reservations/{id}/cancel · /move-outs",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:656-747", "backend/SelfStorageSystem.Infrastructure/Services/FacilityStaffService.TicketsAndInspections.cs:1-80", "backend/SelfStorageSystem.Infrastructure/Services/CancellationRefundPolicy.cs:83-118"],
+        payload: `// Hủy đơn (BR-RSV-05) hoặc trả kho (BR-FIN-02)
+Refund = Deposit + RentTier% - Unpaid - Damage
+-- Chi tiền mặt tại quầy bắt buộc FM duyệt + ảnh biên nhận (#177/#183)`,
+        desc: "Khách hủy đơn (#162/#174) hoặc trả kho (#164); khi chi hoàn cọc tiền mặt tại quầy, bắt buộc FM duyệt trước và lưu ảnh biên nhận vào audit log <code>RefundCounterCashPayout</code> (#177/#183).",
+        chips: ["BR-RSV-05", "cash audit #183"]
+      },
+      {
+        from: "api", to: "db", color: "--c-vector",
+        title: "Thu hồi PIN (#131), hủy lịch hẹn (#203) & phạt vượt cọc (#164)",
+        route: "EF Core",
+        src: ["backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:702-820"],
+        payload: `UPDATE access_credentials SET status='revoked'
+UPDATE core.appointments SET status='cancelled'
+-- Nếu phí hư hỏng > cọc: mở Invoice(status='open') (#164)`,
+        desc: "Thu hồi credential (#131), hủy lịch hẹn check-in nếu hủy đơn (#203), mở hóa đơn phạt vượt cọc (#164) và clamp ngày bắt đầu phân bổ khi chuyển ô (#216/#218).",
+        chips: ["#131", "#164", "#218"]
+      }
+    ]
+  },
+
+  jobs: {
+    name: "Tác vụ nền (3 HostedService)",
+    note: "Chạy chung tiến trình Web API, chưa có khóa phân tán nên bắt buộc chỉ chạy 1 bản backend.",
+    steps: [
+      {
+        from: "jobs", to: "jobs", color: "--c-seed",
+        title: "Chu kỳ quét nền theo cấu hình",
+        route: "Task.Delay(interval)",
+        src: ["backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74", "backend/SelfStorageSystem.Infrastructure/BackgroundJobs/ReservationHoldExpiryWorker.cs:17-32"],
+        payload: `HostedServices:
+- ReservationHoldExpiryWorker
+- TransferExpiryWorker
+- StorageLifecycleBackgroundService`,
+        desc: "Ba <code>BackgroundService</code> chạy định kỳ song song bên trong tiến trình ASP.NET Core 8.",
+        chips: ["1 instance only"]
+      },
+      {
+        from: "jobs", to: "db", color: "--c-vector",
+        title: "Hết hạn giữ chỗ 15 phút, lịch hẹn & chuyển ô",
+        route: "ReleaseExpiredHolds · TransferExpiry",
+        src: ["backend/SelfStorageSystem.Infrastructure/BackgroundJobs/ReservationHoldExpiryWorker.cs:32", "backend/SelfStorageSystem.Infrastructure/Services/ReservationHoldExpiryService.cs:157-170", "backend/SelfStorageSystem.Infrastructure/BackgroundJobs/TransferExpiryWorker.cs:31-56"],
+        payload: `UPDATE reservations SET status='expired' WHERE hold_until < NOW()
+UPDATE core.appointments SET status='cancelled'
+UPDATE invoices SET status='voided'
+Release unallocated storage units`,
+        desc: "Tự động hủy đơn giữ chỗ quá 15 phút, hủy lịch hẹn <code>check_in</code> (#203), void hóa đơn <code>open</code>, trả ô về <code>available</code> và dọn chuyển ô quá hạn (#131).",
+        chips: ["15m expiry", "#131", "#203"]
+      },
+      {
+        from: "jobs", to: "db", color: "--c-vector",
+        title: "Vòng đời hợp đồng: nhắc T-7, quá hạn & phạt 150%",
+        route: "StorageLifecycleBackgroundService",
+        src: ["backend/SelfStorageSystem.Infrastructure/BackgroundJobs/StorageLifecycleBackgroundService.cs:30-80"],
+        payload: `// Lịch Việt Nam (Asia/Ho_Chi_Minh, #160)
+T-7: status='expiring_soon' + notify
+Overdue: DelinquencyCase('grace') + late_fee 150%/day
+Past grace: suspend access credentials`,
+        desc: "Dùng ngày lịch Việt Nam (#160) để nhắc sắp hết hạn T-7, chuyển <code>overdue</code>, cộng phí trễ 150%/ngày và tạm ngưng PIN sau ân hạn.",
+        chips: ["UTC+7 #160", "150%/day"]
       }
     ]
   }
 };
 
-/* ─── state ─────────────────────────────────────────────────────────────
-   Initial mode and initial flow SHOULD match keys used above:
-   - state.mode    matches data-mode on a button in .modepick (e.g. "offline")
-   - state.flow    matches data-flow on a button in .flowtabs (e.g. "flow_a")
-   - state.stepMs  is the autoplay interval in ms; tweak for talk pacing.
-   If a key doesn't exist the runtime falls back to the first button instead of
-   throwing (and logs an integrity warning in the console).
-   ───────────────────────────────────────────────────────────────────── */
 const state = {
   mode: "local",
-  flow: "login",
+  flow: "book_pay",
   step: 0,
   playing: false,
   timer: null,
-  stepMs: 2600,
+  stepMs: 1800,
   shortcuts: true
 };
 
-/* ─── config used by handlers ─────────────────────────────────────────
-   Flow order (digits 1–9) and the mode cycle (O) are read from the .flowtabs
-   and .modepick buttons, so there is nothing to duplicate here. */
 const CONFIG = {
-  fallbackFlow: "login"
+  fallbackFlow: "book_pay"
 };
 
-/* ─── provenance ───────────────────────────────────────────────────────
-   Where this diagram's facts come from. Leave `commit` empty for a design /
-   proposal. When you drew it from a real codebase, set `commit` to the commit
-   you read: the diagram is then "grounded" — every node needs data-src (or
-   data-assumed) and every step src (or assumed), the side panel shows the
-   evidence, and the self-check flags anything uncited.
-     repo   — https URL of the repository; makes evidence clickable (optional)
-     commit — commit SHA (or tag) the evidence refers to
-     link   — (optional) URL pattern; default is GitHub/Gitea style. GitLab:
-              "{repo}/-/blob/{commit}/{path}#L{start}-{end}"  */
 const SOURCE = {
   repo: "https://github.com/ThachTheStone/repo-B3W-update-testing",
-  commit: "5a5feab",
+  commit: "bf76670",
   link: "{repo}/blob/{commit}/{path}#L{start}-L{end}"
 };
 
