@@ -77,6 +77,9 @@ if (builder.Environment.IsDevelopment() &&
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+// #259: prevent Microsoft.AspNetCore.Hosting.Diagnostics from logging full request URLs
+// containing SignalR ?access_token=<JWT> at Information level.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 // In .NET 8, prevent an unhandled exception in background worker from crashing the entire host process with exit code -1
 builder.Services.Configure<HostOptions>(options =>

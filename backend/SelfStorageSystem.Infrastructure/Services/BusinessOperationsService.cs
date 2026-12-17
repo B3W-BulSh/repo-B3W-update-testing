@@ -304,8 +304,28 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (query.IsActive.HasValue) rows = rows.Where(p => p.IsActive == query.IsActive);
         if (query.EffectiveAt.HasValue)
             rows = rows.Where(p => p.ValidFrom <= query.EffectiveAt && p.ValidTo >= query.EffectiveAt);
-        return await PageAsync(rows.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id),
-            query.PageNumber, query.PageSize, MapPromotion, ct);
+        var ordered = rows.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id);
+        var pageNumber = query.PageNumber <= 0 ? OperationsConstants.DefaultPageNumber : query.PageNumber;
+        var pageSize = query.PageSize <= 0
+            ? OperationsConstants.DefaultPageSize
+            : Math.Min(query.PageSize, OperationsConstants.MaxPageSize);
+        var totalCount = await ordered.CountAsync(ct);
+        var entities = await ordered.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var promoIds = entities.Select(p => p.Id).ToList();
+        var usedCounts = promoIds.Count == 0
+            ? new Dictionary<long, int>()
+            : await db.PromotionRedemptions.AsNoTracking()
+                .Where(pr => promoIds.Contains(pr.PromotionId) && pr.Status != PromotionRedemptionStatusConstants.Released)
+                .GroupBy(pr => pr.PromotionId)
+                .Select(g => new { PromotionId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.PromotionId, x => x.Count, ct);
+        return new PagedResult<OperationsPromotionDto>
+        {
+            Items = entities.Select(p => MapPromotion(p, usedCounts.GetValueOrDefault(p.Id))).ToList(),
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
     }
 
     public async Task<OperationsPromotionDto> CreatePromotionAsync(
@@ -361,8 +381,11 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             ?? throw AppException.FromError(OperationsErrors.PromotionNotFound);
         var old = JsonSerializer.Serialize(MapPromotion(promotion));
         promotion.IsActive = request.IsActive!.Value;
-        await SaveWithAuditAsync(actorUserId, nameof(Promotion), id.ToString(), old, MapPromotion(promotion), ct);
-        return MapPromotion(promotion);
+        var usedCount = await db.PromotionRedemptions.AsNoTracking()
+            .CountAsync(pr => pr.PromotionId == promotion.Id && pr.Status != PromotionRedemptionStatusConstants.Released, ct);
+        var updatedDto = MapPromotion(promotion, usedCount);
+        await SaveWithAuditAsync(actorUserId, nameof(Promotion), id.ToString(), old, updatedDto, ct);
+        return updatedDto;
     }
 
     public async Task<OperationsFacilityDto> CreateFacilityAsync(
@@ -1012,11 +1035,12 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         IsActive = fee.IsActive, CreatedBy = fee.CreatedBy, CreatedAt = fee.CreatedAt
     };
 
-    private static OperationsPromotionDto MapPromotion(Promotion p) => new()
+    private static OperationsPromotionDto MapPromotion(Promotion p, int usedCount = 0) => new()
     {
         Id = p.Id, Code = p.Code, Name = p.Name, Description = p.Description,
         DiscountType = p.DiscountType, DiscountValue = p.DiscountValue, MaxDiscountAmount = p.MaxDiscountAmount,
-        UsageLimit = p.UsageLimit, PerCustomerLimit = p.PerCustomerLimit, ValidFrom = p.ValidFrom, ValidTo = p.ValidTo,
+        UsageLimit = p.UsageLimit, UsedCount = usedCount, PerCustomerLimit = p.PerCustomerLimit,
+        ValidFrom = p.ValidFrom, ValidTo = p.ValidTo,
         IsActive = p.IsActive, CreatedBy = p.CreatedBy, CreatedAt = p.CreatedAt,
         Rules = p.PromotionRules.OrderBy(r => r.RuleType).Select(r => new OperationsPromotionRuleDto
         { Id = r.Id, RuleType = r.RuleType, Operator = r.Operator, RuleValue = r.RuleValue }).ToList()

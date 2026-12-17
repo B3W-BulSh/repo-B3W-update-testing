@@ -74,12 +74,13 @@ test.describe("Hệ thống và dữ liệu công khai", () => {
     expect(codes).toEqual(expect.arrayContaining(["HCM-TD", "HN-CG"]));
   });
 
-  test("loại kho và cấu hình giá xem được khi chưa đăng nhập", async ({ request }) => {
-    for (const path of ["/v1/unit-types", "/v1/pricing-config"]) {
-      const res = await request.get(api(path));
-      expect(res, path).toBeOK();
-      expect((await res.json()).success, path).toBe(true);
-    }
+  test("loại kho xem được khi chưa đăng nhập và pricing-config cũ đã gỡ (#252)", async ({ request }) => {
+    const unitTypesRes = await request.get(api("/v1/unit-types"));
+    expect(unitTypesRes, "/v1/unit-types").toBeOK();
+    expect((await unitTypesRes.json()).success, "/v1/unit-types").toBe(true);
+
+    const legacyRes = await request.get(api("/v1/pricing-config"));
+    expect(legacyRes.status(), "/v1/pricing-config").toBe(404);
   });
 });
 
