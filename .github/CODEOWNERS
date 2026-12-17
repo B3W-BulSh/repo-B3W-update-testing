@@ -1,0 +1,8 @@
+# Tự yêu cầu Tester review các PR đổi giao diện (cờ U, docs/qa/pr-quality-gate.md mục 2 và 4).
+# Ruleset của dev không bật "Require review from Code Owners", nên file này chỉ thông báo, không chặn merge.
+/frontend/src/pages/       @ThachTheStone
+/frontend/src/components/  @ThachTheStone
+/frontend/src/layouts/     @ThachTheStone
+/frontend/src/styles/      @ThachTheStone
+/frontend/src/locales/     @ThachTheStone
+/frontend/src/**/*.css     @ThachTheStone
