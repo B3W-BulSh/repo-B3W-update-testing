@@ -26,7 +26,7 @@ PR chạm nhiều loại thì lấy mức cao nhất.
 
 | Mức | Khi nào | QA bắt buộc |
 |---|---|---|
-| **D** – tài liệu | Chỉ `docs/`, `*.md`, SRS | Kiểm link, đối chiếu nguồn (`docs/upstream/`, issue, quyết định) |
+| **D** – tài liệu | Chỉ `docs/`, `*.md`, SRS | Kiểm link, đối chiếu nguồn (`docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md`, issue, quyết định) |
 | **T** – test | Chỉ test xUnit, e2e, script QA | Chạy test mới 3 lần liên tiếp trên `dev`; mutation check (mục 6) |
 | **A** – frontend | `frontend/` | `qa-pr.ps1`: lint, unit test, build, e2e và API smoke; không lỗi console ở màn hình bị đổi |
 | **B** – backend | `backend/`, không đổi schema | `qa-pr.ps1`: `dotnet test` gồm LiveSql trên DB tạm, e2e và API smoke |
@@ -174,7 +174,7 @@ Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), b�
 - Giữ ID FR/BR cũ: không đánh số lại; mục bỏ đi thì đánh dấu deprecated thay vì xoá.
 - Cập nhật revision history.
 - Mô tả PR có phần trước/sau. Liệt kê test case trong `docs/qa/test-cases/` bị ảnh hưởng: sửa trong cùng PR hoặc mở issue.
-- Kiểm nhất quán với `docs/upstream/` và các FR liên quan. Tester duyệt nội dung. Thay đổi làm đổi hành vi backend hay frontend thì mời thêm người phụ trách phần đó.
+- Kiểm nhất quán với `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` và các FR liên quan. Tester duyệt nội dung. Thay đổi làm đổi hành vi backend hay frontend thì mời thêm người phụ trách phần đó.
 
 ### PR test (xUnit, e2e, API smoke, script QA), mức T
 
@@ -203,8 +203,8 @@ Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), b�
 7. **Database:** script chạy được khi cài mới, khi nâng cấp từ `dev`, và chạy lại lần hai không lỗi.
 8. **Bảo mật và dữ liệu:**
    - không có secret hay dữ liệu cá nhân thật;
-   - quyền đúng theo vai trò và cơ sở (`docs/upstream/`).
-9. **Tài liệu:** đổi API hoặc hành vi thì cập nhật `docs/upstream/` hoặc SRS, hoặc mở issue.
+   - quyền đúng theo vai trò và cơ sở (`docs/ROLES_AND_PERMISSIONS.md`).
+9. **Tài liệu:** đổi API hoặc hành vi thì cập nhật `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` hoặc SRS, hoặc mở issue.
 
 ### Nên có
 

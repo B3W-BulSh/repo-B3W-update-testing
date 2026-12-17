@@ -18,8 +18,8 @@
 - Một nhánh, một việc, một PR vào `dev`.
 - Sửa giao diện: đọc [docs/design/HOME_CORE.md](docs/design/HOME_CORE.md) trước. Customer/Staff theo chuẩn Home; Manager/Admin chỉ đổi logo cho tới khi được duyệt tiếp.
 - Sửa thanh toán (SePay, VietQR, webhook, giá demo): đọc [docs/qa/real-payment-demo.md](docs/qa/real-payment-demo.md). Agent không quét QR, không chuyển tiền, không nhập thông tin ngân hàng.
-- **Không tạo file báo cáo, ghi chú QA hay kế hoạch theo ngày hoặc theo PR trong repo.** Kết quả test, review, QA ghi vào comment PR hoặc issue. Tài liệu chỉ sửa ở file nguồn của chủ đề (mục 6); không tạo file mới khi đã có nơi chứa.
-- Đổi API hoặc hành vi: cập nhật `docs/upstream/` hoặc `docs/SRS.md` trong cùng PR, hoặc mở issue.
+- **Không tạo file báo cáo, ghi chú QA hay kế hoạch theo ngày hoặc theo PR trong repo.** Kết quả test, review, QA ghi vào comment PR hoặc issue. Tài liệu chỉ sửa ở file nguồn của chủ đề (mục 6); không tạo file mới khi đã có nơi chứa. Thêm file mới thì thêm một dòng vào [docs/README.md](docs/README.md) trong cùng PR.
+- Đổi API hoặc hành vi: cập nhật `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` hoặc `docs/SRS.md` trong cùng PR, hoặc mở issue.
 - Khi người dùng đưa bộ hướng dẫn `02-ba-requirements` và `05-qa-testing`: đối chiếu SRS, ghi tiêu chí chấp nhận và phạm vi ảnh hưởng, chạy hồi quy theo rủi ro, phân biệt dữ liệu giả lập với kiểm tra trực tiếp. Kết quả ghi vào PR.
 
 ## 3. Trước khi push (bắt buộc)
@@ -53,20 +53,6 @@
 - Không xoá test, không nới assert, không đánh dấu `Quarantine` hay `test.fail` khi chưa có issue ghi lý do.
 - Không push `WORKFLOW.md`, `.claude/`, `CLAUDE.local.md` sang repo B.
 
-## 6. Nguồn duy nhất cho từng chủ đề
+## 6. Tài liệu
 
-| Chủ đề | File |
-|---|---|
-| Nhánh, PR, review, release, repo B | [WORKFLOW.md](WORKFLOW.md) |
-| Cách agent làm việc và báo cáo | [SOUL.md](SOUL.md) |
-| Yêu cầu phần mềm | [docs/SRS.md](docs/SRS.md) |
-| API, schema, phân quyền gốc | [docs/upstream/](docs/upstream/) |
-| Database local, script, seed | [database/README.md](database/README.md) |
-| Tài khoản test, smoke test tay | [docs/TESTING.md](docs/TESTING.md) |
-| E2E Playwright | [frontend/e2e/README.md](frontend/e2e/README.md) |
-| Cổng chất lượng PR, script QA | [docs/qa/pr-quality-gate.md](docs/qa/pr-quality-gate.md) |
-| Thứ tự sửa BR-01 → BR-07 | [docs/ROADMAP.md](docs/ROADMAP.md) |
-| Giao diện | [docs/design/HOME_CORE.md](docs/design/HOME_CORE.md) |
-| Thanh toán demo | [docs/qa/real-payment-demo.md](docs/qa/real-payment-demo.md) |
-| Deploy | [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md) |
-| Lỗi, task, trạng thái | [GitHub Issues](https://github.com/ThachTheStone/repo-B3W-update-testing/issues) |
+Mục lục duy nhất, theo kiểu "cần biết gì thì mở file nào": [docs/README.md](docs/README.md). Mỗi chủ đề một file nguồn; sửa ở đó, không tạo bản sao. Lỗi và task: [GitHub Issues](https://github.com/ThachTheStone/repo-B3W-update-testing/issues).

@@ -69,7 +69,7 @@ graphify update .
 
 - Một nhánh, một việc, một PR. Nhánh: `feature/`, `fix/`, `docs/`, `test/`, `chore/`. Commit theo Conventional Commits: `feat(be): …`, `fix(fe): …`, `docs(qa): …`, `test(be): …`, `chore: …`.
 - Thêm script vào `database/`: script phải chạy được khi cài mới, khi nâng cấp và khi chạy lại lần hai. Thêm tên file vào danh sách theo thứ tự trong `scripts/sync-team-db.ps1`, nếu không máy khác sẽ không nhận được thay đổi.
-- Đổi API hoặc hành vi: cập nhật `docs/upstream/` hoặc `docs/SRS.md` trong cùng PR, hoặc mở issue.
+- Đổi API hoặc hành vi: cập nhật `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` hoặc `docs/SRS.md` trong cùng PR, hoặc mở issue.
 - **Bảo mật:** repo public. Không commit `appsettings.json`, `.env*` (trừ `.env.example`), `.pfx`, `.pem`, JWT, API key, mật khẩu thật, CCCD hay ảnh giấy tờ thật. Dữ liệu test chỉ dùng tài khoản `@example.test` ([database/Local_Test_Accounts.sql](database/Local_Test_Accounts.sql)). Xem `git status` trước mỗi commit.
 
 ## 4. Trước khi push và mở PR
@@ -140,7 +140,7 @@ Cách push từ máy có repo A, dùng worktree tạm để không đụng nhán
 ```bash
 git fetch daily
 git worktree add -b daily-task ../b-worktree daily/main
-# copy đúng file được giao theo ánh xạ, ví dụ: cp docs/TESTING.md ../b-worktree/be/docs/
+# copy đúng file được giao theo ánh xạ, ví dụ: cp docs/SRS.md ../b-worktree/be/docs/
 cd ../b-worktree
 git add <đúng các file được giao>
 git status                       # không có file thừa

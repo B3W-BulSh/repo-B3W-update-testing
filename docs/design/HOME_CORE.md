@@ -142,4 +142,4 @@ CSS Genesis và Trello duy trì khả năng tương thích. Các biến màu cũ
 - Kiểm tra màu nền, nút chính và điều hướng trên Home cùng năm dashboard, kể cả khi chuyển vai trò.
 - Không tạo đơn, thanh toán, check-in/out hoặc reset DB chỉ để chụp hình UI.
 - Review diff toàn bộ asset/font/docs đang chưa commit, không chỉ source text. Không đưa `.local`, token, `.env` hoặc appsettings thật lên GitHub.
-- Bằng chứng từng đợt nằm trong `docs/design/HOME_CORE_VALIDATION.md`; không coi build là bằng chứng đã test toàn bộ nghiệp vụ.
+- Bằng chứng kiểm chứng ghi trong PR tương ứng; không coi build là bằng chứng đã test toàn bộ nghiệp vụ.

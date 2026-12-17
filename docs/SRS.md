@@ -93,8 +93,8 @@ The system lets a self-storage company with several facilities:
 
 ### 1.4 References
 - Teacher's topic description (project name, 5 actors, main features, Flows 1–7).
-- [docs/upstream/ROLES_AND_PERMISSIONS.md](upstream/ROLES_AND_PERMISSIONS.md), [API_CONTRACT.md](upstream/API_CONTRACT.md), [DB_SCHEMA.md](upstream/DB_SCHEMA.md): original design documents.
-- [docs/ROADMAP.md](ROADMAP.md), [docs/TESTING.md](TESTING.md), [BASELINE_VERIFICATION.md, archived](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/BASELINE_VERIFICATION.md): known gaps, business-rule bugs and baseline test results.
+- [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md), [API_CONTRACT.md](API_CONTRACT.md), [DB_SCHEMA.md](DB_SCHEMA.md): original design documents.
+- [docs/ROADMAP.md](ROADMAP.md), [docs/qa/TESTING.md](qa/TESTING.md), [BASELINE_VERIFICATION.md, archived](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/BASELINE_VERIFICATION.md): known gaps, business-rule bugs and baseline test results.
 
 ### 1.5 Priority levels
 - **Must have:** Flows 1–5. The product is not acceptable without them.
@@ -723,7 +723,7 @@ Other status sets: **invoice** `draft, open, partially_paid, paid, overdue, void
 
 ## 7. Data requirements
 
-Main entities (the code has 59 entity classes, see [DB_SCHEMA.md](upstream/DB_SCHEMA.md); the 59th, `AuthorizedAccessMember`, is left over from the removed unit-sharing feature and is not used by any requirement):
+Main entities (the code has 59 entity classes, see [DB_SCHEMA.md](DB_SCHEMA.md); the 59th, `AuthorizedAccessMember`, is left over from the removed unit-sharing feature and is not used by any requirement):
 
 | Group | Entities |
 |---|---|
@@ -898,7 +898,7 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The 17/12/2026 review updates roles, pricing, vouchers and revenue for #246 with dev `095803f`. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
+Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The 17/12/2026 review updates roles, pricing, vouchers and revenue for #246 with dev `095803f`. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](qa/TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
