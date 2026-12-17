@@ -1109,3 +1109,33 @@
   background: #0b1f3a !important;
   color: #93c5fd !important;
 }
+
+.admin-reference .admin-topbar .gobox-language-menu { position: relative; }
+.admin-reference .admin-topbar .gobox-language-trigger { border-radius: 50%; width: 40px; height: 40px; }
+.admin-reference .admin-topbar .gobox-language-trigger svg { width: 22px; }
+.admin-reference .admin-topbar .gobox-language-options {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 184px;
+  z-index: 10;
+  padding: 6px;
+  border: 1px solid var(--gb-line);
+  border-radius: 10px;
+  background: var(--gb-paper);
+  box-shadow: 0 8px 24px #0002;
+}
+.admin-reference .admin-topbar .gobox-language-options button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 10px;
+  padding: 8px;
+  white-space: nowrap;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.admin-reference .admin-topbar .gobox-language-options button:is(:hover, [aria-pressed="true"]) {
+  background: var(--gb-support);
+}

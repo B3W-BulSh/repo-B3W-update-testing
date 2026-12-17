@@ -30,11 +30,11 @@ export const RATE_STATE_LABELS = {
   expired: "Hết hiệu lực",
 };
 
-export function rateRangeLabel(validFrom, validTo) {
+export function rateRangeLabel(validFrom, validTo, lang = "vi") {
   const from = formatIsoDate(validFrom);
   const to = isoDay(validTo);
-  if (!to) return `Từ ${from}, đến khi có giá mới`;
-  return `${from} → hết ngày ${formatIsoDate(shiftIso(to, -1))}`;
+  if (!to) return lang === "en" ? `From ${from} until the next rate` : `Từ ${from}, đến khi có giá mới`;
+  return `${from} → ${lang === "en" ? "through" : "hết ngày"} ${formatIsoDate(shiftIso(to, -1))}`;
 }
 
 const toMoney = (raw) => {
@@ -63,35 +63,35 @@ export function findEffectivePriceRange(priceRanges, unitTypeId, onDate) {
 
 /**
  * Builds the PUT /manager/facilities/{id}/pricing/rates body for a new version that replaces the current one.
- * Returns { payload } or { error } (Vietnamese text). An empty deposit means "use the deposit policy" (#151).
+ * Returns { payload } or { error } (localized text). An empty deposit means "use the deposit policy" (#151).
  */
-export function buildReplaceRatePayload(form, { facilityId, today, priceRanges }) {
+export function buildReplaceRatePayload(form, { facilityId, today, priceRanges, lang = "vi" }) {
   const unitTypeId = Number(form?.unitTypeId);
-  if (!facilityId) return { error: "Chọn cơ sở trước khi đặt giá." };
-  if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: "Chọn loại kho." };
+  if (!facilityId) return { error: lang === "en" ? "Select a facility first." : "Chọn cơ sở trước khi đặt giá." };
+  if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: lang === "en" ? "Select a unit type." : "Chọn loại kho." };
 
   const monthlyRate = toMoney(form?.monthlyRate);
   if (monthlyRate === null || Number.isNaN(monthlyRate) || monthlyRate <= 0)
-    return { error: "Tiền thuê tháng phải là số lớn hơn 0." };
+    return { error: lang === "en" ? "Monthly rent must be greater than zero." : "Tiền thuê tháng phải là số lớn hơn 0." };
   const depositAmount = toMoney(form?.depositAmount);
   if (Number.isNaN(depositAmount) || (depositAmount !== null && depositAmount < 0))
-    return { error: "Tiền cọc không được âm (để trống để tính theo chính sách cọc)." };
+    return { error: lang === "en" ? "Deposit cannot be negative. Leave it blank to use the deposit policy." : "Tiền cọc không được âm (để trống để tính theo chính sách cọc)." };
   const bookingFee = toMoney(form?.bookingFee) ?? 0;
-  if (Number.isNaN(bookingFee) || bookingFee < 0) return { error: "Phí đặt chỗ không được âm." };
+  if (Number.isNaN(bookingFee) || bookingFee < 0) return { error: lang === "en" ? "Booking fee cannot be negative." : "Phí đặt chỗ không được âm." };
 
   const validFrom = isoDay(form?.validFrom);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: "Chọn ngày bắt đầu áp dụng." };
-  if (validFrom < today) return { error: "Giá mới phải bắt đầu từ hôm nay trở đi." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: lang === "en" ? "Select an effective date." : "Chọn ngày bắt đầu áp dụng." };
+  if (validFrom < today) return { error: lang === "en" ? "The rate must start today or later." : "Giá mới phải bắt đầu từ hôm nay trở đi." };
 
   const activeRange = findEffectivePriceRange(priceRanges, unitTypeId, validFrom);
   if (
     activeRange &&
     (monthlyRate < Number(activeRange.minMonthlyRate) || monthlyRate > Number(activeRange.maxMonthlyRate))
   ) {
-    const minText = Number(activeRange.minMonthlyRate).toLocaleString("vi-VN");
-    const maxText = Number(activeRange.maxMonthlyRate).toLocaleString("vi-VN");
+    const minText = Number(activeRange.minMonthlyRate).toLocaleString(lang === "vi" ? "vi-VN" : "en-US");
+    const maxText = Number(activeRange.maxMonthlyRate).toLocaleString(lang === "vi" ? "vi-VN" : "en-US");
     return {
-      error: `Tiền thuê tháng phải nằm trong khung giá hiệu lực (${minText} - ${maxText} đ).`,
+      error: lang === "en" ? `Monthly rent must be within the effective range (${minText} - ${maxText} VND).` : `Tiền thuê tháng phải nằm trong khung giá hiệu lực (${minText} - ${maxText} đ).`,
     };
   }
 
@@ -108,21 +108,21 @@ export function buildReplaceRatePayload(form, { facilityId, today, priceRanges }
   };
 }
 
-export function buildCreatePriceRangePayload(form, { today }) {
+export function buildCreatePriceRangePayload(form, { today, lang = "vi" }) {
   const unitTypeId = Number(form?.unitTypeId);
-  if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: "Chọn loại kho." };
+  if (!Number.isInteger(unitTypeId) || unitTypeId <= 0) return { error: lang === "en" ? "Select a unit type." : "Chọn loại kho." };
 
   const minMonthlyRate = toMoney(form?.minMonthlyRate);
   if (minMonthlyRate === null || Number.isNaN(minMonthlyRate) || minMonthlyRate < 0)
-    return { error: "Giá tối thiểu phải là số không âm." };
+    return { error: lang === "en" ? "Minimum price must be non-negative." : "Giá tối thiểu phải là số không âm." };
 
   const maxMonthlyRate = toMoney(form?.maxMonthlyRate);
   if (maxMonthlyRate === null || Number.isNaN(maxMonthlyRate) || maxMonthlyRate < minMonthlyRate)
-    return { error: "Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu." };
+    return { error: lang === "en" ? "Maximum price cannot be below the minimum." : "Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu." };
 
   const validFrom = isoDay(form?.validFrom);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: "Chọn ngày bắt đầu áp dụng." };
-  if (validFrom < today) return { error: "Khung giá mới phải bắt đầu từ hôm nay trở đi." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: lang === "en" ? "Select an effective date." : "Chọn ngày bắt đầu áp dụng." };
+  if (validFrom < today) return { error: lang === "en" ? "The price range must start today or later." : "Khung giá mới phải bắt đầu từ hôm nay trở đi." };
 
   return {
     payload: {
@@ -147,11 +147,24 @@ const RATE_ERROR_TEXT = {
   "Operations.FacilityNotFound": "Không tìm thấy cơ sở.",
 };
 
-export function rateErrorText(err, fallback = "Không lưu được giá.") {
+const RATE_ERROR_EN = {
+  "Operations.PriceOutsideRange": "Rent is outside the allowed range for this unit type.",
+  "Operations.PriceRangeOverlap": "Another range is already scheduled for this date or later.",
+  "Operations.PriceRangeInvalid": "Check the price limits and choose today or a later date.",
+  "Operations.PriceRangeCloseInvalid": "The closing date must be after the start date and cannot be in the past.",
+  "Operations.RateOverlap": "Choose a date before the next scheduled rate.",
+  "Operations.RateInUse": "A booking already uses this rate. Choose a later date.",
+  "Operations.RateReplaceInvalid": "Choose today or a later start date and leave the end date blank.",
+  "Operations.UnitTypeNotFound": "This unit type is unavailable.",
+  "Operations.FacilityNotFound": "Facility not found.",
+};
+
+export function rateErrorText(err, fallback, lang = "vi") {
   const code = err?.raw?.errorCode ?? err?.errorCode;
+  if (lang === "en") return RATE_ERROR_EN[code] ?? fallback ?? "Unable to save rate.";
   const serverMsg = err?.raw?.message ?? err?.message;
   if (code === "Operations.PriceOutsideRange" && serverMsg && /khung giá|[\d.,]+ - [\d.,]+/i.test(serverMsg)) {
     return serverMsg;
   }
-  return RATE_ERROR_TEXT[code] ?? serverMsg ?? fallback;
+  return RATE_ERROR_TEXT[code] ?? serverMsg ?? fallback ?? "Không lưu được giá.";
 }

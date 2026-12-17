@@ -1,5 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import DatePicker from "@/components/ui/date-picker";
+import { operationsError, operationsLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -201,6 +202,7 @@ export default function ManagerPricing() {
 
 function OperationsPricing() {
   const { t, lang, formatCurrency } = useLanguage();
+  const label = operationsLabel(lang);
   const { facilityId, facilities } = useManagerFacility();
   const { user } = useAuth();
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
@@ -248,7 +250,6 @@ function OperationsPricing() {
   });
   const [savingPromo, setSavingPromo] = useState(false);
   const [promoTypes, setPromoTypes] = useState([]);
-  const label = (vi, en) => lang === "en" ? en : vi;
   useEffect(() => {
     if (showPromoModal) catalogApi.getUnitTypes().then(setPromoTypes).catch(err => setError(err.message));
   }, [showPromoModal]);
@@ -279,14 +280,14 @@ function OperationsPricing() {
         });
         if (active) setFeeData(res);
       } catch (err) {
-        if (active) setError(err?.message || "Failed to load pricing fee policies from server.");
+        if (active) setError(operationsError(err, label("Không tải được biểu phí.", "Failed to load fee policies."), label));
       } finally {
         if (active) setLoadingFees(false);
       }
     }
     fetchFees();
     return () => { active = false; };
-  }, [feeQuery, feeReloadKey]);
+  }, [feeQuery, feeReloadKey, label]);
 
   // Fetch Rates & Promotions
   const [ratesReloadKey, setRatesReloadKey] = useState(0);
@@ -307,14 +308,14 @@ function OperationsPricing() {
           setPromotions(promosRes?.items ?? (Array.isArray(promosRes) ? promosRes : []));
         }
       } catch (err) {
-        if (active) setError(err?.message || "Failed to load rates and promotion configurations.");
+        if (active) setError(operationsError(err, label("Không tải được giá và khuyến mãi.", "Failed to load rates and promotions."), label));
       } finally {
         if (active) setLoading(false);
       }
     }
     fetchRatesAndPromos();
     return () => { active = false; };
-  }, [facilityId, ratesReloadKey, promoPage]);
+  }, [facilityId, ratesReloadKey, promoPage, label]);
 
   // Refresh all
   const handleRefreshAll = () => {
@@ -544,7 +545,7 @@ function OperationsPricing() {
           disabled={loading || loadingFees}
           className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
         >
-          {loading || loadingFees ? "Đang tải lại..." : "Làm mới"}
+          {loading || loadingFees ? label("Đang tải lại...", "Refreshing...") : label("Làm mới", "Refresh")}
         </button>
       </FacilityBarActions>
 

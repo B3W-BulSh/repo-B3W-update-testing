@@ -1,3 +1,4 @@
+import { localizeInvalidField, clearFieldError } from "../locales/operations";
 import { ManagerAlertsProvider } from "../context/ManagerAlerts";
 import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
@@ -55,6 +56,7 @@ function ManagementShell({ children }) {
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
+        isOperations={profile?.isOperations}
         homePath={profile?.isOperations ? "/ops/dashboard" : profile?.isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
       >
         {!isAdminView ? <ManagerRail groups={sidebarNav} active={activeId} close={closeMobileSidebar} /> : null}
@@ -72,7 +74,10 @@ function ManagementShell({ children }) {
           {!isAdminView && <ManagerSections groups={sidebarNav} active={activeId} />}
         </AdminTopbar>
         {(pathname === "/ops/pricing" || pathname === "/admin/pricing") && <FacilitySwitcher />}
-        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
+        <main id="admin-content"
+          onInvalid={profile?.isOperations ? localizeInvalidField : undefined}
+          onInput={profile?.isOperations ? clearFieldError : undefined}
+          className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
           <div key={pathname} className="gb-page-in">
             <Suspense fallback={<ContentLoading />}>

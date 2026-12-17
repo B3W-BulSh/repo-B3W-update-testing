@@ -1,3 +1,5 @@
+import { operationsError, operationsLabel } from "../locales/operations";
+import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
 import adminPoliciesService from "../api/adminPoliciesService";
 import {
@@ -13,10 +15,7 @@ import {
   validatePolicyFormValues,
 } from "../domain/usecases/adminPolicies";
 
-const FILTER_TYPES = [
-  { value: "", label: "Tất cả loại" },
-  ...Object.entries(POLICY_TYPE_LABELS).map(([value, label]) => ({ value, label })),
-];
+const englishTypes = { rental_terms: "Rental terms", deposit: "Deposit", cancellation: "Cancellation", renewal: "Renewal", move_out: "Move-out", overdue: "Overdue", insurance: "Goods insurance" };
 
 const STATE_BADGE = {
   active: "bg-emerald-100 text-emerald-700",
@@ -27,6 +26,13 @@ const STATE_BADGE = {
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
 export default function AdminPoliciesPage() {
+  const { lang } = useLanguage();
+  const label = operationsLabel(lang);
+  const typeName = (type) => label(POLICY_TYPE_LABELS[type]?.split(" (")[0], englishTypes[type]) ?? type;
+  const FILTER_TYPES = [
+    { value: "", label: label("Tất cả loại", "All types") },
+    ...Object.keys(POLICY_TYPE_LABELS).map(value => ({ value, label: typeName(value) })),
+  ];
   const [filterType, setFilterType] = useState("");
   const [policies, setPolicies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,11 +51,11 @@ export default function AdminPoliciesPage() {
       const data = await adminPoliciesService.getPolicies(filterType);
       setPolicies(data);
     } catch (err) {
-      setError(err.message || "Lỗi tải dữ liệu.");
+      setError(operationsError(err, label("Lỗi tải dữ liệu.", "Failed to load policies."), label));
     } finally {
       setLoading(false);
     }
-  }, [filterType]);
+  }, [filterType, label]);
 
   useEffect(() => {
     load();
@@ -84,7 +90,7 @@ export default function AdminPoliciesPage() {
       setVersion("");
       await load();
     } catch (err) {
-      setError(err.message || "Không thể tạo chính sách.");
+      setError(operationsError(err, label("Không thể tạo chính sách.", "Unable to create the policy."), label));
     } finally {
       setSaving(false);
     }
@@ -92,7 +98,7 @@ export default function AdminPoliciesPage() {
 
   const handleActivate = async (id) => {
     const ok = window.confirm(
-      "Phiên bản này sẽ áp dụng từ hôm nay. Phiên bản đang áp dụng sẽ kết thúc vào hôm qua, và các phiên bản hẹn sau sẽ bị huỷ. Tiếp tục?",
+      label("Phiên bản này sẽ áp dụng từ hôm nay. Phiên bản đang áp dụng sẽ kết thúc vào hôm qua, và các phiên bản hẹn sau sẽ bị huỷ. Tiếp tục?", "Apply this version today? The current version will end yesterday and later scheduled versions will be cancelled."),
     );
     if (!ok) return;
     setError("");
@@ -100,7 +106,7 @@ export default function AdminPoliciesPage() {
       await adminPoliciesService.activatePolicy(id);
       await load();
     } catch (err) {
-      setError(err.message || "Không thể kích hoạt chính sách.");
+      setError(operationsError(err, label("Không thể kích hoạt chính sách.", "Unable to activate this policy."), label));
     }
   };
 
@@ -117,18 +123,19 @@ export default function AdminPoliciesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Quản lý phiên bản chính sách thuê</h1>
+          <h1 className="text-2xl font-bold">{label("Quản lý phiên bản chính sách thuê", "Rental policy versions")}</h1>
           <p className="text-sm text-zinc-500">
-            Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.
-            Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.
+            {label("Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.\r\n            Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.", "Create and activate policy versions. Existing contracts keep their original terms. The new version replaces versions scheduled from its effective date.")}
           </p>
           <p className="mt-1 text-sm text-zinc-500" data-testid="policy-applied-note">
-            Đang áp dụng vào nghiệp vụ: <strong>Quá hạn</strong> (số ngày ân hạn, số ngày chuyển nợ xấu), <strong>Điều khoản thuê</strong> (gắn vào hợp đồng mới), <strong>Gia hạn</strong> (số ngày trước hạn tạo hoá đơn gia hạn và hoá đơn tháng: 1–14; số tháng gia hạn tối thiểu/tối đa: 1–12), <strong>Đặt cọc</strong> (số tháng cọc 1–3, số nguyên: khi lưu giá cơ sở mà không nhập tiền cọc, cọc = tiền thuê × số tháng của phiên bản có hiệu lực vào ngày giá bắt đầu; giá đã lưu giữ nguyên) và <strong>Huỷ đơn</strong> (khách huỷ đơn đã thanh toán trước ngày nhận kho: báo trước từ full_refund_min_days ngày hoàn 100% tiền thuê, từ partial_refund_min_days ngày hoàn partial_refund_percent%, đúng ngày nhận kho 0%; cọc luôn hoàn đủ, phí đặt chỗ không hoàn). Trả kho chưa được nối vào nghiệp vụ nên chỉ xem,
-            chưa tạo được phiên bản mới.
+            {label(
+              "Quá hạn quy định số ngày ân hạn và thời điểm chuyển nợ xấu. Điều khoản thuê áp dụng cho hợp đồng mới. Gia hạn cho phép tạo hóa đơn trước 1–14 ngày và chọn kỳ hạn 1–12 tháng. Khi để trống tiền cọc trong biểu giá, hệ thống nhân tiền thuê với số tháng cọc có hiệu lực (1–3 tháng). Giá đã lưu được giữ nguyên. Khi hủy trước nhận kho, tiền thuê được hoàn theo số ngày báo trước, đúng ngày nhận hoàn 0% tiền thuê. Hoàn đủ cọc và bảo hiểm, không hoàn phí đặt chỗ. Chính sách trả kho chỉ cho phép xem.",
+              "Overdue rules set grace and default periods. Rental terms apply to new contracts. Renewal invoices are issued 1–14 days in advance for terms of 1–12 months. A blank deposit uses 1–3 months of rent under the effective policy. Saved rates stay unchanged. Notice determines the rent refund, with no rent refunded on the move-in date. Before check-in the deposit and insurance are refundable in full, but the booking fee is retained. Move-out policies are read-only."
+            )}
           </p>
         </div>
         <select
-          aria-label="Lọc loại chính sách"
+          aria-label={label("Lọc loại chính sách", "Filter by policy type")}
           value={filterType}
           onChange={(e) => setFilterType(e.target.value)}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
@@ -147,33 +154,33 @@ export default function AdminPoliciesPage() {
 
       <form onSubmit={handleCreate} className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 md:grid-cols-4">
         <div>
-          <label className="mb-1 block text-xs font-medium">Loại chính sách</label>
+          <label className="mb-1 block text-xs font-medium">{label("Loại chính sách", "Policy type")}</label>
           <select
-            aria-label="Loại chính sách"
+            aria-label={label("Loại chính sách", "Policy type")}
             value={policyType}
             onChange={(e) => handleTypeChange(e.target.value)}
             className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
           >
             {APPLIED_POLICY_TYPES.map((value) => (
-              <option key={value} value={value}>{POLICY_TYPE_LABELS[value]}</option>
+              <option key={value} value={value}>{typeName(value)}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium">Phiên bản</label>
+          <label className="mb-1 block text-xs font-medium">{label("Phiên bản", "Version")}</label>
           <input
             required
-            placeholder="vd: v2.0"
+            placeholder={label("vd: v2.0", "e.g. v2.0")}
             value={version}
             onChange={(e) => setVersion(e.target.value)}
             className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium">Hiệu lực từ</label>
+          <label className="mb-1 block text-xs font-medium">{label("Hiệu lực từ", "Effective from")}</label>
           <input
             type="date"
-            aria-label="Hiệu lực từ"
+            aria-label={label("Hiệu lực từ", "Effective from")}
             min={todayLocal()}
             value={validFrom}
             onChange={(e) => setValidFrom(e.target.value)}
@@ -186,14 +193,14 @@ export default function AdminPoliciesPage() {
             disabled={saving}
             className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? "Đang lưu..." : "Tạo phiên bản mới"}
+            {saving ? label("Đang lưu...", "Saving...") : label("Tạo phiên bản mới", "Create version")}
           </button>
         </div>
         <div className="md:col-span-4 space-y-3">
           {policyType === "deposit" && (
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-medium">Số tháng đặt cọc (1–3 tháng)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Số tháng đặt cọc (1–3 tháng)", "Deposit (1–3 months)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -211,7 +218,7 @@ export default function AdminPoliciesPage() {
           {policyType === "cancellation" && (
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-medium">Báo trước hoàn 100% (1–60 ngày)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Báo trước hoàn 100% (1–60 ngày)", "Notice for full refund (1–60 days)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -224,7 +231,7 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Báo trước hoàn một phần (ngày)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Báo trước hoàn một phần (ngày)", "Notice for partial refund (days)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -237,7 +244,7 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Tỷ lệ hoàn một phần (0–100%)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Tỷ lệ hoàn một phần (0–100%)", "Partial refund (0–100%)")}</label>
                 <input
                   type="number"
                   min={0}
@@ -255,7 +262,7 @@ export default function AdminPoliciesPage() {
           {policyType === "renewal" && (
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-medium">Nhắc trước hạn (1–14 ngày)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Nhắc trước hạn (1–14 ngày)", "Reminder (1–14 days in advance)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -268,7 +275,7 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Gia hạn tối thiểu (1–12 tháng)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Gia hạn tối thiểu (1–12 tháng)", "Minimum extension (1–12 months)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -281,7 +288,7 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Gia hạn tối đa (1–12 tháng)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Gia hạn tối đa (1–12 tháng)", "Maximum extension (1–12 months)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -299,7 +306,7 @@ export default function AdminPoliciesPage() {
           {policyType === "overdue" && (
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium">Số ngày ân hạn (0–90 ngày)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Số ngày ân hạn (0–90 ngày)", "Grace period (0–90 days)")}</label>
                 <input
                   type="number"
                   min={0}
@@ -312,7 +319,7 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Số ngày chuyển nợ xấu (1–365 ngày)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Số ngày chuyển nợ xấu (1–365 ngày)", "Days until default (1–365 days)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -330,7 +337,7 @@ export default function AdminPoliciesPage() {
           {policyType === "rental_terms" && (
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-medium">Số tháng thuê tối thiểu (1–12)</label>
+                <label className="mb-1 block text-xs font-medium">{label("Số tháng thuê tối thiểu (1–12)", "Minimum rental period (1–12 months)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -343,22 +350,22 @@ export default function AdminPoliciesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Chu kỳ thanh toán</label>
+                <label className="mb-1 block text-xs font-medium">{label("Chu kỳ thanh toán", "Billing cycle")}</label>
                 <select
-                  aria-label="Chu kỳ thanh toán"
+                  aria-label={label("Chu kỳ thanh toán", "Billing cycle")}
                   value={formValues.billing_cycle ?? "monthly"}
                   onChange={(e) => updateField("billing_cycle", e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 >
-                  <option value="monthly">Hàng tháng (monthly)</option>
-                  <option value="upfront">Trả trước toàn kỳ (upfront)</option>
+                  <option value="monthly">{label("Hàng tháng", "Monthly")}</option>
+                  <option value="upfront">{label("Trả trước toàn kỳ", "Upfront")}</option>
                 </select>
               </div>
               <div className="md:col-span-3">
-                <label className="mb-1 block text-xs font-medium">Ghi chú / tóm tắt điều khoản</label>
+                <label className="mb-1 block text-xs font-medium">{label("Ghi chú / tóm tắt điều khoản", "Notes / terms summary")}</label>
                 <textarea
                   rows={2}
-                  placeholder="Nhập mô tả điều khoản thuê..."
+                  placeholder={label("Nhập mô tả điều khoản thuê...", "Describe the rental terms...")}
                   value={formValues.summary ?? ""}
                   onChange={(e) => updateField("summary", e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
@@ -370,7 +377,7 @@ export default function AdminPoliciesPage() {
           {policyType === "insurance" && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium">Danh sách gói bảo hiểm (bắt buộc có ít nhất 1 gói 0 đ)</span>
+                <span className="text-xs font-medium">{label("Danh sách gói bảo hiểm (bắt buộc có ít nhất 1 gói 0 đ)", "Insurance plans (at least one free plan required)")}</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -381,13 +388,13 @@ export default function AdminPoliciesPage() {
                   }
                   className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700"
                 >
-                  + Thêm gói
+                  {label("+ Thêm gói", "+ Add plan")}
                 </button>
               </div>
               {(formValues.plans || []).map((plan, idx) => (
                 <div key={idx} className="grid gap-2 md:grid-cols-5 items-end">
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium">Mã gói</label>
+                    <label className="mb-1 block text-[11px] font-medium">{label("Mã gói", "Plan code")}</label>
                     <input
                       required
                       value={plan.code}
@@ -400,7 +407,7 @@ export default function AdminPoliciesPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium">Tên gói</label>
+                    <label className="mb-1 block text-[11px] font-medium">{label("Tên gói", "Plan name")}</label>
                     <input
                       required
                       value={plan.label}
@@ -413,7 +420,7 @@ export default function AdminPoliciesPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium">Phí / tháng (đ)</label>
+                    <label className="mb-1 block text-[11px] font-medium">{label("Phí / tháng (đ)", "Monthly fee (VND)")}</label>
                     <input
                       type="number"
                       min={0}
@@ -428,7 +435,7 @@ export default function AdminPoliciesPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium">Hạn mức tối đa (đ)</label>
+                    <label className="mb-1 block text-[11px] font-medium">{label("Hạn mức tối đa (đ)", "Coverage limit (VND)")}</label>
                     <input
                       type="number"
                       min={1}
@@ -448,7 +455,7 @@ export default function AdminPoliciesPage() {
                     onClick={() => updateField("plans", formValues.plans.filter((_, i) => i !== idx))}
                     className="rounded border border-red-200 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
                   >
-                    Xoá
+                    {label("Xoá", "Remove")}
                   </button>
                 </div>
               ))}
@@ -456,7 +463,7 @@ export default function AdminPoliciesPage() {
           )}
 
           <details className="text-xs text-zinc-500">
-            <summary className="cursor-pointer select-none">Xem trước JSON gửi lên API</summary>
+            <summary className="cursor-pointer select-none">{label("Xem trước JSON gửi lên API", "Preview JSON payload")}</summary>
             <pre className="mt-1 overflow-x-auto rounded bg-zinc-100 p-2 font-mono text-[11px] dark:bg-zinc-950">
               {serializePolicyFormValues(policyType, formValues)}
             </pre>
@@ -468,35 +475,35 @@ export default function AdminPoliciesPage() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase dark:border-zinc-800 dark:bg-zinc-950">
             <tr>
-              <th className="px-4 py-3">Loại</th>
-              <th className="px-4 py-3">Phiên bản</th>
-              <th className="px-4 py-3">Hiệu lực</th>
-              <th className="px-4 py-3">Nội dung</th>
-              <th className="px-4 py-3">Trạng thái</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+              <th className="px-4 py-3">{label("Loại", "Type")}</th>
+              <th className="px-4 py-3">{label("Phiên bản", "Version")}</th>
+              <th className="px-4 py-3">{label("Hiệu lực", "Effective dates")}</th>
+              <th className="px-4 py-3">{label("Nội dung", "Content")}</th>
+              <th className="px-4 py-3">{label("Trạng thái", "Status")}</th>
+              <th className="px-4 py-3 text-right">{label("Thao tác", "Actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {loading ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">Đang tải...</td></tr>
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{label("Đang tải...", "Loading...")}</td></tr>
             ) : policies.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">Chưa có phiên bản chính sách nào.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{label("Chưa có phiên bản chính sách nào.", "No policy versions yet.")}</td></tr>
             ) : (
               policies.map((p) => {
                 const state = policyStateLabel(p);
                 return (
                   <tr key={p.id} data-testid="policy-row">
-                    <td className="px-4 py-3 font-medium">{p.policyType}</td>
+                    <td className="px-4 py-3 font-medium">{typeName(p.policyType)}</td>
                     <td className="px-4 py-3">{p.version}</td>
-                    <td className="px-4 py-3 text-xs">{policyRangeLabel(p.validFrom, p.validTo)}</td>
+                    <td className="px-4 py-3 text-xs">{policyRangeLabel(p.validFrom, p.validTo, lang)}</td>
                     <td className="px-4 py-3 font-mono text-xs">{p.content}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state.tone]}`}>
-                        {state.label}
+                        {label(state.label, { active: "Active", scheduled: "Scheduled", expired: "Expired" }[state.tone])}
                       </span>
                       {!p.isApplied && (
                         <span className="ml-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                          Chưa áp dụng vào nghiệp vụ
+                          {label("Chưa áp dụng vào nghiệp vụ", "For reference only")}
                         </span>
                       )}
                     </td>
@@ -507,7 +514,7 @@ export default function AdminPoliciesPage() {
                           onClick={() => handleActivate(p.id)}
                           className="rounded-md border border-blue-600 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
                         >
-                          Áp dụng ngay
+                          {label("Áp dụng ngay", "Apply now")}
                         </button>
                       )}
                       {canReusePolicy(p) && (
@@ -516,7 +523,7 @@ export default function AdminPoliciesPage() {
                           onClick={() => handleReuse(p)}
                           className="rounded-md border border-zinc-400 px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                         >
-                          Dùng lại nội dung
+                          {label("Dùng lại nội dung", "Reuse content")}
                         </button>
                       )}
                     </td>

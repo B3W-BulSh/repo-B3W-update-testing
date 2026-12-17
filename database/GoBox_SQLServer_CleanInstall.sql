@@ -2608,7 +2608,7 @@ INSERT INTO [core].employee_profiles (
 VALUES
     (3, 'EMP-HCM-001', 'Le Hoang Staff', CONVERT(date, '2025-01-10', 23), 'active'),
     (4, 'MGR-HCM-001', 'Pham Thu Manager', CONVERT(date, '2024-03-01', 23), 'active'),
-    (5, 'MGR-HN-001', 'Do Quang Manager', CONVERT(date, '2023-08-15', 23), 'active');
+    (5, 'MGR-HN-001', N'Tuấn Kiệt', CONVERT(date, '2023-08-15', 23), 'active');
 
 SET IDENTITY_INSERT [core].[facilities] ON;
 
