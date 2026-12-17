@@ -6,6 +6,7 @@ Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại 
 
 - Máy mới dùng `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -InitializeDatabase`. Lệnh tạo database và cấu hình local nếu còn thiếu. Kiểm tra cấu hình hiện hữu vẫn trỏ đúng server và tên database.
 - Máy có đúng bộ GoBox và muốn cập nhật tại chỗ dùng `powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1 -Backup`. Lệnh cập nhật tài khoản thử nghiệm, tên cơ sở, mã V2 cũ, giá và vị trí còn thiếu. Các bước đã commit không tự rollback nếu bước sau lỗi. Lệnh từ chối bộ kho cũ hoặc dư.
+- Nếu muốn nạp thêm dữ liệu vận hành mẫu cho các luồng (khách đặt chỗ, hợp đồng đang thuê, quá hạn, lịch trả kho, hoàn tất, ticket, kiểm tra kho, thông báo), thêm cờ `-SeedOperationalFlows` vào `scripts/sync-team-db.ps1` (script `Local_Operational_Flows_Seed.sql` chạy idempotent và vẫn giữ trống 20/24 ô để thử đặt mới).
 - Máy có dữ liệu lệch, ví dụ 121 ô, dùng quy trình đặt lại bên dưới. Pull code không tự chạy SQL.
 
 ## Đặt lại máy demo cũ
