@@ -6,8 +6,8 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.10 |
-| Date | 17/12/2026 |
+| Document version | 1.11 |
+| Date | 18/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
 
@@ -26,6 +26,7 @@
 | 1.8 | 15/12/2026 | FM assignment is mandatory for check-in and move-out inspection (#226, #227). Updated FR-5-08, FR-5-09, FR-5-13–15 and the permissions matrix. This supersedes the self-assignment rule in 1.3 for these tasks. |
 | 1.9 | 17/12/2026 | Booking receipt and ticket privacy (#240), reservation-specific check-in (#263), assignment and map (#189, #241), maintenance and retirement of shifts (#184). |
 | 1.10 | 17/12/2026 | #181. Actual check-in determines whether the goods insurance premium is refundable. |
+| 1.11 | 18/12/2026 | #244. Standardized facility names (`FB18`), clarified storage unit status definitions (`FB15`, `FB16`), and added the event-to-channel notification matrix (`FB27`). |
 
 ---
 
@@ -74,7 +75,7 @@ The system lets a self-storage company with several facilities:
 
 | Term | Meaning |
 |---|---|
-| Facility | A physical storage site (e.g. "Thu Duc Self Storage"). |
+| Facility | A physical storage site. Active demo facilities: "Kho Lê Lợi - Chi nhánh Thủ Đức" (`HCM-TD`) and "Kho Ngô Quyền - Chi nhánh Hà Nội" (`HN-CG`) (`FB18`). |
 | Unit | One storage space that can be rented, identified by a code such as `A-101`. |
 | Unit type | A size class (Small / Medium / Large) with standard dimensions. |
 | Reservation | A temporary hold on a unit before payment and check-in. |
@@ -239,6 +240,18 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-C-05 | The system shall send in-app real-time notifications (SignalR) and emails for important events: payment received, reservation expiring, check-in confirmed, renewal due, overdue, ticket updated. |
 | FR-C-06 | The system shall let users view and update their own profile. Customers also store phone number, address and identity document information. |
 | FR-C-07 | The system shall record every login attempt (success or failure, time, IP, device) and every data-changing action in the audit log. |
+
+#### Notification matrix (FR-C-05, FB27)
+
+| Event | Recipient(s) | Channel(s) | Trigger & key payload |
+|---|---|---|---|
+| Reservation payment received / confirmed | Customer | In-app (SignalR), Email (SMTP) | SePay webhook confirms full payment (`paid`); includes reservation code, assigned unit, facility address/hours, initial PIN (inactive until handover). |
+| Reservation hold expiring / expired | Customer | In-app (SignalR), Email (SMTP) | Hold reaches expiry warning or 15-minute hold expires without payment; releases unit lock back to `available`. |
+| Unit reassigned before handover | Customer | In-app (SignalR), Email (SMTP) | Facility Manager changes assigned unit; sends updated unit code and location details. |
+| Check-in handover completed | Customer | In-app (SignalR), Email (SMTP) | Staff confirms CCCD & handover; activates 6-digit PIN and agreement (`active`). |
+| Move-out scheduled & refund approved | Customer, Facility Manager | In-app (SignalR), Email (SMTP) | Customer schedules move-out; FM approves deposit settlement/refund and records payout. |
+| Renewal due / Invoice overdue / Access locked | Customer, Facility Manager | In-app (SignalR), Email (SMTP) | Scheduled job flags upcoming renewal or overdue invoice; suspends PIN access when grace period ends. |
+| Support ticket created / replied / resolved | Customer, assigned Staff / Manager | In-app (SignalR), Email (SMTP) | Ticket opened or public reply posted (internal manager notes stay private to staff/manager). |
 
 ---
 
@@ -633,6 +646,19 @@ stateDiagram-v2
 ```
 
 > **Gap:** the diagram above is the required behaviour. The current guard (`DomainStateMachine.CanTransition(UnitStatus, …)`) is much looser: almost any status can move to almost any other (e.g. `occupied → available` directly, skipping inspection). See [section 11](#11-traceability-and-implementation-status).
+
+#### Storage unit status definitions (FB15, FB16)
+
+| Status (`code`) | Vietnamese UI label | Operational meaning | Bookable / Assignable |
+|---|---|---|---|
+| `available` | Khả dụng / Trống | Unit is clean, inspected, and ready for reservation or immediate assignment. | Yes |
+| `reserved` | Giữ chỗ | Unit is temporarily held (`awaiting_deposit`) or assigned to a paid `confirmed` reservation awaiting check-in. | No (allocated) |
+| `occupied` | Đang thuê | Customer has completed check-in handover and currently holds active access to the unit. | No |
+| `pending_inspection` | Chờ nghiệm thu | Customer requested move-out; waiting for assigned Staff to inspect unit condition and record any damage. | No |
+| `cleaning` | Đang dọn | Inspection passed; unit is being cleaned before returning to `available`. | No |
+| `damaged` | Hư hỏng | Inspection found damage; awaits repair / maintenance ticket before returning to service. | No |
+| `maintenance` | Bảo trì | Unit is undergoing repair or scheduled facility maintenance (`under_maintenance` mapped equivalently). | No |
+| `out_of_service` | Ngừng phục vụ | Unit is permanently or indefinitely taken out of rental inventory by management. | No |
 
 ### 6.2 Reservation
 
