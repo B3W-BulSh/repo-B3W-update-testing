@@ -580,16 +580,24 @@ public class CustomerReservationService : ICustomerReservationService
         var reservation = await LoadReservationForCancelAsync(reservationId, customerId, cancellationToken);
         var today = PolicyVersionHelper.GetBusinessToday();
         var blocked = await GetCancelBlockerAsync(reservation, today, cancellationToken);
+        if (blocked is not null)
+            return new CancellationPreviewDto
+            {
+                ReservationId = reservation.Id, CanCancel = false, BlockedReason = blocked.Description,
+                IsPaid = reservation.Status == ReservationStatusConstants.Confirmed,
+                DaysBeforeStart = reservation.StartDate.DayNumber - today.DayNumber
+            };
+
         var (breakdown, _) = await ComputeCancellationRefundAsync(reservation, today, cancellationToken);
         return new CancellationPreviewDto
         {
             ReservationId = reservation.Id,
-            CanCancel = blocked is null,
-            BlockedReason = blocked?.Description,
+            CanCancel = true,
             IsPaid = reservation.Status == ReservationStatusConstants.Confirmed,
             DaysBeforeStart = breakdown.DaysBeforeStart,
             RentRefundPercent = breakdown.RentRefundPercent,
             DepositRefund = breakdown.DepositRefund,
+            InsuranceRefund = breakdown.InsuranceRefund,
             RentPaid = breakdown.RentPaid,
             RentRefund = breakdown.RentRefund,
             NonRefundable = breakdown.NonRefundable,
@@ -636,7 +644,7 @@ public class CustomerReservationService : ICustomerReservationService
     }
 
     /// <summary>
-    /// #152 / BR-RSV-05: a paid (confirmed) reservation refunds the deposit in full plus the tier percentage of
+    /// #152 / BR-RSV-05: a paid (confirmed) reservation refunds the deposit and premium in full plus the tier percentage of
     /// the rent; the booking fee is kept. A reservation that is not confirmed yet refunds whatever was paid
     /// (nothing was provided, as for an expired hold, #24). Returns the breakdown and, per settled payment, the
     /// amount still refundable.
@@ -674,7 +682,11 @@ public class CustomerReservationService : ICustomerReservationService
         var policy = await CancellationRefundPolicy.LoadAsync(_dbContext, today, ct);
         var paidInvoices = reservation.Invoices
             .Where(i => i.Payments.Any(p => p.Status is PaymentConstants.StatusSucceeded or PaymentConstants.StatusPartiallyRefunded));
-        return (CancellationRefundPolicy.Compute(paidInvoices, daysBeforeStart, policy, cap), refundable);
+        var terms = await _dbContext.BookingTerms.AsNoTracking()
+            .Where(t => t.ReservationId == reservation.Id)
+            .Select(t => new BookingTerms { ReservationId = t.ReservationId, Premium = t.Premium, Months = t.Months })
+            .SingleOrDefaultAsync(ct);
+        return (CancellationRefundPolicy.Compute(paidInvoices, daysBeforeStart, policy, cap, terms), refundable);
     }
 
     public async Task<CancelReservationResponse> CancelReservationWithResultAsync(
@@ -779,7 +791,7 @@ public class CustomerReservationService : ICustomerReservationService
         // Spread the refund over the settled payments, oldest first, never above what each one can still refund.
         var left = breakdown.RefundTotal;
         var refundReason = wasPaid
-            ? $"Customer cancelled {breakdown.DaysBeforeStart} day(s) before the start date: deposit {breakdown.DepositRefund:N0} + {breakdown.RentRefundPercent}% of rent {breakdown.RentPaid:N0}; booking fee not refunded (BR-RSV-05)."
+            ? $"Customer cancelled {breakdown.DaysBeforeStart} day(s) before the start date: deposit {breakdown.DepositRefund:N0} + insurance {breakdown.InsuranceRefund:N0} + {breakdown.RentRefundPercent}% of rent {breakdown.RentPaid:N0}; booking fee not refunded (BR-RSV-05)."
             : "Refund due to customer cancelling an unconfirmed reservation.";
         foreach (var (payment, remaining) in refundable)
         {

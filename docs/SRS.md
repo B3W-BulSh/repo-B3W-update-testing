@@ -6,7 +6,7 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.9 |
+| Document version | 1.10 |
 | Date | 17/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
@@ -25,6 +25,7 @@
 | 1.7 | 15/12/2026 | Flow 2 (#215) updates FR-2-03–05 for counter verification and distinguishes the check-in code from access credentials. |
 | 1.8 | 15/12/2026 | FM assignment is mandatory for check-in and move-out inspection (#226, #227). Updated FR-5-08, FR-5-09, FR-5-13–15 and the permissions matrix. This supersedes the self-assignment rule in 1.3 for these tasks. |
 | 1.9 | 17/12/2026 | Booking receipt and ticket privacy (#240), reservation-specific check-in (#263), assignment and map (#189, #241), maintenance and retirement of shifts (#184). |
+| 1.10 | 17/12/2026 | #181. Actual check-in determines whether the goods insurance premium is refundable. |
 
 ---
 
@@ -267,7 +268,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | ID | Requirement | Code |
 |---|---|---|
 | FR-1-14 | At booking, the customer shall choose one goods insurance plan from the active plans (BR-INS-01). The free plan is selected by default. The customer may declare the total value of the goods, from 0 to 10,000,000,000 VND. The system shows the cover cap of each plan and the cover cap that applies to this booking (BR-INS-02). The customer must accept the insurance terms to confirm. | ○ Not implemented. No insurance field in `Reservation` or the booking screens |
-| FR-1-15 | The quote (FR-1-06) and the first invoice shall show the insurance premium as a separate line: monthly premium × rental months (BR-INS-06). The system shall store the plan, the monthly premium, the declared value and the cover cap on the reservation and the agreement as a snapshot (FR-4-04). The plan does not change until the agreement ends. | ○ Not implemented |
+| FR-1-15 | The quote (FR-1-06) and the first invoice shall show the insurance premium as a separate line: monthly premium × rental months (BR-INS-06). The system shall store the plan, the monthly premium, the declared value and the cover cap on the reservation and the agreement as a snapshot (FR-4-04). The plan does not change until the agreement ends. | Partial (quote, booking and first invoice) |
 
 **Main scenario**
 1. Customer opens the catalog and filters by facility and unit type.
@@ -564,7 +565,7 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-RSV-02 | Rental period per reservation. | **1–12 months** | policy |
 | BR-RSV-03 | A unit cannot have two active allocations (reservation hold, rental, transfer) with overlapping dates. | — | fixed |
 | BR-RSV-04 | Access credentials (PIN, gate QR) are issued only after the check-in handover is confirmed. | — | fixed |
-| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date. The deposit is refunded in full. The rent (with its VAT) is refunded by notice tier. The booking fee (with its VAT) is not refunded. | **≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %** | policy |
+| BR-RSV-05 | Cancellation and no-show: refund of paid amounts depends on notice time before the start date. The deposit and paid goods insurance premium are refunded in full before check-in (BR-INS-06). The rent (with its VAT) is refunded by notice tier. The booking fee (with its VAT) is not refunded. | **≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %** | policy |
 | BR-FIN-01 | Deposit = monthly rent × deposit months, unless the facility price sets a specific deposit. First invoice = first period rent + deposit + booking fee − discount + tax. | **1 month** | policy |
 | BR-FIN-02 | Deposit refund at move-out = deposit − unpaid rent − approved charges. Negative result → invoice for the difference. Refund is paid only after manager approval. | — | fixed |
 | BR-FIN-03 | Facility monthly rent must lie inside the price range set by the BOM for that unit type. | — | fixed |
@@ -589,7 +590,7 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-INS-03 | Compensation (FR-7-14). Damage value = assessed value × damage percent. **Facility at fault:** damage value up to the cover cap + a penalty of 1 month's rent of the agreement + refund of the rent for the days the unit could not be used (monthly rent ÷ 30 × days). **Force majeure:** damage value up to the cover cap only with a paid plan, + rent refund for the days the unit could not be used; no penalty. **Customer at fault:** 0. The FM must choose one party before approval. **Not implemented.** | — | fixed |
 | BR-INS-04 | When the facility is at fault, the customer may end the agreement without an early-termination charge. As an exception to the rule that early move-out does not refund unused rent (D17), the rent of the days after the move-out date is refunded (monthly rent ÷ 30 × days). The deposit follows BR-FIN-02. **Not implemented.** | — | fixed |
 | BR-INS-05 | No double compensation. Compensation is never a multiple of the goods value. The approved amount is not more than the amount claimed and not more than the cover cap. One claim covers one incident; an item that was paid cannot be claimed again. A paid claim is not added again to the move-out settlement. Days refunded as unusable (BR-INS-03) are not refunded again at termination (BR-INS-04). **Not implemented.** | — | fixed |
-| BR-INS-06 | Premium = monthly premium × months, charged with the first invoice and with each renewal invoice. The premium is not refunded at early move-out. On cancellation before the start date, the premium is refunded in full, because cover has not started (proposed, to confirm). The premium is rental revenue (FR-4-10). **Not implemented.** | — | policy |
+| BR-INS-06 | Premium = monthly premium × months, charged with the first invoice and with each renewal invoice. Refund the full paid premium for a cancellation or no-show before actual check-in, including the start date. Once checked in, the premium is non-refundable, including early move-out. The premium is rental revenue (FR-4-10) but is excluded from the cancellation rent tiers and the VAT allocation base. | Check-in determines eligibility | fixed |
 
 #### GoBox booking demo profile · 14/12/2026
 
@@ -604,7 +605,7 @@ This profile takes precedence for the Customer booking demo only. Version 1.5 ab
 - FR-1-14, BR-INS-01/02. The web customer shall declare a positive whole VND amount and supply 1–5 receipts. Disable plans below the declaration, suggest the least expensive eligible plan and require the customer to choose. Above 1,000,000 VND no plan qualifies. No undeclared-value fallback applies. The estimated goods cap is the lower of confirmed value and plan limit.
 - FR-1-15, BR-FIN-01, BR-INS-06. The first invoice shall include first-period rent after discounts, deposit, booking fee, applicable tax and the premium for all selected months (1, 3, 6 or 12). The rental discounts are 0%, 5%, 10% and 15% respectively. Do not collect the entire term rent upfront.
 - Before review the customer shall separately confirm the goods declaration and accept the rental and insurance terms in the dialog. Closing without accepting shall preserve prior consent. The dialog shall show a read-only quote when available. The checkout quote remains authoritative.
-- **Open issue for policy owners.** The current cancellation calculator includes the protection line in the tiered rent base (BR-RSV-05). The proposed full pre-start premium refund in BR-INS-06 is pending a decision. Do not guarantee that refund, automatic compensation under BR-INS-03–05 or renewal pricing in this demo.
+- #181. The cancellation preview itemizes the insurance refund separately. The refund submitted for approval uses the same calculation and cannot exceed the remaining refundable payment. Use service metadata and the original booking terms for legacy invoices. Automatic compensation and renewal pricing remain separate work.
 - Customer terms sections 1–10 map to BR-FIN-01/04/05, BR-RSV-05, BR-RSV-04 and BR-OPS-02, BR-ACC and BR-TRF, BR-INS and FR-7-12–18, BR-REN-01, BR-FIN-02, BR-REN-02–04, refund approval and FR-1-14 respectively. No QueenKho hourly cancellation schedule, forced warehouse transfer or automatic refund confirmation applies.
 
 
@@ -909,7 +910,7 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 | Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, fee catalog (late fee locked at 150 %), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Missing: unit type and price range editing (FR-4-02, FR-4-03), BOM late fee waiver (FR-4-12), insurance plans (FR-4-15, FR-4-16). Revenue is partially implemented (FR-4-10, #167). Compensation payouts are pending FR-7-16. No arbitrary period or unit type filter, one CSV export only (FR-4-11). |
 | Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, the 21:00 due time and the 30-day assignment window are missing (FR-5-09, FR-5-10, FR-5-15). The FM assigns check-ins and move-outs (FR-5-14). **The FM cannot set facility prices (FR-5-05)**: setting rates and fees is allowed for BOM and Admin only; the FM can only view them. Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
-| Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. **Goods insurance and compensation are not implemented** (FR-1-14, FR-1-15, FR-7-12 to FR-7-18, BR-INS-01 to BR-INS-06); planned after the demo. |
+| Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. The booking premium and its cancellation refund are implemented (BR-INS-06). Compensation claims remain planned (FR-7-12 to FR-7-18). |
 | Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22. Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL), NFR-24 (no health endpoint). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |
 | Admin | Accounts, roles, logs | 🟡 | Users, roles, facility assignment, audit logs, login history exist. **Locked accounts keep working sessions (FR-8-06)**: JWT validation does not check user status, so a locked user's existing token stays valid until it expires (up to 8 hours). |
 
@@ -923,7 +924,7 @@ Decisions the team must confirm with the teacher:
 2. **Cancellation policy (BR-RSV-05):** decided on 13/12/2026 (#152). ≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %. The deposit is always refunded. The booking fee is never refunded. No-show (FR-2-11) is still open.
 3. **Liquidation threshold (BR-REN-04):** confirm the 30-day default used by the code, and the required notices before goods can be disposed of.
 4. **Transfers:** whether changing facility, upgrade and downgrade are all allowed, and who approves each case (ROADMAP §0).
-5. **Goods insurance and compensation:** in scope after the demo (BR-INS-01 to BR-INS-06), following the lecturer's feedback of 04/11/2026 to teams with this topic. To confirm: the plan values and caps (BR-INS-01, BR-INS-02), the premium refund on cancellation (BR-INS-06), whether the customer can change the plan during an agreement, and the check-in handover photos. Photos are the evidence for claims (FR-7-14) but are not taken at check-in now (D15).
+5. **Goods insurance and compensation:** in scope after the demo (BR-INS-01 to BR-INS-06), following the lecturer's feedback of 04/11/2026 to teams with this topic. To confirm: the plan values and caps (BR-INS-01, BR-INS-02), whether the customer can change the plan during an agreement, and the check-in handover photos. Photos are the evidence for claims (FR-7-14) but are not taken at check-in now (D15).
 6. **Appointments:** slot length and capacity per slot.
 7. **Unit status transitions:** confirm the strict model in [section 6.1](#61-storage-unit) (then the code guard must be tightened), or document which extra manual transitions staff are allowed to make.
 8. **Revenue definition (FR-4-10):** confirm that the insurance premium counts as rental revenue and that net revenue subtracts compensation paid out. The dashboard now excludes held deposits. Confirm the allocation of partial payments and tax on cancellation refunds.

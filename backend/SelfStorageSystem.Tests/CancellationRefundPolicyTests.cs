@@ -246,6 +246,53 @@ public class CancellationRefundPolicyTests
         Assert.Equal(ReservationStatusConstants.Cancelled, (await db.Reservations.SingleAsync()).Status);
     }
 
+    [Theory]
+    [InlineData(3, 100, 2_124_000)]
+    [InlineData(2, 50, 1_574_000)]
+    [InlineData(0, 0, 1_024_000)]
+    [InlineData(0, 0, 1_024_000, true)]
+    public async Task PaidPremiumIsReturnedBeforeCheckInWithoutVat(int days, int percent, decimal expected, bool legacy = false)
+    {
+        await using var db = CreateDb();
+        await SeedPaidReservationAsync(db, PolicyVersionHelper.GetBusinessToday().AddDays(days), 2_179_000m);
+        var invoice = await db.Invoices.SingleAsync();
+        invoice.PaidAmount = invoice.TotalAmount = 2_179_000m;
+        invoice.SubtotalAmount += 24_000m;
+        invoice.InvoiceLines.Add(new InvoiceLine
+        {
+            LineType = "service", Description = "Goods protection", Quantity = 12,
+            UnitPrice = 2000, LineAmount = 24_000,
+            Metadata = legacy ? "{}" : """{"serviceKind":"goods_insurance"}"""
+        });
+        if (legacy) db.BookingTerms.Add(new BookingTerms { ReservationId = ReservationId, Months = 12, Premium = 24_000 });
+        await db.SaveChangesAsync();
+
+        var preview = await Service(db).GetCancellationPreviewAsync(CustomerId, ReservationId);
+        Assert.Equal(24_000m, preview.InsuranceRefund);
+        Assert.Equal(1_100_000m, preview.RentPaid);
+        Assert.Equal(percent, preview.RentRefundPercent);
+        Assert.Equal(expected, preview.RefundTotal);
+        Assert.Equal(invoice.PaidAmount, preview.RefundTotal + preview.NonRefundable);
+        var result = await Service(db).CancelReservationWithResultAsync(CustomerId, ReservationId);
+        Assert.Equal(expected, result.RefundAmount);
+        Assert.Equal(expected, (await db.Refunds.SingleAsync()).Amount);
+    }
+
+    [Fact]
+    public async Task CheckedInAtBlocksCancellationEvenForDraftAgreement()
+    {
+        await using var db = CreateDb();
+        await SeedPaidReservationAsync(db, PolicyVersionHelper.GetBusinessToday(), 2_155_000m);
+        (await db.RentalAgreements.SingleAsync()).CheckedInAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        var preview = await Service(db).GetCancellationPreviewAsync(CustomerId, ReservationId);
+        Assert.False(preview.CanCancel);
+        Assert.Equal(0m, preview.RefundTotal);
+        await Assert.ThrowsAsync<AppConflictException>(() =>
+            Service(db).CancelReservationWithResultAsync(CustomerId, ReservationId));
+        Assert.Empty(await db.Refunds.ToListAsync());
+    }
+
     [Fact]
     public async Task Cancel_SpreadsTheRefundOverPaymentsOldestFirst()
     {

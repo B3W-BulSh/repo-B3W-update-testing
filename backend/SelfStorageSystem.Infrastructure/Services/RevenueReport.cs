@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SelfStorageSystem.Contracts.Admin;
 using SelfStorageSystem.Domain.Constants;
@@ -11,16 +10,6 @@ namespace SelfStorageSystem.Infrastructure.Services;
 // Read-only FR-4-10 projection shared by Admin, BOM and facility dashboards.
 internal sealed class RevenueReport
 {
-    private static bool IsInsurance(string metadata, bool matchesLegacyTerms)
-    {
-        if (metadata == "{}") return matchesLegacyTerms;
-        using var json = JsonDocument.Parse(metadata);
-        var root = json.RootElement;
-        return root.ValueKind == JsonValueKind.Object &&
-            root.TryGetProperty("serviceKind", out var kind) &&
-            kind.ValueKind == JsonValueKind.String && kind.ValueEquals(InvoiceServiceKind.GoodsInsurance);
-    }
-
     public RevenueBreakdownDto Lifetime { get; } = new();
     public RevenueBreakdownDto ThisMonth { get; } = new();
     public RevenueBreakdownDto LastMonth { get; } = new();
@@ -95,7 +84,7 @@ internal sealed class RevenueReport
             var tax = row.TaxAmount != 0 ? row.TaxAmount : row.Lines.Where(l => l.LineType == Line.Tax).Sum(l => l.Amount);
             // Paid lines are immutable. Older bookings wrote one untagged service for the entire term.
             var insurance = row.Lines.Where(l => l.LineType == Line.Service &&
-                IsInsurance(l.Metadata, l.MatchesTerms)).Sum(l => l.Amount);
+                InsurancePremiumLine.Matches(l.Metadata, l.MatchesTerms)).Sum(l => l.Amount);
             var fees = row.Lines.Where(l => l.LineType is not
                 (Line.Rent or Line.Renewal or Line.Deposit or Line.Discount or Line.Tax)).Sum(l => l.Amount) - insurance;
 
@@ -125,7 +114,8 @@ internal sealed class RevenueReport
                 var premium = Share(insurance);
                 var unallocated = payment.Amount - amount;
                 balance.Deposit += principal;
-                var receipt = new Receipt { Excess = unallocated, Tax = vat, Taxable = amount - principal };
+                balance.Premium += premium;
+                var receipt = new Receipt { Excess = unallocated, Tax = vat, Taxable = amount - principal - premium };
                 report.Post(payment.At, x =>
                 {
                     x.GrossReceipts += payment.Amount;
@@ -167,7 +157,7 @@ internal sealed class RevenueReport
 
     private sealed class Balance
     {
-        public decimal Deposit;
+        public decimal Deposit, Premium;
     }
     private sealed class Receipt
     {
@@ -188,9 +178,12 @@ internal sealed class RevenueReport
         var moveOut = Matches("REFUND-MOVEOUT-") || Matches(PaymentConstants.RefundMoveOutPrefix) || Matches("REFUND-AGR-");
         var deposit = cancellation || moveOut ? Math.Min(b.Deposit, remaining) : 0m;
         b.Deposit -= deposit;
+        // A pre-check-in cancellation returns the non-taxable premium before any rent.
+        var premium = cancellation ? Math.Min(b.Premium, remaining - deposit) : 0m;
+        b.Premium -= premium;
         // Cancellation refunds contain VAT on the refunded rent. No separate tax line
         // exists on refunds, so prorate the source receipt's VAT over its gross taxable part.
-        var taxable = Math.Clamp(remaining - deposit, 0, Math.Max(0, receipt.Taxable));
+        var taxable = Math.Clamp(remaining - deposit - premium, 0, Math.Max(0, receipt.Taxable));
         var tax = cancellation && receipt.Taxable > 0
             ? Math.Round(receipt.Tax * taxable / receipt.Taxable, MidpointRounding.AwayFromZero) : 0m;
         receipt.Tax -= tax;

@@ -122,6 +122,21 @@ public class RevenueReportTests
         Assert.Equal(0, (await RevenueReport.CalculateAsync(db, 23, default)).Lifetime.NetRevenue);
     }
 
+    [Theory]
+    [InlineData(4000, 0)]
+    [InlineData(5600, 150)]
+    public async Task CancellationReturnsDepositAndPremiumBeforeAllocatingVat(decimal amount, decimal tax)
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight.AddHours(2));
+        await using var db = Database();
+        db.Invoices.Add(Bill(Receipt(1, 7200, Midnight)));
+        db.Refunds.Add(Refund(1, amount, "REFUND-CANCEL-RSV-3-1"));
+        await db.SaveChangesAsync();
+        var report = await RevenueReport.CalculateAsync(db, null, default);
+        Assert.Equal(tax, report.Lifetime.TaxReturned);
+        Assert.Equal(4900m - (amount - 2000m - tax), report.Lifetime.NetRevenue);
+    }
+
     [Fact]
     public async Task ExtraPaymentAndItsRefundDoNotInflateRevenue()
     {
