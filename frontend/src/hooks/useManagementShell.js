@@ -118,6 +118,7 @@ export function useManagementShell() {
     badge: "OPERATIONS",
     items: [
       { id: "manager-refund-approvals", label: t("nav.refund_approvals", "Refund Approvals"), icon: "currency_exchange", to: "/manager/refund-approvals" },
+      { id: "manager-charge-proposals", label: t("fm.charges.title"), icon: "receipt_long", to: "/manager/charge-proposals" },
       { id: "manager-agreements", label: t("nav.agreements", "Agreements"), icon: "contract", to: "/manager/agreements" },
       { id: "manager-delinquent-cases", label: t("nav.overdue", "Overdue"), icon: "assignment_late", to: "/manager/delinquent-cases" },
     ],

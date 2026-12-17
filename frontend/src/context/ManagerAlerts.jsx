@@ -25,7 +25,9 @@ function FacilityAlerts({ children }) {
   const { facilityId, loading: facilityLoading, pendingTransfers = [], transferUnavailable } = useManagerFacility();
   const { lang, t } = useLanguage();
   const isEn = lang === "en";
-  const dashboard = useLocation().pathname.startsWith("/manager/dashboard");
+  const { pathname } = useLocation();
+  const dashboard = pathname.startsWith("/manager/dashboard");
+  const reviewingCharges = pathname === "/manager/charge-proposals";
   const sequence = useRef(0);
   const [state, setState] = useState({ data: null, units: [], agreements: [], expiring: [], debts: [], charges: [], refunds: [] });
   const [staffList, setStaffList] = useState([]);
@@ -76,7 +78,7 @@ function FacilityAlerts({ children }) {
     // Defer until the facility is resolved and discard superseded requests.
     const timer = setTimeout(load, 0);
     return () => clearTimeout(timer);
-  }, [load]);
+  }, [load, reviewingCharges]);
 
   const { data, units, expiring, debts, charges, refunds } = state;
 

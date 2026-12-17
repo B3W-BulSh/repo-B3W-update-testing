@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowRightLeft, CalendarCheck, ChartNoAxesCombined, CircleDollarSign, FileSignature, Headset, LayoutGrid, PackageOpen, ReceiptText, UserRoundCog, Users, Warehouse } from "lucide-react";
+import { ArrowRightLeft, CalendarCheck, ChartNoAxesCombined, CircleDollarSign, ClipboardCheck, FileSignature, Headset, LayoutGrid, PackageOpen, ReceiptText, UserRoundCog, Users, Warehouse } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import BrandLogo from "./BrandLogo";
@@ -8,12 +8,12 @@ const sections = [
   ["Tổng quan", "Overview", ["dashboard"]],
   ["Vận hành", "Operations", ["units", "reservations", "transfer-requests", "expiring-contracts", "tickets"]],
   ["Nhân sự", "People", ["users"]],
-  ["Tài chính", "Finance", ["refund-approvals", "agreements", "delinquent-cases"]],
+  ["Tài chính", "Finance", ["refund-approvals", "charge-proposals", "agreements", "delinquent-cases"]],
 ];
 const icons = {
   dashboard: ChartNoAxesCombined, reservations: CalendarCheck, units: LayoutGrid,
   "transfer-requests": ArrowRightLeft, tickets: Headset, "expiring-contracts": PackageOpen,
-  users: Users, "refund-approvals": CircleDollarSign,
+  users: Users, "refund-approvals": CircleDollarSign, "charge-proposals": ClipboardCheck,
   agreements: FileSignature, "delinquent-cases": ReceiptText,
 };
 
