@@ -49,8 +49,8 @@ Chỉ chạy local: SQL Server, `localhost`, nhánh `dev`. Từ 18/12/2026 nhóm
 
 ## Kiểm tra đã chạy
 
-- `node .claude/skills/architecture-diagram/references/spec.js lint docs/architecture/interactive/architecture.html`: **lint OK** (exit `0`, `0` error, `0` warning).
-- `spec.js diff --level=3` (so với `4a12c96`) và `spec.js export --mermaid --level=3`: chạy thành công.
+- Lint sơ đồ (công cụ của skill `architecture-diagram` trên máy Tester, không có trong repo): **lint OK** (exit `0`, `0` lỗi, `0` cảnh báo).
+- So sánh với bản `4a12c96` và xuất các sơ đồ Mermaid bên dưới bằng cùng công cụ: chạy thành công.
 
 ### Đăng nhập (POST /api/v1/auth/login) (Local (dev))
 
