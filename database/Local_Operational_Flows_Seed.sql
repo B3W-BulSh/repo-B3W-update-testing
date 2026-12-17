@@ -1,6 +1,6 @@
 -- Idempotent local/demo operational seed for GoBox.
 -- Run AFTER scripts/sync-team-db.ps1 so facilities, V2 units, rates, policy_versions and base accounts exist.
--- Keeps 19/24 units free so live booking demos remain unblocked.
+-- Fresh demo catalog: 11 of 24 units available (2 HCM-TD, 9 HN-CG) before background jobs run.
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 GO
