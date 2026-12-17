@@ -9,6 +9,16 @@ Trước khi làm việc, đọc và tuân theo:
 - [SOUL.md](SOUL.md): vai trò cố vấn, nói đúng sự thật, không khen nịnh, bắt buộc mở GitHub Issue khi bắt được lỗi.
 - [WORKFLOW.md](WORKFLOW.md): quy trình nhánh, PR vào `dev`, CI, và quy tắc repo nộp bài.
 
+## Chuẩn bị database trước khi chạy project
+
+Trước khi chạy `backend`/`frontend` để kiểm thử hoặc demo local, **bắt buộc** đồng bộ database `GoBox` và nạp dữ liệu vận hành mẫu bằng:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1 -SeedOperationalFlows
+```
+
+(Thêm `-Fresh` nếu máy chưa có database `GoBox`; xem [database/README.md](database/README.md) nếu cần thay thế database cũ. Đảm bảo `DefaultConnection` trong `appsettings.json` trỏ đúng `localhost` / `GoBox`.)
+
 ## Tiêu đề PR
 
 Trước khi push, chuẩn bị hoặc kiểm tra tiêu đề PR theo mẫu `[DD/MM][Tên] - Loại(phạm vi): Nội dung tổng quát`. Dùng `Fix` hoặc `Feature` với phạm vi `fe`, `be` hoặc `srs`. Xem ví dụ ở mục 4.2 của [WORKFLOW.md](WORKFLOW.md).

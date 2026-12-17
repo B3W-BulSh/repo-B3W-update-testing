@@ -105,6 +105,14 @@ GitHub đang bảo vệ `dev` và `main`: không push thẳng, không force push
 
 ### 4.2. Quy trình cho một việc
 
+**Bắt buộc trước khi chạy project local:** đồng bộ database `GoBox` và nạp dữ liệu mẫu các luồng trước khi khởi động API/UI:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1 -SeedOperationalFlows
+```
+
+(Thêm `-Fresh` nếu máy chưa có database `GoBox`, hoặc làm theo [database/README.md](database/README.md) để thay thế database cũ; đảm bảo `DefaultConnection` trỏ tới `localhost` / `GoBox`.)
+
 ```bash
 # 1. Pull trước khi làm bất kỳ việc gì
 git switch dev
