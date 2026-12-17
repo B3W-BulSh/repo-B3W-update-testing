@@ -152,6 +152,11 @@ public partial class FacilityManagerService : IFacilityManagerService
                 Subject = t.Subject,
 
                 Description = t.Description,
+                Attachments = t.TicketAttachments
+                    .Where(file => file.UploadedBy == t.CustomerId)
+                    .OrderBy(file => file.Id)
+                    .Select(file => new ManagerTicketAttachmentDto(file.Id, file.FileName, file.MimeType, file.ObjectUrl))
+                    .ToList(),
 
                 Status = t.Status,
 

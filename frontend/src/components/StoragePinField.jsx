@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "motion/react";
 import { Check, Eye, EyeOff } from "lucide-react";
 
 // Adapted from DesignBookmark OTP Code (designbookmark.com/motion/otp-code).

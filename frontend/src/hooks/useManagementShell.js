@@ -62,7 +62,8 @@ export function useManagementShell() {
       { id: "admin-pricing", label: t("nav.pricing", "Pricing Table"), icon: "payments", to: "/admin/pricing" },
       { id: "admin-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/admin/policies" },
       { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin/users" },
-      { id: "admin-audit-log", label: t("nav.audit_logs", "Audit & Login Logs"), icon: "history", to: "/admin/audit-log" },
+      { id: "admin-audit-log", label: label("Nhật ký hoạt động", "Audit logs"), icon: "history", to: "/admin/audit-log" },
+      { id: "admin-login-history", label: label("Lịch sử đăng nhập", "Login history"), icon: "login", to: "/admin/login-history" },
     ],
   };
 

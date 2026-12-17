@@ -121,7 +121,7 @@ test("Manager dashboard shows facility data, interactive schedule and navigation
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
   await page.locator(".fm-sections a").nth(1).click();
-  await page.getByRole("button", { name: "Toggle navigation menu" }).click();
+  await page.getByRole("button", { name: /^(Mở trình đơn|Toggle navigation menu)$/ }).click();
   await expect(links).toHaveCount(5);
   await page.locator('.fm-rail a[href="/manager/units"]:visible').click();
   await expect(page.locator(".unit-map")).toBeVisible();
@@ -275,4 +275,33 @@ test("Manager task board belongs to Overview only and replaces the old shifts pa
   await expect(links).toHaveText(["Số liệu", "Bảng việc"]);
   await expect(page.locator(".fm-work-board input[type=date]").first()).toBeVisible();
   expect(shiftRequests).toEqual([]);
+});
+
+test("Unassigned filter includes returns and opens the matching agreement", async ({page,request})=>{
+  const manager = ROLE_ACCOUNTS.find(m=>m.role==="Facility Manager");
+  const dueAt = new Date().toISOString();
+  await page.route("**/manager/facilities/*/dashboard*", async route=>{
+    const response = await fetchDashboard(route);
+    const json = await response.json();
+    json.data.dailySchedule.workItems = [
+      {source:"return",id:17,type:"check_out",title:"AGR/17",dueAt},
+      {source:"ticket",id:15,type:"support",title:"T-15",dueAt,assignee:"Staff A"},
+      {source:"reservation",id:18,type:"check_in",title:"RSV-18",dueAt,assignee:null}
+    ];
+    await route.fulfill({response,json});
+  });
+  await page.route("**/manager/facilities/*/expiring-cases*",route=>route.fulfill({json:{success:true,data:[
+    {id:17,agreementNo:"AGR/OTHER",unitCode:"C1",isMoveOutRequested:true},
+    {id:99,agreementNo:"AGR/17",unitCode:"B2",isMoveOutRequested:true}
+  ]}}));
+  await signInViaApi(page,request,manager.email,"/manager/dashboard");
+  await page.locator('a[href*="assignment=unassigned"]').filter({hasText:"2"}).click();
+  await expect(page.getByText("T-15",{exact:false})).toHaveCount(0);
+  await expect(page.getByText("RSV-18")).toBeVisible();
+  await page.unroute("**/manager/facilities/*/dashboard*");
+  await page.getByRole("link",{name:/AGR\/17/}).click();
+  await expect(page.getByRole("dialog").getByText("AGR/17")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.unrouteAll({behavior:"wait"});
 });

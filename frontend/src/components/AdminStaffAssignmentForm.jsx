@@ -55,7 +55,7 @@ export default function AdminStaffAssignmentForm({
     // Auto-resolve role based on existing employee roles (default to Staff or Manager)
     const roleList = userRoles || user?.roles || employee?.roles || [];
     const isManager = roleList.some((r) =>
-      String(r?.code || r?.name || r || "").toLowerCase().includes("manager")
+      [USER_ROLES.FACILITY_MANAGER, USER_ROLES.MANAGER].includes(String(r?.code || r?.name || r || "").toLowerCase())
     );
     const targetRole = isManager ? USER_ROLES.FACILITY_MANAGER : USER_ROLES.FACILITY_STAFF;
     const targetEmployeeId = employee?.userId || user?.id;

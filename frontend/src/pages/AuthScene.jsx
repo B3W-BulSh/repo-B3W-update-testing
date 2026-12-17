@@ -2,7 +2,7 @@ import { siteUrl } from "../config/portals";
 import BrandLogo from "../components/BrandLogo";
 import { useRef, useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import GridGradientBackground from "@/components/ui/grid-gradient-background";
 import { useAuth } from "../context/AuthContext";
 import { useLogin } from "../hooks/useLogin";

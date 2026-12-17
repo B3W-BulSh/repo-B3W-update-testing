@@ -962,6 +962,11 @@ public class FacilityStaffServiceTests
         db.Reservations.AddRange(rsv1, rsv2);
         db.RentalAgreements.AddRange(agr1, agr2);
         db.MoveOutRequests.AddRange(mo1, mo2);
+        db.Inspections.Add(new Inspection
+        {
+            AgreementId = agr1.Id, FacilityId = 1, InspectedBy = 3,
+            InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft
+        });
         db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 302, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
         await db.SaveChangesAsync();
 
@@ -1608,6 +1613,11 @@ public class FacilityStaffServiceTests
         db.RentalAgreements.Add(agr);
         db.MoveOutRequests.Add(mo);
         db.Refunds.Add(refund);
+        db.Inspections.Add(new Inspection
+        {
+            AgreementId = agr.Id, FacilityId = 1, InspectedBy = 3,
+            InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft
+        });
         db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 301, EmployeeId = 3, FacilityId = 1, AssignmentRole = RoleConstants.FacilityStaff, StartsAt = now.AddDays(-5) });
         await db.SaveChangesAsync();
 

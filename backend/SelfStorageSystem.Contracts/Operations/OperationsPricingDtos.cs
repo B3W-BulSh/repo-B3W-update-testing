@@ -87,6 +87,9 @@ public class OperationsFeeDto
 
 public class OperationsUpsertFeeRequest : IValidatableObject
 {
+    // An explicit create must not overwrite a rule with the same scope, code and start date.
+    public bool CreateOnly { get; set; }
+
     [Range(OperationsConstants.MinEntityId, long.MaxValue)]
     public long? Id { get; set; }
 

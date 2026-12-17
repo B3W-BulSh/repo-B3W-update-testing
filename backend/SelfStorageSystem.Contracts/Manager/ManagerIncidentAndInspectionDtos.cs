@@ -45,8 +45,12 @@ public class ManagerCreateTicketRequest
     }
 }
 
+public record ManagerTicketAttachmentDto(long Id, string FileName, string MimeType, string ObjectUrl);
+
 public class ManagerTicketDetailDto
 {
+    public List<ManagerTicketAttachmentDto> Attachments { get; set; } = new();
+
     public long Id { get; set; }
     public string TicketNo { get; set; } = string.Empty;
     public long FacilityId { get; set; }

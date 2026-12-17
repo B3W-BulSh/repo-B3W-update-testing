@@ -49,7 +49,6 @@ export default defineConfig(({ mode, command }) => {
         '@microsoft/signalr',
         'axios',
         'clsx',
-        'framer-motion',
         'lenis',
         'lucide-react',
         'motion/react',

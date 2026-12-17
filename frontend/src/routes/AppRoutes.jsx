@@ -66,6 +66,7 @@ const AdminDashboard = lazy(() => import("../pages/AdminDashboard"));
 const AdminUsers = lazy(() => import("../pages/AdminUsers"));
 const AdminUserDetail = lazy(() => import("../pages/AdminUserDetail"));
 const AdminCrudPage = lazy(() => import("../pages/AdminCrudPage"));
+const AdminLoginHistory = lazy(() => import("../pages/AdminLoginHistory"));
 const AdminAuditLog = lazy(() => import("../pages/AdminAuditLog"));
 const AdminPoliciesPage = lazy(() => import("../pages/AdminPoliciesPage"));
 const ManagerPricing = lazy(() => import("../pages/ManagerPricing"));
@@ -263,6 +264,7 @@ function AppRoutes() {
               <Route path="/admin/facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />
+              <Route path="/admin/login-history" element={<AdminLoginHistory />} />
               <Route path="/admin/audit-log" element={<AdminAuditLog />} />
               <Route path="/admin/pricing" element={<ManagerPricing />} />
               <Route path="/admin/policies" element={<AdminPoliciesPage />} />

@@ -85,3 +85,27 @@ test("Manager public reply stays separate from internal notes", async ({ page, r
   await page.locator(".ib-compose .ib-main").click();
   await expect.poll(() => reply).toMatchObject({ body: "On the way", isInternal: false });
 });
+
+test("Manager previews and opens a customer's protected ticket attachment", async ({ page, request }) => {
+  const attachments = [
+    { id: 1, fileName: "door.png", mimeType: "image/png", objectUrl: "/uploads/u1/door.png" },
+    { id: 2, fileName: "unsafe.pdf", mimeType: "application/pdf", objectUrl: "javascript:alert(1)" },
+  ];
+  const authorized = [];
+  await page.route("**/api/v1/manager/tickets**", route => ok(route, route.request().url().includes("/80999/") ? [] : [{ ...ticket, attachments }]));
+  await page.route("**/uploads/u1/door.png", route => {
+    authorized.push(Boolean(route.request().headers().authorization));
+    return route.fulfill({ contentType: "image/png", body: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64") });
+  });
+  await signInViaApi(page, request, email("Facility Manager"), "/manager/tickets");
+  await page.locator(".ib-list").getByText("TK-80999").click();
+  const image = page.getByRole("button", {name: "door.png"});
+  await expect(image.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByText("unsafe.pdf")).toHaveCount(0);
+  const popup = page.waitForEvent("popup");
+  await image.click();
+  await expect(await popup).toHaveURL(/^blob:/);
+  expect(authorized.length).toBeGreaterThanOrEqual(2);
+  expect(authorized.every(Boolean)).toBe(true);
+});

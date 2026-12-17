@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, Info, Plus, Search, UserRoundPlus } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import managerService from "../api/managerCoreService";
-import { localDay, workForDay, workStates, workTypes } from "../domain/usecases/managerWork";
+import { localDay, isUnassigned, workForDay, workStates, workTypes } from "../domain/usecases/managerWork";
 
 const board = "/manager/dashboard?tab=tasks";
 export function TodaySummary({ items }) {
@@ -20,6 +20,9 @@ export function TodaySummary({ items }) {
         return (i < 4 || count > 0) && <Link key={type} to={board + "&type=" + type}>{t("work."+type)}<b>{count}</b></Link>;
       })}
       <div className="flex flex-wrap gap-2 py-2 text-xs font-semibold">
+        <Link className="rounded-full border px-2 py-1 hover:underline" to={board + "&assignment=unassigned"}>
+          {t("work.none")} · {items.filter(isUnassigned).length}
+        </Link>
         {workStates.map(state => <Link key={state} className="rounded-full border px-2 py-1 hover:underline"
           to={board + "&state=" + state}>{t("work."+state)} · {items.filter(w => w.state === state).length}</Link>)}
       </div>
@@ -91,6 +94,7 @@ export default function ManagerTodayWork({ schedule, now, staff, facilityId, ref
     setParams(next, { replace: true });
   }
   const list = items.filter(w => ["type","state"].every(k => !params.get(k) || w[k] === params.get(k))
+    && (params.get("assignment") !== "unassigned" || isUnassigned(w))
     && [w.title, w.assignee, t("work."+w.type)].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div className="fm-heading fm-board-title">
@@ -113,6 +117,11 @@ export default function ManagerTodayWork({ schedule, now, staff, facilityId, ref
           <option value="">{t(key==="type"?"work.type":"work.status")} · {t("work.all")}</option>
           {options.map(k=><option key={k} value={k}>{t("work."+k)}</option>)}
         </select>)}
+      <select className={field} aria-label={t("work.responsible")} value={params.get("assignment") || ""}
+        onChange={e=>filter("assignment",e.target.value)}>
+        <option value="">{t("work.responsible")} · {t("work.all")}</option>
+        <option value="unassigned">{t("work.none")}</option>
+      </select>
       <label className="fm-task-search"><Search size={17}/><input type="search" className={field+" grow"} placeholder={t("work.search")} aria-label={t("work.search")} value={search} onChange={e=>setSearch(e.target.value)}/></label>
     </div>
     {notice && <p className="py-2 font-semibold" role="status">{notice}</p>}
@@ -122,7 +131,7 @@ export default function ManagerTodayWork({ schedule, now, staff, facilityId, ref
     </div>}
     {!list.length && <p className="py-6 text-center">{t("work.empty")}</p>}
     {list.map(w => {
-      const url = { return: "/manager/expiring-contracts", ticket: "/manager/tickets?q="+encodeURIComponent(w.title.split(" · ")[0]) }[w.source];
+      const url = { return: "/manager/expiring-contracts?agreementNo="+encodeURIComponent(w.title), ticket: "/manager/tickets?q="+encodeURIComponent(w.title.split(" · ")[0]) }[w.source];
       return <article className="fm-work-row items-center gap-3 border-b py-4" key={w.source+w.id}>
         <div className="min-w-0 break-words"><strong>{w.urgent && t("work.urgent")+" · "}{t("work."+w.type)}</strong>
           <div>{url ? <Link className="underline" to={url}>{w.title} ↗</Link> : w.title}</div><MaintenanceDetails task={w}/></div>

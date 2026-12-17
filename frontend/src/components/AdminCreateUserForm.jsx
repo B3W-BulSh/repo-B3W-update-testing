@@ -25,6 +25,7 @@ export default function AdminCreateUserForm({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const submitting = useRef(false);
+  const canAssignFacility = [USER_ROLES.FACILITY_STAFF, USER_ROLES.FACILITY_MANAGER].includes(form.role);
   const isEmployee = form.role !== USER_ROLES.CUSTOMER;
 
   async function submit(event) {
@@ -36,7 +37,7 @@ export default function AdminCreateUserForm({
       setError("Please provide a valid full name, email, and password.");
       return;
     }
-    const facilityId = form.initialFacilityId === "" ? null : Number(form.initialFacilityId);
+    const facilityId = !canAssignFacility || form.initialFacilityId === "" ? null : Number(form.initialFacilityId);
     if (isEmployee && facilityId !== null && (!Number.isSafeInteger(facilityId) || facilityId <= 0)) {
       setError("Facility ID must be a positive integer.");
       return;
@@ -154,7 +155,7 @@ export default function AdminCreateUserForm({
               onChange={(event) => setForm({ ...form, role: event.target.value })}
               className="reference-select"
             >
-              {(roles || []).filter(([value]) => value !== "business_operations_manager").map(([value, label]) => (
+              {(roles || []).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -180,7 +181,7 @@ export default function AdminCreateUserForm({
                   onChange={(event) => setForm({ ...form, hireDate: event.target.value })}
                 />
               </label>
-              <label className="block">
+              {canAssignFacility && <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">Initial Facility ID</span>
                 <input
                   type="number"
@@ -191,7 +192,7 @@ export default function AdminCreateUserForm({
                   className="reference-input"
                   placeholder="Facility ID"
                 />
-              </label>
+              </label>}
             </>
           )}
         </fieldset>

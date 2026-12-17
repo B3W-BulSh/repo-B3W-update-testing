@@ -1,3 +1,4 @@
+export const isUnassigned = item => !item.assignee?.trim();
 export const workTypes = ["check_in", "check_out", "inspection", "support", "maintenance", "other"];
 export const workStates = ["open", "in_progress", "overdue"];
 export const localDay = time => new Date(time).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });

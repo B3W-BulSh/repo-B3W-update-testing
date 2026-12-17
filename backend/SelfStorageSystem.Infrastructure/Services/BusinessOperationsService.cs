@@ -260,6 +260,8 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             ? await db.FeeRules.FirstOrDefaultAsync(f => f.Id == request.Id, ct)
             : await db.FeeRules.FirstOrDefaultAsync(f => f.FacilityId == request.FacilityId &&
                 f.Code.ToUpper() == code && f.ValidFrom == request.ValidFrom, ct);
+        if (request.CreateOnly && existing is not null)
+            throw AppException.FromError(OperationsErrors.FeeOverlap);
         if (request.Id.HasValue && existing is null)
             throw AppException.FromError(OperationsErrors.FeeNotFound);
         var id = existing?.Id ?? 0;
@@ -500,7 +502,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                  basis.GetString() != "daily_rent" ||
                  (doc.RootElement.TryGetProperty("start_day", out var day) &&
                   (day.ValueKind != JsonValueKind.Number || !day.TryGetInt32(out var start) || start != 1))))
-                throw AppException.FromError(OperationsErrors.InvalidRequest);
+                throw AppException.FromError(OperationsErrors.InvalidLateFee);
             return doc.RootElement.GetRawText();
         }
         catch (JsonException) { throw AppException.FromError(OperationsErrors.InvalidRequest); }

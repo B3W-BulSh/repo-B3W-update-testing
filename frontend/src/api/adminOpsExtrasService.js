@@ -6,6 +6,9 @@ const unwrap = (res, fallback) => {
 };
 
 export default {
+  async getPricingFees(params) {
+    return unwrap(await apiClient.get("/admin/pricing/fees", { params }), "Không tải được biểu phí.");
+  },
   async getPricingRates(facilityId, params) {
     const res = await apiClient.get("/admin/pricing/rates", { params: { ...params, facilityId } });
     return unwrap(res, "Không tải được biểu giá.");

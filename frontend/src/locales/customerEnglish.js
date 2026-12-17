@@ -346,7 +346,7 @@ export const customerEnglish = {
   "Đơn đặt chưa thanh toán được giữ chỗ bao lâu?": "How long is an unpaid booking held?",
   "Xem thời gian còn lại ở mục “Hạn thanh toán” trên trang QR. Nếu hết hạn, kiểm tra trạng thái đơn trước khi chuyển tiền hoặc đặt lại.": "Check the countdown on the QR payment page. If the hold expires, check the booking status before transferring money or booking again.",
   "Tôi có thể hủy đơn đặt kho không?": "Can I cancel a storage booking?",
-  "Nếu chưa chuyển tiền, chọn “Hủy giữ chỗ” trên trang thanh toán QR. Nếu đã thanh toán, mở “Kho của tôi” và chọn “Hủy trước ngày nhận kho” nếu có. Kiểm tra khoản hoàn dự kiến trước khi xác nhận.": "Before paying, select Cancel hold on the QR payment page. After payment, open My units and select Cancel before move-in if available. Review the estimated refund before confirming.",
+  "Nếu chưa chuyển tiền, chọn “Hủy giữ chỗ” trên trang thanh toán QR. Nếu đã thanh toán, mở “Kho của tôi” và chọn “Hủy đặt kho” nếu có. Kiểm tra khoản hoàn dự kiến trước khi xác nhận.": "Before paying, select Cancel hold on the QR payment page. After payment, open My units and select Cancel rental if available. Review the estimated refund before confirming.",
   "VietQR, tiền cọc, hóa đơn và lịch sử thanh toán": "VietQR, deposits, invoices and payment history",
   "GoBox hỗ trợ hình thức thanh toán nào?": "Which payment methods does GoBox support?",
   "Quét mã VietQR trên phiếu thanh toán bằng ứng dụng ngân hàng. Giữ nguyên số tiền và nội dung chuyển khoản để GoBox đối soát tự động.": "Scan the VietQR code on your payment slip with your banking app. Keep the amount and transfer reference unchanged so GoBox can match your payment.",

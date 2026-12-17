@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
 import { apiErrorText } from "../domain/usecases/apiErrorText";

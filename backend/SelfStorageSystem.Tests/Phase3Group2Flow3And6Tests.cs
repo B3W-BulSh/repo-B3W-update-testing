@@ -156,10 +156,21 @@ public class Phase3Group2Flow3And6HttpTests
         }
 
         string[] prefixes = ["/api/staff", "/api/v1/staff"];
+        async Task AssertListed(bool expected)
+        {
+            foreach (var prefix in prefixes)
+            {
+                var response = await staff.GetFromJsonAsync<ApiResponse<List<StaffMoveOutSummaryDto>>>(
+                    $"{prefix}/move-outs?facilityId=1", JsonOpts);
+                Assert.Equal(expected ? 1 : 0, response!.Data!.Count(m => m.AgreementId == agreementId));
+            }
+        }
+        await AssertListed(false);
         foreach (var prefix in prefixes)
             await AssertDenied($"{prefix}/move-outs/{moveOut.Id}/inspect");
 
         var draftId = await Assign(20);
+        await AssertListed(true);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
@@ -173,6 +184,7 @@ public class Phase3Group2Flow3And6HttpTests
             await db.SaveChangesAsync();
         }
         Assert.Equal(draftId, await Assign(21));
+        await AssertListed(false);
         foreach (var prefix in prefixes)
         {
             await AssertDenied($"{prefix}/move-outs/{moveOut.Id}/inspect");
@@ -358,6 +370,8 @@ public class Phase3Group2Flow3And6HttpTests
             new ManagerAssignInspectionRequest { EmployeeId = 20 });
         assignment.EnsureSuccessStatusCode();
 
+        var assigned = await staff1.GetFromJsonAsync<ApiResponse<List<StaffMoveOutSummaryDto>>>("/api/v1/staff/move-outs", JsonOpts);
+        Assert.Contains(assigned!.Data!, item => item.AgreementId == agrId);
         var inspectResp = await staff1.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
             OverallCondition: "good",
             Summary: "Clean unit",
