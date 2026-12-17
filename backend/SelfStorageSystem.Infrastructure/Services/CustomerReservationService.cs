@@ -324,7 +324,8 @@ public class CustomerReservationService : ICustomerReservationService
                 {
                     InvoiceId = invoice.Id, LineType = InvoiceLineTypeConstants.Service,
                     Description = $"Bảo hiểm hàng hóa · {plan.Label} · {request.DurationMonths} tháng",
-                    Quantity = request.DurationMonths, UnitPrice = plan.MonthlyFee, LineAmount = quote.InsuranceAmount, Metadata = "{}"
+                    Quantity = request.DurationMonths, UnitPrice = plan.MonthlyFee, LineAmount = quote.InsuranceAmount,
+                    Metadata = JsonSerializer.Serialize(new { serviceKind = InvoiceServiceKind.GoodsInsurance })
                 });
             if (quote.DiscountAmount > 0 && quote.AppliedPromotionCode != null)
             {

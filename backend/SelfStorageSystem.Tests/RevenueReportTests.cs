@@ -25,13 +25,37 @@ public class RevenueReportTests
         {
             LineType = type, LineAmount = amount, UnitPrice = amount, Quantity = 1, Description = description, Metadata = "{}"
         };
+        var premium = Line("service", 2000, "Goods protection");
+        premium.Metadata = """{"serviceKind":"goods_insurance"}""";
         return new Invoice
         {
             Id = 1, InvoiceNo = "I1", Status = "paid", Currency = "VND", ReservationId = 3, Payments = payments.ToList(),
             TotalAmount = 7200, TaxAmount = 300, DiscountAmount = 100,
             InvoiceLines = [Line("rent", 2000), Line("deposit", 2000), Line("booking_fee", 1000),
-                Line("service", 2000, "Bảo hiểm hàng hóa · Nâng cao"), Line("discount", -100)]
+                premium, Line("discount", -100)]
         };
+    }
+
+    [Theory]
+    [InlineData("{}", 1, 2000)]
+    [InlineData("{}", 3, 0)]
+    [InlineData("""{"serviceKind":"delivery"}""", 1, 0)]
+    public async Task LegacyPremiumUsesBookingSnapshotOnlyForUntaggedMatchingServices(string metadata, int months, int expected)
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight);
+        await using var db = Database();
+        var bill = Bill(Receipt(1, 7200, Midnight));
+        var service = bill.InvoiceLines.Single(l => l.LineType == "service");
+        service.Metadata = metadata;
+        service.Description = expected == 0 ? "Bảo hiểm hàng hóa" : "Legacy line";
+        db.BookingTerms.Add(new BookingTerms { ReservationId = 3, Months = months, Premium = 2000 });
+        db.Invoices.Add(bill);
+        await db.SaveChangesAsync();
+
+        var report = await RevenueReport.CalculateAsync(db, null, default);
+        Assert.Equal(expected, report.Lifetime.InsurancePremium);
+        Assert.Equal(3000 - expected, report.Lifetime.FeeIncome);
+        Assert.Equal(4900, report.Lifetime.NetRevenue);
     }
 
     private static Refund Refund(long id, decimal amount, string key, string status = "completed") => new()

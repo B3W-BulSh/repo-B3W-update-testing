@@ -97,6 +97,10 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var agreement=confirmed.GetProperty("agreementId").GetInt64();
         using var cycle = app.Services.CreateScope();
         var db = cycle.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var invoiceId = reservation.GetProperty("invoiceId").GetInt64();
+        var premiumLine = db.InvoiceLines.Single(l => l.InvoiceId == invoiceId && l.LineType == "service");
+        using var metadata = JsonDocument.Parse(premiumLine.Metadata);
+        Assert.Equal("goods_insurance", metadata.RootElement.GetProperty("serviceKind").GetString());
         var report = await RevenueReport.CalculateAsync(db, 1, CancellationToken.None);
         Assert.True(report.Lifetime.InsurancePremium >= 6000m);
         Assert.True(report.DepositHeld > 0);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SelfStorageSystem.Contracts.Admin;
 using SelfStorageSystem.Domain.Constants;
@@ -10,6 +11,16 @@ namespace SelfStorageSystem.Infrastructure.Services;
 // Read-only FR-4-10 projection shared by Admin, BOM and facility dashboards.
 internal sealed class RevenueReport
 {
+    private static bool IsInsurance(string metadata, bool matchesLegacyTerms)
+    {
+        if (metadata == "{}") return matchesLegacyTerms;
+        using var json = JsonDocument.Parse(metadata);
+        var root = json.RootElement;
+        return root.ValueKind == JsonValueKind.Object &&
+            root.TryGetProperty("serviceKind", out var kind) &&
+            kind.ValueKind == JsonValueKind.String && kind.ValueEquals(InvoiceServiceKind.GoodsInsurance);
+    }
+
     public RevenueBreakdownDto Lifetime { get; } = new();
     public RevenueBreakdownDto ThisMonth { get; } = new();
     public RevenueBreakdownDto LastMonth { get; } = new();
@@ -59,7 +70,10 @@ internal sealed class RevenueReport
             i.Id, Booking = i.ReservationId ?? (i.Agreement == null ? (long?)null : i.Agreement.ReservationId),
             i.TotalAmount, i.TaxAmount,
             Lines = i.InvoiceLines.Select(l => new { l.LineType, Amount = l.LineAmount ?? 0m,
-                Insurance = l.LineType == Line.Service && l.Description.StartsWith("Bảo hiểm hàng hóa") }).ToList(),
+                l.Metadata,
+                MatchesTerms = l.LineType == Line.Service && db.BookingTerms.Any(t =>
+                    t.ReservationId == i.ReservationId && t.Premium > 0 &&
+                    t.Premium == l.LineAmount && t.Months == l.Quantity) }).ToList(),
             Payments = i.Payments.Where(p => p.Status == PaymentConstants.StatusSucceeded)
                 .OrderBy(p => p.PaidAt ?? p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => new
@@ -79,9 +93,11 @@ internal sealed class RevenueReport
             if (!balances.TryGetValue(key, out var balance)) balances[key] = balance = new();
             var deposit = row.Lines.Where(l => l.LineType == Line.Deposit).Sum(l => l.Amount);
             var tax = row.TaxAmount != 0 ? row.TaxAmount : row.Lines.Where(l => l.LineType == Line.Tax).Sum(l => l.Amount);
-            var insurance = row.Lines.Where(l => l.Insurance).Sum(l => l.Amount);
-            var fees = row.Lines.Where(l => !l.Insurance && l.LineType is not
-                (Line.Rent or Line.Renewal or Line.Deposit or Line.Discount or Line.Tax)).Sum(l => l.Amount);
+            // Paid lines are immutable. Older bookings wrote one untagged service for the entire term.
+            var insurance = row.Lines.Where(l => l.LineType == Line.Service &&
+                IsInsurance(l.Metadata, l.MatchesTerms)).Sum(l => l.Amount);
+            var fees = row.Lines.Where(l => l.LineType is not
+                (Line.Rent or Line.Renewal or Line.Deposit or Line.Discount or Line.Tax)).Sum(l => l.Amount) - insurance;
 
             // Header total is already net of discounts. Allocate partial receipts cumulatively
             // to avoid rounding the same VND twice across payment dates.
