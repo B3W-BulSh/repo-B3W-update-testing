@@ -80,4 +80,13 @@ public sealed class FacilitiesV1Controller(
         var result = await pricingEngine.CalculateQuoteAsync(request, customerId, lockPromotionRow: false, throwConflictOnPromotionLimit: false, ct);
         return Ok(ApiResponse<PricingQuoteDto>.Ok(result));
     }
+
+    [HttpGet("api/v1/insurance-plans")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<InsurancePlanDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetInsurancePlans(CancellationToken ct)
+    {
+        var plans = await catalog.GetInsurancePlansAsync(ct);
+        return Ok(ApiResponse<IReadOnlyList<InsurancePlanDto>>.Ok(plans, "Insurance plans retrieved successfully."));
+    }
 }
