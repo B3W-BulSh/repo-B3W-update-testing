@@ -13,6 +13,7 @@ import { useAuth } from "../context/AuthContext";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
 import FacilityRatesPanel from "../components/FacilityRatesPanel";
+import { voucherErrorText } from "../domain/usecases/voucherErrors";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 
@@ -447,7 +448,7 @@ function OperationsPricing() {
       loadRatesAndPromos();
       setTimeout(() => setNotice(""), 3000);
     } catch (err) {
-      setError(err?.message || "Failed to change voucher status.");
+      setError(voucherErrorText(err, label("Không thể đổi trạng thái voucher.", "Failed to change voucher status."), lang));
     } finally {
       setSavingPromo(false);
     }
@@ -524,7 +525,7 @@ function OperationsPricing() {
       loadRatesAndPromos();
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setError(err?.message || "Không thể tạo voucher.");
+      setError(voucherErrorText(err, label("Không thể tạo voucher.", "Unable to create voucher."), lang));
     } finally {
       setSavingPromo(false);
     }
@@ -592,16 +593,37 @@ function OperationsPricing() {
           <label>{label("Đến ngày", "End date")}<input {...promoField("validTo")} type="date" min={promoForm.validFrom} required /></label>
           <button className="self-end rounded-lg bg-[#A33229] px-4 py-2 font-bold text-white" disabled={savingPromo || !facilityId}>{label("Lưu voucher", "Save voucher")}</button>
         </form>}
-        {promotions.filter(p => !p.rules?.some(r => r.ruleType === "facility" && r.ruleValue !== String(facilityId))).map(p =>
-          <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
-            <span><strong>{p.code}</strong> · {p.name} · {p.discountType === "percentage" ? p.discountValue + "%" : formatVnd(p.discountValue)}
-              {!p.rules?.some(r => r.ruleType === "facility") && <small className="ml-2">{label("Tất cả cơ sở", "All facilities")}</small>}
-            </span>
-            <button type="button" disabled={savingPromo || loading} className="rounded-lg border px-3 py-2 font-semibold"
-              onClick={() => handleTogglePromo(p.id, p.isActive)}>
-              {p.isActive ? label("Tạm ngưng", "Deactivate") : label("Kích hoạt", "Activate")}
-            </button>
-          </div>)}
+        {promotions.filter(p => !p.rules?.some(r => r.ruleType === "facility" && r.ruleValue !== String(facilityId))).map(p => {
+          const unitTypeRule = p.rules?.find(r => r.ruleType === "unit_type");
+          const minMonthsRule = p.rules?.find(r => r.ruleType === "minimum_months");
+          const unitTypeName = unitTypeRule
+            ? (promoTypes.find(t => String(t.id) === String(unitTypeRule.ruleValue))?.name || `#${unitTypeRule.ruleValue}`)
+            : null;
+          const validFromText = p.validFrom ? String(p.validFrom).slice(0, 10) : "—";
+          const validToText = p.validTo ? String(p.validTo).slice(0, 10) : "—";
+          const used = p.usedCount ?? 0;
+          const limit = p.usageLimit ?? "∞";
+          return (
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
+              <div className="space-y-0.5">
+                <div>
+                  <strong>{p.code}</strong> · {p.name} · {p.discountType === "percentage" ? `${p.discountValue}%` : formatVnd(p.discountValue)}
+                  {!p.rules?.some(r => r.ruleType === "facility") && <small className="ml-2 text-stone-500">{label("Tất cả cơ sở", "All facilities")}</small>}
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-stone-600">
+                  <span>{label("Loại kho:", "Unit type:")} {unitTypeName || label("Tất cả", "All")}</span>
+                  {minMonthsRule && <span>{label("Tối thiểu:", "Min:")} {minMonthsRule.ruleValue} {label("tháng", "mo")}</span>}
+                  <span>{label("Hạn:", "Valid:")} {validFromText} → {validToText}</span>
+                  <span>{label("Đã dùng:", "Used:")} {used} / {limit}</span>
+                </div>
+              </div>
+              <button type="button" disabled={savingPromo || loading} className="rounded-lg border px-3 py-2 font-semibold"
+                onClick={() => handleTogglePromo(p.id, p.isActive)}>
+                {p.isActive ? label("Tạm ngưng", "Deactivate") : label("Kích hoạt", "Activate")}
+              </button>
+            </div>
+          );
+        })}
         {promoPages > 1 && <div className="flex items-center justify-end gap-3">
           <button type="button" disabled={loading || promoPage <= 1} onClick={() => { setLoading(true); setPromoPage(promoPage - 1); }}>{label("Trang trước", "Previous")}</button>
           <span>{promoPage} / {promoPages}</span>
