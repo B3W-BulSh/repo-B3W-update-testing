@@ -7,11 +7,13 @@
     The script never pushes, merges or changes the PR branch. Everything runs in a temporary worktree and
     temporary databases named GoBox_QA_<32 hex> (not GoBox_Test_: LiveSql tests drop those after 30 minutes):
       1. Take the PR head, merge origin/dev into the temporary worktree (--no-commit). Stop on conflicts.
-      2. Pick the scope from the files the PR changes against dev (or -Scope All):
-         - database/ : fresh install + second run; dev install + PR scripts on top (upgrade path).
-         - backend/  : dotnet test, LiveSql included, Quarantine excluded.
-         - frontend/ : npm ci, lint, test, build.
-         - backend/ or frontend/ : run the backend and Vite on spare ports and run Playwright (chromium + api projects).
+      -Scope Auto | All | Database | Backend | BackendDb | Api:
+          Auto (default): pick from changed files vs dev.
+          All           : database + backend + frontend + full E2E.
+          Database      : database scripts only (fresh + second run + upgrade from dev).
+          Backend       : backend dotnet test (LiveSql included) on a fresh temp DB; skips npm/Vite/Chromium.
+          BackendDb     : Database + Backend; skips npm/Vite/Chromium.
+          Api           : BackendDb + Playwright API smoke (--project=api); skips Vite/Chromium.
     The environment is removed at the end. With -KeepEnv it stays up for manual checks;
     remove it later with scripts/qa/qa-cleanup.ps1 -Name <Name>. A run left by an earlier call with the
     same -Name is removed first.
@@ -40,7 +42,7 @@ param(
     [int]$Pr,
     [string]$Branch,
     [string]$Name,
-    [ValidateSet('Auto', 'All')][string]$Scope = 'Auto',
+    [ValidateSet('Auto', 'All', 'Database', 'Backend', 'BackendDb', 'Api')][string]$Scope = 'Auto',
     [string]$SqlServer = '.',
     [int]$BackendPort = 51393,
     [int]$VitePort = 5181,
@@ -106,6 +108,7 @@ function Add-Worktree([string]$path, [string]$commit) {
     git -C $repo worktree add --detach $path $commit 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0 -or -not ((Get-Worktrees) -contains $path)) { throw "git worktree add failed for $path" }
 }
+function Format-Elapsed($sw) { '{0:N1}s' -f $sw.Elapsed.TotalSeconds }
 function Test-PortFree([int]$port) { -not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
 function Wait-Http([string]$url, [int]$tries, $proc) {
     for ($i = 0; $i -lt $tries; $i++) {
@@ -172,10 +175,24 @@ try {
         frontend = [bool]($changed | Where-Object { $_ -like 'frontend/*' })
     }
     if ($Scope -eq 'All') { $areas.database = $true; $areas.backend = $true; $areas.frontend = $true }
+    elseif ($Scope -eq 'Database') { $areas.database = $true; $areas.backend = $false; $areas.frontend = $false }
+    elseif ($Scope -eq 'Backend') { $areas.database = $false; $areas.backend = $true; $areas.frontend = $false }
+    elseif ($Scope -in @('BackendDb', 'Api')) { $areas.database = $true; $areas.backend = $true; $areas.frontend = $false }
+
+    $needDbSetup       = $areas.backend -or $areas.frontend
+    $runFrontendChecks = $areas.frontend -and ($Scope -in @('Auto', 'All'))
+    $runE2eMode        = if ($Scope -eq 'Api') { 'api' } elseif ($Scope -in @('Auto', 'All') -and $needDbSetup) { 'all' } else { 'none' }
+    $needNpm           = $runFrontendChecks -or ($runE2eMode -ne 'none')
+
+    if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
+        $sqlcmdDir = Get-ChildItem "${env:ProgramFiles}\Microsoft SQL Server" -Recurse -Filter sqlcmd.exe -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty DirectoryName
+        if ($sqlcmdDir) { Set-RunEnv 'PATH' "$sqlcmdDir;$env:PATH" }
+    }
+
     $scopeText = (@($areas.Keys | Where-Object { $areas[$_] } | Sort-Object)) -join ', '
     Write-Report ('- Files changed by the PR: {0}. Scope ({1}): {2}.' -f $changed.Count, $Scope, $(if ($scopeText) { $scopeText } else { 'no database/, backend/ or frontend/ changes, nothing to build' }))
-    $needApp = $areas.backend -or $areas.frontend
-    if ($needApp) {
+    if ($needDbSetup) {
         Write-Report ('- Backend settings: {0}.' -f $(if ($env:QA_APPSETTINGS) { 'QA_APPSETTINGS (its mail and payment settings are live)' } else { 'appsettings.example.json with new random local keys; mail is logged, not sent' }))
     }
     Write-Report ''
@@ -191,25 +208,33 @@ try {
     Add-Result 'Merge dev' $true 'no conflicts'
 
     # 2. Database scripts: fresh install, second run, upgrade from dev
+    $dbFresh = $null; $ok1 = $false; $ok2 = $false
     if ($areas.database) {
+        $swDb = [Diagnostics.Stopwatch]::StartNew()
         $dbFresh = New-QaDbName; $state.databases += $dbFresh; Save-State
         $ok1 = Invoke-Sync $wt $dbFresh -Fresh
         $ok2 = $ok1 -and (Invoke-Sync $wt $dbFresh)
-        Add-Result 'DB fresh install + second run' ($ok1 -and $ok2) ('-Fresh: {0}; second run: {1}' -f (Get-Mark $ok1), (Get-Mark $ok2))
+        Add-Result 'DB fresh install + second run' ($ok1 -and $ok2) ('-Fresh: {0}; second run: {1} ({2})' -f (Get-Mark $ok1), (Get-Mark $ok2), (Format-Elapsed $swDb))
         Add-Worktree $devWt $dev
         $state.worktrees += $devWt; Save-State
+        $swUp = [Diagnostics.Stopwatch]::StartNew()
         $dbUp = New-QaDbName; $state.databases += $dbUp; Save-State
         $ok3 = Invoke-Sync $devWt $dbUp -Fresh
         $ok4 = $ok3 -and (Invoke-Sync $wt $dbUp)
-        Add-Result 'DB upgrade from dev' ($ok3 -and $ok4) ('dev -Fresh: {0}; PR scripts on top: {1}' -f (Get-Mark $ok3), (Get-Mark $ok4))
+        Add-Result 'DB upgrade from dev' ($ok3 -and $ok4) ('dev -Fresh: {0}; PR scripts on top: {1} ({2})' -f (Get-Mark $ok3), (Get-Mark $ok4), (Format-Elapsed $swUp))
     }
 
     # 3. Test database, backend settings, backend tests (LiveSql included)
-    $dbOk = $false
-    if ($needApp) {
-        $db = New-QaDbName; $state.databases += $db; Save-State
-        $dbOk = Invoke-Sync $wt $db -Fresh
-        if (-not $dbOk) { Add-Result 'Test database' $false "sync -Fresh failed, see $out" }
+    $dbOk = $false; $beOk = $false
+    if ($needDbSetup) {
+        if ($areas.database -and $dbFresh -and $ok1 -and $ok2) {
+            $db = $dbFresh
+            $dbOk = $true
+        } else {
+            $db = New-QaDbName; $state.databases += $db; Save-State
+            $dbOk = Invoke-Sync $wt $db -Fresh
+            if (-not $dbOk) { Add-Result 'Test database' $false "sync -Fresh failed, see $out" }
+        }
         $connection = "Server=$SqlServer;Database=$db;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
         $settingsPath = Join-Path $wt 'backend\SelfStorageSystem\appsettings.json'
         if ($env:QA_APPSETTINGS) { Copy-Item $env:QA_APPSETTINGS $settingsPath -Force }
@@ -223,22 +248,24 @@ try {
         Set-RunEnv 'ConnectionStrings__DefaultConnection' $connection
     }
     if ($areas.backend) {
+        $swBe = [Diagnostics.Stopwatch]::StartNew()
         Set-Location (Join-Path $wt 'backend')
         $t = dotnet test SelfStorageSystem.sln -nologo --filter 'Category!=Quarantine' 2>&1 | Out-String; $beOk = $LASTEXITCODE -eq 0
         $t | Set-Content -Encoding UTF8 (Join-Path $out 'backend-test.log')
         $lines = (@($t -split "`n" | Select-String -Pattern 'Passed!|Failed!' | ForEach-Object { $_.Line.Trim() })) -join '<br>'
-        Add-Result 'Backend dotnet test (LiveSql included)' $beOk $(if ($lines) { $lines } else { 'see backend-test.log' })
+        $beDetail = $(if ($lines) { "$lines ($(Format-Elapsed $swBe))" } else { "see backend-test.log ($(Format-Elapsed $swBe))" })
+        Add-Result 'Backend dotnet test (LiveSql included)' $beOk $beDetail
     }
 
     # 4. Frontend lint, unit tests, build
     $npmOk = $false
-    if ($needApp) {
+    if ($needNpm) {
         Set-Location (Join-Path $wt 'frontend')
         npm ci --no-audit --no-fund 2>&1 | Out-File -Encoding UTF8 (Join-Path $out 'npm-ci.log')
         $npmOk = $LASTEXITCODE -eq 0
         if (-not $npmOk) { Add-Result 'npm ci' $false 'see npm-ci.log; frontend steps and E2E skipped' }
     }
-    if ($areas.frontend -and $npmOk) {
+    if ($runFrontendChecks -and $npmOk) {
         $lt = npm run lint 2>&1 | Out-String; $lintOk = $LASTEXITCODE -eq 0
         $lt | Set-Content -Encoding UTF8 (Join-Path $out 'frontend-lint.log')
         Add-Result 'Frontend lint' $lintOk $(if ($lintOk) { 'exit 0' } else { 'see frontend-lint.log' })
@@ -251,39 +278,53 @@ try {
         Add-Result 'Frontend build' $buildOk ''
     }
 
-    # 5. Backend + Vite + Playwright (chromium and api projects)
-    if ($needApp -and $npmOk) {
+    # 5. Backend + Playwright (all or api-only)
+    if ($runE2eMode -ne 'none' -and $npmOk) {
+        $needVite = $runE2eMode -eq 'all'
         if (-not $dbOk) { Add-Result 'E2E' $false 'skipped: no test database' }
-        elseif (-not (Test-PortFree $BackendPort) -or -not (Test-PortFree $VitePort)) {
+        elseif (-not (Test-PortFree $BackendPort) -or ($needVite -and -not (Test-PortFree $VitePort))) {
             Add-Result 'E2E' $false "port $BackendPort or $VitePort is busy; pass -BackendPort/-VitePort"
         } else {
             Set-RunEnv 'MediaSettings__WebRootPath' (Join-Path $out 'media')
             New-Item -ItemType Directory -Force (Join-Path $out 'media') | Out-Null
             Set-RunEnv 'ASPNETCORE_ENVIRONMENT' 'Development'
             Set-RunEnv 'ASPNETCORE_URLS' "http://localhost:$BackendPort"
-            $be = Start-Process dotnet -ArgumentList 'run', '--no-launch-profile' -WorkingDirectory (Join-Path $wt 'backend\SelfStorageSystem') -PassThru -WindowStyle Hidden `
+            $beArgs = @('run', '--no-launch-profile')
+            if ($areas.backend -and $beOk) { $beArgs += '--no-build' }
+            $be = Start-Process dotnet -ArgumentList $beArgs -WorkingDirectory (Join-Path $wt 'backend\SelfStorageSystem') -PassThru -WindowStyle Hidden `
                 -RedirectStandardOutput (Join-Path $out 'backend.log') -RedirectStandardError (Join-Path $out 'backend.err')
             $state.processes += @{ id = $be.Id; start = $be.StartTime.ToString('o') }; Save-State
-            # In dev mode the app calls /api on the Vite server, which proxies it to VITE_API_URL: no cross-origin calls.
-            Set-RunEnv 'VITE_API_URL' "http://localhost:$BackendPort/api"
-            $fe = Start-Process cmd -ArgumentList '/c', "npx vite --port $VitePort --strictPort" -WorkingDirectory (Join-Path $wt 'frontend') -PassThru -WindowStyle Hidden `
-                -RedirectStandardOutput (Join-Path $out 'vite.log') -RedirectStandardError (Join-Path $out 'vite.err')
-            $state.processes += @{ id = $fe.Id; start = $fe.StartTime.ToString('o') }; Save-State
+            $fe = $null
+            if ($needVite) {
+                # In dev mode the app calls /api on the Vite server, which proxies it to VITE_API_URL: no cross-origin calls.
+                Set-RunEnv 'VITE_API_URL' "http://localhost:$BackendPort/api"
+                $fe = Start-Process cmd -ArgumentList '/c', "npx vite --port $VitePort --strictPort" -WorkingDirectory (Join-Path $wt 'frontend') -PassThru -WindowStyle Hidden `
+                    -RedirectStandardOutput (Join-Path $out 'vite.log') -RedirectStandardError (Join-Path $out 'vite.err')
+                $state.processes += @{ id = $fe.Id; start = $fe.StartTime.ToString('o') }; Save-State
+            }
             if (-not (Wait-Http "http://localhost:$BackendPort/health" 60 $be)) { Add-Result 'E2E' $false 'backend did not start, see backend.log and backend.err' }
-            elseif (-not (Wait-Http "http://localhost:$VitePort/" 40 $fe)) { Add-Result 'E2E' $false 'Vite did not start, see vite.log and vite.err' }
+            elseif ($needVite -and -not (Wait-Http "http://localhost:$VitePort/" 40 $fe)) { Add-Result 'E2E' $false 'Vite did not start, see vite.log and vite.err' }
             else {
                 Set-Location (Join-Path $wt 'frontend')
-                # Vite already runs: no second web server. No screenshots, video or trace: results come from the list reporter.
-                # A few workers only: on a cold Vite, one worker per two CPUs made different tests time out from run to run.
-                Set-Content -Encoding ASCII playwright.qa.config.js ('import base from "./playwright.config.js"; export default { ...base, workers: ' + $Workers + ', webServer: undefined, use: { ...base.use, screenshot: "off", video: "off", trace: "off" }, reporter: [["list"]] };')
-                Set-RunEnv 'E2E_BASE_URL' "http://localhost:$VitePort"
-                Set-RunEnv 'E2E_API_URL' "http://localhost:$BackendPort/api"
-                $e = npx playwright test -c playwright.qa.config.js 2>&1 | Out-String; $e2eOk = $LASTEXITCODE -eq 0
+                $swE2e = [Diagnostics.Stopwatch]::StartNew()
+                if ($runE2eMode -eq 'api') {
+                    Set-RunEnv 'E2E_API_URL' "http://localhost:$BackendPort/api"
+                    $e = npx playwright test --project=api --reporter=list 2>&1 | Out-String; $e2eOk = $LASTEXITCODE -eq 0
+                    $stepLabel = 'E2E Playwright (api only)'
+                } else {
+                    # Vite already runs: no second web server. No screenshots, video or trace: results come from the list reporter.
+                    # A few workers only: on a cold Vite, one worker per two CPUs made different tests time out from run to run.
+                    Set-Content -Encoding ASCII playwright.qa.config.js ('import base from "./playwright.config.js"; export default { ...base, workers: ' + $Workers + ', webServer: undefined, use: { ...base.use, screenshot: "off", video: "off", trace: "off" }, reporter: [["list"]] };')
+                    Set-RunEnv 'E2E_BASE_URL' "http://localhost:$VitePort"
+                    Set-RunEnv 'E2E_API_URL' "http://localhost:$BackendPort/api"
+                    $e = npx playwright test -c playwright.qa.config.js 2>&1 | Out-String; $e2eOk = $LASTEXITCODE -eq 0
+                    Remove-Item playwright.qa.config.js -ErrorAction SilentlyContinue
+                    $stepLabel = "E2E Playwright (chromium + api, $Workers workers)"
+                }
                 $e | Set-Content -Encoding UTF8 (Join-Path $out 'e2e.log')
                 $sum = (@($e -split "`n" | Select-String -Pattern '^\s+\d+ (passed|failed|flaky|skipped|did not run)' | ForEach-Object { $_.Line.Trim() })) -join ', '
                 $fails = (@($e -split "`n" | Select-String -Pattern '^\s+\d+\) ' | ForEach-Object { $_.Line.Trim() } | Select-Object -First 10)) -join '<br>'
-                Add-Result "E2E Playwright (chromium + api, $Workers workers)" $e2eOk ($sum + $(if ($fails) { "<br>$fails" } else { '' }))
-                Remove-Item playwright.qa.config.js -ErrorAction SilentlyContinue
+                Add-Result $stepLabel $e2eOk ("$sum ($(Format-Elapsed $swE2e))" + $(if ($fails) { "<br>$fails" } else { '' }))
             }
         }
     }
@@ -298,13 +339,13 @@ try {
     $exitCode = 2
 } finally {
     # Runs on exit inside try too: restore the caller's environment and folder, then clean up.
-    foreach ($key in @($savedEnv.Keys)) { [Environment]::SetEnvironmentVariable($key, $savedEnv[$key], 'Process') }
     Pop-Location
     if ($KeepEnv) {
         $kept = $(if ($state -and @($state.processes).Count) { "backend $BackendPort, vite $VitePort" } else { 'worktree and databases' })
         Write-Host "Environment kept ($kept). Remove it with: scripts/qa/qa-cleanup.ps1 -Name $Name"
     }
     else { & (Join-Path $PSScriptRoot 'qa-cleanup.ps1') -Name $Name | Out-Null }
+    foreach ($key in @($savedEnv.Keys)) { [Environment]::SetEnvironmentVariable($key, $savedEnv[$key], 'Process') }
     Write-Host "Report: $report"
 }
 exit $exitCode
