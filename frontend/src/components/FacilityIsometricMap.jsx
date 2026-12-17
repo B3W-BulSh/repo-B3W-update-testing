@@ -1,3 +1,4 @@
+import UnitMapPin from "./UnitMapPin";
 import { useId, useMemo } from "react";
 import { ISO_CONFIG, projectIso, rotatePoint } from "../domain/usecases/unitLocationMap";
 
@@ -154,7 +155,9 @@ function IsoStorageBay({
   onFocusChange,
   onTogglePin,
 }) {
-  const { u, v, du, dv, dz, isCold, isCustomerUnit, unitId, unitCode } = slot;
+  const { u, v, du, dv, dz, isCold, isCustomerUnit, unitId } = slot;
+  const unitCode = slot.shortName ?? slot.unitCode;
+  const highlighted = isCustomerUnit && slot.highlightModel !== false;
   const wallT = 5.5; // cutaway wall thickness
 
   // Palette harmonised with RentalUnitModel.jsx & HOME_CORE.md
@@ -165,13 +168,13 @@ function IsoStorageBay({
         wallSide: "#9fb9c9",
         wallInsideBack: "#bcd3e2",
         wallInsideLeft: "#d9e8f2",
-        floorInside: isCustomerUnit ? "#fbe8e8" : "#edf6fb",
-        stroke: isCustomerUnit ? "#b9382e" : "#67889d",
+        floorInside: highlighted ? "var(--unit-selected-soft, #fbe8e8)" : "#edf6fb",
+        stroke: highlighted ? "var(--unit-selected, #b9382e)" : "#67889d",
         doorTop: "#89a4b0",
         doorBot: "#536f7c",
         doorSlatDark: "#455e6a",
         doorSlatLight: "#c4d8e2",
-        frame: isCustomerUnit ? "#c9372c" : "#4f626d",
+        frame: highlighted ? "var(--unit-selected, #c9372c)" : "#4f626d",
       }
     : {
         rimTop: "#efe7d8",
@@ -179,13 +182,13 @@ function IsoStorageBay({
         wallSide: "#b5a085",
         wallInsideBack: "#c6b497",
         wallInsideLeft: "#dfd2bc",
-        floorInside: isCustomerUnit ? "#fdeaea" : "#f4eee2",
-        stroke: isCustomerUnit ? "#b9382e" : "#95836b",
+        floorInside: highlighted ? "var(--unit-selected-soft, #fdeaea)" : "#f4eee2",
+        stroke: highlighted ? "var(--unit-selected, #b9382e)" : "#95836b",
         doorTop: "#af9a7b",
         doorBot: "#8d775b",
         doorSlatDark: "#7a6850",
         doorSlatLight: "#dfd2bc",
-        frame: isCustomerUnit ? "#c9372c" : "#655846",
+        frame: highlighted ? "var(--unit-selected, #c9372c)" : "#655846",
       };
 
   // Outer footprint corners
@@ -268,16 +271,16 @@ function IsoStorageBay({
           projectIso(u + du + 4, v + dv + 6, 0),
           projectIso(u - 3, v + dv + 6, 0),
         ])}
-        fill={isCustomerUnit ? "#b9382e" : "#5e4e3a"}
-        opacity={isCustomerUnit ? "0.18" : "0.12"}
+        fill={highlighted ? "var(--unit-selected, #b9382e)" : "#5e4e3a"}
+        opacity={highlighted ? "0.18" : "0.12"}
       />
 
       {/* Customer threshold highlight apron */}
-      {isCustomerUnit && (
+      {highlighted && (
         <polygon
           points={pts(apron)}
           fill="#fde4e4"
-          stroke="#c9372c"
+          stroke="var(--unit-selected, #c9372c)"
           strokeWidth="1.2"
           strokeDasharray="3.5 2.5"
         />
@@ -334,8 +337,8 @@ function IsoStorageBay({
       <path
         d={quad(fL1, fR1, fR0, fL0)}
         fill={pal.frame}
-        stroke={isCustomerUnit ? "#9f241b" : pal.stroke}
-        strokeWidth={isCustomerUnit ? "1.6" : "0.8"}
+        stroke={highlighted ? "var(--unit-selected, #9f241b)" : pal.stroke}
+        strokeWidth={highlighted ? "1.6" : "0.8"}
         strokeLinejoin="round"
       />
 
@@ -364,19 +367,19 @@ function IsoStorageBay({
       <path d={quad(t01, t11, it11, it01)} fill={pal.rimTop} stroke={pal.stroke} strokeWidth="0.85" strokeLinejoin="round" />
       <path d={quad(t00, t01, it01, it00)} fill={pal.rimTop} stroke={pal.stroke} strokeWidth="0.85" strokeLinejoin="round" />
 
-      {/* Highlighted red perimeter rim on customer's unit */}
-      {isCustomerUnit && (
+      {/* Selected perimeter rim on customer's unit */}
+      {highlighted && (
         <path
           d={quad(t00, t10, t11, t01)}
           fill="none"
-          stroke="#c9372c"
+          stroke="var(--unit-selected, #c9372c)"
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
       )}
 
       {/* Subtle top-edge highlight matching RentalUnitModel */}
-      {!isCustomerUnit && (
+      {!highlighted && (
         <polyline
           points={pts([t01, t11, t10])}
           fill="none"
@@ -394,15 +397,15 @@ function IsoStorageBay({
           width={plaqueW}
           height={plaqueH}
           rx="4"
-          fill={isCustomerUnit ? "#fde8e8" : "#fffefa"}
-          stroke={isCustomerUnit ? "#c9372c" : isCold ? "#8bb6d1" : "#cfc7b8"}
+          fill={isCustomerUnit ? "var(--unit-selected-soft, #fde8e8)" : "#fffefa"}
+          stroke={isCustomerUnit ? "var(--unit-selected, #c9372c)" : isCold ? "#8bb6d1" : "#cfc7b8"}
           strokeWidth={isCustomerUnit ? "1.3" : "0.95"}
         />
         {isCold && (
           <g transform={`translate(${plaqueAnchor.x - plaqueW / 2 + 8.5}, ${plaqueAnchor.y})`} aria-hidden="true">
             <path
               d="M0 -3.6 V3.6 M-3.1 -1.8 L3.1 1.8 M-3.1 1.8 L3.1 -1.8"
-              stroke={isCustomerUnit ? "#c9372c" : "#12629f"}
+              stroke={isCustomerUnit ? "var(--unit-selected, #c9372c)" : "#12629f"}
               strokeWidth="1.15"
               strokeLinecap="round"
             />
@@ -421,7 +424,7 @@ function IsoStorageBay({
     </>
   );
 
-  if (onSelect) {
+  if (onSelect && slot.selectable !== false) {
     return (
       <g role="button" tabIndex={0} className="iso-bay iso-manager-unit" opacity={slot.dim ? 0.35 : 1} data-unit-id={unitId}
         aria-label={slot.label} aria-pressed={isCustomerUnit}
@@ -462,7 +465,7 @@ function IsoStorageBay({
   }
 
   return (
-    <g className="iso-bay" data-testid="map-other-unit" data-unit-id={unitId}>
+    <g className="iso-bay" opacity={slot.dim ? 0.35 : 1} data-testid="map-other-unit" data-unit-id={unitId}>
       {content}
     </g>
   );
@@ -555,9 +558,6 @@ export default function FacilityIsometricMap({
         <filter id={`slab-shadow-${uid}`} x="-8%" y="-8%" width="116%" height="122%">
           <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#5a4b38" floodOpacity="0.14" />
         </filter>
-        <filter id={`pin-shadow-${uid}`} x="-30%" y="-20%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#7c1d16" floodOpacity="0.28" />
-        </filter>
       </defs>
 
       {/* 1. Architectural facility slab base with thickness & soft ambient shadow */}
@@ -620,7 +620,7 @@ export default function FacilityIsometricMap({
           />
         ))}
 
-        {/* Entrance threshold apron (muted GoBox teal) */}
+        {/* Entrance threshold apron */}
         <polygon
           points={pts([
             floor(slab.u0, entV0, 0),
@@ -628,8 +628,8 @@ export default function FacilityIsometricMap({
             floor(slab.u0 + 30, entV1, 0),
             floor(slab.u0, entV1, 0),
           ])}
-          fill="#d7ede8"
-          stroke="#0f766e"
+          fill="var(--gate-soft, #e9dcf7)"
+          stroke="var(--gate-color, #7038a0)"
           strokeWidth="1.2"
         />
 
@@ -640,7 +640,7 @@ export default function FacilityIsometricMap({
             floor(corridorSpineU, (entV0 + entV1) / 2, 0),
           ])}
           fill="none"
-          stroke="#0f766e"
+          stroke="var(--gate-color, #7038a0)"
           strokeWidth="1.8"
           strokeDasharray="4 4"
           opacity="0.72"
@@ -672,7 +672,7 @@ export default function FacilityIsometricMap({
 
         {/* Entrance badge label */}
         <g transform={`translate(${entLabelPos.x - 16}, ${entLabelPos.y - 6})`}>
-          <rect x="-34" y="-11" width="68" height="22" rx="5" fill="#e6f5f2" stroke="#0f766e" strokeWidth="1.2" />
+          <rect x="-34" y="-11" width="68" height="22" rx="5" fill="var(--gate-color, #7038a0)" stroke="var(--gate-color, #7038a0)" strokeWidth="1.2" />
           <text x="0" y="4" textAnchor="middle" className="iso-entrance-badge">
             {text("Lối ra vào", "Entry / Exit")}
           </text>
@@ -700,23 +700,7 @@ export default function FacilityIsometricMap({
       <IsoPalletWithBoxes {...prop(-88, 366)} />
       <IsoPushCart {...prop(-86, 308)} />
 
-      {/* 6. Prominent floating red location pin strictly above the customer's unit */}
-      {pinAnchor && !onSelect && (
-        <g className="iso-customer-pin" pointerEvents="none" filter={`url(#pin-shadow-${uid})`}>
-          {/* Pin ground shadow dot */}
-          <ellipse cx={pinAnchor.x} cy={pinAnchor.y + 4} rx="7.5" ry="3.4" fill="#9f241b" opacity="0.28" />
-          {/* Crisp red map pin */}
-          <g transform={`translate(${pinAnchor.x}, ${pinAnchor.y - 16})`}>
-            <path
-              d="M0 -18 C-9.5 -18 -16 -11.5 -16 -3 C-16 6.8 0 20 0 20 C0 20 16 6.8 16 -3 C16 -11.5 9.5 -18 0 -18 Z"
-              fill="#c9372c"
-              stroke="#fffefa"
-              strokeWidth="2"
-            />
-            <circle cx="0" cy="-3.5" r="5.2" fill="#fffefa" />
-          </g>
-        </g>
-      )}
+      {pinAnchor && <UnitMapPin size={46} x={pinAnchor.x - 23} y={pinAnchor.y - 52} />}
 
       {/* 7. Interactive tooltip ("Kho của bạn · [mã kho]") on top-most layer */}
       {showTooltip && tooltipPos && (

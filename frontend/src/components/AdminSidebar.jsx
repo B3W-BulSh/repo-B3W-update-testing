@@ -40,10 +40,10 @@ function NavIndicator({ activeId, watch }) {
 }
 
 export default function AdminSidebar({
- children, navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath, profilePath = "/account/profile",
+ children, navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, isOperations = false, homePath, profilePath = "/account/profile",
  // Tùy chọn (chỉ cổng nhân viên dùng): nút thu gọn cả menu và sổ ra / thu vào từng nhóm.
  collapsible = false, collapsed = false, onToggleCollapse }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [closedGroups, setClosedGroups] = useState([]);
   const toggleGroup = (id) =>
     setClosedGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
@@ -95,15 +95,14 @@ export default function AdminSidebar({
         )}
       </div>
 
-      {/* {t("admin.console", "Admin Console")} indicator - ONLY shown for system_administrator */}
       {isAdmin && (
         <div className="shrink-0 mx-3 mt-3 px-3 py-2 rounded-md border border-zinc-900 bg-zinc-900/80 text-xs font-semibold text-slate-300">
-          {t("admin.console", "Admin Console")}
+          {isOperations ? t("ops.console", "Business Operations Management") : t("admin.console", "Admin Console")}
         </div>
       )}
 
       {/* Navigation list: flex-1 min-h-0 overflow-y-auto ensures it never overlaps footer */}
-      <nav aria-label="Management Navigation" className="relative flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
+      <nav aria-label={lang === "vi" ? "Điều hướng quản lý" : "Management Navigation"} className="relative flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
         {navGroups.map((group) => {
           const hasLabel = Boolean(group.label);
           const groupOpen = !hasLabel || !collapsible || narrow || !closedGroups.includes(group.id);
@@ -185,14 +184,14 @@ export default function AdminSidebar({
 
   return (
     <>
-      <a className="admin-skip-link" href="#admin-content">Skip to main content</a>
+      <a className="admin-skip-link" href="#admin-content">{lang === "vi" ? "Đến nội dung chính" : "Skip to main content"}</a>
       <div className="admin-desktop-sidebar hidden lg:block" style={narrow ? { width: 72 } : undefined}>{content}</div>
       {isOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation Menu" ref={drawerRef}>
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={lang === "vi" ? "Trình đơn" : "Navigation Menu"} ref={drawerRef}>
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
           <div className="relative h-full w-[280px] max-w-[90vw]">
             {content}
-            <button type="button" className="absolute right-3 top-3 rounded-lg p-2 text-white hover:bg-white/10 sidebar-close" onClick={onClose} aria-label="Close menu">
+            <button type="button" className="absolute right-3 top-3 rounded-lg p-2 text-white hover:bg-white/10 sidebar-close" onClick={onClose} aria-label={lang === "vi" ? "Đóng trình đơn" : "Close menu"}>
               <span className="text-base font-bold leading-none">✕</span>
             </button>
           </div>

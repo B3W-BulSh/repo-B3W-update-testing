@@ -1,5 +1,5 @@
+import BookingCostBreakdown from "./BookingCostBreakdown";
 import { ReceiptText } from "lucide-react";
-import { plans } from "../domain/usecases/bookingProtection";
 
 // Live order summary beside the step 1 form. `quote` is the backend quote mapped by
 // getLiveBookingQuote; without it (no date or plan yet) only the rent/protection estimate is shown.
@@ -10,7 +10,7 @@ export default function BookingInvoicePreview({
   unitLabel,
   date,
   months,
-  insurancePlan,
+  plan,
   declaredValue,
   quote,
   loading,
@@ -18,7 +18,6 @@ export default function BookingInvoicePreview({
   estimate,
 }) {
   const text = (vi, en) => (isEn ? en : vi);
-  const plan = plans.find((p) => p.code === insurancePlan);
   const monthsLabel = isEn ? `${months} ${months === 1 ? "month" : "months"}` : `${months} tháng`;
   const value = Number(declaredValue) || 0;
 
@@ -47,7 +46,7 @@ export default function BookingInvoicePreview({
       <div className="booking-invoice-lines" aria-live="polite" aria-busy={loading || undefined}>
         {quote ? (
           <>
-            <dl>
+            <BookingCostBreakdown isEn={isEn} total={money(quote.total)}>
               <div><dt>{text("Tiền thuê", "Rent")} · {monthsLabel}</dt><dd>{money(quote.storage)}</dd></div>
               {quote.termDiscount > 0 && (
                 <div className="is-saving"><dt>{text("Ưu đãi kỳ thuê", "Term savings")}</dt><dd>−{money(quote.termDiscount)}</dd></div>
@@ -64,8 +63,7 @@ export default function BookingInvoicePreview({
                 <dt>VAT{quote.vatRatePercent > 0 ? ` (${quote.vatRatePercent}%)` : ""}</dt>
                 <dd>{money(quote.tax)}</dd>
               </div>
-              <div className="is-total"><dt>{text("Tổng hợp đồng", "Contract total")}</dt><dd>{money(quote.total)}</dd></div>
-            </dl>
+            </BookingCostBreakdown>
             <p className="booking-invoice-due">
               <span>{text("Cần thanh toán lần đầu", "Due now")}</span>
               <strong>{money(quote.firstPayment)}</strong>
@@ -73,7 +71,7 @@ export default function BookingInvoicePreview({
           </>
         ) : (
           <>
-            <dl>
+            <dl className="booking-estimate">
               <div>
                 <dt>{text("Tiền thuê (ước tính)", "Rent (estimate)")} · {monthsLabel}</dt>
                 <dd>{estimate.rent > 0 ? money(estimate.rent) : "—"}</dd>

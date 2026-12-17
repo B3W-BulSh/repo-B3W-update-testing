@@ -244,8 +244,19 @@ public class ManagerAddDelinquencyActionRequest
     public string? UpdateCaseStatus { get; set; }
 }
 
+public record ManagerWorkItemDto(string Source, long Id, string Type, string Title,
+    DateTimeOffset DueAt, string Status, string? Assignee, bool Urgent = false,
+    long? MaintenanceUnitId = null,
+    string? MaintenanceLocation = null,
+    string? MaintenanceCategory = null,
+    string? MaintenanceDescription = null,
+    bool CanCancel = false);
+
 public class ManagerDailyScheduleDto
 {
+    public TimeOnly ClosingTime { get; set; }
+    public IReadOnlyList<ManagerWorkItemDto> WorkItems { get; set; } = [];
+
     public int TodayCheckInsCount { get; set; }
     public int TodayCheckOutsCount { get; set; }
     public int TodayInspectionsCount { get; set; }
@@ -258,6 +269,8 @@ public class ManagerFacilityDashboardDto
     public string FacilityName { get; set; } = string.Empty;
     public int TotalUnits { get; set; }
     public int OccupiedUnits { get; set; }
+    public int PaidAwaitingCheckInCount { get; set; }
+    public Dictionary<int, decimal?[]> RevenueByYear { get; set; } = new();
     public int ReservedUnits { get; set; }
     public int AvailableUnits { get; set; }
     public int MaintenanceUnits { get; set; }

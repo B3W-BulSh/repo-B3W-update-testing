@@ -7,10 +7,10 @@ IF DB_NAME() <> 'GoBox' OR NOT EXISTS (
 ) THROW 51000, 'Expected the local GoBox demo database.', 1;
 
 BEGIN TRANSACTION;
-DECLARE @sites TABLE (id bigint PRIMARY KEY, label nvarchar(20), prefix nvarchar(20), floor_code varchar(20));
+DECLARE @sites TABLE (id bigint PRIMARY KEY, label nvarchar(255), prefix nvarchar(20), floor_code varchar(20));
 INSERT @sites
 SELECT f.id, v.label, v.prefix, v.floor_code
-FROM (VALUES ('HCM-TD','Gobox 1','Gobox1','F1'), ('HN-CG','Gobox 2','Gobox2','HN-F1'))
+FROM (VALUES ('HCM-TD',N'Kho Lê Lợi - Chi nhánh Thủ Đức','Gobox1','F1'), ('HN-CG',N'Kho Ngô Quyền - Chi nhánh Hà Nội','Gobox2','HN-F1'))
     v(code,label,prefix,floor_code)
 JOIN core.facilities f ON f.code=v.code AND f.status='active';
 IF @@ROWCOUNT <> 2 THROW 51001, 'Missing or inactive GoBox facility.', 1;

@@ -25,13 +25,37 @@ public class RevenueReportTests
         {
             LineType = type, LineAmount = amount, UnitPrice = amount, Quantity = 1, Description = description, Metadata = "{}"
         };
+        var premium = Line("service", 2000, "Goods protection");
+        premium.Metadata = """{"serviceKind":"goods_insurance"}""";
         return new Invoice
         {
             Id = 1, InvoiceNo = "I1", Status = "paid", Currency = "VND", ReservationId = 3, Payments = payments.ToList(),
             TotalAmount = 7200, TaxAmount = 300, DiscountAmount = 100,
             InvoiceLines = [Line("rent", 2000), Line("deposit", 2000), Line("booking_fee", 1000),
-                Line("service", 2000, "Bảo hiểm hàng hóa · Nâng cao"), Line("discount", -100)]
+                premium, Line("discount", -100)]
         };
+    }
+
+    [Theory]
+    [InlineData("{}", 1, 2000)]
+    [InlineData("{}", 3, 0)]
+    [InlineData("""{"serviceKind":"delivery"}""", 1, 0)]
+    public async Task LegacyPremiumUsesBookingSnapshotOnlyForUntaggedMatchingServices(string metadata, int months, int expected)
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight);
+        await using var db = Database();
+        var bill = Bill(Receipt(1, 7200, Midnight));
+        var service = bill.InvoiceLines.Single(l => l.LineType == "service");
+        service.Metadata = metadata;
+        service.Description = expected == 0 ? "Bảo hiểm hàng hóa" : "Legacy line";
+        db.BookingTerms.Add(new BookingTerms { ReservationId = 3, Months = months, Premium = 2000 });
+        db.Invoices.Add(bill);
+        await db.SaveChangesAsync();
+
+        var report = await RevenueReport.CalculateAsync(db, null, default);
+        Assert.Equal(expected, report.Lifetime.InsurancePremium);
+        Assert.Equal(3000 - expected, report.Lifetime.FeeIncome);
+        Assert.Equal(4900, report.Lifetime.NetRevenue);
     }
 
     private static Refund Refund(long id, decimal amount, string key, string status = "completed") => new()
@@ -39,6 +63,26 @@ public class RevenueReportTests
         Id = id, PaymentId = 1, Status = status, Amount = amount, Currency = "VND", IdempotencyKey = key,
         Provider = "bank", Reason = "test", RefundedAt = Midnight.AddMinutes(1), CreatedAt = Midnight.AddDays(-1)
     };
+
+    [Fact]
+    public async Task DateFilterDoesNotEraseYearlySeriesOrDoubleCountRollingTrend()
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight.AddMinutes(5));
+        await using var db = Database();
+        db.Invoices.Add(Bill(Receipt(1, 3600, Midnight.AddSeconds(-1)), Receipt(2, 3600, Midnight)));
+        await db.SaveChangesAsync();
+        var date = new DateOnly(2026, 1, 1);
+        var report = await RevenueReport.CalculateAsync(db, null, default, from: date, to: date);
+
+        Assert.Equal(3600m, report.Lifetime.GrossReceipts);
+        Assert.Equal(2450m, report.Lifetime.NetRevenue);
+        Assert.Equal(12, report.MonthlyTrend.Count);
+        Assert.Equal(4900m, report.MonthlyTrend.Sum(t => t.Breakdown.NetRevenue));
+        var yearly = report.MonthlyRevenue();
+        Assert.Equal(2450m, yearly[2025][11]);
+        Assert.Equal(2450m, yearly[2026][0]);
+        Assert.Null(yearly[2026][1]);
+    }
 
     [Fact]
     public async Task SplitsDecemberAndJanuaryAtVietnamMidnightAndCountsDiscountOnce()
@@ -96,6 +140,21 @@ public class RevenueReportTests
         Assert.Equal(1500, result.ThisMonth.FeeIncome);
         Assert.Equal(6900, result.Lifetime.NetRevenue);
         Assert.Equal(0, (await RevenueReport.CalculateAsync(db, 23, default)).Lifetime.NetRevenue);
+    }
+
+    [Theory]
+    [InlineData(4000, 0)]
+    [InlineData(5600, 150)]
+    public async Task CancellationReturnsDepositAndPremiumBeforeAllocatingVat(decimal amount, decimal tax)
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight.AddHours(2));
+        await using var db = Database();
+        db.Invoices.Add(Bill(Receipt(1, 7200, Midnight)));
+        db.Refunds.Add(Refund(1, amount, "REFUND-CANCEL-RSV-3-1"));
+        await db.SaveChangesAsync();
+        var report = await RevenueReport.CalculateAsync(db, null, default);
+        Assert.Equal(tax, report.Lifetime.TaxReturned);
+        Assert.Equal(4900m - (amount - 2000m - tax), report.Lifetime.NetRevenue);
     }
 
     [Fact]

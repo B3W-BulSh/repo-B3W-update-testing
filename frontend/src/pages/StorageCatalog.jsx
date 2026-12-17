@@ -1,6 +1,8 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Popover } from "@ark-ui/react/popover";
+import { Portal } from "@ark-ui/react/portal";
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
 import { ArrowRight, ArrowUpRight, ChevronDown, Funnel, MapPin, Package, Snowflake, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
@@ -23,27 +25,49 @@ import Footer from "../components/Footer";
 import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
 
 import "../styles/public-pricing.css";
-import standardSmall from "../assets/pricing/standard-small.webp";
-import standardMedium from "../assets/pricing/standard-medium.webp";
-import standardLarge from "../assets/pricing/standard-large.webp";
-import frozenSmall from "../assets/pricing/frozen-small.webp";
-import frozenMedium from "../assets/pricing/frozen-medium.webp";
-import frozenLarge from "../assets/pricing/frozen-large.webp";
+import { UNIT_TYPE_PHOTOS } from "../constants/unitTypePhotos";
 
-const pricingPhotos = {
-  "STD-S": standardSmall, "STD-M": standardMedium, "STD-L": standardLarge,
-  "FRZ-S": frozenSmall, "FRZ-M": frozenMedium, "FRZ-L": frozenLarge,
-};
+function CardBranches({ facilities, isVi }) {
+  const branches = [...new Map(facilities.filter(f => f?.name).map(f => [f.id ?? f.name, f])).values()];
+  const count = branches.length;
+  if (!count) return null;
+  const label = isVi ? "Có tại " + count + " chi nhánh" : "Offered at " + count + (count === 1 ? " branch" : " branches");
+  return (
+    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-start", gutter: 6 }}>
+      <Popover.Trigger className="pricing-card-facilities">
+        <MapPin size={15} aria-hidden="true" />
+        {label}
+        <ChevronDown size={16} aria-hidden="true" />
+      </Popover.Trigger>
+      <Portal>
+        <Popover.Positioner className="pricing-branches-positioner">
+          <Popover.Content className="pricing-branches" aria-label={label} data-lenis-prevent>
+            <Popover.CloseTrigger aria-label={isVi ? "Đóng" : "Close"}><X size={17} /></Popover.CloseTrigger>
+            <ul>
+              {branches.map(f => (
+                <li key={f.id ?? f.name}>
+                  <strong>{f.name}</strong>
+                  <span>{[f.address || f.addressLine, f.city].filter(Boolean).join(", ")}</span>
+                  {f.openingTime && f.closingTime && <span>{f.openingTime.slice(0, 5)} – {f.closingTime.slice(0, 5)}</span>}
+                </li>
+              ))}
+            </ul>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Portal>
+    </Popover.Root>
+  );
+}
 
 function PricingPhoto({ type }) {
   const { lang } = useCustomerText();
-  const src = pricingPhotos[type.code];
+  const src = UNIT_TYPE_PHOTOS[type.code];
   return src ? (
     <img
       className="pricing-photo"
       src={src}
-      width="1448"
-      height="1086"
+      width="1825"
+      height="862"
       loading="lazy"
       alt={
         lang === "vi"
@@ -621,35 +645,31 @@ export default function StorageCatalog() {
                 {cards.map((offer) => {
                   const frozen = isFrozen(offer.type);
                   const bookable = offer.count > 0 && offer.fromRate != null;
+                  const showDetails = () => {
+                    setRoleNotice("");
+                    setDetailState({ typeId: offer.type.id, focusLocations: false });
+                  };
                   const showFromPrefix = appliedFilters.facilityId === "all";
-                  const facilityNames = [...new Set((offer.facilities || [offer.facility]).filter(Boolean).map((f) => f.name).filter(Boolean))];
                   return (
-                    <li key={offer.key} className="pricing-card">
+                    <li key={offer.key} className="pricing-card" data-type={frozen ? "cold" : "normal"}>
                       <div className="pricing-card-image">
+                        <button type="button" className="pricing-photo-trigger" onClick={showDetails}
+                          aria-haspopup="dialog" aria-label={`${isVi ? "Thông tin" : "About"} ${sizeHeadingName(offer.type, lang)} · ${num(offer.type.areaM2)} m²`} />
                         <span className={frozen ? "pricing-cold-label" : "pricing-standard-label"}>
                           {frozen ? <Snowflake size={15} aria-hidden="true" /> : <Package size={15} aria-hidden="true" />}
                           {frozen ? (isVi ? "Kho đông lạnh" : "Frozen storage") : (isVi ? "Kho thường" : "Standard storage")}
                         </span>
+                        <span className={`pricing-stock-pill ${bookable ? "is-free" : "is-full"}`}>
+                          {availabilityBadgeText(offer.count, offer.fromRate, lang)}
+                        </span>
                         <PricingPhoto type={offer.type} />
                       </div>
                       <div className="pricing-card-copy">
-                        <div className="pricing-card-head">
-                          <h2>
-                            {sizeHeadingName(offer.type, lang)} <span>· {num(offer.type.areaM2)} m²</span>
-                          </h2>
-                          <span className={`pricing-stock-pill ${bookable ? "is-free" : "is-full"}`}>
-                            {availabilityBadgeText(offer.count, offer.fromRate, lang)}
-                          </span>
-                        </div>
+                        <h2>
+                          {sizeHeadingName(offer.type, lang)} <span>· {num(offer.type.areaM2)} m²</span>
+                        </h2>
 
-                        {facilityNames.length > 0 && (
-                          <p className="pricing-card-facilities">
-                            <MapPin size={14} aria-hidden="true" />
-                            <span>{facilityNames.join(" · ")}</span>
-                          </p>
-                        )}
-
-                        <p className="pricing-fit">{tx(TYPE_INFO[offer.type.code]?.fits || offer.type.description)}</p>
+                        <CardBranches facilities={offer.facilities} isVi={isVi} />
 
                         <p className="pricing-rate">
                           {offer.fromRate != null ? (
@@ -677,10 +697,7 @@ export default function StorageCatalog() {
                           <button
                             type="button"
                             className="pricing-detail-link"
-                            onClick={() => {
-                              setRoleNotice("");
-                              setDetailState({ typeId: offer.type.id, focusLocations: false });
-                            }}
+                            onClick={showDetails}
                           >
                             {isVi ? "Xem chi tiết" : "More details"}
                             <ArrowUpRight size={16} aria-hidden="true" />

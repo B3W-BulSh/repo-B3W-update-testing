@@ -15,7 +15,7 @@ const ManagerFacilityContext = createContext(null);
  */
 export function ManagerFacilityProvider({ children }) {
   const { user } = useAuth();
-  const canManageFacility = hasAnyRole(user?.roles || [], [...MANAGER_ROLES, ...ADMIN_ROLES]);
+  const canManageFacility = hasAnyRole(user?.roles || [], MANAGER_ROLES);
   const [facilities, setFacilities] = useState([]);
   const [facilityId, setFacilityIdState] = useState(() => {
     const stored = Number(localStorage.getItem(STORAGE_KEYS.MANAGER_ACTIVE_FACILITY_ID));

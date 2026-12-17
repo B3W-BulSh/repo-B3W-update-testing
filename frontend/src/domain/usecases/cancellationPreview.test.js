@@ -12,6 +12,14 @@ test("paid reservation: shows the total, the deposit, the rent percentage and wh
   assert.match(confirm, /Không hoàn: 605,000 đ \(phí đặt chỗ và phần tiền thuê còn lại\)/);
 });
 
+test("same-day cancellation shows the premium separately in both languages", () => {
+  const sameDay = { ...paid, daysBeforeStart: 0, rentRefundPercent: 0, rentRefund: 0,
+    insuranceRefund: 24000, nonRefundable: 1155000, refundTotal: 1024000 };
+  assert.match(cancellationConfirmText(sameDay, money).confirm, /1,024,000 đ.*0% tiền thuê.*phí bảo hiểm 24,000 đ/);
+  assert.match(cancellationConfirmText(sameDay, money, "en").confirm, /1,024,000 đ.*0% of the rent.*insurance premium 24,000 đ/);
+  assert.doesNotMatch(cancellationConfirmText(paid, money).confirm, /bảo hiểm/);
+});
+
 test("full tier only keeps the booking fee; the start date says so", () => {
   const full = cancellationConfirmText({ ...paid, daysBeforeStart: 5, rentRefundPercent: 100, rentRefund: 1100000, nonRefundable: 55000, refundTotal: 2100000 }, money).confirm;
   assert.match(full, /Không hoàn: 55,000 đ \(phí đặt chỗ\)/);

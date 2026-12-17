@@ -30,7 +30,7 @@ public sealed record CancelReservationResponse(
     long ReservationId, string Status, DateTimeOffset CancelledAt, decimal RefundAmount = 0m, int RentRefundPercent = 0);
 
 /// <summary>
-/// #152 / BR-RSV-05: what cancelling now would refund. Deposit in full + RentRefundPercent of the rent (with its VAT);
+/// #152 / BR-RSV-05: what cancelling now would refund. Deposit and insurance in full + RentRefundPercent of the rent (with its VAT);
 /// the booking fee (with its VAT) is not refunded. CanCancel is false with BlockedReason when it cannot be cancelled.
 /// </summary>
 public sealed class CancellationPreviewDto
@@ -42,6 +42,7 @@ public sealed class CancellationPreviewDto
     public int DaysBeforeStart { get; set; }
     public int RentRefundPercent { get; set; }
     public decimal DepositRefund { get; set; }
+    public decimal InsuranceRefund { get; set; }
     public decimal RentPaid { get; set; }
     public decimal RentRefund { get; set; }
     public decimal NonRefundable { get; set; }

@@ -234,7 +234,7 @@ export function buildCalendarEvents({
     const startMinutes = Math.max(0, Math.min(1380, d.getHours() * 60 + d.getMinutes()));
     const endMinutes = Math.min(1440, startMinutes + 60);
     const jobType = classifyCalendarJobType(task, linkedTicket);
-    const unitCode = extractUnitCode(task, linkedTicket);
+    const unitCode = task.maintenanceLocation || extractUnitCode(task, linkedTicket);
 
     rawByDay[k].push({
       id: `task-${task.id}`,

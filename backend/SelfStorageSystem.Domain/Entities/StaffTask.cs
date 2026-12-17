@@ -5,6 +5,11 @@ namespace SelfStorageSystem.Domain.Entities;
 
 public partial class StaffTask
 {
+    public bool IsInternalWork() =>
+        TaskType is "maintenance" or "other" && TicketId == null && ShiftId == null && MaintenanceWorkOrderId == null;
+
+    public bool CanCancel() => IsInternalWork() && Status is "todo" or "in_progress" or "blocked";
+
     public long Id { get; set; }
 
     public long FacilityId { get; set; }
@@ -19,6 +24,10 @@ public partial class StaffTask
 
     public string TaskType { get; set; } = null!;
 
+    public long? MaintenanceUnitId { get; set; }
+    public string? MaintenanceLocation { get; set; }
+    public string? MaintenanceCategory { get; set; }
+    public string? MaintenanceDescription { get; set; }
     public string Title { get; set; } = null!;
 
     public DateTimeOffset? DueAt { get; set; }

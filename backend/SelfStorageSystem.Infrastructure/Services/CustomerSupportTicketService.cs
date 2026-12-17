@@ -268,6 +268,8 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
     {
         if (string.IsNullOrWhiteSpace(request.Body))
             throw AppException.FromError(TicketErrors.EmptyMessage);
+        if (request.Body.Length > 255)
+            throw AppException.FromError(TicketErrors.MessageTooLong);
 
         var ticket = await _dbContext.SupportTickets
             .FirstOrDefaultAsync(t => t.Id == ticketId && t.CustomerId == customerId && !t.Subject.StartsWith("[INTERNAL]"), cancellationToken);

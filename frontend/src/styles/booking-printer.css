@@ -5,13 +5,31 @@
   min-width: 0;
   --paper-width: 84%;
 }
+.slip-roll {
+  position: relative;
+  width: 72%;
+  height: 38px;
+  margin: 0 auto -5px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(#d6d2c6, #fff 34%, #f5f3ec 62%, #b9b6ae);
+  box-shadow: inset 0 1px 2px #958f80, 0 -3px 9px #30251310;
+}
+.slip-roll::before, .slip-roll::after {
+  content: "";
+  position: absolute;
+  inset: 9px auto 0 -12px;
+  width: 16px;
+  background: linear-gradient(90deg,#242728,#525657,#222);
+  border-radius: 5px 5px 0 0;
+}
+.slip-roll::after { left: auto; right: -12px; }
 .slip-housing {
   position: relative;
-  background: linear-gradient(#f7f4ea, #e4e0d3 78%, #d4cebd);
-  border: 1px solid #c4bfae;
-  border-radius: 22px 22px 13px 13px;
-  padding: 12px 0 10px;
-  box-shadow: inset 0 2px white, 0 4px #bbb6a8, 0 10px 20px -7px #393e3540;
+  background: linear-gradient(#515658, #35393a 15%, #222627 16%, #393d3e 18%, #252829 78%, #161819);
+  border: 1px solid #191b1c;
+  border-radius: 16px 16px 9px 9px;
+  padding: 24px 0 10px;
+  box-shadow: inset 0 2px #ffffff30, 0 5px #111415, 0 12px 20px -7px #23242366;
 }
 .slip-controls {
   display: grid;
@@ -20,13 +38,13 @@
   padding-inline: 6%;
   gap: 8px;
 }
-.slip-brand { font: bold 20px Georgia,serif; letter-spacing: -.8px; color: #37483e; }
+.slip-brand { font: bold 20px Georgia,serif; letter-spacing: -.8px; color: #f6f4ed; }
 .slip-light {
   justify-self: end;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #14846b;
+  background: #49e8ad;
   box-shadow: 0 0 7px #2fb998, inset 0 1px 2px #154b3f;
   animation: printer-pulse .28s 6 alternate;
 }
@@ -35,19 +53,19 @@
   color: #fcf8ed;
   border: 1px solid #172821;
   padding: 4px 10px 6px;
-  box-shadow: inset 0 2px 4px #0004, 0 1px white;
+  box-shadow: inset 0 2px 4px #0004, 0 1px #ffffff30;
 }
 .slip-controls .qr-timer-row { gap: 12px; font-size: 12px; color: inherit; }
-.slip-controls .qr-timer-digits { font: bold 17px monospace; color: #ffdd93; }
+.slip-controls .qr-timer-digits { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; color: #ffdd93; }
 .slip-controls .qr-timer-track { height: 3px; margin-top: 4px; background: #ffffff30; }
 .slip-controls .qr-timer-fill { background: #f7c566; }
 .slip-slot {
   margin: 11px auto 0;
   width: 92%;
   height: 12px;
-  border-radius: 7px;
-  background: #222923;
-  box-shadow: inset 0 4px 4px #101511, 0 1px #fff;
+  border-radius: 3px;
+  background: #080909;
+  box-shadow: inset 0 4px 4px #000, 0 1px #ffffff45;
 }
 .slip-feed {
   position: relative;
@@ -55,6 +73,17 @@
   overflow: hidden;
   padding: 0 0 14px;
   filter: drop-shadow(0 6px 5px #3a34271a);
+}
+.slip-feed::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  width: var(--paper-width);
+  height: 5px;
+  margin: auto;
+  background: conic-gradient(from 315deg at 50% 100%, #929796 90deg, transparent 0) 0 0 / 10px 5px;
+  pointer-events: none;
 }
 .slip-feed::after {
   content: "";
@@ -74,7 +103,7 @@
   --ct-line: #a7aba1;
   --ct-text: #20332e;
   --ct-muted: #36594e;
-  --ct-accent: #13564b;
+  --ct-accent: #295F56;
   --bk-ink: var(--ct-text);
   --bk-muted: var(--ct-muted);
   --bk-blue: var(--ct-accent);
@@ -100,7 +129,7 @@
 .payment-slip .qr-code-line { font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .payment-slip .qr-box { margin-bottom: 4px; padding: 0; border: none; width: min(100%,256px); height: auto; aspect-ratio: 1; }
 .payment-slip .qr-image { display: block; }
-.payment-slip .qr-amount { font-size: 26px; color: #13564b; margin: 4px 0 10px; }
+.payment-slip .qr-amount { font-size: 26px; color: #295F56; margin: 4px 0 10px; }
 .payment-slip .qr-summary-list {
   border: none;
   border-top: 1px dashed #a7aba1;
@@ -114,7 +143,7 @@
 .payment-slip .qr-summary-list > div:first-child { padding-bottom: 8px; border-bottom: 1px dashed #a7aba1; flex-wrap: wrap; }
 .payment-slip .qr-summary-list dd { max-width: 64%; overflow-wrap: anywhere; }
 .payment-slip .qr-summary-list .qr-copy-cell { max-width: 100%; margin-left: auto; }
-.payment-slip .qr-copy-cell code { font-size: 15px; color: #13564b; overflow-wrap: anywhere; }
+.payment-slip .qr-copy-cell code { font-size: 15px; color: #295F56; overflow-wrap: anywhere; }
 .qr-layout .slip-actions { padding: 16px 20px; }
 @keyframes printer-pulse { to { opacity: .35; } }
 @keyframes feed-receipt {
@@ -123,10 +152,13 @@
   70%, 74% { transform: translateY(-22%); }
   100% { transform: translateY(0); }
 }
+@media (max-width: 390px) {
+  .slip-controls .qr-timer-row { flex-direction: column; }
+}
 @media (max-width: 540px) {
   .slip-printer { --paper-width: 91%; }
   .slip-slot { width: 96%; }
-  .slip-controls { padding-inline: 4%; grid-template-columns: 1fr auto auto; }
+  .slip-controls { padding-inline: 4%; grid-template-columns: 1fr auto 1fr; }
   .slip-brand { font-size: 16px; }
   .slip-controls .qr-timer-row { font-size: 11px; gap: 5px; }
   .slip-controls .qr-timer-row svg { display: none; }
@@ -150,7 +182,7 @@
   border-radius: 6px;
   color: #aef5c6;
   background: #203a34;
-  font: bold 14px ui-monospace, monospace;
+  font-size: 14px; font-weight: 650;
   letter-spacing: .08em;
   box-shadow: inset 0 2px 4px #0004, 0 1px white;
 }
@@ -167,7 +199,7 @@
 }
 .confirmed-slip .slip-check {
   margin: 0 auto 5px;
-  color: #087f6b;
+  color: #295F56;
   stroke-dasharray: 72;
   animation: draw-confirmation .42s 2.16s both;
 }
@@ -195,7 +227,7 @@
 .handover-label::before { content: "●"; color: #b7791f; margin-right: 6px; }
 .paid-stamp {
   padding: 5px 10px;
-  color: #087f6b;
+  color: #295F56;
   border: 3px double currentColor;
   border-radius: 4px;
   font: 800 15px/1.2 ui-monospace, monospace;
@@ -218,7 +250,7 @@
   animation: receipt-actions .3s 2.9s both;
 }
 .receipt-next p { margin: 0; }
-.receipt-billing { display: inline-block; margin: 7px 0 14px; color: var(--ct-accent, #13564b); text-decoration: underline; }
+.receipt-billing { display: inline-block; margin: 7px 0 14px; color: var(--ct-accent, #295F56); text-decoration: underline; }
 .receipt-next .qr-sub-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 @keyframes receipt-actions {
   from { visibility: hidden; opacity: 0; transform: translateY(5px); }
@@ -232,4 +264,23 @@
 @media (prefers-reduced-motion: reduce) {
   .is-paid .transfer-slip { display: none; }
   .is-paid .confirmed-slip, .slip-check, .is-paid .paid-stamp, .receipt-next { animation: none; }
+}
+
+.qr-page-main :is(.qr-card, .payment-slip, .qr-summary-list) {
+  background-color: #fff;
+  color: #282828;
+  border-color: #295f5633;
+}
+.qr-page-main :is(button, code, .qr-summary-list, .paid-stamp) {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.qr-page-main :is(.qr-card, .qr-summary-list) { border-radius: 12px; }
+.qr-page-main .qr-summary-list { font-size: 14px; line-height: 1.5; }
+.qr-page-main .qr-summary-list dd { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.qr-page-main .paid-agreement h2 {
+  color: #295f56;
+  font-size: 16px;
+  font-weight: 650;
+  margin: 12px 0 8px;
 }

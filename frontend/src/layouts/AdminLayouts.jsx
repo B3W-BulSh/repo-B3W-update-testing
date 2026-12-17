@@ -1,6 +1,7 @@
-import { useContext, Suspense, useCallback, useState } from "react";
+import { localizeInvalidField, clearFieldError } from "../locales/operations";
+import { ManagerAlertsProvider } from "../context/ManagerAlerts";
+import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { CustomerThemeContext } from "../context/CustomerThemeContext";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import { useManagementShell } from "../hooks/useManagementShell";
@@ -28,7 +29,6 @@ function ManagementShell({ children }) {
     logout,
   } = useManagementShell();
 
-  const theme = useContext(CustomerThemeContext);
   const { pathname } = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
@@ -48,7 +48,7 @@ function ManagementShell({ children }) {
   // Trang Manager không hiện thanh "Facility" nữa (cơ sở được phân công tự chọn trong ManagerFacilityContext).
   // Chỉ trang giá của Ops vẫn cần chọn cơ sở.
 
-  return (
+  const shell = (
     <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : "fm-shell"} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
       <AdminSidebar
         navGroups={sidebarNav}
@@ -56,6 +56,7 @@ function ManagementShell({ children }) {
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
+        isOperations={profile?.isOperations}
         homePath={profile?.isOperations ? "/ops/dashboard" : profile?.isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
       >
         {!isAdminView ? <ManagerRail groups={sidebarNav} active={activeId} close={closeMobileSidebar} /> : null}
@@ -72,10 +73,13 @@ function ManagementShell({ children }) {
         >
           {!isAdminView && <ManagerSections groups={sidebarNav} active={activeId} />}
         </AdminTopbar>
-        {pathname === "/ops/pricing" && <FacilitySwitcher />}
-        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
+        {(pathname === "/ops/pricing" || pathname === "/admin/pricing") && <FacilitySwitcher />}
+        <main id="admin-content"
+          onInvalid={profile?.isOperations ? localizeInvalidField : undefined}
+          onInput={profile?.isOperations ? clearFieldError : undefined}
+          className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
-          <div key={pathname} className={theme?.light === false ? "gb-page-in dark" : "gb-page-in"}>
+          <div key={pathname} className="gb-page-in">
             <Suspense fallback={<ContentLoading />}>
               {children ?? <Outlet />}
             </Suspense>
@@ -84,6 +88,7 @@ function ManagementShell({ children }) {
       </div>
     </div>
   );
+  return isAdminView ? shell : <ManagerAlertsProvider>{shell}</ManagerAlertsProvider>;
 }
 
 /**

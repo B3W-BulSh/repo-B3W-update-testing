@@ -3,7 +3,7 @@
   justify-self: start;
   align-self: flex-start;
   color: var(--ct-accent);
-  font-weight: 650;
+  font-weight: 700;
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -27,33 +27,28 @@ dialog.booking-terms {
 }
 .booking-terms[open] {display:grid; grid-template-rows:auto minmax(0,1fr) auto}
 .booking-terms::backdrop {background:rgb(9 15 23 / 55%);backdrop-filter:blur(3px)}
-.booking-terms header,.booking-terms footer,.bt-index,.bt-summary dl div,.booking-terms .bt-heading {
+.booking-terms header,.booking-terms footer,.bt-index,.booking-terms .bt-heading {
   display:flex;align-items:center;gap:10px;
 }
 .booking-terms header,.booking-terms footer {padding:16px 24px}
 .booking-terms header {border-bottom:1px solid var(--ct-line)}
 .booking-terms h2 {font-size:1.16em;font-weight:750}
-.booking-terms header svg,.bt-heading svg:first-child,.bt-index button,.bt-summary h3,.bt-section li::marker {color:var(--ct-accent)}
+.booking-terms header svg,.bt-heading svg:first-child,.bt-index button,.bt-section li::marker {color:var(--ct-accent)}
 .booking-terms svg {flex-shrink:0}
 .booking-terms button {cursor:pointer;font-weight:650}
 .bt-body {overflow:auto;overscroll-behavior:contain;padding:18px 24px 22px;scroll-padding:10px}
-.bt-index,.bt-summary dl div {justify-content:space-between}
+.bt-index {justify-content:space-between}
 .bt-index,.bt-links {font-size:0.91em}
 .bt-links {display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 20px}
 .bt-links button,.booking-terms footer button {border:1px solid var(--ct-line);border-radius:8px;padding:6px 10px;text-align:left}
-.bt-links button:hover,.booking-terms footer button:first-of-type:hover,.booking-terms .bt-heading:hover {background:var(--ct-soft);color:var(--ct-accent)}
-.bt-summary,.bt-section {border-radius:12px;border:1px solid var(--ct-line);overflow:hidden;margin-top:12px}
-.bt-summary {background:color-mix(in srgb,var(--ct-soft) 55%,var(--ct-panel));padding:16px}
-.bt-summary h3,.bt-summary dd {font-weight:700}
-.bt-summary p,.booking-terms footer span {color:var(--ct-muted);font-size:0.92em}
-.bt-summary dl {margin-top:12px}
-.bt-summary dl div {padding:3px 0}
-.bt-summary dd {white-space:nowrap;font-variant-numeric:tabular-nums}
-.bt-summary dl div:last-child {border-top:1px solid var(--ct-line);padding-top:10px;margin-top:6px;font-weight:750;color:var(--ct-accent)}
-.booking-terms .bt-heading {background:var(--ct-bg);width:100%;text-align:left;padding:13px 16px}
+.bt-links button:hover,.booking-terms footer button:first-of-type:hover {background:var(--ct-soft);color:var(--ct-accent)}
+.bt-section {background:var(--ct-panel);border-radius:12px;border:1px solid var(--ct-line);overflow:hidden;margin-top:12px}
+.booking-terms footer span {color:var(--ct-muted);font-size:0.92em}
+.booking-terms .bt-heading {background:var(--ct-soft);color:var(--ct-accent);width:100%;text-align:left;padding:13px 16px}
+.booking-terms .bt-heading:hover {background:color-mix(in srgb,var(--ct-soft) 90%,var(--ct-accent))}
 .bt-heading svg:last-child {margin-left:auto}
 .bt-heading[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
-.bt-section ul {list-style:disc;padding:14px 18px 16px 36px}
+.bt-section ul {color:var(--ct-text);font-weight:500;list-style:disc;padding:14px 18px 16px 36px}
 .bt-section li+li {margin-top:8px}
 .booking-terms footer {border-top:1px solid var(--ct-line);justify-content:flex-end}
 .booking-terms footer span {margin-right:auto}
@@ -67,5 +62,4 @@ dialog.booking-terms {
   .booking-terms footer span:not(:empty) {width:100%;text-align:center}
   .booking-terms footer span:empty {display:none}
   .booking-terms footer button {flex:1;padding:10px 4px}
-  .bt-summary {padding:12px}
 }

@@ -16,7 +16,7 @@ function Flag({ language }) {
   </svg>;
 }
 
-export default function FlagLanguageSwitcher() {
+export default function FlagLanguageSwitcher({ openOnHover = true }) {
   const { lang, setLang } = useLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -29,12 +29,13 @@ export default function FlagLanguageSwitcher() {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
   return <div ref={root} className="gobox-language-menu"
-    onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+    onMouseEnter={openOnHover ? () => setOpen(true) : undefined}
+    onMouseLeave={openOnHover ? () => setOpen(false) : undefined}
     onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
     onKeyDown={(event) => { if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); } }}>
     <button ref={trigger} type="button" className="gobox-language-trigger" aria-expanded={open} aria-controls={id}
       aria-label={lang === "vi" ? "Chọn ngôn ngữ: Tiếng Việt" : "Choose language: English"}
-      onClick={() => setOpen(true)}><Flag language={lang} /></button>
+      onClick={() => setOpen(current => openOnHover || !current)}><Flag language={lang} /></button>
     {open && <div id={id} className="gobox-language-options" role="group" aria-label={lang === "vi" ? "Ngôn ngữ" : "Language"}>
       {[['vi', 'Tiếng Việt'], ['en', 'English']].map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code}
         onClick={() => { setLang(code); setOpen(false); trigger.current?.focus(); }}>

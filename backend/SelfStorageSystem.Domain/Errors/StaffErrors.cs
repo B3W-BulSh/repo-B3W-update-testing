@@ -66,9 +66,6 @@ public static class StaffErrors
     public static readonly Error InvalidStatus =
         Error.Validation("Staff.InvalidStatus", "Invalid status specified for this entity.");
 
-    public static readonly Error ShiftAssignmentNotFound =
-        Error.NotFound("Staff.ShiftAssignmentNotFound", "Shift assignment was not found for this employee.");
-
     public static readonly Error QrCodeInvalid =
         Error.Validation("Staff.QrCodeInvalid", "Scanned QR code is invalid or unrecognized.");
 

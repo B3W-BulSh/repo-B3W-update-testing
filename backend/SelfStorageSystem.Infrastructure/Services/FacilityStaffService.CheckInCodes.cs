@@ -87,8 +87,13 @@ public partial class FacilityStaffService
         var now = _clock.GetUtcNow();
         EnsureHandoverTime(r, now);
         var row = await _dbContext.CheckInCodes.SingleOrDefaultAsync(x => x.ReservationId == r.Id, ct);
-        if (row == null || row.VerifiedBy != null || row.ExpiresAt <= now)
-            throw AppException.FromError(InvalidCode);
+        if (row == null)
+            throw AppException.FromError(Error.Validation("CheckIn.NotIssued",
+                $"Khách chưa lấy mã cho đơn {r.ReservationCode}. Vui lòng yêu cầu khách mở đúng đơn trong Kho của tôi."));
+        if (row.VerifiedBy != null)
+            throw AppException.FromError(Error.Validation("CheckIn.AlreadyUsed", "Mã đã được dùng. Vui lòng yêu cầu khách lấy mã mới."));
+        if (row.ExpiresAt <= now)
+            throw AppException.FromError(Error.Validation("CheckIn.Expired", "Mã đã hết hạn. Vui lòng yêu cầu khách lấy mã mới."));
         if (row.Failures >= 5) throw AppException.FromError(CodeLocked);
 
         var code = request.Code?.Trim().ToUpperInvariant();

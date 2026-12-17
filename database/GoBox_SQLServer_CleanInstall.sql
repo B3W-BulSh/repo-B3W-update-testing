@@ -1180,6 +1180,10 @@ CREATE TABLE [core].staff_tasks (
     assigned_employee_id bigint REFERENCES [core].employee_profiles(user_id) ON DELETE NO ACTION,
     ticket_id bigint REFERENCES [core].support_tickets(id) ON DELETE NO ACTION,
     maintenance_work_order_id bigint REFERENCES [core].maintenance_work_orders(id) ON DELETE NO ACTION,
+    maintenance_unit_id bigint NULL REFERENCES [core].storage_units(id) ON DELETE NO ACTION,
+    maintenance_location nvarchar(255) NULL,
+    maintenance_category nvarchar(40) NULL,
+    maintenance_description nvarchar(500) NULL,
     task_type nvarchar(255) NOT NULL CHECK (task_type IN ('check_in', 'check_out', 'inspection', 'maintenance', 'support', 'other')),
     title nvarchar(255) NOT NULL,
     due_at datetimeoffset(7),
@@ -2604,7 +2608,7 @@ INSERT INTO [core].employee_profiles (
 VALUES
     (3, 'EMP-HCM-001', 'Le Hoang Staff', CONVERT(date, '2025-01-10', 23), 'active'),
     (4, 'MGR-HCM-001', 'Pham Thu Manager', CONVERT(date, '2024-03-01', 23), 'active'),
-    (5, 'MGR-HN-001', 'Do Quang Manager', CONVERT(date, '2023-08-15', 23), 'active');
+    (5, 'MGR-HN-001', N'Tuấn Kiệt', CONVERT(date, '2023-08-15', 23), 'active');
 
 SET IDENTITY_INSERT [core].[facilities] ON;
 
@@ -2614,9 +2618,9 @@ INSERT INTO [core].facilities (
 )
 
 VALUES
-    (1, 'HCM-TD', 'Gobox 1', '01 Vo Van Ngan', 'Thu Duc City', 'Ho Chi Minh City',
+    (1, 'HCM-TD', N'Kho Lê Lợi - Chi nhánh Thủ Đức', '01 Vo Van Ngan', 'Thu Duc City', 'Ho Chi Minh City',
      10.850700, 106.771900, CONVERT(time, '07:00'), CONVERT(time, '21:00'), 'active'),
-    (2, 'HN-CG', 'Gobox 2', '10 Tran Thai Tong', 'Cau Giay', 'Ha Noi',
+    (2, 'HN-CG', N'Kho Ngô Quyền - Chi nhánh Hà Nội', '10 Tran Thai Tong', 'Cau Giay', 'Ha Noi',
      21.033300, 105.787500, CONVERT(time, '07:00'), CONVERT(time, '21:00'), 'active');
 
 SET IDENTITY_INSERT [core].[facilities] OFF;

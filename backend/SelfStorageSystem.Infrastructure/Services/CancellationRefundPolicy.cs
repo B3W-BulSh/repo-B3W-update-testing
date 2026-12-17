@@ -27,7 +27,8 @@ public sealed record CancellationRefundBreakdown(
     decimal RentPaid,
     decimal RentRefund,
     decimal NonRefundable,
-    decimal RefundTotal);
+    decimal RefundTotal,
+    decimal InsuranceRefund = 0m);
 
 public static class CancellationRefundPolicy
 {
@@ -81,10 +82,11 @@ public static class CancellationRefundPolicy
     /// the paid amount not refunded yet.
     /// </summary>
     public static CancellationRefundBreakdown Compute(
-        IEnumerable<Invoice> invoices, int daysBeforeStart, CancellationPolicy policy, decimal refundableCap)
+        IEnumerable<Invoice> invoices, int daysBeforeStart, CancellationPolicy policy, decimal refundableCap,
+        BookingTerms? terms = null)
     {
         var percent = policy.RentRefundPercent(daysBeforeStart);
-        decimal deposit = 0m, rentPaid = 0m, feePaid = 0m;
+        decimal deposit = 0m, premium = 0m, rentPaid = 0m, feePaid = 0m;
 
         foreach (var invoice in invoices)
         {
@@ -97,6 +99,12 @@ public static class CancellationRefundPolicy
 
             var invoiceDeposit = lines.Where(l => l.LineType == InvoiceLineTypeConstants.Deposit).Sum(l => l.LineAmount ?? 0m);
             var invoiceFee = lines.Where(l => l.LineType == InvoiceLineTypeConstants.BookingFee).Sum(l => l.LineAmount ?? 0m);
+            // #181. The caller rejects checked-in reservations. Premium has no VAT or rent tier.
+            var insurance = lines.Where(l => l.LineType == InvoiceLineTypeConstants.Service &&
+                InsurancePremiumLine.Matches(l.Metadata, terms is { Premium: > 0 } &&
+                    terms.ReservationId == invoice.ReservationId && terms.Months == l.Quantity &&
+                    terms.Premium == l.LineAmount)).Sum(l => l.LineAmount ?? 0m);
+            premium += insurance;
             // #172: the voucher is stored twice - as a negative "discount" line and as invoice.DiscountAmount.
             // Exclude the line here so the discount is subtracted once, below.
             var invoiceRent = lines.Where(l => l.LineType != InvoiceLineTypeConstants.Deposit
@@ -104,7 +112,7 @@ public static class CancellationRefundPolicy
                                             && l.LineType != InvoiceLineTypeConstants.Discount)
                 .Sum(l => l.LineAmount ?? 0m);
 
-            var netRent = Math.Max(0m, invoiceRent - invoice.DiscountAmount);
+            var netRent = Math.Max(0m, invoiceRent - insurance - invoice.DiscountAmount);
             var taxable = netRent + invoiceFee;
             var rentTax = taxable > 0m
                 ? decimal.Round(invoice.TaxAmount * netRent / taxable, 0, MidpointRounding.AwayFromZero)
@@ -116,9 +124,9 @@ public static class CancellationRefundPolicy
         }
 
         var rentRefund = decimal.Round(rentPaid * percent / 100m, 0, MidpointRounding.AwayFromZero);
-        var total = Math.Min(Math.Max(0m, refundableCap), deposit + rentRefund);
+        var total = Math.Min(Math.Max(0m, refundableCap), deposit + premium + rentRefund);
         var nonRefundable = Math.Max(0m, rentPaid - rentRefund) + Math.Max(0m, feePaid);
-        return new CancellationRefundBreakdown(daysBeforeStart, percent, deposit, rentPaid, rentRefund, nonRefundable, total);
+        return new CancellationRefundBreakdown(daysBeforeStart, percent, deposit, rentPaid, rentRefund, nonRefundable, total, premium);
     }
 
     private static int? ReadInt(JsonElement root, string name, int min, int max) =>

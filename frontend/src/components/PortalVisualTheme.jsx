@@ -1,46 +1,19 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 import "../styles/home-core-portals.css";
 import { PUBLIC_SITE_PATHS } from "../config/portalOrigins";
 
-import { CustomerThemeContext } from "../context/CustomerThemeContext";
 import "../styles/customer-theme.css";
 import "../styles/manager-profile.css";
 
-// Preserve the original dashboard preference when moving between customer pages.
-const THEME_KEY = "gobox.dashboard.theme";
 const publicPages = [...PUBLIC_SITE_PATHS, "/case-study", "/login", "/register", "/help"];
 
 // Root scope also reaches dialogs rendered through createPortal(document.body).
-function useThemePreference(key, defaultLight) {
-  const [light, setLight] = useState(() => {
-    try { return (localStorage.getItem(key) ?? (defaultLight ? "light" : "dark")) === "light"; }
-    catch { return defaultLight; }
-  });
-  useLayoutEffect(() => {
-    function syncTheme(event) {
-      if (event.key === key) setLight(event.newValue == null ? defaultLight : event.newValue === "light");
-    }
-    window.addEventListener("storage", syncTheme);
-    return () => window.removeEventListener("storage", syncTheme);
-  }, [key, defaultLight]);
-
-  function toggleTheme() {
-    setLight(!light);
-    try { localStorage.setItem(key, light ? "dark" : "light"); }
-    catch { /* The current session still works without storage. */ }
-  }
-  return { light, toggleTheme };
-}
-
 export default function PortalVisualTheme({ children, managerProfile }) {
   const { pathname } = useLocation();
   const manager = managerProfile || pathname.startsWith("/manager/");
-  const customerPreference = useThemePreference(THEME_KEY, true);
-  const managerPreference = useThemePreference("gobox.manager.theme", true);
-  const preference = manager ? managerPreference : customerPreference;
   const { user } = useAuth();
   const roles = user?.roles || [];
   const deferredRole = hasAnyRole(roles, [...ADMIN_ROLES, ...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES]);
@@ -65,16 +38,11 @@ export default function PortalVisualTheme({ children, managerProfile }) {
     else delete document.documentElement.dataset.goboxPortal;
     return () => { delete document.documentElement.dataset.goboxPortal; };
   }, [theme]);
-  const mode = (theme === "customer" || manager) ? (preference.light ? "light" : "dark") : null;
   useLayoutEffect(() => {
     const root = document.documentElement;
     const key = manager ? "managerTheme" : "customerTheme";
-    if (mode) root.dataset[key] = mode;
+    if (manager || theme === "customer") root.dataset[key] = "light";
     return () => { delete root.dataset[key]; };
-  }, [mode, manager]);
-  return (
-    <CustomerThemeContext.Provider value={mode ? preference : null}>
-      {children}
-    </CustomerThemeContext.Provider>
-  );
+  }, [theme, manager]);
+  return children;
 }

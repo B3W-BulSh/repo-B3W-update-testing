@@ -117,8 +117,24 @@ export function buildIllustrativeSlots(units = [], turns = 0, manager = false) {
   });
 }
 
+export function buildCustomerSlots(units, turns = 0) {
+  return buildIllustrativeSlots(units, turns).map(slot => ({
+    ...slot,
+    label: formatCustomerUnitName(slot.unitCode),
+    shortName: formatCustomerUnitName(slot.unitCode, true),
+  }));
+}
+
+export function formatCustomerUnitName(unitCode, compact = false) {
+  const code = String(unitCode ?? "").trim();
+  const match = /^gobox\d*-(?:(cold|frz)-)?([a-z]+\d+)$/i.exec(code);
+  if (!match) return code;
+  const [, cold, position] = match;
+  return `${compact ? "" : "GoBox - "}${position}${cold ? "-C" : ""}`;
+}
+
 export function formatCustomerUnitTooltip(unitCode, lang = "vi") {
-  const code = String(unitCode || "").trim();
+  const code = formatCustomerUnitName(unitCode);
   if (lang === "en") {
     return code ? `Your unit · ${code}` : "Your unit";
   }

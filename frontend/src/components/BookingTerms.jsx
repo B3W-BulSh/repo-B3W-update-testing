@@ -1,11 +1,11 @@
+import { useInsurancePlans } from "../hooks/useInsurancePlans";
 import { useEffect, useRef, useState } from "react";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { createPortal } from "react-dom";
 import { Gavel, ChevronDown, Receipt, CalendarX, KeyRound, Package, ShieldCheck, CalendarPlus, ClipboardCheck, Clock, Wallet, Handshake, Check } from "lucide-react";
-import { plans, coverageOptions } from "../domain/usecases/bookingProtection";
 import "../styles/booking-terms.css";
 
-function sections(t, money) {
+function sections(t, money, plans) {
   return [
     [Receipt, t("Thanh toán & tiền cọc","Payment & deposit"),
       t("Thanh toán trước khi hết thời gian giữ chỗ trên đơn. Nếu chưa thanh toán khi hết hạn, ô kho sẽ được mở lại cho khách khác.","Pay before the hold expires or the unit will be released."),
@@ -44,15 +44,15 @@ function sections(t, money) {
   ];
 }
 
-export default function BookingTerms({en, draft, unit, quote, loading, onClose, onAccept}) {
+export default function BookingTerms({plans: provided, en, onClose, onAccept}) {
+  const { plans, planError, retry } = useInsurancePlans(provided);
   const t = (vi,eng) => en ? eng : vi;
   const money = value => Number(value).toLocaleString(en ? "en-US" : "vi-VN") + t(" đồng"," VND");
-  const items = sections(t,money);
+  const items = sections(t,money,plans);
   const dialog = useRef(null);
   const body = useRef(null);
   const [read,setRead] = useState(false);
   const [expanded,setExpanded] = useState(() => items.map(() => true));
-  const plan = draft && coverageOptions(draft.declaredValue,draft.insurancePlan).selected;
   const all = expanded.every(Boolean);
   function checkEnd() {
     const el = body.current;
@@ -72,30 +72,14 @@ export default function BookingTerms({en, draft, unit, quote, loading, onClose, 
       button?.scrollIntoView({block:"start"});
     });
   }
-  const rows = quote && [
-    [t("Tiền thuê kỳ đầu","First-period rent"),quote.baseMonthlyRate],
-    ...(quote.monthlyDiscount ? [[t("Giảm theo kỳ thuê","Term discount"),-quote.monthlyDiscount]] : []),
-    ...(quote.discount ? [[t("Ưu đãi hóa đơn","Invoice discount"),-quote.discount]] : []),
-    [t("Tiền cọc","Deposit"),quote.deposit],
-    [t("Phí đặt chỗ","Booking fee"),quote.bookingFee],
-    [t("Thuế kỳ đầu","First-period tax"),quote.firstPeriodTax],
-    [t("Bảo hiểm cả kỳ","Full-term protection"),quote.insurance],
-    [t("Thanh toán lần đầu","First payment"),quote.firstPayment],
-  ];
   return createPortal(<dialog ref={dialog} className="booking-terms" data-lenis-prevent aria-labelledby="bt-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <header><Gavel size={24}/><h2 id="bt-title">{t("Điều khoản thuê kho & xử lý tài sản","Rental & property handling terms")}</h2></header>
     <div className="bt-body" ref={body} tabIndex={0} onScroll={checkEnd}>
+      {planError && <p role="alert">{t("Không tải được các gói bảo hiểm.", "Could not load protection plans.")} <button type="button" onClick={retry}>{t("Thử lại", "Retry")}</button></p>}
       <div className="bt-index"><b>{t("Mục lục","Contents")}</b>
         <button type="button" onClick={()=>setExpanded(items.map(()=>!all))}>{all?t("Thu gọn tất cả","Collapse all"):t("Mở tất cả","Expand all")}</button>
       </div>
       <div className="bt-links">{items.map(([,title],i)=><button type="button" key={i} onClick={()=>jump(i)}>{i+1}. {title}</button>)}</div>
-      {draft && <section className="bt-summary">
-        <h3>{t("Tóm tắt đơn của bạn","Your booking summary")}</h3>
-        <p>{unit} · {draft.durationMonths}{t(" tháng"," months")} · {plan ? t(plan.vi,plan.en) : t("Chưa có gói phù hợp","No eligible plan selected")}</p>
-        {plan && draft.declaredValue > 0 && <p>{t("Trần bồi thường dự kiến","Estimated cover limit")} · {money(Math.min(plan.limit,draft.declaredValue))}</p>}
-        {rows ? <dl>{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}</dl>
-          : <p>{loading?t("Đang lấy báo giá…","Loading quote…"):t("Kiểm tra ngày thuê và gói bảo hiểm. Báo giá sẽ được xác nhận ở bước thanh toán.","Check your dates and plan. Pricing will be confirmed at checkout.")}</p>}
-      </section>}
       {items.map(([Icon,title,...lines],i)=><section className="bt-section" key={i}>
         <button type="button" className="bt-heading" aria-expanded={expanded[i]} aria-controls={"bt-"+i}
           onClick={()=>setExpanded(old=>old.map((v,j)=>i===j?!v:v))}>
@@ -107,7 +91,7 @@ export default function BookingTerms({en, draft, unit, quote, loading, onClose, 
     <footer>
       {onAccept && <span role="status">{!read && t("Cuộn đến cuối để đồng ý","Scroll to the end to accept")}</span>}
       <button type="button" onClick={onClose}>{t("Đóng","Close")}</button>
-      {onAccept && <button type="button" disabled={!read} onClick={onAccept}><Check size={17}/>{t("Tôi đồng ý","I agree")}</button>}
+      {onAccept && <button type="button" disabled={!read || !plans.length} onClick={onAccept}><Check size={17}/>{t("Tôi đồng ý","I agree")}</button>}
     </footer>
   </dialog>,document.body);
 }

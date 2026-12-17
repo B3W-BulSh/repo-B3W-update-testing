@@ -1,3 +1,4 @@
+import { cityLabel, facilityStatuses, operationsLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -22,7 +23,7 @@ const compactMoney = new Intl.NumberFormat("en-US", { notation: "compact", maxim
 const format = (value, type) =>
   value == null ? "—" : type === "money" ? money.format(value) : number.format(value) + (type === "rate" ? "%" : "");
 const clamp = (value) => Math.max(0, Math.min(100, Number(value) || 0));
-const statuses = { active: "Active", inactive: "Inactive", maintenance: "Maintenance" };
+
 
 function RevenueBreakdown({ revenue, label }) {
   const [periodIndex, setPeriodIndex] = useState(1);
@@ -85,14 +86,14 @@ function RevenueBreakdown({ revenue, label }) {
   );
 }
 
-function exportFacilities(facilities) {
+function exportFacilities(facilities, lang, statuses) {
   const cell = (value) => `"${String(value ?? "").replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
   const rows = [
-    ["Facility Code", "Facility Name", "City", "Status", "Total Units", "Occupied", "Reserved", "Available", "Occupancy Rate (%)"],
+    lang === "vi" ? ["Mã cơ sở", "Tên cơ sở", "Thành phố", "Trạng thái", "Tổng ô kho", "Đang thuê", "Đã giữ chỗ", "Còn trống", "Tỷ lệ lấp đầy (%)"] : ["Facility Code", "Facility Name", "City", "Status", "Total Units", "Occupied", "Reserved", "Available", "Occupancy Rate (%)"],
     ...facilities.map((item) => [
       item.facilityCode,
       item.facilityName,
-      item.city,
+      cityLabel(item.city, lang),
       statuses[String(item.status).toLowerCase()] || item.status,
       item.totalUnits,
       item.occupiedUnits,
@@ -157,7 +158,7 @@ function OccupancyChart({ occupancy }) {
           className="reference-ring"
           viewBox="0 0 240 240"
           role="img"
-          aria-label={`Unit distribution. Occupancy rate: ${format(occupancy.systemOccupancyRate, "rate")}`}
+          aria-label={label(`Phân bổ ô kho. Tỷ lệ lấp đầy: ${format(occupancy.systemOccupancyRate, "rate")}`, `Unit distribution. Occupancy rate: ${format(occupancy.systemOccupancyRate, "rate")}`)}
         >
           <circle cx="120" cy="120" r="91" fill="none" stroke="#f1f5f9" strokeWidth="26" />
           {segments.map(([label, value, color]) => {
@@ -209,7 +210,8 @@ export default function AdminDashboard({ section = "overview" }) {
   const isOperations = useLocation().pathname.startsWith("/ops/");
   const portal = isOperations ? "/ops" : "/admin";
   const { t, lang } = useLanguage();
-  const label = (vi, en) => lang === "vi" ? vi : en;
+  const label = operationsLabel(lang);
+  const statuses = facilityStatuses(label);
   const titles = {
     overview: ["Tổng quan hệ thống", "System overview"],
     revenue: ["Báo cáo doanh thu", "Revenue report"],
@@ -274,7 +276,7 @@ export default function AdminDashboard({ section = "overview" }) {
         if (active) setOverview(data);
       })
       .catch((err) => {
-        if (active) setError(err.message || "Failed to load dashboard metrics.");
+        if (active) setError(label("Không thể tải số liệu tổng quan.", err.message || "Failed to load dashboard metrics."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -282,7 +284,7 @@ export default function AdminDashboard({ section = "overview" }) {
     return () => {
       active = false;
     };
-  }, [reloadKey, facilityId, unitTypeId, fromDate, toDate]);
+  }, [reloadKey, facilityId, unitTypeId, fromDate, toDate, label]);
 
   useEffect(() => {
     window.addEventListener("admin-data-changed", reload);
@@ -293,7 +295,7 @@ export default function AdminDashboard({ section = "overview" }) {
   const occupancy = overview?.occupancyKpi || {};
   const users = overview?.userKpi || {};
   const facilities = (overview?.facilityBreakdown || []).filter((item) =>
-    [item.facilityName, item.facilityCode, item.city].some((value) =>
+    [item.facilityName, item.facilityCode, item.city, cityLabel(item.city, lang)].some((value) =>
       String(value || "").toLowerCase().includes(query.trim().toLowerCase())
     )
   );
@@ -365,7 +367,7 @@ export default function AdminDashboard({ section = "overview" }) {
             className="reference-outline-button"
             type="button"
             disabled={!ready || !facilities.length}
-            onClick={() => exportFacilities(facilities)}
+            onClick={() => exportFacilities(facilities, lang, statuses)}
           >
             <Upload size={14} />
             <span>{t("common.export_csv", "Xuất CSV")}</span>
@@ -384,8 +386,8 @@ export default function AdminDashboard({ section = "overview" }) {
             type="button"
             disabled={loading}
             onClick={reload}
-            aria-label={error ? "Retry loading data" : "Refresh data"}
-            title="Refresh data"
+            aria-label={error ? label("Thử tải lại", "Retry loading data") : label("Làm mới dữ liệu", "Refresh data")}
+            title={label("Làm mới dữ liệu", "Refresh data")}
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
@@ -407,9 +409,9 @@ export default function AdminDashboard({ section = "overview" }) {
         <div role="alert" className="reference-error">
           <TriangleAlert size={20} />
           <div>
-            <strong>Unable to load dashboard</strong>
+            <strong>{label("Không thể tải bảng tổng quan", "Unable to load dashboard")}</strong>
             <p>{error}</p>
-            <button type="button" onClick={reload}>Retry</button>
+            <button type="button" onClick={reload}>{label("Thử lại", "Retry")}</button>
           </div>
         </div>
       )}
@@ -476,7 +478,7 @@ export default function AdminDashboard({ section = "overview" }) {
               <div
                 className="reference-revenue-chart"
                 role="img"
-                aria-label={`Previous month revenue: ${format(revenue.lastMonthRevenue, "money")}. This month revenue: ${format(revenue.thisMonthRevenue, "money")}.`}
+                aria-label={label(`Doanh thu tháng trước: ${format(revenue.lastMonthRevenue, "money")}. Tháng này: ${format(revenue.thisMonthRevenue, "money")}.`, `Previous month revenue: ${format(revenue.lastMonthRevenue, "money")}. This month revenue: ${format(revenue.thisMonthRevenue, "money")}.`)}
               >
                 <div className="reference-chart-axis">
                   {[1, 0.75, 0.5, 0.25, 0].map((fraction) => (
@@ -604,7 +606,7 @@ export default function AdminDashboard({ section = "overview" }) {
                               </div>
                             </div>
                           </td>
-                          <td>{facility.city || "—"}</td>
+                          <td>{cityLabel(facility.city, lang) || "—"}</td>
                           <td><span className="font-semibold text-slate-900">{format(facility.totalUnits)}</span></td>
                           <td><span className="text-blue-600 font-semibold">{format(facility.occupiedUnits)}</span></td>
                           <td><span className="text-emerald-600 font-semibold">{format(facility.availableUnits)}</span></td>

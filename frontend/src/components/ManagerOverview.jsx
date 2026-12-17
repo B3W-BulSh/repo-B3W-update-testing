@@ -1,42 +1,34 @@
+import { TodaySummary } from "./ManagerTodayWork";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { formatVnd } from "../lib/utils";
 
-const attention = "/manager/dashboard/attention";
-const handovers = "/manager/dashboard/handovers";
-
-export default function ManagerOverview({ stats, bookings, en, now, expiringCount, days, facility, children, alerts, unavailable }) {
+export default function ManagerOverview({ stats, items, en, now, expiringCount, days, facility, children, unavailable }) {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const name = user?.fullName || user?.email?.split("@")[0] || (en ? "Manager" : "Quản lý");
   const breakdown = [
     [en ? "Available" : "Khả dụng", stats.availableUnits],
     [en ? "Rented" : "Đang thuê", stats.occupiedUnits],
-    [en ? "Reserved" : "Giữ chỗ", stats.reservedUnits],
+    ...(stats.paid ? [[t("work.paid"),stats.paid]] : []),
+    ...(!stats.paid || stats.reservedUnits > stats.paid ? [[en ? "Reserved" : "Giữ chỗ", stats.reservedUnits - stats.paid]] : []),
     [en ? "Maintenance" : "Bảo trì", stats.maintenanceUnits],
   ];
-  const partial = !bookings || Object.values(unavailable || {}).some(Boolean);
   return <>
     <div className="fm-welcome">
       <div>
-        <p>{new Date(now).toLocaleDateString(en ? "en-GB" : "vi-VN", {weekday:"long", day:"numeric",month:"long",year:"numeric"})}</p>
+        <p>{new Date(now).toLocaleDateString(en ? "en-GB" : "vi-VN", {timeZone:"Asia/Ho_Chi_Minh",weekday:"long", day:"numeric",month:"long",year:"numeric"})}</p>
         <h1>{en ? "Hello" : "Xin chào"}, {name}</h1>
       </div>
       {children}
     </div>
     <div className="fm-primary">
-      <section className="fm-priority">
-        <div className="fm-heading">
-          <h2>{en ? "Needs attention" : "Cần xử lý"}</h2>
-          <Link to={attention}>{en ? "Details" : "Xem chi tiết"} <ArrowUpRight size={15}/></Link>
-        </div>
-        {partial && <p role="status">{en ? "Some data is unavailable." : "Một số dữ liệu chưa tải được."}</p>}
-        {!alerts.length && !partial && <p>{en ? "No priority items." : "Chưa có việc cần ưu tiên."}</p>}
-        {alerts.slice(0,3).map(a => <Link key={a.id} to={a.to} className="fm-issue">
-          <strong><a.icon size={18}/></strong>
-          <span>{a.title}{a.detail && <small>{a.detail}</small>}</span>
-          <ArrowUpRight size={17}/>
-        </Link>)}
+      <section className="fm-units-summary">
+        <div className="fm-heading"><h2 className="fm-total">{en ? "Units" : "Ô kho"} · {stats.totalUnits}</h2><Link to="/manager/units">{en ? "Map" : "Bản đồ"} <ArrowUpRight size={14}/></Link></div>
+        <Link to="/manager/units" className="fm-rate">{en ? "Occupancy" : "Tỷ lệ lấp đầy"}<strong>{stats.occupancyRate.toFixed(1)}%</strong></Link>
+        <dl>{breakdown.map(([label,count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
       </section>
       <Link className="fm-revenue" to={"/manager/dashboard?tab=revenue"}>
         <div className="fm-heading"><h2>{en ? "Monthly revenue" : "Doanh thu tháng"}</h2><ArrowUpRight size={21}/></div>
@@ -45,17 +37,7 @@ export default function ManagerOverview({ stats, bookings, en, now, expiringCoun
       </Link>
     </div>
     <div className="fm-activity">
-      <section>
-        <div className="fm-heading"><h2>{en ? "Today" : "Hôm nay"}</h2><Link to={"/manager/dashboard?tab=tasks"}>{en ? "Tasks" : "Lịch việc"} <ArrowUpRight size={14}/></Link></div>
-        <Link to={handovers}>{en ? "Check-ins" : "Nhận kho"}<b>{stats.checkIns}</b></Link>
-        <Link to="/manager/expiring-contracts">{en ? "Move-outs" : "Trả kho"}<b>{stats.checkOuts}</b></Link>
-        <Link to="/manager/expiring-contracts">{en ? "Inspections" : "Kiểm tra kho"}<b>{stats.inspections}</b></Link>
-      </section>
-      <section>
-        <div className="fm-heading"><h2 className="fm-total">{en ? "Units" : "Ô kho"} · {stats.totalUnits}</h2><Link to="/manager/units">{en ? "Map" : "Bản đồ"} <ArrowUpRight size={14}/></Link></div>
-        <Link to="/manager/units" className="fm-rate">{en ? "Occupancy" : "Tỷ lệ lấp đầy"}<strong>{stats.occupancyRate.toFixed(1)}%</strong></Link>
-        <dl>{breakdown.map(([label,count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
-      </section>
+      <TodaySummary items={items}/>
       <section>
         <h2>{en ? "Follow-up" : "Theo dõi"}</h2>
         <Link to="/manager/delinquent-cases">{en ? "Outstanding" : "Tổng công nợ"}<b>{formatVnd(stats.debt)}</b></Link>

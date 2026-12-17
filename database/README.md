@@ -6,6 +6,7 @@ Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại 
 
 - Máy mới dùng `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -InitializeDatabase`. Lệnh tạo database và cấu hình local nếu còn thiếu. Kiểm tra cấu hình hiện hữu vẫn trỏ đúng server và tên database.
 - Máy có đúng bộ GoBox và muốn cập nhật tại chỗ dùng `powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1 -Backup`. Lệnh cập nhật tài khoản thử nghiệm, tên cơ sở, mã V2 cũ, giá và vị trí còn thiếu. Các bước đã commit không tự rollback nếu bước sau lỗi. Lệnh từ chối bộ kho cũ hoặc dư.
+- Nếu muốn nạp thêm dữ liệu vận hành mẫu cho các luồng (khách đặt chỗ, hợp đồng đang thuê, quá hạn, lịch trả kho, hoàn tất, ticket, kiểm tra kho, thông báo), thêm cờ `-SeedOperationalFlows` vào `scripts/sync-team-db.ps1`. Trên database demo mới, ngay sau khi chạy `Local_Operational_Flows_Seed.sql` có 11/24 ô trống (2 tại HCM-TD, 9 tại HN-CG), 9 ô đang thuê, 2 ô giữ chỗ và 2 ô bảo trì. Chạy lại trong cùng ngày không nhân đôi các bản ghi mẫu. Script cập nhật trạng thái các ô theo mã cố định, nên dùng database demo riêng để tránh ghi đè trạng thái đang dùng.
 - Máy có dữ liệu lệch, ví dụ 121 ô, dùng quy trình đặt lại bên dưới. Pull code không tự chạy SQL.
 
 ## Đặt lại máy demo cũ
@@ -46,7 +47,7 @@ Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao l�
 
 | Hạng mục | Kết quả mong đợi |
 |---|---|
-| Cơ sở | HCM-TD → Gobox 1, HN-CG → Gobox 2 |
+| Cơ sở | HCM-TD → Kho Lê Lợi - Chi nhánh Thủ Đức, HN-CG → Kho Ngô Quyền - Chi nhánh Hà Nội |
 | Loại | STD và FRZ, mỗi loại có S, M, L. ID mới từ 9 đến 14 |
 | Mã ô | Gobox1 hoặc Gobox2, dấu gạch nối, thêm COLD- cho kho đông lạnh, A/B/C tương ứng S/M/L, số 1 hoặc 2 |
 | Sơ đồ | 12 ô niêm yết mỗi cơ sở tại F1-ZA. Manager và Customer dùng sơ đồ minh họa 3 hàng × 4 ô theo mã ô rồi ID. Tọa độ 2 hàng × 6 cột trong `unit_map_positions` được giữ để tương thích API cũ. Xem [SRS FR-5-04](../docs/SRS.md). |
@@ -54,7 +55,7 @@ Nếu cần giữ đơn và giao dịch, **không chạy reset**. Sau khi sao l�
 | Danh mục | 6 nhóm phụ phí, giá nền 100 đồng/m², 9 tài khoản demo, CHAOMUNG và CHIENTHANG |
 | Lịch sử | Cài mới và reset không mang theo ô lưu trữ cũ, hợp đồng hoặc giao dịch cá nhân |
 
-Mỗi cơ sở có **2 ô cho từng loại và kích thước**. Ví dụ tại Gobox 1 (`HCM-TD`), mã loại nội bộ `STD-S` là Kho thường Nhỏ, gồm `Gobox1-A1` và `Gobox1-A2`. Nếu cả hai ô đã được giữ hoặc thuê trong cùng thời gian, hãy chọn ngày khác, hủy đơn thử còn được phép hủy hoặc chờ hết hạn giữ chỗ. Chỉ đặt lại máy demo theo hướng dẫn trên khi có thể bỏ toàn bộ dữ liệu cũ.
+Mỗi cơ sở có **2 ô cho từng loại và kích thước**. Ví dụ tại Kho Lê Lợi - Chi nhánh Thủ Đức (`HCM-TD`), mã loại nội bộ `STD-S` là Kho thường Nhỏ, gồm `Gobox1-A1` và `Gobox1-A2`. Nếu cả hai ô đã được giữ hoặc thuê trong cùng thời gian, hãy chọn ngày khác, hủy đơn thử còn được phép hủy hoặc chờ hết hạn giữ chỗ. Chỉ đặt lại máy demo theo hướng dẫn trên khi có thể bỏ toàn bộ dữ liệu cũ.
 
 `scripts/sync-team-db.ps1` quy định thứ tự cài. CleanInstall chỉ khởi tạo nền. Migration_Storage_Model_V2 khai báo loại kho, Local_Storage_Model_V2_Seed tạo ô và bản đồ, Local_Demo_Pricing đặt giá. Không chạy riêng Demo_Catalog_Seed hoặc dùng API --seed. Bộ danh mục cũ chỉ dành cho LiveSql trong backend/SelfStorageSystem.Tests/LegacyCatalogFixture.sql.
 

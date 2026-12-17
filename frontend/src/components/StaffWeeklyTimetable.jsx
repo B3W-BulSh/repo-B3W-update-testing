@@ -1,3 +1,4 @@
+import MaintenanceDetails from "./MaintenanceDetails";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Package, Ticket, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
@@ -554,6 +555,7 @@ export default function StaffWeeklyTimetable({
                     selectedItem.event.jobType === "support" ||
                     (selectedItem.event.jobType === "moveout" && !selectedItem.event.moveOut)) && (
                     <div className="rounded-lg border border-[#e3e0d8] bg-[#faf9f5] px-3.5 py-2.5">
+                      <MaintenanceDetails task={selectedItem.event.task}/>
                       {selectedItem.event.ticket && (
                         <InfoRow
                           label={L("Mã Ticket", "Ticket no")}

@@ -298,7 +298,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       setCheckInTarget(null);
       setDetailTarget(null);
       setQrData(null);
-      setToastMsg(L(`Check-in hoàn tất! Hợp đồng ${res.agreementNo} đang hoạt động tại kho ${res.unitCode}.`, `Check-in complete. Agreement ${res.agreementNo} is active for unit ${res.unitCode}.`));
+      setToastMsg(L(`Check-in hoàn tất! Ô kho ${res.unitCode} đã được bàn giao cho khách.`, `Check-in complete. Unit ${res.unitCode} has been handed over.`));
       if (onCheckInComplete) await onCheckInComplete(res);
     } catch (err) {
       setError(err?.message || L("Không thể hoàn tất bàn giao check-in.", "Unable to complete the check-in handover."));
@@ -402,7 +402,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">{L("Check-in & Bàn giao thành công", "Check-in & handover complete")}</div>
               <div className="mt-1 text-sm font-bold text-slate-900">
-                {L("Hợp đồng", "Agreement")} {completedCheckIn.agreementNo} · {L("Ô kho", "Unit")} {completedCheckIn.unitCode} ({completedCheckIn.unitStatus})
+                {L("Ô kho", "Unit")} {completedCheckIn.unitCode} ({completedCheckIn.unitStatus})
               </div>
               <div className="mt-1 text-xs text-slate-600">
                 {L("Mã PIN mở kho của khách hàng (đã gửi qua email xác nhận) đã được kích hoạt và hiển thị trên cổng khách hàng.", "The customer's unit PIN (sent in the confirmation email) is now active and shown in the customer portal.")}
@@ -447,9 +447,8 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
-              <div className="font-bold text-slate-800">{L("Ô kho & Hợp đồng", "Unit & Agreement")}</div>
+              <div className="font-bold text-slate-800">{L("Ô kho & thời hạn thuê", "Unit & rental term")}</div>
               <div>{L("Ô kho", "Unit")}: <strong>{qrData.unit?.unitCode || L("Chưa gán", "Unassigned")}</strong> ({qrData.unit?.unitTypeName || "—"})</div>
-              <div>{L("Hợp đồng", "Agreement")}: <strong>{qrData.agreement?.agreementNo || "Draft"}</strong></div>
               <div>{L("Thời hạn", "Term")}: {qrData.reservation?.startDate} → {qrData.reservation?.endDate}</div>
             </div>
           </div>
@@ -543,8 +542,12 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </legend>
               {!manual && !verified && <>
                 <label htmlFor="desk-code" className="text-sm font-semibold">{L("Mã Check-in của khách", "Customer check-in code")}</label>
+                <p id="desk-code-hint" className="mb-2 text-sm">
+                  {L("Yêu cầu khách mở mã của đúng đơn", "Ask the customer to show the code for reservation")}{" "}
+                  <strong>{checkInTarget.reservationCode}</strong>
+                </p>
                 <div className="flex gap-2">
-                  <input id="desk-code" maxLength={8} autoComplete="off" spellCheck={false}
+                  <input id="desk-code" aria-describedby="desk-code-hint" maxLength={8} autoComplete="off" spellCheck={false}
                     value={code} disabled={checking} placeholder="A2BC3DEF"
                     onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } }}

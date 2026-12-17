@@ -5,7 +5,7 @@ import managerIncidentApi from "../services/api/managerIncidentApi";
 export const managerTicketService = {
   /**
    * Lấy danh sách Ticket tại cơ sở cho Manager điều phối
-   * GET /api/manager/tickets?facilityId=...
+   * GET /api/v1/manager/tickets?facilityId=...
    */
   async getTickets(params = {}) {
     const query = {};
@@ -25,7 +25,7 @@ export const managerTicketService = {
         return res.data;
       });
     try {
-      return await read("/manager/tickets");
+      return await read("/v1/manager/tickets");
     } catch (error) {
       if (error.status !== 404) throw error;
       return read("/staff/tickets");
@@ -34,7 +34,7 @@ export const managerTicketService = {
 
   /**
    * Manager giao việc cho Staff xử lý ticket
-   * POST /api/manager/tickets/{id}/assign-staff
+   * POST /api/v1/manager/tickets/{id}/assign-staff
    */
   async assignStaff(ticketId, { staffId, notes } = {}) {
     const numericStaffId = Number(staffId);
@@ -50,7 +50,7 @@ export const managerTicketService = {
     };
 
     const res = await apiClient.post(
-      `/manager/tickets/${encodeURIComponent(ticketId)}/assign-staff`,
+      `/v1/manager/tickets/${encodeURIComponent(ticketId)}/assign-staff`,
       payload,
     );
 
@@ -63,7 +63,7 @@ export const managerTicketService = {
 
   /**
    * Đổi kho khẩn cấp tương đương 0 VNĐ cho khách hàng
-   * POST /api/manager/agreements/{agreementId}/reassign-unit
+   * POST /api/v1/manager/agreements/{agreementId}/reassign-unit
    */
   async reassignUnit(agreementId, payload) {
     if (!agreementId) {
@@ -93,14 +93,14 @@ export const managerTicketService = {
 
   /**
    * Manager đóng Ticket sự cố sau khi đã giải quyết xong
-   * POST /api/manager/tickets/{ticketId}/close
+   * POST /api/v1/manager/tickets/{ticketId}/close
    */
   async closeTicket(ticketId) {
     if (!ticketId) {
       throw new Error("Mã ticket là bắt buộc để đóng ticket.");
     }
     const res = await apiClient.post(
-      `/manager/tickets/${encodeURIComponent(ticketId)}/close`,
+      `/v1/manager/tickets/${encodeURIComponent(ticketId)}/close`,
     );
     if (res?.success === true) return res.data;
     return res?.data ?? res;
@@ -108,12 +108,18 @@ export const managerTicketService = {
 
   /**
    * Lấy lịch sử tin nhắn / trao đổi nội bộ của ticket
-   * GET /api/manager/tickets/{ticketId}/messages
+   * POST /api/v1/manager/tickets/{ticketId}/messages
    */
+  async sendMessage(id, { body, isInternal }) {
+    const res = await apiClient.post("/v1/manager/tickets/" + encodeURIComponent(id) + "/messages", { body, isInternal });
+    if (!res?.success || !res.data?.id) throw new Error(res?.message || "Message not sent.");
+    return res.data;
+  },
+
   async getTicketMessages(ticketId) {
     if (!ticketId) return [];
     const path = "/tickets/" + encodeURIComponent(ticketId) + "/messages";
-    const res = await apiClient.get("/manager" + path).catch((error) => {
+    const res = await apiClient.get("/v1/manager" + path).catch((error) => {
       if (error.status !== 404) throw error;
       return apiClient.get("/staff" + path);
     });
@@ -124,7 +130,7 @@ export const managerTicketService = {
 
   async getTicketChargeProposals(ticketId) {
     const res = await apiClient.get(
-      "/manager/tickets/" + encodeURIComponent(ticketId) + "/charge-proposals",
+      "/v1/manager/tickets/" + encodeURIComponent(ticketId) + "/charge-proposals",
     );
     if (!Array.isArray(res?.data))
       throw Error(res?.message || "Không tải được phụ phí.");
@@ -133,10 +139,10 @@ export const managerTicketService = {
 
   /**
    * Manager tạo mới Ticket sự cố tại cơ sở (vd: khách báo tại quầy)
-   * POST /api/manager/tickets
+   * POST /api/v1/manager/tickets
    */
   async createTicket(payload) {
-    const res = await apiClient.post("/manager/tickets", payload);
+    const res = await apiClient.post("/v1/manager/tickets", payload);
     if (res?.success === true) return res.data;
     return res?.data ?? res;
   },

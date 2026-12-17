@@ -107,7 +107,6 @@ export function useManagementShell() {
         to: "/manager/transfer-requests",
         badge: pendingTransferCount > 0 ? pendingTransferCount : undefined,
       },
-      { id: "manager-shifts", label: t("nav.shifts", "Shifts"), icon: "calendar_month", to: "/manager/shifts" },
       { id: "manager-tickets", label: t("nav.tickets", "Tickets"), icon: "support_agent", to: "/manager/tickets" },
       { id: "manager-expiring-contracts", label: t("nav.expiring_moveout", "Expiring & Move-out"), icon: "event_repeat", to: "/manager/expiring-contracts" },
       { id: "manager-users", label: t("nav.staff_customers", "Staff & Customers"), icon: "groups", to: "/manager/users" },
@@ -121,6 +120,7 @@ export function useManagementShell() {
     badge: "OPERATIONS",
     items: [
       { id: "manager-refund-approvals", label: t("nav.refund_approvals", "Refund Approvals"), icon: "currency_exchange", to: "/manager/refund-approvals" },
+      { id: "manager-charge-proposals", label: t("fm.charges.title"), icon: "receipt_long", to: "/manager/charge-proposals" },
       { id: "manager-agreements", label: t("nav.agreements", "Agreements"), icon: "contract", to: "/manager/agreements" },
       { id: "manager-delinquent-cases", label: t("nav.overdue", "Overdue"), icon: "assignment_late", to: "/manager/delinquent-cases" },
     ],

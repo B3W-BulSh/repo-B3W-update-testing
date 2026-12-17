@@ -1,9 +1,9 @@
-import standardSmall from "../assets/pricing/standard-small.webp";
-import standardMedium from "../assets/pricing/standard-medium.webp";
-import standardLarge from "../assets/pricing/standard-large.webp";
-import frozenSmall from "../assets/pricing/frozen-small.webp";
-import frozenMedium from "../assets/pricing/frozen-medium.webp";
-import frozenLarge from "../assets/pricing/frozen-large.webp";
+import standardSmall from "../assets/pricing/concept-3/standard-small.webp";
+import standardMedium from "../assets/pricing/concept-3/standard-medium.webp";
+import standardLarge from "../assets/pricing/concept-3/standard-large.webp";
+import frozenSmall from "../assets/pricing/concept-3/frozen-small.webp";
+import frozenMedium from "../assets/pricing/concept-3/frozen-medium.webp";
+import frozenLarge from "../assets/pricing/concept-3/frozen-large.webp";
 
 export const UNIT_TYPE_PHOTOS = {
   "STD-S": standardSmall,

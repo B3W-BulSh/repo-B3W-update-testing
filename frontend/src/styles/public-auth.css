@@ -83,6 +83,10 @@ html body .gobox-auth-dialog--standalone {
   background: #fffefa;
   box-shadow: 0 12px 36px rgba(24, 21, 16, 0.06);
 }
+html body .gobox-auth-dialog[data-auth-mode="login"],
+html body .gobox-auth-dialog[data-auth-mode="login"] :is(.gobox-auth-input, .bg-white) {
+  background-color: var(--gb-white) !important;
+}
 .gobox-auth-page-footer {
   display: flex;
   flex-wrap: wrap;

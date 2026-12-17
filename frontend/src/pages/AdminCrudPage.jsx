@@ -1,4 +1,5 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
+import { operationsError, operationsLabel, facilityStatuses, cityLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
@@ -29,51 +30,16 @@ import adminStaffAssignmentService from "../api/adminStaffAssignmentService";
 
 const FACILITY_TIMEZONE = "Asia/Ho_Chi_Minh";
 
-const statuses = [
-  ["active", "Active"],
-  ["suspended_new_bookings", "Ngưng nhận đặt mới (Suspended)"],
-  ["maintenance", "Maintenance"],
-  ["inactive", "Inactive"],
-];
-
-const FACILITY_STATUS_OPTIONS = [
-  {
-    value: "active",
-    label: (
-      <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-        <span>Hoạt động (Active)</span>
-      </div>
-    ),
-  },
-  {
-    value: "suspended_new_bookings",
-    label: (
-      <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0" />
-        <span>Ngưng nhận đặt mới (Suspended)</span>
-      </div>
-    ),
-  },
-  {
-    value: "maintenance",
-    label: (
-      <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-yellow-500 shrink-0" />
-        <span>Bảo trì (Maintenance)</span>
-      </div>
-    ),
-  },
-  {
-    value: "inactive",
-    label: (
-      <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shrink-0" />
-        <span>Ngừng hoạt động (Inactive)</span>
-      </div>
-    ),
-  },
-];
+function statusOptions(names) {
+  const colors = { active: "bg-emerald-500", suspended_new_bookings: "bg-orange-500", maintenance: "bg-yellow-500", inactive: "bg-rose-500" };
+  return Object.entries(names).map(([value, name]) => ({
+    value,
+    label: <span className="flex items-center gap-2">
+      <span className={"h-2.5 w-2.5 rounded-full shrink-0 " + colors[value]} />
+      {name}
+    </span>,
+  }));
+}
 
 const initialFilters = {
   Search: "",
@@ -97,15 +63,19 @@ const initialFormData = {
   status: "active",
 };
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" });
-const formatDate = (val) => {
+const formatLocalDate = (val, lang) => {
   if (!val) return "—";
   const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? "—" : dateFormat.format(d);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(lang === "vi" ? "vi-VN" : "en-US", { dateStyle: "short", timeStyle: "short" });
 };
 
 export default function AdminCrudPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const label = operationsLabel(lang);
+  const names = facilityStatuses(label);
+  const statusName = (status) => names[status] ?? status;
+  const FACILITY_STATUS_OPTIONS = statusOptions(names);
+  const formatDate = (value) => formatLocalDate(value, lang);
   const { id: paramFacilityId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,9 +103,9 @@ export default function AdminCrudPage() {
     try {
       await adminFacilityService.updateStatus(facility.id, {
         status: nextStatus,
-        reason: `Status switched to ${nextStatus} by Administrator`,
+        reason: `Status switched to ${nextStatus}`,
       });
-      setNotice(`Facility "${facility.name}" is now ${nextStatus.toUpperCase()}.`);
+      setNotice(label(`Đã đổi trạng thái “${facility.name}” thành ${statusName(nextStatus)}.`, `Facility "${facility.name}" is now ${nextStatus.toUpperCase()}.`));
       loadData();
       if (selectedFacilityId === facility.id) {
         fetchFacilityDetail(facility.id);
@@ -143,7 +113,7 @@ export default function AdminCrudPage() {
       window.dispatchEvent(new Event("admin-data-changed"));
       setTimeout(() => setNotice(""), 3500);
     } catch (err) {
-      setActionError(err.message || "Failed to update facility status.");
+      setActionError(operationsError(err, label("Không thể cập nhật trạng thái cơ sở.", "Failed to update facility status."), label));
     } finally {
       setStatusTogglingId(null);
     }
@@ -189,13 +159,13 @@ export default function AdminCrudPage() {
         if (active) setResult({ query, data });
       },
       (err) => {
-        if (active) setResult({ query, error: err.message || "Failed to load facilities list." });
+        if (active) setResult({ query, error: operationsError(err, label("Không tải được danh sách cơ sở.", "Failed to load facilities list."), label) });
       }
     );
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, label]);
 
   useEffect(() => {
     return loadData();
@@ -211,10 +181,10 @@ export default function AdminCrudPage() {
         setFacilityDetail(res);
       },
       (err) => {
-        setDetailError(err.message || "Failed to load facility details.");
+        setDetailError(operationsError(err, label("Không tải được chi tiết cơ sở.", "Failed to load facility details."), label));
       }
     );
-  }, []);
+  }, [label]);
 
   useEffect(() => {
     if (!selectedFacilityId) return;
@@ -228,14 +198,14 @@ export default function AdminCrudPage() {
       },
       (err) => {
         if (active) {
-          setDetailError(err.message || "Failed to load facility details.");
+          setDetailError(operationsError(err, label("Không tải được chi tiết cơ sở.", "Failed to load facility details."), label));
         }
       }
     );
     return () => {
       active = false;
     };
-  }, [selectedFacilityId]);
+  }, [selectedFacilityId, label]);
 
   function handleFilterSubmit(e) {
     e.preventDefault();
@@ -331,13 +301,13 @@ export default function AdminCrudPage() {
     try {
       if (editingFacility) {
         const updated = await adminFacilityService.updateFacility(editingFacility.id, payload);
-        setNotice(`Facility "${payload.name}" updated successfully.`);
+        setNotice(label(`Đã cập nhật cơ sở “${payload.name}”.`, `Facility "${payload.name}" updated successfully.`));
         if (selectedFacilityId === editingFacility.id && updated) {
           setFacilityDetail(updated);
         }
       } else {
         await adminFacilityService.createFacility(payload);
-        setNotice(`Facility "${payload.name}" created successfully.`);
+        setNotice(label(`Đã tạo cơ sở “${payload.name}”.`, `Facility "${payload.name}" created successfully.`));
       }
       setIsFormOpen(false);
       setEditingFacility(null);
@@ -349,7 +319,7 @@ export default function AdminCrudPage() {
       window.dispatchEvent(new Event("admin-data-changed"));
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setActionError(err.message || "Failed to save facility details.");
+      setActionError(operationsError(err, label("Không lưu được thông tin cơ sở.", "Failed to save facility details."), label));
     } finally {
       setSubmitting(false);
     }
@@ -379,7 +349,7 @@ export default function AdminCrudPage() {
         status: targetStatus,
         reason: statusReason.trim() || undefined,
       });
-      setNotice(`Status of "${statusModalFacility.name}" updated to ${targetStatus.toUpperCase()}.`);
+      setNotice(label(`Đã đổi trạng thái “${statusModalFacility.name}” thành ${statusName(targetStatus)}.`, `Status of "${statusModalFacility.name}" updated to ${targetStatus.toUpperCase()}.`));
       setStatusModalFacility(null);
       loadData();
       if (selectedFacilityId === statusModalFacility.id && updated) {
@@ -388,24 +358,24 @@ export default function AdminCrudPage() {
       window.dispatchEvent(new Event("admin-data-changed"));
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setActionError(err.message || "Failed to update facility status.");
+      setActionError(operationsError(err, label("Không thể cập nhật trạng thái cơ sở.", "Failed to update facility status."), label));
     } finally {
       setUpdatingStatus(false);
     }
   }
 
   async function handleRemoveStaffAssignment(assignmentId) {
-    if (!window.confirm("Are you sure you want to remove this staff assignment?")) return;
+    if (!window.confirm(label("Bạn có chắc muốn hủy phân công nhân viên này?", "Are you sure you want to remove this staff assignment?"))) return;
     try {
       await adminStaffAssignmentService.remove(assignmentId);
-      setNotice("Staff assignment removed successfully.");
+      setNotice(label("Đã hủy phân công nhân viên.", "Staff assignment removed successfully."));
       if (selectedFacilityId) {
         fetchFacilityDetail(selectedFacilityId);
       }
       loadData();
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setDetailError(err.message || "Failed to remove staff assignment.");
+      setDetailError(operationsError(err, label("Không thể hủy phân công nhân viên.", "Failed to remove staff assignment."), label));
     }
   }
 
@@ -417,7 +387,7 @@ export default function AdminCrudPage() {
           <div className="flex items-center gap-3">
             <h1>{t("admin_facilities.title", "Facility Management")}</h1>
             <span className="reference-pill">
-              {data ? `${data.totalCount} Facilities` : "Network Hubs"}
+              {data ? label(`${data.totalCount} cơ sở`, `${data.totalCount} Facilities`) : label("Mạng lưới cơ sở", "Network Hubs")}
             </span>
           </div>
 
@@ -438,8 +408,8 @@ export default function AdminCrudPage() {
               setActionError("");
               loadData();
             }}
-            aria-label="Refresh data"
-            title="Refresh data"
+            aria-label={label("Làm mới dữ liệu", "Refresh data")}
+            title={label("Làm mới dữ liệu", "Refresh data")}
           >
             <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
           </button>
@@ -462,7 +432,7 @@ export default function AdminCrudPage() {
         <div role="alert" className="reference-error mb-4">
           <AlertTriangle size={20} />
           <div>
-            <strong>Error</strong>
+            <strong>{label("Lỗi", "Error")}</strong>
             <p>{error}</p>
           </div>
         </div>
@@ -473,11 +443,11 @@ export default function AdminCrudPage() {
         <section className="reference-card mb-6 p-6">
           <div className="reference-card-heading mb-4">
             <div>
-              <h2>{editingFacility ? "Edit Facility" : "Add New Facility"}</h2>
+              <h2>{editingFacility ? label("Chỉnh sửa cơ sở", "Edit Facility") : label("Thêm cơ sở mới", "Add New Facility")}</h2>
               <p className="reference-muted">
                 {editingFacility
-                  ? `Update configuration and operational parameters for ${editingFacility.name}.`
-                  : "Register a new self-storage branch location into the network."}
+                  ? label(`Cập nhật thông tin và thiết lập vận hành cho ${editingFacility.name}.`, `Update configuration and operational parameters for ${editingFacility.name}.`)
+                  : label("Thêm một cơ sở kho vào hệ thống.", "Register a new self-storage branch location into the network.")}
               </p>
             </div>
             <button
@@ -496,7 +466,7 @@ export default function AdminCrudPage() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Facility Code <span className="text-red-500">*</span>
+                  {label("Mã cơ sở", "Facility Code")} <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -504,13 +474,13 @@ export default function AdminCrudPage() {
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                   className="reference-input font-mono"
-                  placeholder="e.g. SGP-01"
+                  placeholder={label("VD: SGP-01", "e.g. SGP-01")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Facility Name <span className="text-red-500">*</span>
+                  {label("Tên cơ sở", "Facility Name")} <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -518,13 +488,13 @@ export default function AdminCrudPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="reference-input"
-                  placeholder="e.g. Saigon Hub 1"
+                  placeholder={label("VD: Kho Sài Gòn 1", "e.g. Saigon Hub 1")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Address Line <span className="text-red-500">*</span>
+                  {label("Địa chỉ", "Address Line")} <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -532,39 +502,39 @@ export default function AdminCrudPage() {
                   value={formData.addressLine}
                   onChange={(e) => setFormData({ ...formData, addressLine: e.target.value })}
                   className="reference-input"
-                  placeholder="e.g. 123 Nguyen Van Linh"
+                  placeholder={label("VD: 123 Nguyễn Văn Linh", "e.g. 123 Nguyen Van Linh")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Ward
+                  {label("Phường / Xã", "Ward")}
                 </span>
                 <input
                   type="text"
                   value={formData.ward}
                   onChange={(e) => setFormData({ ...formData, ward: e.target.value })}
                   className="reference-input"
-                  placeholder="e.g. Tan Phong Ward"
+                  placeholder={label("VD: Phường Tân Phong", "e.g. Tan Phong Ward")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  District
+                  {label("Quận / Huyện", "District")}
                 </span>
                 <input
                   type="text"
                   value={formData.district}
                   onChange={(e) => setFormData({ ...formData, district: e.target.value })}
                   className="reference-input"
-                  placeholder="e.g. District 7"
+                  placeholder={label("VD: Quận 7", "e.g. District 7")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  City <span className="text-red-500">*</span>
+                  {label("Tỉnh / Thành phố", "City")} <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -572,13 +542,13 @@ export default function AdminCrudPage() {
                   value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                   className="reference-input"
-                  placeholder="e.g. Ho Chi Minh"
+                  placeholder={label("VD: TP. Hồ Chí Minh", "e.g. Ho Chi Minh")}
                 />
               </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Latitude
+                  {label("Vĩ độ", "Latitude")}
                 </span>
                 <input
                   type="number"
@@ -592,7 +562,7 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Longitude
+                  {label("Kinh độ", "Longitude")}
                 </span>
                 <input
                   type="number"
@@ -606,7 +576,7 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Opening Time
+                  {label("Giờ mở cửa", "Opening Time")}
                 </span>
                 <input
                   type="time"
@@ -619,7 +589,7 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Closing Time
+                  {label("Giờ đóng cửa", "Closing Time")}
                 </span>
                 <input
                   type="time"
@@ -632,7 +602,7 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Timezone
+                  {label("Múi giờ", "Timezone")}
                 </span>
                 <input
                   type="text"
@@ -645,7 +615,7 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Trạng thái cơ sở <span className="text-red-500">*</span>
+                  {label("Trạng thái cơ sở", "Facility status")} <span className="text-red-500">*</span>
                 </span>
                 <SelectDropdown
                   value={formData.status}
@@ -665,14 +635,14 @@ export default function AdminCrudPage() {
                 }}
                 className="reference-button-secondary"
               >
-                Cancel
+                {label("Hủy", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="reference-button-primary"
               >
-                {submitting ? "Saving..." : editingFacility ? "Save Changes" : "Create Facility"}
+                {submitting ? label("Đang lưu...", "Saving...") : editingFacility ? label("Lưu thay đổi", "Save Changes") : label("Tạo cơ sở", "Create Facility")}
               </button>
             </div>
           </form>
@@ -687,7 +657,7 @@ export default function AdminCrudPage() {
             <Search size={16} strokeWidth={1.5} />
             <input
               type="search"
-              placeholder="Instant search code, name, address..."
+              placeholder={label("Tìm theo mã, tên hoặc địa chỉ...", "Instant search code, name, address...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -698,9 +668,9 @@ export default function AdminCrudPage() {
             {/* City Pills */}
             <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
               {[
-                ["", "All Cities"],
-                ["Ho Chi Minh", "Ho Chi Minh City"],
-                ["Ha Noi", "Ha Noi"],
+                ["", label("Tất cả tỉnh thành", "All Cities")],
+                ["Ho Chi Minh", label("TP. Hồ Chí Minh", "Ho Chi Minh City")],
+                ["Ha Noi", label("Hà Nội", "Ha Noi")],
               ].map(([val, label]) => {
                 const isActive = (query.City || "") === val;
                 return (
@@ -726,10 +696,10 @@ export default function AdminCrudPage() {
             {/* Status Pills */}
             <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
               {[
-                ["", "All Status"],
-                ["active", "Active"],
-                ["inactive", "Inactive"],
-                ["maintenance", "Maintenance"],
+                ["", label("Tất cả trạng thái", "All Status")],
+                ["active", label("Hoạt động", "Active")],
+                ["inactive", label("Ngừng hoạt động", "Inactive")],
+                ["maintenance", label("Bảo trì", "Maintenance")],
               ].map(([val, label]) => {
                 const isActive = (query.Status || "") === val;
                 return (
@@ -759,13 +729,13 @@ export default function AdminCrudPage() {
       <section className="reference-card reference-table-card">
         <div className="reference-card-heading">
           <div>
-            <h2>Facilities Directory</h2>
+            <h2>{label("Danh sách cơ sở", "Facilities Directory")}</h2>
             <p className="reference-muted">
-              Overview of branch locations, operating hours, capacity, and active staffing.
+              {label("Thông tin địa điểm, giờ hoạt động, sức chứa và nhân sự tại từng cơ sở.", "Overview of branch locations, operating hours, capacity, and active staffing.")}
             </p>
           </div>
           <span className="reference-pill">
-            {data ? `${facilities.length} of ${data.totalCount} shown` : "Loading..."}
+            {data ? label(`Hiển thị ${facilities.length}/${data.totalCount} cơ sở`, `${facilities.length} of ${data.totalCount} shown`) : label("Đang tải...", "Loading...")}
           </span>
         </div>
 
@@ -773,15 +743,15 @@ export default function AdminCrudPage() {
           <table className="reference-table">
             <thead>
               <tr>
-                <th scope="col">Code</th>
+                <th scope="col">{label("Mã", "Code")}</th>
                 <th scope="col">{t("table.facility", "Tên cơ sở")}</th>
-                <th scope="col">Location</th>
-                <th scope="col">Hours</th>
-                <th scope="col">Units</th>
-                <th scope="col">Staff</th>
-                <th scope="col">Status</th>
+                <th scope="col">{label("Địa điểm", "Location")}</th>
+                <th scope="col">{label("Giờ hoạt động", "Hours")}</th>
+                <th scope="col">{label("Ô kho", "Units")}</th>
+                <th scope="col">{label("Nhân viên", "Staff")}</th>
+                <th scope="col">{label("Trạng thái", "Status")}</th>
                 <th scope="col" className="text-right pr-6">
-                  Actions
+                  {label("Thao tác", "Actions")}
                 </th>
               </tr>
             </thead>
@@ -791,7 +761,7 @@ export default function AdminCrudPage() {
                   <td colSpan={8} className="py-12 text-center text-xs text-[#767679]">
                     <div className="inline-flex items-center gap-2">
                       <RefreshCw size={16} className="animate-spin text-blue-600" />
-                      <span>Loading facilities from server...</span>
+                      <span>{label("Đang tải danh sách cơ sở...", "Loading facilities from server...")}</span>
                     </div>
                   </td>
                 </tr>
@@ -802,13 +772,13 @@ export default function AdminCrudPage() {
                       <Building2 size={36} className="mx-auto text-slate-300 mb-2" />
                       <strong className="block text-sm text-[#14121b]">
                         {query.Search || query.Status || query.City
-                          ? "No matching facilities found"
-                          : "No facilities registered"}
+                          ? label("Không tìm thấy cơ sở phù hợp", "No matching facilities found")
+                          : label("Chưa có cơ sở nào", "No facilities registered")}
                       </strong>
                       <p className="text-xs text-[#767679] mt-1">
                         {query.Search || query.Status || query.City
-                          ? "Try adjusting search terms or clearing status filters."
-                          : "Click 'Add Facility' to register the first branch location."}
+                          ? label("Thử thay đổi từ khóa hoặc xóa bộ lọc trạng thái.", "Try adjusting search terms or clearing status filters.")
+                          : label("Chọn “Thêm chi nhánh mới” để tạo cơ sở đầu tiên.", "Click 'Add Facility' to register the first branch location.")}
                       </p>
                     </div>
                   </td>
@@ -840,7 +810,7 @@ export default function AdminCrudPage() {
                             {facility.addressLine || "—"}
                           </span>
                           <span className="text-[#767679] block pl-4">
-                            {[facility.ward, facility.district, facility.city].filter(Boolean).join(", ") || "—"}
+                            {[facility.ward, cityLabel(facility.district, lang), cityLabel(facility.city, lang)].filter(Boolean).join(", ") || "—"}
                           </span>
                         </div>
                       </td>
@@ -849,7 +819,7 @@ export default function AdminCrudPage() {
                           <Clock size={12} />
                           {facility.openingTime && facility.closingTime
                             ? `${facility.openingTime.slice(0, 5)} - ${facility.closingTime.slice(0, 5)}`
-                            : "Standard"}
+                            : label("Tiêu chuẩn", "Standard")}
                         </span>
                       </td>
                       <td>
@@ -869,7 +839,7 @@ export default function AdminCrudPage() {
                           type="button"
                           onClick={() => handleQuickToggleStatus(facility)}
                           disabled={statusTogglingId === facility.id}
-                          title={`Click to switch between Active and Inactive (currently ${statusKey})`}
+                          title={label(`Đổi trạng thái cơ sở (hiện tại: ${statusName(statusKey)})`, `Click to switch between Active and Inactive (currently ${statusKey})`)}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                             statusKey === "active"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
@@ -884,7 +854,7 @@ export default function AdminCrudPage() {
                           {statusTogglingId === facility.id ? (
                             <RefreshCw size={12} className="animate-spin" />
                           ) : (
-                            <span>{statusKey === "active" ? "Active" : statusKey === "maintenance" ? "Maintenance" : "Inactive"}</span>
+                            <span>{statusName(statusKey)}</span>
                           )}
                         </button>
                       </td>
@@ -894,17 +864,17 @@ export default function AdminCrudPage() {
                             type="button"
                             onClick={() => setActiveFacilityId(facility.id)}
                             className="reference-button-secondary !py-1 !px-2.5 !text-[11px]"
-                            title="View facility details & stats"
+                            title={label("Xem chi tiết và thống kê cơ sở", "View facility details & stats")}
                           >
-                            <Eye size={13} /> Details
+                            <Eye size={13} /> {label("Chi tiết", "Details")}
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(facility)}
                             className="reference-button-secondary !py-1 !px-2.5 !text-[11px]"
-                            title="Edit facility configuration"
+                            title={label("Chỉnh sửa thông tin cơ sở", "Edit facility configuration")}
                           >
-                            <Edit3 size={13} /> Edit
+                            <Edit3 size={13} /> {label("Sửa", "Edit")}
                           </button>
                         </div>
                       </td>
@@ -921,8 +891,8 @@ export default function AdminCrudPage() {
           <div className="reference-pagination">
             <span>
               {data.totalCount === 0
-                ? "0 facilities"
-                : `Showing page ${data.pageNumber} of ${Math.max(1, data.totalPages)} (Total ${data.totalCount} facilities)`}
+                ? label("0 cơ sở", "0 facilities")
+                : label(`Trang ${data.pageNumber}/${Math.max(1, data.totalPages)} (tổng ${data.totalCount} cơ sở)`, `Showing page ${data.pageNumber} of ${Math.max(1, data.totalPages)} (Total ${data.totalCount} facilities)`)}
             </span>
             <div className="reference-pagination-buttons">
               <button
@@ -931,7 +901,7 @@ export default function AdminCrudPage() {
                 onClick={() => setQuery({ ...query, PageNumber: query.PageNumber - 1 })}
                 className="reference-button-secondary !py-1 !px-3 !text-xs"
               >
-                <ChevronLeft size={14} /> Previous
+                <ChevronLeft size={14} /> {label("Trước", "Previous")}
               </button>
               <button
                 type="button"
@@ -939,7 +909,7 @@ export default function AdminCrudPage() {
                 onClick={() => setQuery({ ...query, PageNumber: query.PageNumber + 1 })}
                 className="reference-button-secondary !py-1 !px-3 !text-xs"
               >
-                Next <ChevronRight size={14} />
+                {label("Sau", "Next")} <ChevronRight size={14} />
               </button>
             </div>
           </div>
@@ -959,7 +929,7 @@ export default function AdminCrudPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold text-[#14121b]">
-                      {facilityDetail?.name || "Facility Details"}
+                      {facilityDetail?.name || label("Chi tiết cơ sở", "Facility Details")}
                     </h2>
                     {facilityDetail?.code && (
                       <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
@@ -976,12 +946,12 @@ export default function AdminCrudPage() {
                             : "inactive"
                         }`}
                       >
-                        {facilityDetail.status.toUpperCase()}
+                        {statusName(facilityDetail.status)}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-[#767679] mt-0.5">
-                    Branch ID: #{selectedFacilityId} • Created {formatDate(facilityDetail?.createdAt)}
+                    {label("Mã cơ sở: #", "Branch ID: #")}{selectedFacilityId} {label("• Ngày tạo", "• Created")} {formatDate(facilityDetail?.createdAt)}
                   </p>
                 </div>
               </div>
@@ -997,7 +967,7 @@ export default function AdminCrudPage() {
             {loadingDetail ? (
               <div className="py-16 text-center text-xs text-[#767679]">
                 <RefreshCw size={24} className="animate-spin text-blue-600 mx-auto mb-2" />
-                <span>Loading full facility operational profile...</span>
+                <span>{label("Đang tải thông tin cơ sở...", "Loading full facility operational profile...")}</span>
               </div>
             ) : detailError ? (
               <div className="py-12 text-center text-xs text-red-600">
@@ -1008,7 +978,7 @@ export default function AdminCrudPage() {
                   onClick={() => fetchFacilityDetail(selectedFacilityId)}
                   className="mt-3 reference-button-secondary inline-flex"
                 >
-                  <RefreshCw size={13} /> Retry
+                  <RefreshCw size={13} /> {label("Thử lại", "Retry")}
                 </button>
               </div>
             ) : facilityDetail ? (
@@ -1017,14 +987,14 @@ export default function AdminCrudPage() {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                     <span className="text-[11px] font-semibold text-[#767679] uppercase tracking-wider block mb-1">
-                      Full Address
+                      {label("Địa chỉ đầy đủ", "Full Address")}
                     </span>
                     <p className="text-xs font-medium text-[#14121b]">
                       {[
                         facilityDetail.addressLine,
                         facilityDetail.ward,
-                        facilityDetail.district,
-                        facilityDetail.city,
+                        cityLabel(facilityDetail.district, lang),
+                        cityLabel(facilityDetail.city, lang),
                       ]
                         .filter(Boolean)
                         .join(", ")}
@@ -1033,22 +1003,22 @@ export default function AdminCrudPage() {
 
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                     <span className="text-[11px] font-semibold text-[#767679] uppercase tracking-wider block mb-1">
-                      Operating Hours
+                      {label("Giờ hoạt động", "Operating Hours")}
                     </span>
                     <p className="text-xs font-medium text-[#14121b] flex items-center gap-1.5">
                       <Clock size={13} className="text-slate-500" />
                       {facilityDetail.openingTime && facilityDetail.closingTime
                         ? `${facilityDetail.openingTime.slice(0, 5)} - ${facilityDetail.closingTime.slice(0, 5)}`
-                        : "Standard (24/7)"}
+                        : label("Cả ngày (24/7)", "Standard (24/7)")}
                     </p>
                     <span className="text-[11px] text-[#767679] mt-0.5 block">
-                      Timezone: {facilityDetail.timezone || "Asia/Ho_Chi_Minh"}
+                      {label("Múi giờ:", "Timezone:")} {facilityDetail.timezone || "Asia/Ho_Chi_Minh"}
                     </span>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                     <span className="text-[11px] font-semibold text-[#767679] uppercase tracking-wider block mb-1">
-                      Coordinates
+                      {label("Tọa độ", "Coordinates")}
                     </span>
                     <p className="text-xs font-mono text-[#14121b] flex items-center gap-1">
                       <Globe size={13} className="text-slate-500" />
@@ -1059,7 +1029,7 @@ export default function AdminCrudPage() {
 
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                     <span className="text-[11px] font-semibold text-[#767679] uppercase tracking-wider block mb-1">
-                      Last Updated
+                      {label("Cập nhật lần cuối", "Last Updated")}
                     </span>
                     <p className="text-xs font-medium text-[#14121b] flex items-center gap-1.5">
                       <Calendar size={13} className="text-slate-500" />
@@ -1072,10 +1042,10 @@ export default function AdminCrudPage() {
                 <div className="rounded-2xl border border-slate-100 bg-[#fbfbfd] p-5">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-xs font-bold text-[#14121b] uppercase tracking-wider">
-                      Unit Statistics & Capacity
+                      {label("Thống kê và sức chứa", "Unit Statistics & Capacity")}
                     </h3>
                     <span className="text-xs font-semibold text-[#14121b]">
-                      Occupancy: {facilityDetail.unitStats?.occupancyRate ?? 0}%
+                      {label("Tỷ lệ lấp đầy:", "Occupancy:")} {facilityDetail.unitStats?.occupancyRate ?? 0}%
                     </span>
                   </div>
 
@@ -1086,37 +1056,37 @@ export default function AdminCrudPage() {
                       style={{
                         width: `${Math.min(100, facilityDetail.unitStats?.occupancyRate || 0)}%`,
                       }}
-                      title={`Occupied: ${facilityDetail.unitStats?.occupancyRate || 0}%`}
+                      title={label(`Đang thuê: ${facilityDetail.unitStats?.occupancyRate || 0}%`, `Occupied: ${facilityDetail.unitStats?.occupancyRate || 0}%`)}
                     />
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
                     <div className="rounded-xl bg-white p-3 border border-slate-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Total</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">{label("Tổng số", "Total")}</span>
                       <strong className="text-base font-bold text-[#14121b]">
                         {facilityDetail.unitStats?.totalUnits ?? 0}
                       </strong>
                     </div>
                     <div className="rounded-xl bg-emerald-50/70 p-3 border border-emerald-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold text-emerald-600 block">Available</span>
+                      <span className="text-[10px] uppercase font-bold text-emerald-600 block">{label("Còn trống", "Available")}</span>
                       <strong className="text-base font-bold text-emerald-800">
                         {facilityDetail.unitStats?.available ?? 0}
                       </strong>
                     </div>
                     <div className="rounded-xl bg-blue-50/70 p-3 border border-blue-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold text-blue-600 block">Reserved</span>
+                      <span className="text-[10px] uppercase font-bold text-blue-600 block">{label("Đã giữ chỗ", "Reserved")}</span>
                       <strong className="text-base font-bold text-blue-800">
                         {facilityDetail.unitStats?.reserved ?? 0}
                       </strong>
                     </div>
                     <div className="rounded-xl bg-slate-100 p-3 border border-slate-200 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-700 block">Occupied</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-700 block">{label("Đang thuê", "Occupied")}</span>
                       <strong className="text-base font-bold text-slate-900">
                         {facilityDetail.unitStats?.occupied ?? 0}
                       </strong>
                     </div>
                     <div className="rounded-xl bg-amber-50/70 p-3 border border-amber-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold text-amber-600 block">Maintenance</span>
+                      <span className="text-[10px] uppercase font-bold text-amber-600 block">{label("Bảo trì", "Maintenance")}</span>
                       <strong className="text-base font-bold text-amber-800">
                         {facilityDetail.unitStats?.maintenance ?? 0}
                       </strong>
@@ -1130,14 +1100,14 @@ export default function AdminCrudPage() {
                     <div className="flex items-center gap-2">
                       <Users size={16} className="text-slate-600" />
                       <h3 className="text-xs font-bold text-[#14121b] uppercase tracking-wider">
-                        Assigned Staff ({facilityDetail.assignedStaff?.length || 0})
+                        {label("Nhân viên được phân công (", "Assigned Staff (")}{facilityDetail.assignedStaff?.length || 0})
                       </h3>
                     </div>
                   </div>
 
                   {!facilityDetail.assignedStaff || facilityDetail.assignedStaff.length === 0 ? (
                     <div className="py-6 text-center text-xs text-[#767679]">
-                      <p>No staff members currently assigned to this facility branch.</p>
+                      <p>{label("Chưa có nhân viên được phân công tại cơ sở này.", "No staff members currently assigned to this facility branch.")}</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100 bg-white">
@@ -1165,24 +1135,24 @@ export default function AdminCrudPage() {
                                       : "bg-slate-100 text-slate-600"
                                   }`}
                                 >
-                                  {staff.isActive ? "Active" : "Inactive"}
+                                  {staff.isActive ? label("Hoạt động", "Active") : label("Ngừng hoạt động", "Inactive")}
                                 </span>
                               </div>
                               <p className="text-[11px] text-[#767679] mt-0.5">
-                                Role: <span className="font-medium text-slate-700">{staff.assignmentRole}</span> • Assigned by {staff.assignedByEmail || "Admin"}
+                                {label("Vai trò:", "Role:")} <span className="font-medium text-slate-700">{({ facility_manager: label("Quản lý cơ sở", "Facility manager"), facility_staff: label("Nhân viên cơ sở", "Facility staff") })[staff.assignmentRole] ?? staff.assignmentRole}</span> {label("• Phân công bởi", "• Assigned by")} {staff.assignedByEmail || label("Quản trị viên", "Admin")}
                               </p>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] text-[#767679] hidden sm:inline">
-                              Since {formatDate(staff.startsAt)}
+                              {label("Từ ngày", "Since")} {formatDate(staff.startsAt)}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleRemoveStaffAssignment(staff.id)}
                               className="reference-button-danger !p-1.5"
-                              title="Remove staff assignment"
+                              title={label("Hủy phân công nhân viên", "Remove staff assignment")}
                             >
                               <Trash2 size={13} />
                             </button>
@@ -1203,7 +1173,7 @@ export default function AdminCrudPage() {
                     }}
                     className="reference-button-secondary"
                   >
-                    <Power size={14} /> Change Status
+                    <Power size={14} /> {label("Đổi trạng thái", "Change Status")}
                   </button>
                   <button
                     type="button"
@@ -1214,14 +1184,14 @@ export default function AdminCrudPage() {
                     }}
                     className="reference-button-secondary"
                   >
-                    <Edit3 size={14} /> Edit Information
+                    <Edit3 size={14} /> {label("Sửa thông tin", "Edit Information")}
                   </button>
                   <button
                     type="button"
                     onClick={closeDetailModal}
                     className="reference-button-primary"
                   >
-                    Close
+                    {label("Đóng", "Close")}
                   </button>
                 </div>
               </div>
@@ -1240,7 +1210,7 @@ export default function AdminCrudPage() {
                   <Power size={20} />
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-[#14121b]">Update Operational Status</h3>
+                  <h3 className="text-base font-bold text-[#14121b]">{label("Cập nhật trạng thái hoạt động", "Update Operational Status")}</h3>
                   <p className="text-xs text-[#767679]">
                     {statusModalFacility.name} ({statusModalFacility.code})
                   </p>
@@ -1258,7 +1228,7 @@ export default function AdminCrudPage() {
             <form onSubmit={handleStatusSubmit} className="mt-4 space-y-4">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Trạng thái mục tiêu <span className="text-red-500">*</span>
+                  {label("Trạng thái mới", "New status")} <span className="text-red-500">*</span>
                 </span>
                 <SelectDropdown
                   value={targetStatus}
@@ -1270,14 +1240,14 @@ export default function AdminCrudPage() {
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#25232c]">
-                  Reason (Optional)
+                  {label("Lý do (không bắt buộc)", "Reason (Optional)")}
                 </span>
                 <textarea
                   rows={3}
                   value={statusReason}
                   onChange={(e) => setStatusReason(e.target.value)}
                   className="reference-input w-full !h-auto py-2"
-                  placeholder="Enter justification (e.g. Scheduled facility maintenance, renovation completed, branch closed)..."
+                  placeholder={label("Nhập lý do, ví dụ như bảo trì định kỳ hoặc hoàn tất sửa chữa...", "Enter justification (e.g. Scheduled facility maintenance, renovation completed, branch closed)...")}
                 />
               </label>
 
@@ -1287,14 +1257,14 @@ export default function AdminCrudPage() {
                   onClick={() => setStatusModalFacility(null)}
                   className="reference-button-secondary"
                 >
-                  Cancel
+                  {label("Hủy", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={updatingStatus}
                   className="reference-button-primary"
                 >
-                  {updatingStatus ? "Updating..." : "Confirm Update"}
+                  {updatingStatus ? label("Đang cập nhật...", "Updating...") : label("Xác nhận cập nhật", "Confirm Update")}
                 </button>
               </div>
             </form>

@@ -4,6 +4,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./styles/genesis-fonts.css";
+@import "./styles/core-colors.css";
 
 /* Match Tailwind dark utilities to the app toggle, not the OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -875,10 +876,10 @@ html.lenis, html.lenis body { height: auto; }
    The matching look lives in styles/trello-ui.css. */
 @theme {
   --font-display: "Inter Tight", "Inter", sans-serif;
-  --color-ds-primary: #0065FF;
-  --color-ds-primary-hover: #0747A6;
-  --color-ds-primary-active: #0052CC;
-  --color-ds-primary-soft: #DEEBFF;
+  --color-ds-primary: var(--gb-brick);
+  --color-ds-primary-hover: var(--gb-action-hover);
+  --color-ds-primary-active: var(--gb-action-pressed);
+  --color-ds-primary-soft: var(--gb-selection);
   --color-ds-navy: #172B4D;
   --color-ds-ink: #172B4D;
   --color-ds-muted: #505F79;

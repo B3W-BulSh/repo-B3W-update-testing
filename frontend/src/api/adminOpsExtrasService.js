@@ -6,6 +6,14 @@ const unwrap = (res, fallback) => {
 };
 
 export default {
+  async getPricingRates(facilityId, params) {
+    const res = await apiClient.get("/admin/pricing/rates", { params: { ...params, facilityId } });
+    return unwrap(res, "Không tải được biểu giá.");
+  },
+  async getPriceRanges() {
+    const res = await apiClient.get("/admin/pricing/price-ranges");
+    return unwrap(res, "Không tải được biểu giá.");
+  },
   async getUnitTypes() {
     const res = await apiClient.get("/admin/unit-types");
     return unwrap(res, "Không thể tải danh mục loại kho.");

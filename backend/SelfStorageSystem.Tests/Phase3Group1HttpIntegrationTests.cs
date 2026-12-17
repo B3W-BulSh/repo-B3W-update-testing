@@ -359,6 +359,56 @@ public class Phase3Group1HttpIntegrationTests
     }
 
     [Fact]
+    public async Task CheckInCode_SameCustomerSameDay_OnlyVerifiesTheMatchingReservation()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IFacilityStaffService>();
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        factory.Desk.Set(day, 11);
+        (await db.CustomerProfiles.SingleAsync(c => c.UserId == 10)).IdentityNumber = "079200001234";
+        foreach (var id in new[] { 12, 14 })
+        {
+            db.Reservations.Add(new Reservation
+            {
+                Id = id, CustomerId = 10, AssignedStaffId = 20, FacilityId = 1, StartDate = day,
+                ReservationCode = $"RSV-{id}", Status = ReservationStatusConstants.Confirmed
+            });
+            db.RentalAgreements.Add(new RentalAgreement
+            {
+                Id = id, ReservationId = id, CustomerId = 10, FacilityId = 1,
+                AgreementNo = $"RA-{id}", Status = RentalAgreementStatusConstants.Draft
+            });
+            db.Invoices.Add(new Invoice
+            {
+                Id = id, ReservationId = id, CustomerId = 10, InvoiceNo = $"INV-{id}",
+                Currency = "VND", Status = InvoiceStatusConstants.Paid
+            });
+        }
+        await db.SaveChangesAsync();
+
+        async Task Reject(long id, string code, string error, string message)
+        {
+            var ex = await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppValidationException>(
+                () => service.VerifyCheckInCodeAsync(20, new(id, code), default));
+            Assert.Equal(error, ex.Error.Code);
+            Assert.Contains(message, ex.Error.Description);
+        }
+
+        var first = await service.IssueCheckInCodeAsync(10, 12, default);
+        await Reject(14, first.Code, "CheckIn.NotIssued", "Khách chưa lấy mã cho đơn RSV-14");
+        Assert.Equal(0, (await db.CheckInCodes.SingleAsync()).Failures);
+        var second = await service.IssueCheckInCodeAsync(10, 14, default);
+        await Reject(14, first.Code, "CheckIn.InvalidCode", "Mã không đúng");
+        await service.VerifyCheckInCodeAsync(20, new(14, second.Code), default);
+        await Reject(14, second.Code, "CheckIn.AlreadyUsed", "Mã đã được dùng");
+        factory.Desk.Now = factory.Desk.Now.AddMinutes(5);
+        await Reject(12, first.Code, "CheckIn.Expired", "Mã đã hết hạn");
+    }
+
+    [Fact]
     public async Task EndToEnd_Flow1AndFlow2_CustomerReservePay_WebhookIdempotency_StaffVerifyAssignCheckIn_ManagerEscalate()
     {
         await using var factory = new Phase3Group1WebFactory { SePayApiKey = "RealSePayKey_999!" };

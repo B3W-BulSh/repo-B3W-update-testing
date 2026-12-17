@@ -1,24 +1,20 @@
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
-import { Snowflake } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRentalPreview } from "../hooks/useRentalPreview";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
-import CheckInPass from "../components/CheckInPass";
 import rentalService from "../api/customerRentalService";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import { BRAND_NAME } from "../constants/brand";
 import RentalRenewal from "../components/RentalRenewal";
-import UnitInformation from "../components/UnitInformation";
 import { CardSkeleton } from "../components/SkeletonLoader";
 import EmptyRental from "../components/EmptyRental";
 import RentalActionDialog from "../components/RentalActionDialog";
-import { rentalModelCode } from "../domain/usecases/rentalModelCode";
-import RentalUnitModel from "../components/RentalUnitModel";
 import "../styles/customer-my-units.css";
+import RentalWorkspace from "../components/RentalWorkspace";
 import HandoverReportModal from "../components/HandoverReportModal";
 import UnitLocationMapDialog from "../components/UnitLocationMapDialog";
 import { canAccessStorageAgreement, isEndedAgreementStatus } from "../domain/usecases/storageEntryAccess";
@@ -47,7 +43,7 @@ export default function CustomerMyUnits() {
   }, []);
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { t, lang, formatDate, formatCurrency } = useLanguage();
+  const { t, lang, formatDate } = useLanguage();
 
   const [allRentals, setAllRentals] = useState([]);
   const activeRentals = useRentalPreview(allRentals);
@@ -55,7 +51,7 @@ export default function CustomerMyUnits() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const [activeTab, setActiveTab] = useState("active");
-  const [selectedGalleryUnitId, setSelectedGalleryUnitId] = useState(null);
+  const [selectedUnitId, setSelectedUnitId] = useState(null);
   const [renewalUnit, setRenewalUnit] = useState(null);
   const [rentalAction, setRentalAction] = useState(null);
 
@@ -122,16 +118,23 @@ export default function CustomerMyUnits() {
     };
   }, [user, t]);
 
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
   const units = useMemo(() => {
     return activeRentals.map((r) => {
       const rawStatus = (r.status || "").toLowerCase();
       const isTerminated = isEndedAgreementStatus(rawStatus);
       const isMoveOut = rawStatus === "move_out_scheduled" || rawStatus === "checkout_pending";
       const isOverdue = !isTerminated && !isMoveOut && (rawStatus === "overdue" || rawStatus === "defaulted" || Boolean(r.hasOverdueDebt));
+      const daysLeft = r.endDate ? Math.ceil((new Date(r.endDate).getTime() - now) / 86400000) : null;
       const isExpiringSoon = !isTerminated && !isMoveOut && !isOverdue && (
         rawStatus === "expiring_soon" ||
         Boolean(r.isExpiringSoon) ||
-        (r.endDate ? Math.ceil((new Date(r.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 7 : false)
+        (daysLeft != null && daysLeft <= 7)
       );
 
       let status = "active";
@@ -177,6 +180,7 @@ export default function CustomerMyUnits() {
           : r.endDate
           ? `${t("common.due_date", "Hạn thanh toán")}: ${formatDate(r.endDate)}`
           : t("status.active", "Hoạt động"),
+        daysLeft,
         endDate: r.endDate,
         rawRental: r,
         penaltyInvoiceId: r.penaltyInvoiceId,
@@ -186,26 +190,26 @@ export default function CustomerMyUnits() {
         rawStatus,
       };
     });
-  }, [activeRentals, t, formatDate, lang]);
+  }, [activeRentals, t, formatDate, lang, now]);
 
   const text = (vi, en) => lang === "vi" ? vi : en;
   const tabs = [
-    { id: "active", label: `${text("Đang sử dụng", "Current")} (${units.filter(u => u.status !== "terminated").length})` },
-    { id: "ended", label: `${text("Lịch sử", "History")} (${units.filter(u => u.status === "terminated").length})` },
+    { id: "active", label: text("Đang sử dụng", "Current"), count: units.filter(u => u.status !== "terminated").length },
+    { id: "ended", label: text("Lịch sử", "History"), count: units.filter(u => u.status === "terminated").length },
   ];
   const filteredUnits = units.filter(u => activeTab === "ended" ? u.status === "terminated" : u.status !== "terminated");
 
-  const activeGalleryUnit = useMemo(() => {
+  const activeUnit = useMemo(() => {
     if (!filteredUnits || filteredUnits.length === 0) return null;
-    return filteredUnits.find((u) => String(u.id) === String(selectedGalleryUnitId)) || filteredUnits[0];
-  }, [filteredUnits, selectedGalleryUnitId]);
+    return filteredUnits.find((u) => String(u.id) === String(selectedUnitId)) || filteredUnits[0];
+  }, [filteredUnits, selectedUnitId]);
 
   useEffect(() => {
     const agreementId = searchParams.get("agreementId");
     if (!agreementId || rentalsLoading) return;
     const match = units.find(unit => String(unit.agreementId) === agreementId);
     if (match) {
-      setSelectedGalleryUnitId(match.id);
+      setSelectedUnitId(match.id);
       setActiveTab(match.status === "terminated" ? "ended" : "active");
       if (searchParams.get("action") === "access" && match.rawRental.checkedInAt && canAccessStorageAgreement(match.rawRental)) setRentalAction({ kind: "access", unit: match });
     }
@@ -214,16 +218,7 @@ export default function CustomerMyUnits() {
     setSearchParams(next, { replace: true });
   }, [searchParams, rentalsLoading, units, setSearchParams]);
 
-  const selectedIndex = filteredUnits.findIndex(u => u.id === activeGalleryUnit?.id);
-  const selectRelative = (offset) => {
-    if (filteredUnits.length < 2) return;
-    const unit = filteredUnits[(selectedIndex + offset + filteredUnits.length) % filteredUnits.length];
-    if (unit) setSelectedGalleryUnitId(unit.id);
-  };
-  const vacant = !activeGalleryUnit;
-  const rental = activeGalleryUnit?.rawRental;
-  const modelCode = rentalModelCode(rental);
-  const cold = modelCode.startsWith("FRZ-");
+  const vacant = !activeUnit;
 
   return (
     <div ref={pageRef} className="rental-page relative flex flex-col bg-ds-sunken text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
@@ -255,22 +250,16 @@ export default function CustomerMyUnits() {
         )}
 
         <section className="rental-content">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ds-line pb-3 dark:border-zinc-800">
-
-            <div className="inline-flex flex-wrap gap-1 rounded-[6px] bg-ds-list p-1 dark:bg-zinc-900">
+          <div className="mu-heading">
+            <div className="mu-tabs">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`h-9 rounded-[4px] px-3 text-[14px] font-medium transition ${
-                    activeTab === tab.id
-                      ? "bg-white text-ds-primary-active shadow-[0_1px_1px_rgba(9,30,66,0.25)] dark:bg-zinc-800 dark:text-white"
-                      : "text-ds-muted hover:text-ds-navy dark:text-zinc-400"
-                  }`}
                 >
-                  {tab.label}
+                  {tab.label} <b>{tab.count}</b>
                 </button>
               ))}
             </div>
@@ -283,171 +272,22 @@ export default function CustomerMyUnits() {
           ) : vacant && (!user || errorMessage) ? null : vacant && activeTab === "ended" ? (
             <p className="rental-empty-history">{text("Chưa có hợp đồng thuê kho nào kết thúc.", "No past rentals yet.")}</p>
           ) : (
-            <div className={vacant ? "rental-layout rental-vacant" : "rental-layout"}>
-              {vacant ? <EmptyRental text={text} /> : (
-              <aside className={`rental-visual${cold ? " is-cold" : ""}`} aria-label={text("Chọn kho", "Choose a unit")}>
-                <div className="rental-visual-scene">
-                  {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-up" onClick={() => selectRelative(-1)} aria-label={text("Kho trước", "Previous unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_up</span></button>}
-                  <RentalUnitModel unit={activeGalleryUnit} code={modelCode} />
-                  {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-down" onClick={() => selectRelative(1)} aria-label={text("Kho tiếp theo", "Next unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span></button>}
+            vacant ? <div className="rental-layout rental-vacant">
+              <EmptyRental text={text}/>
+              <div className="rental-info">
+                <h3>{text("Không có kho thuê khả dụng","No active rental available")}</h3>
+                <div className="rental-top-actions">
+                  <button disabled>{text("Trả kho","Move out")}</button><button disabled>{text("Chuyển kho","Transfer")}</button>
                 </div>
-                <div className="rental-selector">
-                  <span className="rental-position" aria-live="polite">{String(selectedIndex + 1).padStart(2, "0")} <span>/ {String(filteredUnits.length).padStart(2, "0")}</span></span>
+                <div className="rental-access-actions">
+                  <button disabled>{text("Xem mã PIN","View PIN")}</button><button disabled>{text("Vào kho","Enter storage")}</button>
                 </div>
-              </aside>
-              )}
-              <div className="rental-info" key={activeGalleryUnit?.id ?? "vacant"}>
-                  <div className="rental-info-header">
-                    {!["terminated"].includes(activeGalleryUnit?.status) && activeGalleryUnit?.rawStatus !== "checkout_pending" && !activeGalleryUnit?.penaltyAmount && (
-                      <div className="rental-top-actions">
-                        {activeGalleryUnit?.status !== "pending" && <button type="button" disabled={vacant} className="rental-return-button" onClick={() => {
-                          if (activeGalleryUnit?.status !== "upcoming") {
-                            setRentalAction({ kind: "return", unit: activeGalleryUnit });
-                          } else if (rental.cancellableReservationId) {
-                            navigate(`/customer/reservations/${rental.cancellableReservationId}`);
-                          } else {
-                            navigate("/customer/support", { state: { agreementId: rental.agreementId, requestKind: "preStartCancellation" } });
-                          }
-                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{activeGalleryUnit?.status === "upcoming" ? text("Hủy trước ngày nhận kho", "Cancel before move-in") : text("Trả kho", "Move out")}</button>}
-                        <button type="button" disabled={vacant} className="rental-transfer-button" onClick={() => setRentalAction({ kind: "transfer", unit: activeGalleryUnit })}><span className="material-symbols-outlined" aria-hidden="true">swap_horiz</span>{text("Chuyển kho", "Transfer")}</button>
-                      </div>
-                    )}
-                    <div className="rental-header-content">
-                      <div>
-                        <div className="rental-title-row">
-                          <h3 className="font-display text-[24px] font-medium">
-                            {vacant ? text("Không có kho thuê khả dụng", "No active rental available") : activeGalleryUnit.unitCode}
-                          </h3>
-                          {!vacant && <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              activeGalleryUnit?.status === "overdue"
-                                ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                : activeGalleryUnit?.status === "renew"
-                                ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                : activeGalleryUnit?.status === "terminated"
-                                ? "bg-slate-100 text-slate-700 border border-slate-300"
-                                : activeGalleryUnit?.status === "move_out"
-                                ? "bg-blue-50 text-blue-700 border border-blue-200"
-                                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            }`}
-                          >
-                            {activeGalleryUnit?.statusLabel}{activeGalleryUnit?.status === "upcoming" && ` · ${text("Nhận kho", "Move-in")} ${formatDate(rental.startDate)}`}
-                          </span>}
-                        </div>
-                        <p className="rental-category">
-                          {vacant ? "—" : <>
-<span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}>
-                            <span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>
-                            {text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}
-                            {cold && (
-                              <span className="rental-snow" aria-hidden="true">
-                                {[9, 7, 10, 8, 10, 7].map((size, index) => (
-                                  <Snowflake key={index} size={size} />
-                                ))}
-                              </span>
-                            )}
-                          </span>
-                          {rental.areaM2 != null && <span>{rental.areaM2} m²</span>}
-                                                </>}
-                        </p>
-                        <dl className="rental-facts">
-                          <div><dt>{text("Thuê đến", "Rental ends")}</dt><dd>{rental?.endDate ? formatDate(rental.endDate) : "—"}</dd></div>
-                          <div><dt>{text("Giá thuê / tháng", "Monthly rent")}</dt><dd>{rental?.monthlyRate != null ? formatCurrency(rental.monthlyRate) : "—"}</dd></div>
-                        </dl>
-                      </div>
-                    </div>
-
-                    <div className="rental-primary-actions">
-                      {!vacant && rental?.checkInReservationId && !rental.checkedInAt && (
-                        <CheckInPass key={rental.checkInReservationId} rental={rental} text={text}
-                          date={formatDate(rental.startDate)} onRefresh={setAllRentals} />
-                      )}
-                      {(vacant || (rental?.checkedInAt && canAccessStorageAgreement(activeGalleryUnit.rawRental))) && <div className="rental-access-actions"><button
-                        type="button" disabled={vacant}
-                        onClick={() => setRentalAction({ kind: "access", unit: activeGalleryUnit })}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">pin</span>
-                        {text("PIN & chia sẻ", "PIN & sharing")}
-                      </button>
-                      <button
-                        type="button" disabled={vacant}
-                        onClick={() => navigate(`/customer/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">login</span>
-                        {text("Vào kho", "Enter storage")}
-                      </button></div>}
-
-                      {(vacant || (activeGalleryUnit?.status !== "terminated" &&
-                        activeGalleryUnit?.status !== "move_out" &&
-                        activeGalleryUnit.endDate &&
-                        Math.ceil((new Date(activeGalleryUnit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 7)) && (
-                        <button
-                          type="button" disabled={vacant}
-                          onClick={() => setRenewalUnit(activeGalleryUnit)}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-ds-primary bg-white px-4 text-[14px] font-medium text-ds-primary-active transition hover:bg-ds-primary-soft dark:bg-transparent dark:text-[#85B8FF]"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">autorenew</span>
-                          {t("my_units.renew", "Renew")}
-                        </button>
-                      )}
-
-                      {activeGalleryUnit?.status === "overdue" &&
-                        activeGalleryUnit.endDate &&
-                        Math.ceil((new Date(activeGalleryUnit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) > 7 && (
-                        <button
-                          type="button" disabled={vacant}
-                          onClick={() => navigate("/customer/billing")}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-[#C9372C] px-4 text-[14px] font-medium text-white transition hover:bg-[#AE2E24]"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">receipt_long</span>
-                          {t("billing.pay_monthly_invoice", "Thanh toán hóa đơn tháng")}
-                        </button>
-                      )}
-
-                      <button
-                        type="button" disabled={vacant}
-                        onClick={() => setLocationMapUnit(activeGalleryUnit)}
-                        className="rental-location-map-btn"
-                        title={text("Vị trí kho", "Unit location")}
-                        data-testid="btn-unit-location"
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">map</span>
-                        {text("Vị trí kho", "Unit location")}
-                      </button>
-
-                      {rental?.checkedInAt && <button
-                        type="button" disabled={vacant}
-                        onClick={() => handleOpenHandover(activeGalleryUnit)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-ds-navy transition hover:bg-ds-list cursor-pointer dark:text-zinc-200"
-                        title={t("customer.view_handover", "Biên bản bàn giao")}
-                        data-testid="btn-view-handover"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">description</span>
-                        {t("customer.view_handover", "Biên bản bàn giao")}
-                      </button>}
-
-                      <button
-                        type="button" disabled={vacant}
-                        onClick={() => navigate("/customer/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-[#AE2E24] transition hover:bg-[#FFECEB] cursor-pointer"
-                        title={t("my_units.report_issue", "Report Issue")}
-                      >
-                        <span className="material-symbols-outlined text-[16px]">report_problem</span>
-                        {t("my_units.report_issue", "Report Issue")}
-                      </button>
-                    </div>
-                  </div>
-
-                  <details className="rental-details" inert={vacant || undefined}>
-                    <summary>{text("Chi tiết kho & hợp đồng", "Unit & agreement details")}<span className="material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
-                    {!vacant && <UnitInformation rental={activeGalleryUnit.rawRental} className="mt-4" />}
-                  </details>
-
-
-                </div>
-            </div>
+                <button className="rental-location-map-btn" disabled>{text("Vị trí kho","Unit location")}</button>
+                <details className="rental-details" inert><summary>{text("Chi tiết kho & hợp đồng","Unit & agreement details")}</summary></details>
+              </div>
+            </div> : <RentalWorkspace key={activeTab} units={filteredUnits} unit={activeUnit} text={text}
+              select={setSelectedUnitId} onRefresh={setAllRentals} onMap={setLocationMapUnit}
+              onRenew={setRenewalUnit} onAction={setRentalAction} onHandover={handleOpenHandover}/>
           )}
         </section>
       </main>
@@ -477,6 +317,7 @@ export default function CustomerMyUnits() {
         <UnitLocationMapDialog
           key={locationMapUnit.agreementId}
           agreementId={locationMapUnit.agreementId}
+          highlightModel={locationMapUnit.highlightModel}
           fallbackUnitCode={locationMapUnit.unitCode}
           fallbackFacilityName={locationMapUnit.facilityName}
           onClose={() => setLocationMapUnit(null)}

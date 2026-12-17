@@ -1,0 +1,23 @@
+/* GoBox 60/30/10. Shared by public pages, every role and body portals. */
+:root {
+  /* Storage semantics stay independent of the brand palette. */
+  --gb-frozen: #1769AA;
+  --gb-frozen-surface: #E7F4FC;
+
+  --gb-cream: #F5EFE3;
+  --gb-white: #FFFFFF;
+  --gb-teal: #295F56;
+  --gb-brick: #A33229;
+
+  --gb-paper: color-mix(in srgb, var(--gb-cream) 32%, var(--gb-white));
+  --gb-ink: #282828;
+  --gb-muted: #625D54;
+  --gb-line: color-mix(in srgb, var(--gb-teal) 22%, var(--gb-cream));
+  --gb-support: color-mix(in srgb, var(--gb-teal) 12%, var(--gb-cream));
+  --gb-support-hover: color-mix(in srgb, var(--gb-teal) 22%, var(--gb-cream));
+  --gb-teal-dark: color-mix(in srgb, var(--gb-teal) 80%, black);
+  --gb-selection: color-mix(in srgb, var(--gb-brick) 9%, var(--gb-cream));
+  --gb-action-hover: color-mix(in srgb, var(--gb-brick) 84%, black);
+  --gb-action-pressed: color-mix(in srgb, var(--gb-brick) 72%, black);
+  --gb-on-solid: var(--gb-white);
+}

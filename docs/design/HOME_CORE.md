@@ -1,6 +1,6 @@
 # GoBox Home Core — chuẩn giao diện chính thức
 
-Ngày chốt: 09/12/2026. Quyết định của chủ sản phẩm: lấy Home hiện tại làm core mới của toàn bộ web.
+Cập nhật bảng màu ngày 16/12/2026. Quyết định của chủ sản phẩm: lấy Home hiện tại làm core mới của toàn bộ web.
 
 ## Thẩm quyền và phạm vi
 
@@ -11,8 +11,8 @@ Tài liệu này thay thế định hướng hình ảnh Genesis/Trello và các
 | Home, Pricing, Locations, đăng nhập công khai | Mẫu chuẩn được duyệt, giữ phong cách hiện tại |
 | Customer | Áp dụng màu, typography, logo, điều hướng, CTA, form và bề mặt theo Home Core |
 | Staff | Áp dụng Home Core; giữ cấu trúc thao tác và màu trạng thái nghiệp vụ |
-| Manager, Admin | Tạm giữ UI hiện tại; chỉ thay logo bằng logo Home |
-| Business Operations | Tạm giữ UI cùng management shell; dùng chung logo mới |
+| Manager, Admin | Dùng bảng màu chung, giữ cấu trúc quản trị |
+| Business Operations | Dùng bảng màu chung trong giao diện vận hành |
 
 Đây là thay đổi trình bày, không thay quyền truy cập, API, schema, giá, số lượng kho, bước thuê, thanh toán, check-in/out, PIN hay xử lý hợp đồng. Không reset/seed dữ liệu để demo.
 
@@ -28,22 +28,27 @@ Tài liệu này thay thế định hướng hình ảnh Genesis/Trello và các
 
 Font chung cho cả tiếng Việt và tiếng Anh là font giao diện của hệ điều hành (`--gobox-system-font`: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, …`): SF Pro trên thiết bị Apple, Segoe UI trên Windows, Roboto trên Android. Repo không chứa file font thương mại: SF Pro, Brown LL, Kessler Display không được nhúng hay phân phối lại trên web app public. Muốn dùng font riêng thì chọn font có giấy phép mở (OFL) hỗ trợ tiếng Việt và kèm file giấy phép. Giữ icon font Material Symbols cho các icon cũ chưa chuyển đổi.
 
-| Token thị giác | Giá trị | Dùng cho |
-| --- | --- | --- |
-| Nền chính | `#fdfcf7` | Trang, navbar |
-| Bề mặt | `#fffefa` | Card, form, dialog |
-| Nền phụ ấm | `#f1f0ea` | Thông số, nhóm nội dung, feedback |
-| Chữ/CTA | `#282828` | Nội dung chính, nút chính |
-| Chữ phụ | `#655e54` | Chú thích, label phụ |
-| Viền | `#deddd7` | Phân vùng, card, input |
-| CTA hover | `#4e493f` | Nút đen khi hover |
-| Giá/nhấn ấm | `#91452f` / `#835132` | Giá và thông tin nhấn |
-| Focus | `#9b442c` | Viền focus bàn phím |
-| Kho đông lạnh | `#1769aa` | Tab đang chọn |
-| Badge lạnh | `#12629f` trên `#e7f4fc` | Nhãn + bông tuyết |
-| Badge thường | `#835132` trên `#f3e9db` | Nhãn + thùng hàng |
+### Quy tắc màu 60–30–10
+
+Áp dụng cho trang công khai, Customer, Staff, Manager, Business Operations và Admin. Tỷ lệ nói về diện tích và độ nổi bật của các nhóm màu trên màn hình. Không cần đếm từng pixel. Ảnh, bản đồ, mã QR và chứng từ giữ màu gốc.
+
+| Tỷ lệ | Màu gốc | Biến CSS | Vai trò |
+| --- | --- | --- | --- |
+| 60% | Warm Cream `#F5EFE3` | `--gb-cream` | Nền chính. Thẻ, hộp thoại dùng biến thể sáng `--gb-paper`. |
+| Trong nhóm nền 60% | White `#FFFFFF` | `--gb-white` | Nền bên trong bảng và sơ đồ ở Kho của tôi. Thanh điều hướng khách hàng dùng nền kem và chuyển sang trắng khi rê chuột. |
+| 30% | Deep Teal `#295F56` | `--gb-teal` | Điều hướng phụ, hành động phụ, trạng thái ổn định. Bảng, vùng hỗ trợ dùng `--gb-support` pha xanh với kem. |
+| 10% | Brick Red `#A33229` | `--gb-brick` | Nút quan trọng nhất, giá hoặc lựa chọn cần chú ý. Dùng `--gb-selection` cho nền chọn nhẹ. |
+
+Ưu tiên một nút đỏ nổi bật trong mỗi nhóm thao tác. Ví dụ ở Kho của tôi, Quản lý kho dùng nền đỏ gạch và chữ trắng, Xem mã PIN dùng nền đỏ nhạt, Vào kho dùng chữ xanh. Khi rê chuột hoặc nhấn, dùng `--gb-action-hover` và `--gb-action-pressed`. Chữ trên nền đậm dùng `--gb-on-solid`. Chữ thường dùng `--gb-ink` và `--gb-muted`.
+
+Khai báo màu tại `frontend/src/styles/core-colors.css`. Các biến thể dùng các màu gốc trong bảng và có thể pha đen để tăng độ đậm. Không thêm màu nhấn riêng cho từng vai trò. Nút cần có trạng thái focus rõ ràng. Phân biệt cảnh báo bằng biểu tượng và nội dung.
 
 Tiêu đề banner 36–68px, weight 700. Tiêu đề ứng dụng 24–44px tùy mức; không bê hero cỡ lớn vào bảng thao tác. Body 14–18px, line-height khoảng 1.5–1.65. Weight 400 cho văn bản, 500–600 cho điều hướng/label, 700 cho tiêu đề và số liệu. Không in đậm mọi đoạn mô tả. Chữ nghiêng chỉ dùng cho thông điệp thương hiệu.
+
+### Ngoại lệ màu nghiệp vụ
+
+- Kho lạnh giữ màu xanh băng hiện có. Bộ lọc dùng `--gb-frozen` (#1769AA) cho biểu tượng, viền và focus, nền `--gb-frozen-surface` (#E7F4FC), chữ #12578E. Viền chuyển động của thẻ lạnh vẫn là #4682B4. Không dùng xanh băng cho hành động chung.
+- Giữ nguyên màu chữ, nền và viền của từng badge đang có, gồm loại kho, trạng thái, số lượng và nhãn vận hành. Không tự đổi theo bảng màu 60–30–10. Ví dụ nhãn kho lạnh trong bảng Kho của tôi dùng #215981 trên #E0F0FA, còn trong hộp thoại bảng giá dùng #12629F trên #E7F4FC.
 
 Màu lỗi đỏ, cảnh báo vàng, thành công xanh lá và màu trạng thái kho vẫn giữ ý nghĩa nghiệp vụ. Không đổi toàn bộ status thành nâu hoặc dùng màu làm tín hiệu duy nhất. QR thanh toán, mã vạch và ảnh chứng từ không áp filter màu.
 
@@ -103,15 +108,15 @@ Trong portal, số điện thoại dùng `tel:` và liên hệ qua email dùng `
 - CTA đặt kho trên navbar: chưa đăng nhập mở auth rồi tiếp tục Customer booking; đã đăng nhập vào luồng Customer có bảo vệ quyền.
 - Locations giữ bản đồ và danh sách cơ sở nhỏ gọn. Chọn cơ sở đổi bản đồ. Không lặp “Xem bản đồ” hoặc section tiện ích dư thừa.
 
-## Áp dụng cho Customer và Staff
+## Áp dụng cho các vai trò
 
-`PortalVisualTheme` gắn `data-gobox-portal="customer|staff"` lên html theo route. Vì vậy header chung và dialog portal đều nhận đúng token, không chỉ phần trong main. Attribute được xóa khi rời route; Manager/Admin/Ops không nhận theme mới. Profile dùng theme Customer/Staff theo vai trò, loại trừ các vai trò quản lý.
+Các biến màu gốc nằm trên :root để mọi trang và hộp thoại đều kế thừa. PortalVisualTheme quản lý phạm vi Customer, Staff và Manager. Admin và Business Operations dùng các biến chung trong management shell.
 
 - Customer: dashboard, thuê kho, kho của tôi, hợp đồng/chi tiết đặt chỗ, billing/checkout/QR, PIN/pass, support và profile. Giữ stepper và bottom action của booking; thay màu và độ bo, không đổi validation hoặc thứ tự bước.
 - Customer không có mục Pricing hoặc luồng chuyển sang bảng giá công khai. Navbar, footer và empty-state dẫn tới `/customer/booking`; `/storage` vẫn là trang Pricing công khai trên landing, không bị xóa.
 - Staff: dashboard, ca làm, tra cứu/nhận kho, bảng ô kho, ticket, access events, move-out/inspection và dialog liên quan. Giữ mật độ bảng, thao tác xác nhận và màu trạng thái.
 - Không đưa animation tuyết hay slideshow vào các bảng vận hành. Không ẩn trường nghiệp vụ để giống landing.
-- Manager/Admin giữ management shell, navigation, bảng và màu cũ trong giai đoạn này. Logo sidebar và topbar Admin đã dùng cùng asset Home.
+- Manager, Admin và Business Operations giữ nguyên bố cục, điều hướng và quyền thao tác.
 
 ## Bản đồ source
 
@@ -127,14 +132,14 @@ Trong portal, số điện thoại dùng `tel:` và liên hệ qua email dùng `
 | Hình thức public | `styles/public-editorial.css`, `public-about.css`, `public-auth.css` |
 | Luồng đặt kho | `components/StartBookingLink.jsx`; không gộp logic booking vào theme |
 
-Các CSS Genesis/Trello còn được load để Manager/Admin không đổi ngoài yêu cầu. Chúng là lớp tương thích cũ, không phải chuẩn thiết kế. Không xóa toàn bộ chúng trước khi management được duyệt chuyển đổi. Mọi quy tắc mới phải giới hạn đúng scope, không dùng selector toàn cục làm thay đổi cả management.
+CSS Genesis và Trello duy trì khả năng tương thích. Các biến màu cũ cần tham chiếu bảng màu chung.
 
 ## Checklist review trước khi push
 
 - Build + lint; unit tests nghiệp vụ hiện có không đổi kết quả.
 - Kiểm tra Customer/Staff desktop/mobile, auth có đúng role và dữ liệu API vẫn hiển thị.
 - Kiểm tra chọn ngôn ngữ, icon navigation, modal/focus, tab trạng thái và nút disabled.
-- Kiểm tra route Manager/Admin không có `data-gobox-portal`, chỉ logo mới.
+- Kiểm tra màu nền, nút chính và điều hướng trên Home cùng năm dashboard, kể cả khi chuyển vai trò.
 - Không tạo đơn, thanh toán, check-in/out hoặc reset DB chỉ để chụp hình UI.
 - Review diff toàn bộ asset/font/docs đang chưa commit, không chỉ source text. Không đưa `.local`, token, `.env` hoặc appsettings thật lên GitHub.
 - Bằng chứng từng đợt nằm trong `docs/design/HOME_CORE_VALIDATION.md`; không coi build là bằng chứng đã test toàn bộ nghiệp vụ.

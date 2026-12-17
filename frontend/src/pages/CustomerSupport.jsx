@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import SupportTicketDetail from "../components/SupportTicketDetail";
 import { useSupport } from "../hooks/useSupport";
 import { useAuth } from "../hooks/useAuth";
@@ -16,6 +16,10 @@ import { openProtectedFile } from "../components/ProtectedImage";
 function CustomerSupport() {
   const navigate = useNavigate();
   const location = useLocation();
+  const sourceAgreement = location.state?.agreementId;
+  const unitsUrl = sourceAgreement
+    ? "/customer/my-units?agreementId=" + encodeURIComponent(sourceAgreement)
+    : "/customer/my-units";
   const { user } = useAuth();
   const { lang, t, translateStatus, formatDate } = useLanguage();
   const [uploading, setUploading] = useState(false);
@@ -75,10 +79,22 @@ function CustomerSupport() {
 
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 lg:px-6">
         <div className="space-y-2">
-          {facilityName && <div className="flex items-center gap-2 text-sm font-semibold text-stone-600">
-            <span aria-hidden="true" className="material-symbols-outlined">support_agent</span>
-            {facilityName}
-          </div>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {user && (
+              <Link
+                to={unitsUrl}
+                replace
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--gb-line)] bg-white px-4 text-sm font-semibold text-[var(--gb-teal)] transition-colors hover:border-[var(--gb-teal)] hover:bg-[var(--gb-support)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gb-teal)]"
+              >
+                <ArrowLeft size={18} aria-hidden="true" />
+                {lang === "vi" ? "Quay lại Kho của tôi" : "Back to My Units"}
+              </Link>
+            )}
+            {facilityName && <div className="flex items-center gap-2 text-sm font-semibold text-stone-600">
+              <span aria-hidden="true" className="material-symbols-outlined">support_agent</span>
+              {facilityName}
+            </div>}
+          </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("support.title", "Support Tickets")}</h1>
           <p className="text-sm text-stone-600">{t("support.subtitle", "Submit maintenance or assistance requests")}</p>
         </div>

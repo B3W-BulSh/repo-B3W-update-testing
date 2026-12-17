@@ -1,3 +1,4 @@
+import { useLanguage } from "../context/LanguageContext";
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Upload, Wrench, X, UserRoundCog, LockKeyhole } from "lucide-react";
@@ -35,17 +36,17 @@ function UnitLinks({ unit, t }) {
   if (!agreement && !reserved && !maintenance) return null;
   const q = encodeURIComponent(unit.unitCode);
   return <div className="unit-links">
-    {match?.reservationCode && <Link to={"/manager/reservations?q=" + encodeURIComponent(match.reservationCode)}>{t("Xem đơn đặt kho","View reservation")}</Link>}
-    {match?.reservationId && <Link to={"/manager/dashboard/handovers?reservation=" + match.reservationId}>{t("Xem bàn giao","View handover")}</Link>}
-    {match?.agreementId && <Link to={"/manager/agreements/" + match.agreementId}>{t("Xem hợp đồng","View agreement")}</Link>}
-    {agreement && <Link to={"/manager/agreements?q=" + q}>{t("Lịch sử thuê","Rental history")}</Link>}
-    {maintenance && <Link to={"/manager/tickets?q=" + q}>{t("Tìm sự cố theo mã ô","Find unit tickets")}</Link>}
-    {match?.failed && <small role="status">{t("Chưa tải được hồ sơ liên quan.","Related records unavailable.")}</small>}
+    {match?.reservationCode && <Link to={"/manager/reservations?q=" + encodeURIComponent(match.reservationCode)}>{t("fm.action.view_reservation")}</Link>}
+    {match?.reservationId && <Link to={"/manager/reservations?reservation=" + match.reservationId}>{t("fm.action.view_handover")}</Link>}
+    {match?.agreementId && <Link to={"/manager/agreements/" + match.agreementId}>{t("fm.action.view_agreement")}</Link>}
+    {agreement && <Link to={"/manager/agreements?q=" + q}>{t("fm.action.rental_history")}</Link>}
+    {maintenance && <Link to={"/manager/tickets?q=" + q}>{t("fm.action.find_unit_tickets")}</Link>}
+    {match?.failed && <small role="status">{t("fm.action.related_records_unavailable")}</small>}
   </div>;
 }
 
 export default function ManagerUnitDialog({ unit, lang, status, close, saved }) {
-  const t = (vi, en) => (lang === "vi" ? vi : en);
+  const { t } = useLanguage();
   const dialog = useRef(null);
   const upload = useRef(null);
   useModalDialog(dialog);
@@ -63,8 +64,8 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
   const assigning = mode === "owner";
   const maintenance = unit.physicalStatus === "maintenance";
   const action = maintenance
-    ? t("Kết thúc bảo trì", "Finish maintenance")
-    : t("Đưa vào bảo trì", "Start maintenance");
+    ? t("fm.action.finish_maintenance")
+    : t("fm.action.start_maintenance");
   const canChange = !unit.hasAllocation && (maintenance || unit.physicalStatus === "available");
   const sample = models[rentalModelCode(unit)].image;
 
@@ -102,7 +103,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
     setError("");
     try {
       const result = await mediaService.uploadImage(file);
-      if (!result?.url) throw new Error(t("Ảnh chưa được tải lên.", "Upload failed."));
+      if (!result?.url) throw new Error(t("fm.action.upload_failed"));
       setImage(result.url);
     } catch (err) {
       setError(err.message);
@@ -132,7 +133,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
       await managerService.updateUnit(unit.id, changes);
       saved();
     } catch (err) {
-      setError(err.message || t("Không lưu được thay đổi.", "Unable to save changes."));
+      setError(err.message || t("fm.action.unable_to_save_changes"));
       setBusy(false);
     }
   }
@@ -157,7 +158,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
             <small>{unit.unitTypeName}</small>
             <h2 id="unit-code">{unit.unitCode}</h2>
           </div>
-          <button type="button" disabled={busy} aria-label={t("Đóng", "Close")} onClick={close}>
+          <button type="button" disabled={busy} aria-label={t("fm.action.close")} onClick={close}>
             <X size={19} />
           </button>
         </header>
@@ -174,7 +175,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
               />
               <div className="unit-operations">
                 <div>
-                  <small>{t("Trạng thái", "Status")}</small>
+                  <small>{t("fm.action.status")}</small>
                   <strong className="unit-current-status">{status}</strong>
                   {canChange ? (
                     <button type="button" onClick={() => setMode("status")}>
@@ -185,23 +186,23 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
                     <small className="unit-lock">
                       <LockKeyhole size={13} />
                       {unit.hasAllocation && unit.physicalStatus === "available"
-                        ? t("Ô đã được phân bổ", "Unit already allocated")
-                        : t("Hệ thống quản lý trạng thái này", "Managed by the system")}
+                        ? t("fm.action.unit_already_allocated")
+                        : t("fm.action.managed_by_the_system")}
                     </small>
                   )}
                 </div>
                 <div>
-                  <small>{t("Người phụ trách", "Assigned staff")}</small>
+                  <small>{t("fm.action.assigned_staff")}</small>
                   {rental ? (
                     <>
-                      <strong>{rental.ownerName || t("Chưa phân công", "Unassigned")}</strong>
+                      <strong>{rental.ownerName || t("fm.action.unassigned")}</strong>
                       <button type="button" onClick={() => setMode("owner")}>
                         <UserRoundCog size={16} />
-                        {t("Đổi người phụ trách", "Change assignee")}
+                        {t("fm.action.change_assignee")}
                       </button>
                     </>
                   ) : (
-                    <strong>{t("Cập nhật sau khi nhận kho", "Available after check-in")}</strong>
+                    <strong>{t("fm.action.available_after_check_in")}</strong>
                   )}
                 </div>
               </div>
@@ -209,19 +210,19 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
             <dl>
               {[
                 [
-                  t("Giá / tháng", "Monthly rate"),
+                  t("fm.action.monthly_rate"),
                   unit.monthlyRate == null ? "—" : formatVnd(unit.monthlyRate),
                 ],
-                [t("Diện tích", "Area"), unit.areaM2 != null && unit.areaM2 + " m²"],
-                [t("Người thuê", "Tenant"), rental?.customerName],
-                [t("Điện thoại", "Phone"), rental?.customerPhone],
+                [t("fm.action.area"), unit.areaM2 != null && unit.areaM2 + " m²"],
+                [t("fm.action.tenant"), rental?.customerName],
+                [t("fm.action.phone"), rental?.customerPhone],
                 [
-                  t("Thời gian thuê", "Rental period"),
+                  t("fm.action.rental_period"),
                   rental && date(rental.startDate) + " – " + date(rental.endDate),
                 ],
-                [t("Hợp đồng", "Agreement"), rental?.agreementNo],
-                [t("Đặt tiếp theo", "Next booking"), date(unit.nextReservation)],
-                [t("Ghi chú", "Notes"), unit.notes],
+                [t("fm.action.agreement"), rental?.agreementNo],
+                [t("fm.action.next_booking"), date(unit.nextReservation)],
+                [t("fm.action.notes"), unit.notes],
               ].map(([name, value]) => (
                 <div key={name}>
                   <dt>{name}</dt>
@@ -234,7 +235,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
             <footer>
               <button type="button" className="unit-primary" onClick={() => setMode("edit")}>
                 <Pencil size={15} />
-                {t("Sửa ảnh và ghi chú", "Edit image and notes")}
+                {t("fm.action.edit_image_and_notes")}
               </button>
             </footer>
           </>
@@ -244,7 +245,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
               <>
                 <img src={image || sample} alt={unit.unitCode} referrerPolicy="no-referrer" />
                 <label>
-                  {t("Hình ảnh ô kho", "Unit image")}
+                  {t("fm.action.unit_image")}
                   <input
                     value={image}
                     maxLength={1000}
@@ -256,16 +257,16 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
                 <div className="unit-tools">
                   <button type="button" disabled={busy} onClick={() => upload.current.click()}>
                     <Upload size={15} />
-                    {t("Tải ảnh", "Upload")}
+                    {t("fm.action.upload")}
                   </button>
                   {image && (
                     <button type="button" disabled={busy} onClick={() => setImage("")}>
-                      {t("Gỡ ảnh", "Remove")}
+                      {t("fm.action.remove")}
                     </button>
                   )}
                 </div>
                 <label>
-                  {t("Ghi chú", "Notes")}
+                  {t("fm.action.notes")}
                   <textarea
                     rows={3}
                     maxLength={255}
@@ -277,16 +278,13 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
             ) : assigning && rental ? (
               <>
                 <p>
-                  {t(
-                    "Thay đổi chỉ áp dụng cho lượt thuê này. Biên bản bàn giao được giữ nguyên.",
-                    "Changes apply only to this rental. The handover record stays unchanged.",
-                  )}
+                  {t("fm.action.changes_apply_only_to_this_rental_the_handover_record")}
                 </p>
                 <label>
-                  {t("Người phụ trách", "Assigned staff")}
+                  {t("fm.action.assigned_staff")}
                   <select value={owner} disabled={!staff || busy} onChange={(e) => setOwner(e.target.value)}>
                     <option value="">
-                      {t("Theo người nhận check-in", "Use check-in staff")}
+                      {t("fm.action.use_check_in_staff")}
                       {!initialOwner && rental.ownerName ? " · " + rental.ownerName : ""}
                     </option>
                     {initialOwner && !staff?.some((s) => String(s.employeeId) === initialOwner) && (
@@ -307,7 +305,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
                 <h3>{action}</h3>
                 {!maintenance && (
                   <label>
-                    {t("Lý do bảo trì (10–500 ký tự)", "Reason (10–500 characters)")}
+                    {t("fm.action.reason_10_500_characters")}
                     <textarea
                       required
                       minLength={10}
@@ -335,7 +333,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
                   setStaff(null);
                 }}
               >
-                {t("Hủy", "Cancel")}
+                {t("fm.action.cancel")}
               </button>
               <button
                 className="unit-primary"
@@ -346,7 +344,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
                   (mode === "status" && !maintenance && reason.trim().length < 10)
                 }
               >
-                {editing ? t("Lưu thay đổi", "Save changes") : t("Xác nhận", "Confirm")}
+                {editing ? t("fm.action.save_changes") : t("fm.action.confirm")}
               </button>
             </footer>
           </form>

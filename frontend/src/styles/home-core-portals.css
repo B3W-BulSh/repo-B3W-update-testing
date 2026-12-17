@@ -1,48 +1,47 @@
-/* Home Core v1. Scoped to Customer/Staff/Manager, including body-portaled dialogs.
-   Admin keeps its existing UI. See docs/design/HOME_CORE.md. */
+/* Portal layout and component mappings. Shared colors in core-colors.css. */
 html[data-gobox-portal] {
-  --g5-bg: #fdfcf7; --g5-surface: #fffefa; --g5-ink: #282828; --g5-muted: #655e54; --g5-line: #deddd7; --g5-accent: #282828;
-  --ds-primary: #282828; --ds-primary-hover: #4e493f; --ds-primary-active: #403b34; --ds-primary-soft: #eeeae2; --ds-navy: #282828; --ds-list: #f1f0ea; --ds-focus: #9b442c;
-  --color-ds-primary: #282828; --color-ds-primary-hover: #4e493f; --color-ds-primary-active: #403b34; --color-ds-primary-soft: #eeeae2;
-  --color-ds-navy: #282828; --color-ds-ink: #282828; --color-ds-muted: #655e54; --color-ds-line: #deddd7; --color-ds-hairline: #deddd7; --color-ds-sunken: #f1f0ea; --color-ds-list: #f1f0ea;
-  --color-zinc-50: #fdfcf7; --color-zinc-100: #f1f0ea; --color-zinc-200: #deddd7; --color-zinc-300: #c8c1b6; --color-zinc-400: #938b7e; --color-zinc-500: #766e62; --color-zinc-600: #655e54; --color-zinc-700: #4e493f; --color-zinc-800: #403b34; --color-zinc-900: #282828; --color-zinc-950: #201e1b;
-  --color-slate-50: #fdfcf7; --color-slate-100: #f1f0ea; --color-slate-200: #deddd7; --color-slate-300: #c8c1b6; --color-slate-400: #938b7e; --color-slate-500: #766e62; --color-slate-600: #655e54; --color-slate-700: #4e493f; --color-slate-800: #403b34; --color-slate-900: #282828;
+  --g5-bg: var(--gb-cream); --g5-surface: var(--gb-paper); --g5-ink: #282828; --g5-muted: var(--gb-muted); --g5-line: var(--gb-line); --g5-accent: var(--gb-brick);
+  --ds-primary: var(--gb-brick); --ds-primary-hover: var(--gb-action-hover); --ds-primary-active: var(--gb-action-pressed); --ds-primary-soft: var(--gb-selection); --ds-navy: #282828; --ds-list: var(--gb-support); --ds-focus: var(--gb-brick);
+  --color-ds-primary: var(--gb-brick); --color-ds-primary-hover: var(--gb-action-hover); --color-ds-primary-active: var(--gb-action-pressed); --color-ds-primary-soft: var(--gb-selection);
+  --color-ds-navy: #282828; --color-ds-ink: #282828; --color-ds-muted: var(--gb-muted); --color-ds-line: var(--gb-line); --color-ds-hairline: var(--gb-line); --color-ds-sunken: var(--gb-cream); --color-ds-list: var(--gb-support);
+  --color-zinc-50: var(--gb-cream); --color-zinc-100: #f1f0ea; --color-zinc-200: var(--gb-line); --color-zinc-300: #c8c1b6; --color-zinc-400: #938b7e; --color-zinc-500: #766e62; --color-zinc-600: var(--gb-muted); --color-zinc-700: #4e493f; --color-zinc-800: #403b34; --color-zinc-900: #282828; --color-zinc-950: #201e1b;
+  --color-slate-50: var(--gb-cream); --color-slate-100: #f1f0ea; --color-slate-200: var(--gb-line); --color-slate-300: #c8c1b6; --color-slate-400: #938b7e; --color-slate-500: #766e62; --color-slate-600: var(--gb-muted); --color-slate-700: #4e493f; --color-slate-800: #403b34; --color-slate-900: #282828;
 }
-html[data-gobox-portal] body { background: #fdfcf7; color: #282828; }
+html[data-gobox-portal] body { background: var(--gb-cream); color: #282828; }
 html[data-gobox-portal] .customer-portal {
-  --cp-ink: #282828; --cp-muted: #655e54; --cp-line: #deddd7; --cp-blue: #282828; --cp-bg: #fdfcf7; --cp-surface: #fffefa; --cp-raised: #f1f0ea; --cp-soft: #eeeae2; --cp-link: #835132;
+  --cp-ink: #282828; --cp-muted: var(--gb-muted); --cp-line: var(--gb-line); --cp-blue: #282828; --cp-bg: var(--gb-cream); --cp-surface: var(--gb-paper); --cp-raised: #f1f0ea; --cp-soft: #eeeae2; --cp-link: var(--gb-teal);
 }
-html[data-gobox-portal] :is(.bg-white,.bg-white\/85,.bg-white\/90) { background-color: #fffefa; }
-html[data-gobox-portal] header.g5-header { background: #fdfcf7; border-color: #deddd7; box-shadow: none; }
+html[data-gobox-portal] :is(.bg-white,.bg-white\/85,.bg-white\/90) { background-color: var(--gb-paper); }
+html[data-gobox-portal] header.g5-header { background: var(--gb-cream); border-color: var(--gb-line); box-shadow: none; }
 html[data-gobox-portal] .g5-header > div:first-child { min-height: 76px; height: auto; padding-block: 10px; }
-html[data-gobox-portal] .g5-header nav a { border-radius: 0 !important; color: #655e54; }
+html[data-gobox-portal] .g5-header nav a { border-radius: 0 !important; color: var(--gb-muted); }
 html[data-gobox-portal] .g5-header nav a[aria-current="page"] { background: transparent !important; color: #282828 !important; box-shadow: inset 0 -2px #282828; }
 html[data-gobox-portal] main h1 { color: #282828; font-weight: 700 !important; letter-spacing: -.025em !important; }
 html[data-gobox-portal] :is(.customer-stat,.customer-service,.customer-rental-panel) { border-radius: 4px; box-shadow: none; }
-html[data-gobox-portal] .customer-stat strong { color: #835132; }
-html[data-gobox-portal] .customer-service:hover { background: #f1f0ea; border-color: #b8ad9c; }
-html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary) { background: #282828 !important; color: #fff !important; border-color: #282828; border-radius: 4px; transition: background-color 180ms ease, transform 160ms ease; }
-html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary):hover:not(:disabled) { background: #4e493f !important; }
+html[data-gobox-portal] .customer-stat strong { color: var(--gb-teal); }
+html[data-gobox-portal] .customer-service:hover { background: var(--gb-support); border-color: #b8ad9c; }
+html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary) { background: var(--gb-brick) !important; color: #fff !important; border-color: var(--gb-brick); border-radius: 4px; transition: background-color 180ms ease, transform 160ms ease; }
+html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary):hover:not(:disabled) { background: var(--gb-action-hover) !important; }
 html[data-gobox-portal] :is(button,a):is(.bg-ds-primary,.bg-zinc-900,.customer-primary):active:not(:disabled) { transform: translateY(1px); }
-html[data-gobox-portal] :is(input,select,textarea) { accent-color: #282828; border-color: #c8c1b6; }
-html[data-gobox-portal] :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid #9b442c; outline-offset: 3px; }
-html[data-gobox-portal] :is(thead,.bg-ds-sunken,.bg-ds-list) { background-color: #f1f0ea; }
-html[data-gobox-portal] footer.ds-footer { background: #282828 !important; }
-html[data-gobox-portal] .booking-page { --bk-blue: #282828; --bk-ink: #282828; --bk-muted: #655e54; --bk-line: #deddd7; --bk-card: #fffefa; background: #fdfcf7; }
+html[data-gobox-portal] :is(input,select,textarea) { accent-color: var(--gb-teal); border-color: #c8c1b6; }
+html[data-gobox-portal] :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--gb-brick); outline-offset: 3px; }
+html[data-gobox-portal] :is(thead,.bg-ds-sunken,.bg-ds-list) { background-color: var(--gb-support); }
+html[data-gobox-portal] footer.ds-footer { background: var(--gb-teal-dark) !important; }
+html[data-gobox-portal] .booking-page { --bk-blue: var(--gb-brick); --bk-ink: #282828; --bk-muted: var(--gb-muted); --bk-line: var(--gb-line); --bk-card: var(--gb-paper); background: var(--gb-cream); }
 html[data-gobox-portal] :is(.booking-panel,.booking-service,.booking-location,.booking-benefits) { border-radius: 4px; }
 html[data-gobox-portal] .booking-page .is-selected { background: #eeeae2; }
-html[data-gobox-portal] :is(.booking-benefits,.booking-contact,.quote-shipping,.complete-notice:not(.email)) { background: #f1f0ea; border-color: #deddd7; color: #403b34; }
+html[data-gobox-portal] :is(.booking-benefits,.booking-contact,.quote-shipping,.complete-notice:not(.email)) { background: var(--gb-support); border-color: var(--gb-line); color: #403b34; }
 html[data-gobox-portal] :is(.booking-service,.booking-location):hover { border-color: #9b8870; }
-html[data-gobox-portal]:where(:not([data-customer-theme="dark"])) .booking-page input:not([type=radio]):not([type=checkbox]) { background: #fffefa; }
-html[data-gobox-portal] .booking-bottom .quote-pay-button { background: #282828; border-color: #282828; }
-html[data-gobox-portal] .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 6px; background: #fdfcf7; cursor: pointer; }
-html[data-gobox-portal] .gobox-language-options { background: #fffefa; color: #282828; border-color: #deddd7; }
+html[data-gobox-portal] .booking-page input:not([type=radio]):not([type=checkbox]) { background: var(--gb-paper); }
+html[data-gobox-portal] .booking-bottom .quote-pay-button { background: var(--gb-brick); border-color: var(--gb-brick); }
+html[data-gobox-portal] .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid var(--gb-line); border-radius: 6px; background: var(--gb-cream); cursor: pointer; }
+html[data-gobox-portal] .gobox-language-options { background: var(--gb-paper); color: #282828; border-color: var(--gb-line); }
 html[data-gobox-portal] .gobox-language-options button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; color: #282828; cursor: pointer; }
 html[data-gobox-portal] .gobox-language-options button:hover { background: #eeeae2; }
-html[data-gobox-portal] .gobox-language-options button[aria-pressed="true"] { background: #f1f0ea; }
+html[data-gobox-portal] .gobox-language-options button[aria-pressed="true"] { background: var(--gb-support); }
 html[data-gobox-portal] .g5-header > nav { justify-content: flex-start; }
 html[data-gobox-portal] footer.ds-footer :is(h2,p,li) { color: #eeeae2; }
-html[data-gobox-portal] .booking-progress progress::-webkit-progress-bar { background: #deddd7; }
+html[data-gobox-portal] .booking-progress progress::-webkit-progress-bar { background: var(--gb-line); }
 @media(prefers-reduced-motion:reduce) { html[data-gobox-portal] :is(button,a) { transition: none !important; } }
 
 /* Customer navigation uses the full viewport, with account controls at the right edge. */
@@ -71,52 +70,47 @@ html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child > :l
   pointer-events: none;
 }
 
-/* ---------------------------------------------------------------------------
-   Manager console + shared management shell (Staff/Manager) — khớp bản Figma
-   "GoBox Home Core": nền #fdfcf7, thẻ #fffefa, viền #deddd7, sidebar #282828.
-   Chỉ đổi màu, không đổi bố cục.
-   --------------------------------------------------------------------------- */
+/* Shared workspace colors */
 html[data-gobox-portal="manager"] {
-  /* Màu thương hiệu xanh/tím → tông ấm (chữ & link dùng nâu #835132, nút nền dùng #282828) */
   --color-blue-50: #f7f5ef; --color-blue-100: #f1f0ea; --color-blue-200: #deddd7; --color-blue-300: #c8c1b6; --color-blue-400: #9b8870;
   --color-blue-500: #835132; --color-blue-600: #835132; --color-blue-700: #6e432a; --color-blue-800: #403b34; --color-blue-900: #282828; --color-blue-950: #201e1b;
   --color-indigo-50: #f7f5ef; --color-indigo-100: #f1f0ea; --color-indigo-200: #deddd7; --color-indigo-300: #c8c1b6; --color-indigo-400: #9b8870;
   --color-indigo-500: #835132; --color-indigo-600: #835132; --color-indigo-700: #6e432a; --color-indigo-800: #403b34; --color-indigo-900: #282828; --color-indigo-950: #201e1b;
   --color-sky-50: #f7f5ef; --color-sky-100: #f1f0ea; --color-sky-200: #deddd7; --color-sky-500: #835132; --color-sky-600: #835132; --color-sky-700: #6e432a;
   --color-violet-50: #f7f5ef; --color-violet-100: #f1f0ea; --color-violet-600: #835132; --color-violet-700: #6e432a;
-  --color-gray-50: #fdfcf7; --color-gray-100: #f1f0ea; --color-gray-200: #deddd7; --color-gray-300: #c8c1b6; --color-gray-400: #938b7e; --color-gray-500: #766e62; --color-gray-600: #655e54; --color-gray-700: #4e493f; --color-gray-800: #403b34; --color-gray-900: #282828;
-  --color-neutral-50: #fdfcf7; --color-neutral-100: #f1f0ea; --color-neutral-200: #deddd7; --color-neutral-300: #c8c1b6; --color-neutral-400: #938b7e; --color-neutral-500: #766e62; --color-neutral-600: #655e54; --color-neutral-700: #4e493f; --color-neutral-800: #403b34; --color-neutral-900: #282828;
+  --color-gray-50: var(--gb-cream); --color-gray-100: #f1f0ea; --color-gray-200: var(--gb-line); --color-gray-300: #c8c1b6; --color-gray-400: #938b7e; --color-gray-500: #766e62; --color-gray-600: var(--gb-muted); --color-gray-700: #4e493f; --color-gray-800: #403b34; --color-gray-900: #282828;
+  --color-neutral-50: var(--gb-cream); --color-neutral-100: #f1f0ea; --color-neutral-200: var(--gb-line); --color-neutral-300: #c8c1b6; --color-neutral-400: #938b7e; --color-neutral-500: #766e62; --color-neutral-600: var(--gb-muted); --color-neutral-700: #4e493f; --color-neutral-800: #403b34; --color-neutral-900: #282828;
 }
-html[data-gobox-portal="manager"] .admin-shell { background: #fdfcf7 !important; color: #282828; }
-html[data-gobox-portal="manager"] .admin-content { background: #fdfcf7; }
+html[data-gobox-portal="manager"] .admin-shell { background: var(--gb-cream) !important; color: #282828; }
+html[data-gobox-portal="manager"] .admin-content { background: var(--gb-cream); }
 html[data-gobox-portal="manager"] .admin-content :is(.shadow-xs,.shadow-sm,.shadow,.shadow-md) { box-shadow: none; }
 
 /* Header + thanh chọn cơ sở */
 html[data-gobox-portal="manager"] .admin-topbar,
-html[data-gobox-portal="staff"] .admin-topbar { background: #fdfcf7 !important; border-bottom: 1px solid #deddd7; backdrop-filter: none; }
+html[data-gobox-portal="staff"] .admin-topbar { background: var(--gb-cream) !important; border-bottom: 1px solid var(--gb-line); backdrop-filter: none; }
 html[data-gobox-portal="manager"] .admin-topbar + div,
-html[data-gobox-portal="staff"] .admin-topbar + div { background: #fdfcf7 !important; border-color: #deddd7 !important; }
+html[data-gobox-portal="staff"] .admin-topbar + div { background: var(--gb-cream) !important; border-color: var(--gb-line) !important; }
 html[data-gobox-portal="manager"] .admin-avatar,
-html[data-gobox-portal="staff"] .admin-avatar { background: #f1f0ea; border-color: #deddd7; color: #282828; }
+html[data-gobox-portal="staff"] .admin-avatar { background: var(--gb-support); border-color: var(--gb-line); color: #282828; }
 html[data-gobox-portal="manager"] .admin-profile-trigger strong,
 html[data-gobox-portal="staff"] .admin-profile-trigger strong { color: #282828; }
 html[data-gobox-portal="manager"] .admin-profile-trigger small,
-html[data-gobox-portal="staff"] .admin-profile-trigger small { color: #655e54; }
+html[data-gobox-portal="staff"] .admin-profile-trigger small { color: var(--gb-muted); }
 html[data-gobox-portal="manager"] .admin-profile-menu,
-html[data-gobox-portal="staff"] .admin-profile-menu { background: #fffefa; border-color: #deddd7; }
+html[data-gobox-portal="staff"] .admin-profile-menu { background: var(--gb-paper); border-color: var(--gb-line); }
 
-/* Sidebar tối ấm #282828 như Figma */
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar { background: #282828 !important; color: #d6d1c6; }
+/* Staff navigation */
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar { background: var(--gb-teal) !important; color: var(--gb-cream); }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar :is(div,hr) { border-color: #3d3a35 !important; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a { color: #fffefa; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a:hover { background: #34312c !important; color: #fffefa; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a[aria-current="page"] { background: transparent !important; color: #fffefa !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav :is(p,button) { color: #938b7e; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a { color: var(--gb-paper); }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a:hover { background: var(--gb-teal-dark) !important; color: var(--gb-paper); }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav a[aria-current="page"] { background: transparent !important; color: var(--gb-paper) !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar nav :is(p,button) { color: var(--gb-cream); }
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:last-child a { color: #d6d1c6; }
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:last-child a:hover { background: #34312c; color: #fffefa; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar > div:last-child a:hover { background: var(--gb-teal-dark); color: var(--gb-paper); }
 
 /* Sidebar quản trị: ô nền mục đang chọn trượt mượt khi đổi trang */
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar .gb-nav-indicator { background: #3d3a35; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar .gb-nav-indicator { background: var(--gb-teal-dark); }
 .gb-nav-indicator--animate { transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
 /* Nội dung trang quản trị hiện dần khi đổi trang (menu giữ nguyên) */
 @keyframes gb-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -136,4 +130,4 @@ html[data-gobox-portal] .admin-shell:not(.admin-task-shell) .admin-task-sidebar 
 
 /* Mọi trang Manager/Staff dùng chung nền xám kem như trang Tổng quan; card bên trong giữ nền trắng */
 html[data-gobox-portal] .admin-shell:not(.admin-task-shell),
-html[data-gobox-portal] .admin-shell:not(.admin-task-shell) #admin-content { background: #f1f0ea !important; }
+html[data-gobox-portal] .admin-shell:not(.admin-task-shell) #admin-content { background: var(--gb-cream) !important; }

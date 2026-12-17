@@ -20,7 +20,6 @@ const ACCOUNTS = {
 
 // Expected status per role for read endpoints (permission matrix, docs/SRS.md section 10).
 // A role left out of `allow` must get 403; anonymous must get 401.
-// Admin is left out of the facility endpoints on purpose: today it gets 200 there, which is open bug #222.
 const ACCESS = [
   { path: "/v1/reservations/my", allow: ["customer"], deny: ["staff", "manager", "operations", "admin"] },
   { path: "/v1/rentals/my", allow: ["customer"], deny: ["staff", "manager", "operations", "admin"] },
@@ -50,7 +49,6 @@ test.beforeAll(async ({ request }) => {
     expect(token, `access token for ${account.email}`).toBeTruthy();
     sessions[who] = { token };
   }
-  // The FM's own facility comes from my-facility; /auth/me lists every facility for an FM (bug #247).
   const mine = await request.get(api("/v1/staff/my-facility"), auth("manager"));
   expect(mine, "GET /v1/staff/my-facility for manager.hcm").toBeOK();
   managerFacilityId = (await mine.json()).data.facilityId;
@@ -130,17 +128,13 @@ test.describe("Phân quyền theo vai trò", () => {
   });
 });
 
-// Known open bugs. test.fail() keeps the run green while the bug exists and reports
-// "expected to fail" as a failure once it is fixed: then remove the test.fail line.
-test.describe("Lỗi đã biết, chưa sửa", () => {
+test.describe("Phạm vi cơ sở sau phân quyền", () => {
   test("/auth/me của FM chỉ liệt kê cơ sở được giao (#247)", async ({ request }) => {
-    test.fail(true, "Bug #247: Manager gets every facility in assignedFacilityIds");
     const me = (await (await request.get(api("/v1/auth/me"), auth("manager"))).json()).data;
     expect(me.assignedFacilityIds).toEqual([managerFacilityId]);
   });
 
   test("Admin không gọi được API vận hành của FM (#222)", async ({ request }) => {
-    test.fail(true, "Bug #222: Admin gets 200 on FM operations endpoints");
     const res = await request.get(api(`/manager/facilities/${managerFacilityId}/units`), auth("admin"));
     expect(res.status()).toBe(403);
   });

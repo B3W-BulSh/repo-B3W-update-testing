@@ -24,7 +24,8 @@ param(
     [string]$SqlServer = 'localhost',
     [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'GoBox',
     [switch]$Fresh,
-    [switch]$Backup
+    [switch]$Backup,
+    [switch]$SeedOperationalFlows
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -95,6 +96,7 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Migration_Booking_Terms.sql',
     'Migration_Booking_Contacts.sql',
     'Migration_Add_Refund_Proof_Image_Url.sql',
+    'Migration_Staff_Task_Maintenance.sql',
     # Data repairs (#79, #186).
     'Fix_79_Unit_Type_Names.sql',
     'Fix_186_Invoice_Line_Unit_Names.sql',
@@ -105,6 +107,10 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Local_Customer_Vouchers.sql',
     'Verify_Core_Demo.sql'
 ) | ForEach-Object { Invoke-SqlScript $_ }
+
+if ($SeedOperationalFlows) {
+    Invoke-SqlScript 'Local_Operational_Flows_Seed.sql'
+}
 
 Write-Host ''
 

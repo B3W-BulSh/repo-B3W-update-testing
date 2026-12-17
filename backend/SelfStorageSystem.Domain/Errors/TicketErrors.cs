@@ -37,6 +37,9 @@ public static class TicketErrors
     public static readonly Error TicketNotResolved =
         Error.Validation("Ticket.NotResolved", "Ticket must be resolved by staff before customer can confirm and rate.");
 
+    public static readonly Error MessageTooLong =
+        Error.Validation("Ticket.MessageTooLong", "Messages cannot exceed 255 characters.");
+
     public static readonly Error EmptyMessage =
         Error.Validation("Ticket.EmptyMessage", "Message body cannot be empty.");
 }

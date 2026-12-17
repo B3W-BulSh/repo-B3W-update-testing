@@ -33,3 +33,11 @@ Dùng tài khoản Manager demo trên local. Chạy `npm test`, `npm run build` 
 Thứ tự hiển thị ưu tiên cảnh báo nghiêm trọng, việc chờ duyệt, phân công rồi đến cảnh báo sức chứa. API chưa có hạn duyệt chung cho các nhóm nên thứ tự này không phản ánh chính xác hạn xử lý gần nhất. Chỉ số 7 ngày gộp hợp đồng sắp hết hạn và lịch trả kho theo dữ liệu hiện có.
 
 Ngày 15/12/2026 đã chạy lại build và kiểm thử Tổng quan, gồm điều hướng, thứ tự ngày nhận, mở và đóng hộp chi tiết trên điện thoại. Không thử lưu phân công hoặc đổi ô.
+
+## #184 · FR-5-16 · 17/12/2026
+
+- Tiêu chí đạt trên Chrome local với Manager. Nhân sự chỉ có Nhân viên & khách thuê. Tổng quan có Số liệu và Bảng việc. Đường dẫn /manager/shifts mở /manager/dashboard?tab=tasks, không gọi API lịch ca. Dashboard trả 200, GET shifts và shift-roster trả 404.
+- Đã gỡ service, DTO, quyền shift:view và test nghiệp vụ chia ca. Giữ entity, ánh xạ SQL, quan hệ StaffTask.ShiftId và kiểm thử bảo vệ bản ghi cũ. Không chạy migration. Trước và sau khi khởi động lại API Release, số dòng và checksum của core.staff_shifts và core.shift_assignments không đổi.
+- Node 152/152, Playwright manager-overview 4/4. Kiểm thử phân công và hủy trên UI dùng dữ liệu mô phỏng. Đã kiểm tra riêng điều hướng và GET bằng API local thật.
+- .NET Release 101/104 trong nhóm Manager, Staff, capabilities, schema và Flow 1–2. Ba ca FacilityStaffServiceTests cũng đã lỗi ở lần chạy trước đợt dọn ca gồm ProcessCounterCashPayout_WithMoveOutRequestIdFallback_Succeeds, SubmitInspectionReport_WhenDamageExceedsDeposit_ZerosOutAgreementDepositBalance và LookupReservationsAndGetMoveOuts_FiltersByStaffFacilityAndBlocksCrossFacility.
+- Chưa kiểm tra thủ công menu tiếng Anh. Không thao tác ghi lên hồ sơ ca cũ.

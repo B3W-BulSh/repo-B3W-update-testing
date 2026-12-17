@@ -1,3 +1,6 @@
+import { managerUnitType } from "../locales/manager";
+import { operationsLabel, operationsError } from "../locales/operations";
+import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import managerService from "../api/managerCoreService";
 import catalogApi from "../services/api/catalogApi";
@@ -29,7 +32,10 @@ const emptyForm = () => ({ unitTypeId: "", monthlyRate: "", depositAmount: "", b
 const emptyRangeForm = () => ({ unitTypeId: "", minMonthlyRate: "", maxMonthlyRate: "", validFrom: todayLocal() });
 
 // #157 & #219: facility rates + price ranges (FR-4-03) for the selected facility.
-export default function FacilityRatesPanel({ facilityId, canEdit }) {
+export default function FacilityRatesPanel({ facilityId, canEdit, readService = managerService }) {
+  const { lang } = useLanguage();
+  const label = operationsLabel(lang);
+  const stateLabels = label(RATE_STATE_LABELS, { active: "Active", scheduled: "Scheduled", expired: "Expired" });
   const [rates, setRates] = useState([]);
   const [priceRanges, setPriceRanges] = useState([]);
   const [unitTypes, setUnitTypes] = useState([]);
@@ -50,17 +56,17 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     setLoadError("");
     try {
       const [ratesRes, rangesRes] = await Promise.all([
-        facilityId ? managerService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE }) : Promise.resolve([]),
-        managerService.getPriceRanges().catch(() => []),
+        facilityId ? readService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE }) : Promise.resolve([]),
+        readService.getPriceRanges(),
       ]);
       setRates(ratesRes?.items ?? (Array.isArray(ratesRes) ? ratesRes : []));
       setPriceRanges(Array.isArray(rangesRes) ? rangesRes : []);
     } catch (err) {
-      setLoadError(rateErrorText(err, "Không tải được biểu giá."));
+      setLoadError(operationsError(err, label("Không tải được biểu giá.", "Failed to load rates."), label));
     } finally {
       setLoading(false);
     }
-  }, [facilityId]);
+  }, [facilityId, readService, label]);
 
   useEffect(() => {
     load();
@@ -121,7 +127,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     event.preventDefault();
     setFormError("");
     setNotice("");
-    const { payload, error } = buildReplaceRatePayload(form, { facilityId, today, priceRanges });
+    const { payload, error } = buildReplaceRatePayload(form, { facilityId, today, priceRanges, lang });
     if (error) {
       setFormError(error);
       return;
@@ -129,11 +135,11 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     setSaving(true);
     try {
       await managerService.updatePricingRates(facilityId, payload);
-      setNotice("Đã lưu giá mới. Giá đang áp dụng của loại kho này kết thúc vào ngày trước ngày bắt đầu của giá mới.");
+      setNotice(label("Đã lưu giá mới. Giá đang áp dụng của loại kho này kết thúc vào ngày trước ngày bắt đầu của giá mới.", "Rate saved. The previous rate ends the day before the new rate starts."));
       setForm(emptyForm());
       await load();
     } catch (err) {
-      setFormError(rateErrorText(err));
+      setFormError(rateErrorText(err, undefined, lang));
     } finally {
       setSaving(false);
     }
@@ -143,7 +149,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     event.preventDefault();
     setRangeError("");
     setRangeNotice("");
-    const { payload, error } = buildCreatePriceRangePayload(rangeForm, { today });
+    const { payload, error } = buildCreatePriceRangePayload(rangeForm, { today, lang });
     if (error) {
       setRangeError(error);
       return;
@@ -151,11 +157,11 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     setSavingRange(true);
     try {
       await managerService.createPriceRange(payload);
-      setRangeNotice("Đã lưu khung giá mới.");
+      setRangeNotice(label("Đã lưu khung giá mới.", "Price range saved."));
       setRangeForm(emptyRangeForm());
       await load();
     } catch (err) {
-      setRangeError(rateErrorText(err, "Không lưu được khung giá."));
+      setRangeError(rateErrorText(err, label("Không lưu được khung giá.", "Could not save the price range."), lang));
     } finally {
       setSavingRange(false);
     }
@@ -168,10 +174,10 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     const cancel = range.validFrom > today;
     try {
       await managerService.closePriceRange(range.id, {});
-      setRangeNotice(cancel ? "Đã hủy khung giá chưa áp dụng." : "Khung giá ngừng áp dụng từ ngày mai.");
+      setRangeNotice(cancel ? label("Đã hủy khung giá chưa áp dụng.", "Scheduled range cancelled.") : label("Khung giá ngừng áp dụng từ ngày mai.", "The range will no longer apply tomorrow."));
       await load();
     } catch (err) {
-      setRangeError(rateErrorText(err, "Không đóng được khung giá."));
+      setRangeError(rateErrorText(err, label("Không đóng được khung giá.", "Could not close the price range."), lang));
     }
   };
 
@@ -181,64 +187,64 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
       className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] space-y-4"
     >
       <div>
-        <h3 className="text-[15px] font-bold text-[#0b1c30]">Giá thuê theo loại kho của cơ sở</h3>
+        <h3 className="text-[15px] font-bold text-[#0b1c30]">{label("Giá thuê theo loại kho của cơ sở", "Facility rates by unit type")}</h3>
         <p className="mt-0.5 text-xs text-slate-500">
-          Giá dùng cho báo giá đặt kho mới. Đơn đã đặt và hợp đồng đã ký giữ giá cũ. Đặt giá mới từ một ngày thì giá đang
-          áp dụng tự kết thúc vào ngày trước đó.
+          {label("Giá dùng cho báo giá đặt kho mới. Đơn đã đặt và hợp đồng đã ký giữ giá cũ. Đặt giá mới từ một ngày thì giá đang\r\n          áp dụng tự kết thúc vào ngày trước đó.", "Rates apply to new quotes. Existing bookings and contracts keep their prices. The previous rate ends the day before the new rate starts.")}
         </p>
       </div>
 
+      {!canEdit && <p className="text-sm text-slate-600">Chỉ BOM được điều chỉnh giá thuê và khung giá.</p>}
       {canEdit && (
         <form onSubmit={submit} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-6">
           <label className="text-xs font-medium md:col-span-2">
-            Loại kho
+            {label("Loại kho", "Unit type")}
             <select
-              aria-label="Loại kho"
+              aria-label={label("Loại kho", "Unit type")}
               value={form.unitTypeId}
               onChange={pickUnitType}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Chọn loại kho</option>
+              <option value="">{label("Chọn loại kho", "Select unit type")}</option>
               {unitTypes.map((ut) => (
-                <option key={ut.id} value={ut.id}>{ut.name}</option>
+                <option key={ut.id} value={ut.id}>{managerUnitType(ut.name, lang)}</option>
               ))}
             </select>
           </label>
           <label className="text-xs font-medium">
-            Tiền thuê / tháng (đ)
-            <input aria-label="Tiền thuê / tháng" type="number" min="0" step="1" value={form.monthlyRate}
+            {label("Tiền thuê / tháng (đ)", "Monthly rent (VND)")}
+            <input aria-label={label("Tiền thuê / tháng", "Monthly rent")} type="number" min="0" step="1" value={form.monthlyRate}
               onChange={update("monthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             {form.unitTypeId && (
               <span data-testid="effective-price-range-hint" className="mt-1 block text-[11px] text-slate-500">
                 {activePriceRange
-                  ? `Khung giá: ${formatVnd(activePriceRange.minMonthlyRate)} - ${formatVnd(activePriceRange.maxMonthlyRate)}`
-                  : "Chưa có khung giá hiệu lực cho ngày này."}
+                  ? label(`Khung giá: ${formatVnd(activePriceRange.minMonthlyRate)} - ${formatVnd(activePriceRange.maxMonthlyRate)}`, `Price range: ${formatVnd(activePriceRange.minMonthlyRate)} - ${formatVnd(activePriceRange.maxMonthlyRate)}`)
+                  : label("Chưa có khung giá hiệu lực cho ngày này.", "No price range applies on this date.")}
               </span>
             )}
           </label>
           <label className="text-xs font-medium">
-            Tiền cọc (đ)
-            <input aria-label="Tiền cọc" type="number" min="0" step="1" value={form.depositAmount}
-              placeholder="Theo chính sách cọc" onChange={update("depositAmount")}
+            {label("Tiền cọc (đ)", "Deposit (VND)")}
+            <input aria-label={label("Tiền cọc", "Deposit")} type="number" min="0" step="1" value={form.depositAmount}
+              placeholder="Theo chính sách cọc" onChange={update(label("depositAmount", "Use deposit policy"))}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-medium">
-            Phí đặt chỗ (đ)
-            <input aria-label="Phí đặt chỗ" type="number" min="0" step="1" value={form.bookingFee}
+            {label("Phí đặt chỗ (đ)", "Booking fee (VND)")}
+            <input aria-label={label("Phí đặt chỗ", "Booking fee")} type="number" min="0" step="1" value={form.bookingFee}
               onChange={update("bookingFee")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-medium">
-            Áp dụng từ
-            <input aria-label="Áp dụng từ" type="date" min={today} value={form.validFrom}
+            {label("Áp dụng từ", "Effective from")}
+            <input aria-label={label("Áp dụng từ", "Effective from")} type="date" min={today} value={form.validFrom}
               onChange={update("validFrom")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-slate-500">
-              Để trống tiền cọc thì cọc = tiền thuê × số tháng cọc của chính sách cọc đang áp dụng vào ngày bắt đầu.
+              {label("Để trống tiền cọc thì cọc = tiền thuê × số tháng cọc của chính sách cọc đang áp dụng vào ngày bắt đầu.", "Leave the deposit blank to multiply monthly rent by the deposit months in effect on the start date.")}
             </p>
             <button type="submit" disabled={saving}
               className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
-              {saving ? "Đang lưu..." : "Lưu giá mới"}
+              {saving ? label("Đang lưu...", "Saving...") : label("Lưu giá mới", "Save rate")}
             </button>
           </div>
           {formError && <p role="alert" className="md:col-span-6 text-sm text-red-600">{formError}</p>}
@@ -252,32 +258,32 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-3 py-2">Loại kho</th>
-              <th className="px-3 py-2 text-right">Tiền thuê / tháng</th>
-              <th className="px-3 py-2 text-right">Tiền cọc</th>
-              <th className="px-3 py-2 text-right">Phí đặt chỗ</th>
-              <th className="px-3 py-2">Hiệu lực</th>
-              <th className="px-3 py-2">Trạng thái</th>
+              <th className="px-3 py-2">{label("Loại kho", "Unit type")}</th>
+              <th className="px-3 py-2 text-right">{label("Tiền thuê / tháng", "Monthly rent")}</th>
+              <th className="px-3 py-2 text-right">{label("Tiền cọc", "Deposit")}</th>
+              <th className="px-3 py-2 text-right">{label("Phí đặt chỗ", "Booking fee")}</th>
+              <th className="px-3 py-2">{label("Hiệu lực", "Effective dates")}</th>
+              <th className="px-3 py-2">{label("Trạng thái", "Status")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-500">Đang tải...</td></tr>
+              <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-500">{label("Đang tải...", "Loading...")}</td></tr>
             ) : sortedRates.length === 0 ? (
-              <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-500">Cơ sở này chưa có giá thuê nào.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-500">{label("Cơ sở này chưa có giá thuê nào.", "No rates yet for this facility.")}</td></tr>
             ) : (
               sortedRates.map((rate) => {
                 const state = rateState(rate, today);
                 return (
                   <tr key={rate.id} data-testid="facility-rate-row">
-                    <td className="px-3 py-2 font-medium">{rate.unitTypeName}</td>
+                    <td className="px-3 py-2 font-medium">{managerUnitType(rate.unitTypeName, lang)}</td>
                     <td className="px-3 py-2 text-right font-mono">{formatVnd(rate.monthlyRate)}</td>
                     <td className="px-3 py-2 text-right font-mono">{formatVnd(rate.depositAmount)}</td>
                     <td className="px-3 py-2 text-right font-mono">{formatVnd(rate.bookingFee)}</td>
-                    <td className="px-3 py-2 text-xs">{rateRangeLabel(rate.validFrom, rate.validTo)}</td>
+                    <td className="px-3 py-2 text-xs">{rateRangeLabel(rate.validFrom, rate.validTo, lang)}</td>
                     <td className="px-3 py-2">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state]}`}>
-                        {RATE_STATE_LABELS[state]}
+                        {stateLabels[state]}
                       </span>
                     </td>
                   </tr>
@@ -290,47 +296,47 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
 
       <div className="border-t border-slate-100 pt-4 space-y-3" data-testid="price-ranges-section">
         <div>
-          <h4 className="text-sm font-bold text-[#0b1c30]">Khung giá cho phép theo loại kho (FR-4-03)</h4>
+          <h4 className="text-sm font-bold text-[#0b1c30]">{label("Khung giá cho phép theo loại kho (FR-4-03)", "Allowed price ranges by unit type")}</h4>
           <p className="mt-0.5 text-xs text-slate-500">
-            BOM quy định biên độ tiền thuê tháng hợp lệ theo từng loại kho. Khung giá đã qua không bị sửa đổi để giữ lịch sử.
+            {label("BOM quy định biên độ tiền thuê tháng hợp lệ theo từng loại kho. Khung giá đã qua không bị sửa đổi để giữ lịch sử.", "Set monthly rent limits for each unit type. Past ranges are kept for reference.")}
           </p>
         </div>
 
         {canEdit && (
           <form onSubmit={submitRange} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-5">
             <label className="text-xs font-medium">
-              Loại kho
+              {label("Loại kho", "Unit type")}
               <select
-                aria-label="Loại kho khung giá"
+                aria-label={label("Loại kho khung giá", "Unit type for price range")}
                 value={rangeForm.unitTypeId}
                 onChange={pickRangeUnitType}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
-                <option value="">Chọn loại kho</option>
+                <option value="">{label("Chọn loại kho", "Select unit type")}</option>
                 {unitTypes.map((ut) => (
-                  <option key={ut.id} value={ut.id}>{ut.name}</option>
+                  <option key={ut.id} value={ut.id}>{managerUnitType(ut.name, lang)}</option>
                 ))}
               </select>
             </label>
             <label className="text-xs font-medium">
-              Giá tối thiểu (đ)
-              <input aria-label="Giá tối thiểu" type="number" min="0" step="1" value={rangeForm.minMonthlyRate}
+              {label("Giá tối thiểu (đ)", "Minimum (VND)")}
+              <input aria-label={label("Giá tối thiểu", "Minimum price")} type="number" min="0" step="1" value={rangeForm.minMonthlyRate}
                 onChange={updateRange("minMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <label className="text-xs font-medium">
-              Giá tối đa (đ)
-              <input aria-label="Giá tối đa" type="number" min="0" step="1" value={rangeForm.maxMonthlyRate}
+              {label("Giá tối đa (đ)", "Maximum (VND)")}
+              <input aria-label={label("Giá tối đa", "Maximum price")} type="number" min="0" step="1" value={rangeForm.maxMonthlyRate}
                 onChange={updateRange("maxMonthlyRate")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <label className="text-xs font-medium">
-              Áp dụng từ
-              <input aria-label="Khung giá áp dụng từ" type="date" min={today} value={rangeForm.validFrom}
+              {label("Áp dụng từ", "Effective from")}
+              <input aria-label={label("Khung giá áp dụng từ", "Price range effective from")} type="date" min={today} value={rangeForm.validFrom}
                 onChange={updateRange("validFrom")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <div className="flex items-end">
               <button type="submit" disabled={savingRange}
                 className="w-full rounded-lg bg-[#0b1c30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">
-                {savingRange ? "Đang lưu..." : "Lưu khung giá"}
+                {savingRange ? label("Đang lưu...", "Saving...") : label("Lưu khung giá", "Save price range")}
               </button>
             </div>
             {rangeError && <p role="alert" className="md:col-span-5 text-sm text-red-600">{rangeError}</p>}
@@ -342,17 +348,17 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-3 py-2">Loại kho</th>
-                <th className="px-3 py-2 text-right">Giá tối thiểu</th>
-                <th className="px-3 py-2 text-right">Giá tối đa</th>
-                <th className="px-3 py-2">Hiệu lực</th>
-                <th className="px-3 py-2">Trạng thái</th>
-                {canEdit && <th className="px-3 py-2 text-right">Thao tác</th>}
+                <th className="px-3 py-2">{label("Loại kho", "Unit type")}</th>
+                <th className="px-3 py-2 text-right">{label("Giá tối thiểu", "Minimum price")}</th>
+                <th className="px-3 py-2 text-right">{label("Giá tối đa", "Maximum price")}</th>
+                <th className="px-3 py-2">{label("Hiệu lực", "Effective dates")}</th>
+                <th className="px-3 py-2">{label("Trạng thái", "Status")}</th>
+                {canEdit && <th className="px-3 py-2 text-right">{label("Thao tác", "Actions")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {sortedPriceRanges.length === 0 ? (
-                <tr><td colSpan={canEdit ? 6 : 5} className="px-3 py-4 text-center text-slate-500">Chưa có khung giá nào.</td></tr>
+                <tr><td colSpan={canEdit ? 6 : 5} className="px-3 py-4 text-center text-slate-500">{label("Chưa có khung giá nào.", "No price ranges yet.")}</td></tr>
               ) : (
                 sortedPriceRanges.map((pr) => {
                   const state = rateState(pr, today);
@@ -360,22 +366,22 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
                   const canClose = canEdit && state !== "expired" && (notStarted || !pr.validTo || pr.validTo > tomorrow);
                   return (
                     <tr key={pr.id} data-testid="price-range-row">
-                      <td className="px-3 py-2 font-medium">{pr.unitTypeName}</td>
+                      <td className="px-3 py-2 font-medium">{managerUnitType(pr.unitTypeName, lang)}</td>
                       <td className="px-3 py-2 text-right font-mono">{formatVnd(pr.minMonthlyRate)}</td>
                       <td className="px-3 py-2 text-right font-mono">{formatVnd(pr.maxMonthlyRate)}</td>
-                      <td className="px-3 py-2 text-xs">{rateRangeLabel(pr.validFrom, pr.validTo)}</td>
+                      <td className="px-3 py-2 text-xs">{rateRangeLabel(pr.validFrom, pr.validTo, lang)}</td>
                       <td className="px-3 py-2">
                         <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state]}`}>
-                          {RATE_STATE_LABELS[state]}
+                          {stateLabels[state]}
                         </span>
                       </td>
                       {canEdit && (
                         <td className="px-3 py-2 text-right">
                           {canClose && (
                             <button type="button" onClick={() => closeRange(pr)}
-                              title={notStarted ? "Khung chưa áp dụng sẽ bị hủy" : "Hôm nay vẫn áp dụng, ngừng từ ngày mai"}
+                              title={notStarted ? label("Khung chưa áp dụng sẽ bị hủy", "Cancel this scheduled range") : label("Hôm nay vẫn áp dụng, ngừng từ ngày mai", "Applies today and ends tomorrow")}
                               className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                              {notStarted ? "Hủy khung giá" : "Đóng khung giá"}
+                              {notStarted ? label("Hủy khung giá", "Cancel range") : label("Đóng khung giá", "Close range")}
                             </button>
                           )}
                         </td>

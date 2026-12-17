@@ -13,6 +13,14 @@ internal sealed class RevenueReport
     public RevenueBreakdownDto Lifetime { get; } = new();
     public RevenueBreakdownDto ThisMonth { get; } = new();
     public RevenueBreakdownDto LastMonth { get; } = new();
+    private readonly Dictionary<int, RevenueBreakdownDto[]> _months = new();
+    public Dictionary<int, decimal?[]> MonthlyRevenue()
+    {
+        _months.TryAdd(_today.Year, new RevenueBreakdownDto[12]);
+        return _months.ToDictionary(pair => pair.Key, pair => pair.Value.Select((month, i) =>
+            pair.Key == _today.Year && i >= _today.Month ? (decimal?)null : month?.NetRevenue ?? 0m).ToArray());
+    }
+
     public decimal DepositHeld => Lifetime.OpeningDeposit + Lifetime.DepositCollected - Lifetime.DepositReturned - Lifetime.DepositApplied;
 
     public List<(string Month, RevenueBreakdownDto Breakdown)> MonthlyTrend { get; }
@@ -40,6 +48,9 @@ internal sealed class RevenueReport
         if (date > _today) return;
         if ((!_from.HasValue || date >= _from.Value) && (!_to.HasValue || date <= _to.Value))
             entry(Lifetime);
+        if (!_months.TryGetValue(date.Year, out var months))
+            _months[date.Year] = months = new RevenueBreakdownDto[12];
+        entry(months[date.Month - 1] ??= new RevenueBreakdownDto());
         var monthsAgo = (_today.Year - date.Year) * 12 + _today.Month - date.Month;
         if (monthsAgo == 0) entry(ThisMonth);
         if (monthsAgo == 1) entry(LastMonth);
@@ -80,7 +91,10 @@ internal sealed class RevenueReport
             i.Id, Booking = i.ReservationId ?? (i.Agreement == null ? (long?)null : i.Agreement.ReservationId),
             i.TotalAmount, i.TaxAmount,
             Lines = i.InvoiceLines.Select(l => new { l.LineType, Amount = l.LineAmount ?? 0m,
-                Insurance = l.LineType == Line.Service && l.Description.StartsWith("Bảo hiểm hàng hóa") }).ToList(),
+                l.Metadata,
+                MatchesTerms = l.LineType == Line.Service && db.BookingTerms.Any(t =>
+                    t.ReservationId == i.ReservationId && t.Premium > 0 &&
+                    t.Premium == l.LineAmount && t.Months == l.Quantity) }).ToList(),
             Payments = i.Payments.Where(p => p.Status == PaymentConstants.StatusSucceeded)
                 .OrderBy(p => p.PaidAt ?? p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => new
@@ -100,9 +114,11 @@ internal sealed class RevenueReport
             if (!balances.TryGetValue(key, out var balance)) balances[key] = balance = new();
             var deposit = row.Lines.Where(l => l.LineType == Line.Deposit).Sum(l => l.Amount);
             var tax = row.TaxAmount != 0 ? row.TaxAmount : row.Lines.Where(l => l.LineType == Line.Tax).Sum(l => l.Amount);
-            var insurance = row.Lines.Where(l => l.Insurance).Sum(l => l.Amount);
-            var fees = row.Lines.Where(l => !l.Insurance && l.LineType is not
-                (Line.Rent or Line.Renewal or Line.Deposit or Line.Discount or Line.Tax)).Sum(l => l.Amount);
+            // Paid lines are immutable. Older bookings wrote one untagged service for the entire term.
+            var insurance = row.Lines.Where(l => l.LineType == Line.Service &&
+                InsurancePremiumLine.Matches(l.Metadata, l.MatchesTerms)).Sum(l => l.Amount);
+            var fees = row.Lines.Where(l => l.LineType is not
+                (Line.Rent or Line.Renewal or Line.Deposit or Line.Discount or Line.Tax)).Sum(l => l.Amount) - insurance;
 
             // Header total is already net of discounts. Allocate partial receipts cumulatively
             // to avoid rounding the same VND twice across payment dates.
@@ -130,7 +146,8 @@ internal sealed class RevenueReport
                 var premium = Share(insurance);
                 var unallocated = payment.Amount - amount;
                 balance.Deposit += principal;
-                var receipt = new Receipt { Excess = unallocated, Tax = vat, Taxable = amount - principal };
+                balance.Premium += premium;
+                var receipt = new Receipt { Excess = unallocated, Tax = vat, Taxable = amount - principal - premium };
                 report.Post(payment.At, x =>
                 {
                     x.GrossReceipts += payment.Amount;
@@ -172,7 +189,7 @@ internal sealed class RevenueReport
 
     private sealed class Balance
     {
-        public decimal Deposit;
+        public decimal Deposit, Premium;
     }
     private sealed class Receipt
     {
@@ -193,9 +210,12 @@ internal sealed class RevenueReport
         var moveOut = Matches("REFUND-MOVEOUT-") || Matches(PaymentConstants.RefundMoveOutPrefix) || Matches("REFUND-AGR-");
         var deposit = cancellation || moveOut ? Math.Min(b.Deposit, remaining) : 0m;
         b.Deposit -= deposit;
+        // A pre-check-in cancellation returns the non-taxable premium before any rent.
+        var premium = cancellation ? Math.Min(b.Premium, remaining - deposit) : 0m;
+        b.Premium -= premium;
         // Cancellation refunds contain VAT on the refunded rent. No separate tax line
         // exists on refunds, so prorate the source receipt's VAT over its gross taxable part.
-        var taxable = Math.Clamp(remaining - deposit, 0, Math.Max(0, receipt.Taxable));
+        var taxable = Math.Clamp(remaining - deposit - premium, 0, Math.Max(0, receipt.Taxable));
         var tax = cancellation && receipt.Taxable > 0
             ? Math.Round(receipt.Tax * taxable / receipt.Taxable, MidpointRounding.AwayFromZero) : 0m;
         receipt.Tax -= tax;

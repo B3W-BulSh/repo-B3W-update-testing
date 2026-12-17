@@ -11,12 +11,8 @@ html[data-customer-type] {
   --font-weight-black: 700;
 }
 
-/* Preserve the original metrics inside the booking computer and printed slip. */
-html[data-customer-type] :is(.pc-station, .slip-printer) {
-  --gobox-system-font: var(--gobox-native-font);
-  --font-weight-extrabold: 800;
-  --font-weight-black: 900;
-}
+html[data-manager-theme] { --gobox-system-font: var(--gobox-native-font); }
+
 html[data-customer-type] .g5-header nav a { font-weight: 500; }
 html[data-customer-type] body .gobox-public-header.g5-header nav a {
   font-size: 16px;

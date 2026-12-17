@@ -51,7 +51,6 @@ const StaffInspectionsPage = lazy(() => import("../pages/StaffInspectionsPage"))
 const ManagerUnits = lazy(() => import("../pages/ManagerUnits"));
 const ManagerDashboard = lazy(() => import("../pages/ManagerDashboard"));
 const ManagerTransferRequests = lazy(() => import("../pages/ManagerTransferRequests"));
-const ManagerShifts = lazy(() => import("../pages/ManagerShifts"));
 const ManagerChargeProposals = lazy(() => import("../pages/ManagerChargeProposals"));
 const ManagerRefundApprovals = lazy(() => import("../pages/ManagerRefundApprovals"));
 const ManagerAgreements = lazy(() => import("../pages/ManagerAgreements"));
@@ -222,10 +221,11 @@ function AppRoutes() {
             <Route element={<RequireAuth allowedRoles={MANAGER_ROLES} />}>
               <Route path="/manager/dashboard" element={<ManagerDashboard />} />
               <Route path="/manager/dashboard/attention" element={<ManagerDashboard />} />
-              <Route path="/manager/dashboard/handovers" element={<ManagerDashboard />} />
+              <Route path="/manager/dashboard/handovers" element={<RouteAlias to="/manager/reservations" />} />
               <Route path="/manager/units" element={<ManagerUnits />} />
               <Route path="/manager/transfer-requests" element={<ManagerTransferRequests />} />
-              <Route path="/manager/shifts" element={<ManagerShifts />} />
+              <Route path="/manager/shifts" element={<Navigate to="/manager/dashboard?tab=tasks" replace />} />
+              <Route path="/manager/reservations/handovers" element={<RouteAlias to="/manager/reservations" />} />
               <Route path="/manager/tickets" element={<ManagerTicketsPage />} />
               <Route path="/manager/move-outs" element={<ManagerExpiringContractsPage />} />
               <Route path="/manager/expiring-contracts" element={<ManagerExpiringContractsPage />} />

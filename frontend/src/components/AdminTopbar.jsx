@@ -1,9 +1,9 @@
+import ManagerBell from "./ManagerBell";
 import BrandLogo from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
-import CustomerThemeButton from "./CustomerThemeButton";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { siteUrl } from "../config/portals";
@@ -11,7 +11,9 @@ import ProtectedImage from "./ProtectedImage";
 
 export default function AdminTopbar({
   children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const operationsTitle = lang === "vi" ? "Trưởng phòng Vận hành Kinh doanh" : "Business Operations Manager";
+  const { key } = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
   const triggerRef = useRef(null);
@@ -46,7 +48,7 @@ export default function AdminTopbar({
           type="button"
           onClick={onToggleMobileSidebar}
           className="admin-icon-button lg:hidden"
-          aria-label="Toggle navigation menu"
+          aria-label={lang === "vi" ? "Mở trình đơn" : "Toggle navigation menu"}
         >
           <Menu size={21} />
         </button>
@@ -63,10 +65,10 @@ export default function AdminTopbar({
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
 
-        {managerView ? (
+        {managerView || profile?.isOperations ? (
           <>
-            <CustomerThemeButton />
-            <FlagLanguageSwitcher />
+            {managerView && <ManagerBell key={key} />}
+            <FlagLanguageSwitcher openOnHover={false} />
           </>
         ) : <LanguageSwitcher className="mx-1" />}
 
@@ -95,7 +97,7 @@ export default function AdminTopbar({
             </span>
             {!managerView && <span className="hidden text-left sm:block">
               <strong>{profile?.name || "Account"}</strong>
-              {profile?.isAdmin && <small>{profile?.role || "Administrator"}</small>}
+              {profile?.isOperations ? <small>{operationsTitle}</small> : profile?.isAdmin && <small>{profile?.role || "Administrator"}</small>}
             </span>}
             {(managerView || profile?.isAdmin) && <ChevronDown size={14} className="text-slate-400" />}
           </button>
@@ -103,6 +105,7 @@ export default function AdminTopbar({
             <div id="admin-profile-menu" className="admin-profile-menu">
               <div className="border-b border-slate-100 px-3 py-2.5">
                 <strong className="block truncate text-xs font-semibold text-slate-900">{profile?.name}</strong>
+                {profile?.isOperations && <span className="block text-[11px] text-slate-600">{operationsTitle}</span>}
                 <span className="block truncate text-[11px] text-slate-500">{profile?.email}</span>
               </div>
               <Link

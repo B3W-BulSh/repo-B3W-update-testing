@@ -29,6 +29,37 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
 
     public static IEnumerable<object[]> Routes()
     {
+        yield return new object[] { "PUT", "/api/admin/pricing/fees",
+            """{"code":"LOST_KEY","feeType":"lost_key_fee","calculationMethod":"flat","amount":100000,"conditions":"{}","validFrom":"2026-01-01"}""",
+            nameof(IBusinessOperationsService.UpsertFeeAsync) };
+        yield return new object[] { "GET", "/api/admin/pricing/rates?facilityId=1", "", nameof(IBusinessOperationsService.GetRatesAsync) };
+        yield return new object[] { "GET", "/api/admin/pricing/price-ranges", "", nameof(IBusinessOperationsService.GetPriceRangesAsync) };
+        foreach (var route in ManagerRoutes())
+        {
+            yield return route;
+            yield return new object[] { route[0], ((string)route[1]).Replace("/api/", "/api/v1/"), route[2], route[3] };
+        }
+    }
+
+    private static IEnumerable<object[]> ManagerRoutes()
+    {
+        yield return new object[] { "PUT", "/api/manager/pricing/fees",
+            """{"code":"LOST_KEY","feeType":"lost_key_fee","calculationMethod":"flat","amount":100000,"conditions":"{}","validFrom":"2026-01-01"}""",
+            nameof(IBusinessOperationsService.UpsertFeeAsync) };
+        yield return new object[] { "GET", "/api/manager/pricing/price-ranges", "", nameof(IBusinessOperationsService.GetPriceRangesAsync) };
+        yield return new object[] { "POST", "/api/manager/pricing/price-ranges",
+            """{"unitTypeId":1,"minMonthlyRate":100,"maxMonthlyRate":1000000,"validFrom":"2026-01-01"}""",
+            nameof(IBusinessOperationsService.CreatePriceRangeAsync) };
+        yield return new object[] { "POST", "/api/manager/pricing/price-ranges/7/close", "{}", nameof(IBusinessOperationsService.ClosePriceRangeAsync) };
+        foreach (var prefix in new[] { "/api/manager", "/api/manager/facilities/1" })
+        {
+            yield return new object[] { "POST", prefix + "/pricing/rates/bulk-sync",
+                """{"facilityId":1,"validFrom":"2026-01-01","rates":[{"unitTypeId":1,"monthlyRate":1000000}]}""",
+                nameof(IBusinessOperationsService.BulkUpsertRatesAsync) };
+        }
+        yield return new object[] { "PUT", "/api/manager/pricing/rates",
+            """{"facilityId":1,"unitTypeId":1,"monthlyRate":1000000,"validFrom":"2026-01-01"}""",
+            nameof(IBusinessOperationsService.UpsertRateAsync) };
         yield return new object[] { "GET", "/api/manager/facilities/1/pricing/rates", "", nameof(IBusinessOperationsService.GetRatesAsync) };
         yield return new object[] { "PUT", "/api/manager/facilities/1/pricing/rates",
             """{"facilityId":1,"unitTypeId":1,"monthlyRate":1000000,"validFrom":"2026-01-01"}""",
@@ -45,25 +76,19 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
     public static IEnumerable<object[]> AnonymousRoutes() => Routes().Select(route => route.Take(3).ToArray());
 
     private static bool IsBomOnlyRoute(string method, string path) =>
-        (method == "PUT" && path.Contains("/pricing/")) ||
+        (method is "POST" or "PUT" && path.Contains("/pricing/")) ||
         (method is "POST" or "PUT" && path.Contains("/promotions"));
-
-    private static bool IsAdminAllowedRoute(string method, string path) =>
-        method == "PUT" && path.Contains("/pricing/rates");
 
     public static IEnumerable<object[]> ForbiddenRoutes() => Routes().SelectMany(route =>
     {
         var method = (string)route[0];
         var path = (string)route[1];
         var roles = new List<string> { RoleConstants.Customer, RoleConstants.FacilityStaff };
-        if (IsBomOnlyRoute(method, path))
+        if (IsBomOnlyRoute(method, path) || path.StartsWith("/api/admin/"))
         {
             roles.Add(RoleConstants.FacilityManager);
         }
-        if (!IsAdminAllowedRoute(method, path))
-        {
-            roles.Add(RoleConstants.SystemAdministrator);
-        }
+        if (IsBomOnlyRoute(method, path) || !path.StartsWith("/api/admin/")) roles.Add(RoleConstants.SystemAdministrator);
         return roles.Select(role => route.Take(3).Concat(new object[] { role }).ToArray());
     });
 
@@ -72,10 +97,8 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         var method = (string)route[0];
         var path = (string)route[1];
         var roles = IsBomOnlyRoute(method, path)
-            ? (IsAdminAllowedRoute(method, path)
-                ? new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator }
-                : new[] { RoleConstants.BusinessOperationsManager })
-            : new[] { RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager };
+            ? new[] { RoleConstants.BusinessOperationsManager }
+            : new[] { path.StartsWith("/api/admin/") ? RoleConstants.SystemAdministrator : RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager };
         return roles.Select(role => route.Concat(new object[] { role }).ToArray());
     });
 
@@ -105,7 +128,7 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
 
     [Theory]
     [MemberData(nameof(AllowedRoutes))]
-    public async Task ManagerAndAdministrator_CanReachEveryRoute(
+    public async Task AuthorizedRoles_CanReachAllowedRoutes(
         string method, string path, string body, string serviceMethod, string role)
     {
         var callsBefore = _fixture.Service.Invocations.Count;
@@ -169,6 +192,14 @@ public sealed class OperationsAuthorizationFixture : IDisposable
 
     public OperationsAuthorizationFixture()
     {
+        Service.Setup(s => s.GetPriceRangesAsync(null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<OperationsPriceRangeDto>());
+        Service.Setup(s => s.CreatePriceRangeAsync(It.IsAny<OperationsCreatePriceRangeRequest>(), UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OperationsPriceRangeDto());
+        Service.Setup(s => s.ClosePriceRangeAsync(7, It.IsAny<OperationsClosePriceRangeRequest>(), UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OperationsPriceRangeDto());
+        Service.Setup(s => s.BulkUpsertRatesAsync(It.IsAny<BulkUpsertRatesRequest>(), UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<OperationsRateDto>());
         Service.Setup(s => s.GetRatesAsync(It.IsAny<OperationsRateQueryParameters>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResult<OperationsRateDto>());
         Service.Setup(s => s.UpsertRateAsync(It.IsAny<OperationsUpsertRateRequest>(), UserId, It.IsAny<CancellationToken>()))

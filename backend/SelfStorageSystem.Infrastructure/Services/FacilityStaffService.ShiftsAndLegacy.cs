@@ -25,7 +25,7 @@ public partial class FacilityStaffService : IFacilityStaffService
     public async Task<IReadOnlyList<StaffTaskDto>> GetStaffTasksAsync(long employeeUserId, long? facilityId = null, CancellationToken cancellationToken = default)
     {
         var employee = await GetEmployeeProfileAsync(employeeUserId, cancellationToken);
-        var query = _dbContext.StaffTasks.AsNoTracking().Include(t => t.Facility).Include(t => t.AssignedEmployee).AsQueryable();
+        var query = _dbContext.StaffTasks.AsNoTracking().Where(t => t.Status != "cancelled").Include(t => t.Facility).Include(t => t.AssignedEmployee).AsQueryable();
         if (facilityId.HasValue) query = query.Where(t => t.FacilityId == facilityId.Value);
         else query = query.Where(t => t.AssignedEmployeeId == employee.UserId);
 
@@ -52,7 +52,8 @@ public partial class FacilityStaffService : IFacilityStaffService
             .OrderByDescending(t => t.CreatedAt)
             .ToList();
 
-        return deduped.Select(t => new StaffTaskDto(t.Id, t.FacilityId, t.Facility.Code, t.AssignedEmployeeId, t.AssignedEmployee?.FullName, t.TaskType, t.Title, t.DueAt, t.Status, t.ProgressPercent, t.CreatedAt, t.UpdatedAt)).ToList();
+        return deduped.Select(t => new StaffTaskDto(t.Id, t.FacilityId, t.Facility.Code, t.AssignedEmployeeId, t.AssignedEmployee?.FullName, t.TaskType, t.Title, t.DueAt, t.Status, t.ProgressPercent, t.CreatedAt, t.UpdatedAt,
+            t.MaintenanceUnitId, t.MaintenanceLocation, t.MaintenanceCategory, t.MaintenanceDescription)).ToList();
     }
 
     public async Task<StaffTaskDto> UpdateStaffTaskStatusAsync(long employeeUserId, long taskId, UpdateStaffTaskStatusRequest request, CancellationToken cancellationToken = default)
@@ -83,6 +84,9 @@ public partial class FacilityStaffService : IFacilityStaffService
         {
             normalizedStatus = "blocked";
         }
+
+        if (task.Status == "cancelled" || (normalizedStatus == "cancelled" && task.IsInternalWork()))
+            throw AppException.FromError(Error.Conflict("Staff.TaskCancellation", "Task unavailable or cancellation restricted to the manager."));
 
         var validStatuses = new HashSet<string> { "todo", "in_progress", "blocked", "done", "cancelled" };
         if (!string.IsNullOrEmpty(normalizedStatus) && validStatuses.Contains(normalizedStatus))
@@ -205,7 +209,14 @@ public partial class FacilityStaffService : IFacilityStaffService
             }
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw AppException.FromError(Error.Conflict("Staff.TaskChanged", "Task changed. Refresh the task list."));
+        }
 
         if (_realtimeNotifier != null)
         {
@@ -236,7 +247,8 @@ public partial class FacilityStaffService : IFacilityStaffService
             }
         }
 
-        return new StaffTaskDto(task.Id, task.FacilityId, task.Facility.Code, task.AssignedEmployeeId, task.AssignedEmployee?.FullName, task.TaskType, task.Title, task.DueAt, task.Status, task.ProgressPercent, task.CreatedAt, task.UpdatedAt);
+        return new StaffTaskDto(task.Id, task.FacilityId, task.Facility.Code, task.AssignedEmployeeId, task.AssignedEmployee?.FullName, task.TaskType, task.Title, task.DueAt, task.Status, task.ProgressPercent, task.CreatedAt, task.UpdatedAt,
+            task.MaintenanceUnitId, task.MaintenanceLocation, task.MaintenanceCategory, task.MaintenanceDescription);
     }
 
     public async Task<IReadOnlyList<StaffReservationLookupDto>> LookupReservationsAsync(long employeeUserId, string? query, long? facilityId = null, CancellationToken cancellationToken = default)

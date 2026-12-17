@@ -77,55 +77,14 @@ public interface IFacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<ManagerStaffShiftDto>> GetShiftsAsync(
-        long facilityId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task<ManagerStaffShiftDto> CreateShiftAsync(
-        long facilityId,
-        ManagerCreateShiftRequest request,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task<IReadOnlyList<ManagerShiftRosterItemDto>> GetShiftRosterAsync(
-        long facilityId,
-        DateTimeOffset? fromDate,
-        DateTimeOffset? toDate,
-        long? employeeId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task<ManagerShiftAssignmentDto> AssignShiftAsync(
-        long facilityId,
-        ManagerCreateShiftAssignmentRequest request,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task DeleteShiftAssignmentAsync(
-        long facilityId,
-        long shiftId,
-        long employeeId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task<ManagerBatchSaveShiftAssignmentsResultDto> BatchSaveShiftAssignmentsAsync(
-        long facilityId,
-        ManagerBatchSaveShiftAssignmentsRequest request,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
     Task<IReadOnlyList<ManagerFacilityStaffDto>> GetFacilityStaffAsync(
         long facilityId,
         long currentUserId,
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
+
+    Task CancelStaffTaskAsync(long facilityId, long taskId, CancelStaffTaskRequest request,
+        long currentUserId, bool isSystemAdmin, CancellationToken cancellationToken = default);
 
     Task<ManagerStaffTaskDto> CreateStaffTaskAsync(
         long facilityId,
@@ -338,6 +297,9 @@ public interface IFacilityManagerService
         long currentUserId,
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
+
+    Task<long> AddTicketMessageAsync(long ticketId, AddStaffTicketMessageRequest request,
+        long currentUserId, bool isSystemAdmin, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StaffTicketMessageDto>> GetTicketMessagesAsync(
         long ticketId,

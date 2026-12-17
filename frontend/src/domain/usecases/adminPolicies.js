@@ -53,12 +53,12 @@ export function formatPolicyDate(value) {
 }
 
 // validTo is exclusive, so the last day in effect is validTo - 1.
-export function policyRangeLabel(validFrom, validTo) {
+export function policyRangeLabel(validFrom, validTo, lang = "vi") {
   const from = formatPolicyDate(validFrom);
   const end = parseIsoDate(validTo);
-  if (!end) return `Từ ${from}, đến khi có phiên bản mới`;
+  if (!end) return lang === "en" ? `From ${from} until the next version` : `Từ ${from}, đến khi có phiên bản mới`;
   end.setUTCDate(end.getUTCDate() - 1);
-  return `${from} → hết ngày ${formatUtcDate(end)}`;
+  return `${from} → ${lang === "en" ? "through" : "hết ngày"} ${formatUtcDate(end)}`;
 }
 
 export function canActivatePolicy(policy) {

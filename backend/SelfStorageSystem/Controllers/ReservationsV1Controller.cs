@@ -58,7 +58,7 @@ public sealed class ReservationsV1Controller(ICustomerReservationService reserva
         return Ok(ApiResponse<ReservationDetailDto>.Ok(detail, "Retrieved reservation details successfully."));
     }
 
-    /// <summary>#152: refund the customer would get if they cancelled now (deposit + tiered rent; booking fee kept).</summary>
+    /// <summary>#152: refund the customer would get if they cancelled now (deposit + insurance premium + tiered rent; booking fee kept).</summary>
     [HttpGet("{reservationId:long}/cancellation-preview")]
     [ProducesResponseType(typeof(ApiResponse<CancellationPreviewDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]

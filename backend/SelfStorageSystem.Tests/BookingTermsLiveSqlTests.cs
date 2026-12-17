@@ -13,8 +13,10 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
 {
     private readonly SqlServerCleanInstallFixture fixture;
     public BookingTermsLiveSqlTests(SqlServerCleanInstallFixture fixture) => this.fixture = fixture;
-    [Fact]
-    public async Task DiscountAndInsurance_AreBilledOncePerPeriodAndProofIsPrivate()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DiscountAndInsurance_AreBilledOncePerPeriodAndProofIsPrivate(bool cancelBeforeCheckIn)
     {
         await using var app = new SqlServerWebFactory(fixture.ConnectionString);
         using (var scope = app.Services.CreateScope())
@@ -78,11 +80,29 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         Assert.Equal(pdf, coverage.GetProperty("images")[1].GetString());
         Assert.Equal(quote.GetProperty("firstPaymentAmount").GetDecimal(),reservation.GetProperty("firstPaymentAmount").GetDecimal());
         using var webhook = new HttpRequestMessage(HttpMethod.Post,"/api/v1/webhooks/sepay") {
-            Content=JsonContent.Create(new {id=99935036,gateway="MBBank",transferType="in",transferAmount=reservation.GetProperty("firstPaymentAmount").GetDecimal(),content=$"DH{reservation.GetProperty("invoiceId").GetInt64()}",referenceCode="TERMS-AUDIT"})
+            Content=JsonContent.Create(new {id=cancelBeforeCheckIn ? 99935037 : 99935036,gateway="MBBank",transferType="in",transferAmount=reservation.GetProperty("firstPaymentAmount").GetDecimal(),content=$"DH{reservation.GetProperty("invoiceId").GetInt64()}",referenceCode=cancelBeforeCheckIn ? "TERMS-CANCEL" : "TERMS-AUDIT"})
         };
         webhook.Headers.Authorization=new AuthenticationHeaderValue("Apikey",app.SePayApiKey);
         var payment = await Read(await customer.SendAsync(webhook));
         Assert.Equal("confirmed_full",payment.GetProperty("action").GetString());
+        var previewUrl = $"{url}/{id}/cancellation-preview";
+        var preview = await Read(await customer.GetAsync(previewUrl));
+        Assert.True(preview.GetProperty("canCancel").GetBoolean());
+        Assert.Equal(6000m, preview.GetProperty("insuranceRefund").GetDecimal());
+        Assert.Equal(preview.GetProperty("depositRefund").GetDecimal() + 6000m +
+            preview.GetProperty("rentRefund").GetDecimal(), preview.GetProperty("refundTotal").GetDecimal());
+        if (cancelBeforeCheckIn)
+        {
+            var total = preview.GetProperty("refundTotal").GetDecimal();
+            var cancelled = await Read(await customer.PostAsJsonAsync($"{url}/{id}/cancel", new { reason = "Before check-in" }));
+            Assert.Equal(total, cancelled.GetProperty("refundAmount").GetDecimal());
+            var approvals = await Read(await manager.GetAsync("/api/manager/facilities/1/refund-approvals"));
+            var approval = approvals.EnumerateArray().Single(x =>
+                x.GetProperty("paymentId").GetInt64() == payment.GetProperty("paymentId").GetInt64());
+            Assert.Equal("cancellation", approval.GetProperty("refundType").GetString());
+            Assert.Equal(total, approval.GetProperty("recommendedRefundAmount").GetDecimal());
+            return;
+        }
         // #136: since PR #69 (#56) a Staff lookup only returns reservations the FM assigned to that staff member.
         var staffId=userIds["staff.hcm@example.test"];
         var assigned=await Read(await manager.PostAsJsonAsync($"/api/v1/manager/reservations/{id}/assign-staff",new {staffUserId=staffId,note="LiveSql: assign before lookup"}));
@@ -95,8 +115,16 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             Inspection=new CheckInInspectionInput {OverallCondition="good",Items=[new CheckInInspectionItemInput {ItemName="Door Lock",Condition="good"}]}
         }));
         var agreement=confirmed.GetProperty("agreementId").GetInt64();
+        var afterCheckIn = await Read(await customer.GetAsync(previewUrl));
+        Assert.False(afterCheckIn.GetProperty("canCancel").GetBoolean());
+        Assert.Equal(0m, afterCheckIn.GetProperty("insuranceRefund").GetDecimal());
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsJsonAsync($"{url}/{id}/cancel", new { reason = "test" })).StatusCode);
         using var cycle = app.Services.CreateScope();
         var db = cycle.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+        var invoiceId = reservation.GetProperty("invoiceId").GetInt64();
+        var premiumLine = db.InvoiceLines.Single(l => l.InvoiceId == invoiceId && l.LineType == "service");
+        using var metadata = JsonDocument.Parse(premiumLine.Metadata);
+        Assert.Equal("goods_insurance", metadata.RootElement.GetProperty("serviceKind").GetString());
         var report = await RevenueReport.CalculateAsync(db, 1, CancellationToken.None);
         Assert.True(report.Lifetime.InsurancePremium >= 6000m);
         Assert.True(report.DepositHeld > 0);

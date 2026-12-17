@@ -10,6 +10,11 @@ public static class InvoiceStatusConstants
     public const string Overdue = "overdue";
 }
 
+public static class InvoiceServiceKind
+{
+    public const string GoodsInsurance = "goods_insurance";
+}
+
 public static class InvoiceLineTypeConstants
 {
     public const string Rent = "rent";

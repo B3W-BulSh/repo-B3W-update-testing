@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/index.js";
+import { appUrl } from "../fixtures/env.js";
 import { CUSTOMER } from "../fixtures/accounts.js";
 import { FACILITIES } from "../fixtures/booking.js";
 
@@ -30,6 +31,20 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");
     expect(detail.expectedArrivalTime).toBe("14:00");
+
+    // Before handover the unit is still held by the reservation (FR-1-04).
+    await page.goto(appUrl("/customer/my-units"));
+    await page.locator(".mu-sites button").filter({ hasText: reservation.facilityName }).click();
+    const position = reservation.unitCode.split("-").at(-1);
+    const name = "GoBox - " + position;
+    await page.locator(".mu-table").getByRole("button", { name, exact: true }).click();
+    await expect(page.locator(".mu-selected")).toHaveAccessibleName(name);
+    await expect(page.locator(".mu-table tr[data-selected=true] .mu-status")).toBeVisible();
+    await expect(page.locator(".mu-actions .mu-enter")).toHaveCount(0);
+    const map = page.locator(".mu-scene");
+    await expect(map.locator(".orbit-plate, .iso-bay-label")).toHaveCount(12);
+    await expect(map.locator(".orbit-selected, .iso-bay-label.is-mine")).toContainText(position);
+    await expect(map.locator(".orbit-plate, .iso-bay-label").filter({ hasText: "A1-C" })).toHaveCount(1);
   });
 
   test("chọn loại hàng 'Khác' mà chưa mô tả thì không sang được bước báo giá", async ({ bookingPage }) => {
@@ -89,7 +104,8 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     const dialog = page.locator("dialog.booking-terms");
     await expect(dialog.locator(".bt-links button")).toHaveCount(10);
     await expect(dialog.getByRole("button",{name:"Tôi đồng ý"})).toBeDisabled();
-    await expect(dialog.locator(".bt-summary dl")).toContainText("Thanh toán lần đầu");
+    await expect(dialog.locator(".bt-summary")).toHaveCount(0);
+    await expect(dialog).not.toContainText("Tóm tắt đơn của bạn");
     await dialog.getByText("Thu gọn tất cả").click();
     await dialog.locator(".bt-links button").nth(4).click();
     await expect(dialog.locator("#bt-4")).toBeVisible();

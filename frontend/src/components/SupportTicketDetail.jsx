@@ -46,6 +46,42 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
   const [ratingSaved, setRatingSaved] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const locked = ["closed", "cancelled"].includes(ticket?.status?.toLowerCase());
+
+  async function reply(event) {
+    event.preventDefault();
+    if (!draft.trim() || sending || locked) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await supportService.sendMessage(ticketId, { body: draft.trim() });
+      setDraft("");
+      await refreshTicket();
+    } catch (err) {
+      setSendError(err.message || t("common.error"));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (locked || sending || ratingBusy || loading || error) return;
+    let active = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const updated = await supportService.getTicketDetail(ticketId);
+        if (active) { setTicket(updated); setRefreshError(""); }
+      } catch {
+        if (active) setRefreshError(t("common.error"));
+      }
+    }, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [ticketId, locked, sending, ratingBusy, loading, error, t]);
+
   const ratingLabels = {
     1: t("support.rating_1", "1 sao - Rất không hài lòng"),
     2: t("support.rating_2", "2 sao - Chưa hài lòng"),
@@ -126,7 +162,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
       ref={dialogRef}
       onCancel={onClose}
       aria-labelledby="ticket-detail-title"
-      className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-zinc-900 p-6 pb-28 text-[#0b1c30] dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 shadow-2xl backdrop:bg-black/50"
+      className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-zinc-900 p-6 text-[#0b1c30] dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 shadow-2xl backdrop:bg-black/50"
     >
       <div className="flex items-start justify-between gap-4 border-b border-zinc-100 dark:border-zinc-800 pb-3">
         <div>
@@ -166,7 +202,48 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
           </button>
         </div>
       ) : ticket && (
-        <div className="mt-4 space-y-5 text-sm">
+        <div className="mt-4 grid gap-6 text-sm md:grid-cols-2">
+          <section className="min-w-0 space-y-3">
+            <h4 className="font-bold text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              {t("support.messages", "Trao đổi & Tin nhắn")}
+            </h4>
+            {!ticket.messages?.length ? (
+              <p className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                {t("common.no_data", "Chưa có tin nhắn phản hồi nào.")}
+              </p>
+            ) : (
+              <ol className="space-y-3 overflow-y-auto max-h-[42vh]" aria-live="polite">
+                {ticket.messages.filter(message => !message.isInternal).map((message) => (
+                  <li key={message.id} className="rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/60 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/50 dark:border-zinc-700/50 pb-2 mb-2">
+                      <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
+                        {message.authorName || t("table.staff", "Nhân viên hỗ trợ")}
+                      </span>
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {message.createdAt ? formatDate(message.createdAt) : ""}
+                      </span>
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm">
+                      {message.body}
+                    </p>
+                    <Attachments items={message.attachments} />
+                  </li>
+                ))}
+              </ol>
+            )}
+            {!locked && (
+              <form onSubmit={reply} className="space-y-2">
+                <textarea rows={3} maxLength={255} className="w-full border rounded-xl p-3" value={draft}
+                  disabled={sending} onChange={e => setDraft(e.target.value)}
+                  aria-label={t("support.reply")} placeholder={t("support.reply")} />
+                <button type="submit" className="bg-[#295F56] text-white rounded-xl px-4 py-2 font-semibold disabled:opacity-50"
+                  disabled={sending || !draft.trim()}>{t("support.send_reply")}</button>
+              </form>
+            )}
+            {(sendError || refreshError) && <p role="alert" className="text-rose-700">{sendError || refreshError}</p>}
+          </section>
+
+          <div className="space-y-5 min-w-0">
           <h3 className="break-words text-base font-bold text-zinc-900 dark:text-zinc-100">{ticket.subject}</h3>
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3.5">
@@ -190,7 +267,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
               {t("common.details", "Nội dung chi tiết")}
             </h4>
             <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3.5 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
-              {ticket.description || "—"}
+              <blockquote>“{ticket.description || "—"}”</blockquote>
             </div>
           </section>
 
@@ -202,36 +279,6 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
               <Attachments items={ticket.initialAttachments} />
             </section>
           )}
-
-          <section>
-            <h4 className="font-bold text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t("support.messages", "Trao đổi & Tin nhắn")}
-            </h4>
-            {!ticket.messages?.length ? (
-              <p className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                {t("common.no_data", "Chưa có tin nhắn phản hồi nào.")}
-              </p>
-            ) : (
-              <ol className="space-y-3">
-                {ticket.messages.map((message) => (
-                  <li key={message.id} className="rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/60 p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/50 dark:border-zinc-700/50 pb-2 mb-2">
-                      <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
-                        {message.authorName || t("table.staff", "Nhân viên hỗ trợ")}
-                      </span>
-                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {message.createdAt ? formatDate(message.createdAt) : ""}
-                      </span>
-                    </div>
-                    <p className="whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm">
-                      {message.body}
-                    </p>
-                    <Attachments items={message.attachments} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
 
           {/* Resolution section */}
           {(ticket.resolution || ticket.resolvedAt) && (
@@ -383,6 +430,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
               </fieldset>
             </form>
           )}
+          </div>
         </div>
       )}
     </dialog>

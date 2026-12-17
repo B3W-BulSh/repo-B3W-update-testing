@@ -13,7 +13,7 @@ export const FACILITIES = {
 export class BookingPage {
   constructor(page) {
     this.page = page;
-    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" }).first();
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán", exact: true });
     this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
   }
 
@@ -116,7 +116,7 @@ export class BookingPage {
   // Details -> quote. Returns the first-payment amount shown in the quote, e.g. "250.000 đ".
   async openQuote({ facility, goods, mode = "Kho thường" }) {
     await this.toQuote.click();
-    // The terminal replaces the manifest with prices, then the payment method.
+    // One review sheet precedes prices and the payment method.
     await expect(this.page).toHaveURL(/step=quote/);
     const manifest = this.page.locator(".pc-manifest");
     await expect(manifest.getByRole("heading", { name: this.facilityName(facility), exact: true })).toBeVisible();
@@ -124,8 +124,7 @@ export class BookingPage {
     await expect(manifest.locator(".pc-tag")).toHaveText(mode);
     await expect(manifest.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText(goods);
 
-    await manifest.getByRole("button", { name: /Tiếp tục/ }).click();
-    await expect(manifest).toContainText("2/2");
+    await expect(manifest.locator(".booking-review-contact")).toBeVisible();
     await this.page.getByRole("button", { name: /Thông tin chính xác/ }).click();
     const amount = await this.page.locator(".pc-due output").innerText();
     await this.page.getByRole("button", { name: /^Hoàn tất$/ }).click();

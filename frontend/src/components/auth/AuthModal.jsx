@@ -267,6 +267,7 @@ export default function AuthModal({
         role={standalone ? undefined : "dialog"}
         aria-modal={standalone ? undefined : "true"}
         aria-labelledby="auth-modal-title"
+        data-auth-mode={mode}
         className={`public-font-trial gobox-auth-dialog${standalone ? " gobox-auth-dialog--standalone" : ""}`}
       >
         {!standalone && (

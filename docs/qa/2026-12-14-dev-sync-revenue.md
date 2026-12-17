@@ -29,13 +29,14 @@ Ngày 14/12/2026 · Nhánh `codex/customer-booking-billing` · [Issue #167](http
 
 - Doanh thu ròng bằng tiền thuê đã gồm bảo hiểm, cộng phí, cộng khoản thu cũ chưa phân loại, trừ phần hoàn thuộc doanh thu và bồi thường đã chi khi có nguồn. Tiền cọc, thuế và tiền thừa chưa phân bổ tách riêng. Khi hoàn các khoản đó không trừ doanh thu thêm lần nữa.
 - Cọc đang giữ bằng cọc đầu kỳ đối soát cộng cọc thực thu, trừ cọc trả và cọc đã dùng. Cọc trừ nợ thuê hoặc hư hỏng ghi nhận khi biên bản hoàn tất, giới hạn theo cọc còn lại. Dòng đối soát nội bộ system_deposit_reconciliation không tạo dòng tiền mới.
+- Đối soát #167 ngày 17/12/2026 trên GoBox local, kỳ tháng 12 theo giờ Việt Nam. Cả 8 khoản thu thành công đều có đơn, chưa có hoàn tiền hoặc quyết toán trả kho, VAT bằng 0. Tổng SQL độc lập theo cơ sở khớp RevenueReport.ThisMonth. HCM-TD có 4 khoản thu 28.500 đ, cọc 8.000 đ, doanh thu ròng 20.500 đ (đã gồm bảo hiểm 9.000 đ). HN-CG có 4 khoản thu 120.500 đ, cọc 8.500 đ, ròng 112.000 đ. Tổng ròng 132.500 đ. Dữ liệu này không tái hiện con số 166,6 triệu trên bản cũ. Chưa có nguồn chi bồi thường FR-7-16.
 - Phí bảo hiểm là một phần của tiền thuê. Dòng khấu trừ từ cọc đã phân vào tiền thuê và phí. Không cộng các dòng con vào tổng lần nữa.
 - Dữ liệu local khi kiểm tra cả hai vai trò cho cùng kết quả. Tổng thực thu 20.000 đồng gồm 8.000 tiền thuê, 4.000 phí và 8.000 cọc. Đã hoàn 0 đồng. Doanh thu 12.000 đồng. Số đã thanh toán ở Customer vẫn là tổng tiền khách đã trả.
 
 ## Giả định và giới hạn cần xác nhận
 
 1. Hóa đơn trả từng phần phân bổ theo tỷ lệ lũy kế trên tổng đã giảm, làm tròn đồng. Ưu tiên số tiền phân bổ vào hóa đơn đích. Hóa đơn cũ thiếu dòng chi tiết vào thu chưa phân loại. Chưa có kiểm thử thanh toán phân bổ sang nhiều hóa đơn khác nhau.
-2. Dòng bảo hiểm được nhận diện theo loại service và mô tả GoBox. Phân loại hoàn cọc dùng tiền tố khóa nghiệp vụ đang có. Với hoàn hủy đơn, VAT hoàn phân bổ theo tỷ lệ trên phần chịu thuế do chưa có bảng tách từng dòng hoàn. Cần đối chiếu nếu nhập dữ liệu lịch sử theo định dạng khác.
+2. Cập nhật 17/12 (#167). Dòng service mới ghi metadata.serviceKind = goods_insurance. Với hóa đơn cũ có metadata rỗng ({}), đối chiếu số tháng và phí dương trong booking_terms theo reservation_id. Không sửa dòng đã thanh toán. Phân loại hoàn cọc dùng tiền tố khóa nghiệp vụ đang có. Với hoàn hủy đơn, VAT hoàn phân bổ theo tỷ lệ trên phần chịu thuế do chưa có bảng tách từng dòng hoàn. Cần đối chiếu nếu nhập dữ liệu lịch sử theo định dạng khác.
 3. Chưa có sổ chi bồi thường, bộ lọc kỳ tùy chọn hay báo cáo theo loại kho. Chưa đo hiệu năng khi dữ liệu lớn. API đọc lịch sử hóa đơn có thu tiền và biên bản hoàn tất.
 4. Chưa thay đổi chính sách hoàn bảo hiểm BR-INS-06 hay định giá gia hạn. Không phát sinh giao dịch ngân hàng thật.
 

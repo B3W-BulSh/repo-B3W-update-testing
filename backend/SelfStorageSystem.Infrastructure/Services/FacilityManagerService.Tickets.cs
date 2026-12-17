@@ -810,6 +810,34 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+    public async Task<long> AddTicketMessageAsync(long ticketId, AddStaffTicketMessageRequest request,
+        long currentUserId, bool isSystemAdmin, CancellationToken cancellationToken = default)
+    {
+        var ticket = await _dbContext.SupportTickets.SingleOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
+        if (ticket == null) throw AppException.FromError(ManagerErrors.TicketNotFound);
+        await EnsureFacilityAccessAsync(ticket.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+        if (ticket.Status is TicketStatusConstants.Closed or TicketStatusConstants.Cancelled or TicketStatusConstants.Resolved)
+            throw AppException.FromError(TicketErrors.TicketClosed);
+        if (string.IsNullOrWhiteSpace(request.Body))
+            throw AppException.FromError(TicketErrors.EmptyMessage);
+        if (request.Body.Length > 255)
+            throw AppException.FromError(TicketErrors.MessageTooLong);
+
+        var message = new TicketMessage
+        {
+            TicketId = ticketId,
+            AuthorUserId = currentUserId,
+            Body = request.Body.Trim(),
+            IsInternal = request.IsInternal || ticket.Subject.StartsWith("[INTERNAL]", StringComparison.OrdinalIgnoreCase),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        ticket.UpdatedAt = message.CreatedAt;
+        _dbContext.TicketMessages.Add(message);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return message.Id;
+    }
+
     public async Task<IReadOnlyList<StaffTicketMessageDto>> GetTicketMessagesAsync(
 
         long ticketId,

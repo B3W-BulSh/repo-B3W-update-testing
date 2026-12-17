@@ -232,14 +232,6 @@ html body:has(.night-dashboard) header.g5-header.gobox-customer-header {
   background: #051224;
   padding: calc(var(--gobox-header-height, 76px) + 22px) 4vw 48px;
 }
-.night-dashboard:is(.customer-profile, .customer-returns, .customer-vouchers)::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #04122480, transparent),
-    url(../assets/customer/night-depot.webp) center / cover no-repeat;
-}
 
 /* The shutter and the yard share their own background geometry in both exposures. */
 .depot-yard::before, .depot-shutter::before {

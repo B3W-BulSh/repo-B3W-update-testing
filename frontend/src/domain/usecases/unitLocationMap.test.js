@@ -4,7 +4,9 @@ import {
   ILLUSTRATIVE_UNIT_COUNT,
   ISO_CONFIG,
   buildIllustrativeSlots,
+  buildCustomerSlots,
   classifyUnitLocationState,
+  formatCustomerUnitName,
   formatCustomerUnitTooltip,
   isColdUnitCode,
   projectIso,
@@ -107,8 +109,8 @@ test("buildIllustrativeSlots produces 12 equal-sized isometric bays with cold cl
 });
 
 test("formatCustomerUnitTooltip formats Vietnamese and English labels cleanly", () => {
-  assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "vi"), "Kho của bạn · Gobox1-COLD-C2");
-  assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "en"), "Your unit · Gobox1-COLD-C2");
+  assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "vi"), "Kho của bạn · GoBox - C2-C");
+  assert.equal(formatCustomerUnitTooltip("Gobox1-COLD-C2", "en"), "Your unit · GoBox - C2-C");
 });
 
 test("four map orientations keep the same unit identities, areas and valid screen coordinates", () => {
@@ -138,4 +140,21 @@ test("Manager and Customer use the same six models and positions at every turn",
     assert.ok(manager.every(s => !s.isCustomerUnit));
     assert.deepEqual(manager, customer.map(s => ({...s, isCustomerUnit:false})));
   }
+});
+
+test("customer unit names show brand and location without changing fallback identifiers", () => {
+  assert.equal(formatCustomerUnitName("Gobox1-C2"), "GoBox - C2");
+  assert.equal(formatCustomerUnitName("Gobox2-A1"), "GoBox - A1");
+  assert.equal(formatCustomerUnitName("Gobox2-COLD-A1"), "GoBox - A1-C");
+  assert.equal(formatCustomerUnitName("Gobox1-FRZ-B2"), "GoBox - B2-C");
+  assert.equal(formatCustomerUnitName("#AGR-01"), "#AGR-01");
+  assert.equal(formatCustomerUnitName("Other-B2"), "Other-B2");
+});
+
+test("customer map distinguishes frozen units while preserving original codes", () => {
+  const slots = buildCustomerSlots(make12Units());
+  assert.equal(slots[0].shortName, "A1");
+  assert.equal(slots[6].shortName, "A1-C");
+  assert.equal(slots[6].label, "GoBox - A1-C");
+  assert.equal(slots[6].unitCode, "Gobox1-COLD-A1");
 });

@@ -87,7 +87,7 @@ export default function CheckInPass({ rental, date, text, onRefresh }) {
   }
 
   return <>
-    <button type="button" className="checkin-pass-button" onClick={() => issue()} aria-haspopup="dialog">
+    <button type="button" className="checkin-pass-button unit-action-wave" onClick={() => issue()} aria-haspopup="dialog">
       <TicketCheck size={21} /> {text("Mã Check-in", "Check-in code")}
     </button>
     <dialog ref={dialog} onClose={resetCopy} aria-labelledby="pass-title" className="checkin-pass-dialog bg-ds-surface text-ds-ink dark:bg-zinc-900 dark:text-zinc-100">
@@ -95,7 +95,13 @@ export default function CheckInPass({ rental, date, text, onRefresh }) {
         <h2 id="pass-title" className="text-xl font-bold">{text("Mã Check-in", "Check-in code")}</h2>
         <button type="button" onClick={() => dialog.current.close()} aria-label={text("Đóng", "Close")}><X /></button>
       </header>
-      <p className="mt-5 font-semibold">{rental.facilityName} · {rental.unitCode}</p>
+      <div className="mt-5 space-y-1 break-words">
+        {rental.checkInReservationCode && <p className="text-sm">
+          {text("Mã này chỉ dùng cho đơn", "This code is only valid for reservation")}{" "}
+          <strong className="inline-block text-base">{rental.checkInReservationCode}</strong>
+        </p>}
+        <p className="font-semibold">{rental.facilityName} · {rental.unitCode}</p>
+      </div>
       <p>{text("Ngày nhận kho", "Move-in date")} · {date}</p>
       {busy ? <p role="status">{text("Đang tạo mã…", "Generating…")}</p> :
         pass && seconds > 0 ? <>

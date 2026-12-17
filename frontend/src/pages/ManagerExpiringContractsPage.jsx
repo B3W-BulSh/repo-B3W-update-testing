@@ -1,3 +1,4 @@
+import { useManagerText } from "../hooks/useManagerText";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, CheckCircle2, ChevronRight, Search } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
@@ -15,10 +16,10 @@ const localToday = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/H
 
 function Deadline({ info, t }) {
   const {days,moveDate,due,closed,group} = info;
-  const label = moveDate ? t("Trả kho","Move-out") : t("Hết hạn","Expiry");
+  const label = moveDate ? t("fm.action.move_out") : t("fm.action.expiry");
   const active = !closed && group!=="reviewed" && days!=null;
   const urgency = !active || days>7 ? "" : days<=0 ? "urgent" : days<=3 ? "soon" : "week";
-  const remaining = days===0 ? t("hôm nay","today") :
+  const remaining = days===0 ? t("fm.action.today") :
     days<0 ? t("quá "+(-days)+" ngày",(-days)+" days past") : t("còn "+days+" ngày",days+" days left");
   return <span>
     <strong>{due?.slice(0,10).split("-").reverse().join("/") || "—"}</strong>
@@ -34,7 +35,7 @@ export default function ManagerExpiringContractsPage() {
 function Cases({ facilityId,facilityLoading }) {
   const {lang,t:translate} = useLanguage();
   const en = lang==="en";
-  const t = (vi,eng)=>en ? eng : vi;
+  const t = useManagerText();
   const [items,setItems] = useState([]);
   const [updated,setUpdated] = useState(null);
   const [error,setError] = useState("");
@@ -84,9 +85,9 @@ function Cases({ facilityId,facilityLoading }) {
   const rows = matches.filter(({info})=>inTab(info,tab) && (!stage || stage===info.stage))
     .sort((a,b)=>Number(a.info.closed)-Number(b.info.closed) || (a.info.days??Infinity)-(b.info.days??Infinity));
   const filters = [
-    ["",t("Tất cả thời hạn","All dates")],["today",t("Hôm nay","Today")],
-    ["3",t("Trong 3 ngày tới","Within 3 days")],["7",t("Trong 7 ngày tới","Within 7 days")],
-    ["overdue",t("Hợp đồng quá hạn","Overdue agreements")],["early",t("Trả trước hạn","Early move-out")],
+    ["",t("fm.action.all_dates")],["today",t("fm.action.today_expiringcontractspage")],
+    ["3",t("fm.action.within_3_days")],["7",t("fm.action.within_7_days")],
+    ["overdue",t("fm.action.overdue_agreements")],["early",t("fm.action.early_move_out")],
   ];
   function reset() {setSearch("");setTab("all");setStage("");setDeadline("");}
 
@@ -102,23 +103,23 @@ function Cases({ facilityId,facilityLoading }) {
       </div>
       <div className="mo-tools">
         <label><Search size={17}/><input type="search" value={search} onChange={e=>setSearch(e.target.value)}
-          aria-label={t("Tìm hồ sơ","Search agreements")} placeholder={t("Khách hàng, SĐT, hợp đồng, ô kho hoặc nhân viên","Customer, phone, agreement, unit or staff")}/></label>
-        <select aria-label={t("Thời hạn","Deadline")} value={deadline} onChange={e=>setDeadline(e.target.value)}>
+          aria-label={t("fm.action.search_agreements")} placeholder={t("fm.action.customer_phone_agreement_unit_or_staff")}/></label>
+        <select aria-label={t("fm.action.deadline")} value={deadline} onChange={e=>setDeadline(e.target.value)}>
           {filters.map(([value,label])=><option key={value} value={value}>{label}</option>)}
         </select>
-        <select aria-label={t("Trạng thái","Status")} value={stage} onChange={e=>{setStage(e.target.value);setTab("all");}}>
-          <option value="">{t("Tất cả trạng thái","All statuses")}</option>
+        <select aria-label={t("fm.action.status")} value={stage} onChange={e=>{setStage(e.target.value);setTab("all");}}>
+          <option value="">{t("fm.action.all_statuses")}</option>
           {Object.entries(stages).filter(([key])=>key!=="unknown").map(([key,labels])=>
             <option key={key} value={key}>{t(...labels)}</option>)}
         </select>
-        {(search || deadline || stage || tab!=="all") && <button onClick={reset}>{t("Xóa lọc","Reset")}</button>}
+        {(search || deadline || stage || tab!=="all") && <button onClick={reset}>{t("fm.action.reset")}</button>}
       </div>
       {notice && <div className="mo-success" role="status"><CheckCircle2 size={18}/>{notice}</div>}
-      {error ? <p role="alert">{error}</p> : busy ? <div role="status" className="fm-clear">{t("Đang tải hồ sơ…","Loading…")}</div> :
+      {error ? <p role="alert">{error}</p> : busy ? <div role="status" className="fm-clear">{t("fm.action.loading")}</div> :
         !rows.length ? <div className="fm-clear" role="status"><CalendarCheck size={32}/>
-          <strong>{!facilityId ? t("Chưa chọn cơ sở","No facility selected") : items.length ?
-            t("Không có hồ sơ phù hợp","No matching agreements") :
-            t("Chưa có hợp đồng sắp hết hạn hoặc yêu cầu trả kho","No expiring agreements or move-outs")}</strong>
+          <strong>{!facilityId ? t("fm.action.no_facility_selected") : items.length ?
+            t("fm.action.no_matching_agreements") :
+            t("fm.action.no_expiring_agreements_or_move_outs")}</strong>
         </div> :
         rows.map(({item,info})=>
           <button className="mo-row" key={item.id} aria-haspopup="dialog" onClick={()=>setSelected(item)}>
@@ -137,7 +138,7 @@ function Cases({ facilityId,facilityLoading }) {
     {selected && <AssignInspectionModal agreement={selected} info={caseInfo(selected,today)} facilityId={facilityId}
       t={t} onClose={()=>setSelected(null)} onSuccess={()=>{
         setSelected(null);
-        setNotice(t("Đã phân công nghiệm thu","Inspection assigned")+" · "+selected.agreementNo);
+        setNotice(t("fm.action.inspection_assigned")+" · "+selected.agreementNo);
         load();
       }}/>}
   </div>;

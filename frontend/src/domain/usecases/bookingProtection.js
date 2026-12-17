@@ -1,15 +1,21 @@
-export const plans = [
-  {code: "BASIC", vi: "Cơ bản", en: "Basic", fee: 0, limit: 100_000},
-  {code: "ADVANCED", vi: "Nâng cao", en: "Advanced", fee: 2_000, limit: 500_000},
-  {code: "PREMIUM", vi: "Cao cấp", en: "Premium", fee: 5_000, limit: 1_000_000},
-];
+const englishNames = { BASIC: "Basic", ADVANCED: "Advanced", PREMIUM: "Premium" };
 
-export function coverageOptions(declaredValue, code) {
+export function insurancePlans(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.some(p =>
+    !p?.code || !p.label || !Number.isFinite(p.monthlyFee) || p.monthlyFee < 0 ||
+    !Number.isFinite(p.coverCap) || p.coverCap <= 0
+  )) throw new Error("Invalid insurance catalog");
+  return rows.map(({ code, label, monthlyFee, coverCap }) => ({
+    code, vi: label, en: englishNames[code] ?? label, fee: monthlyFee, limit: coverCap,
+  })).sort((a, b) => a.limit - b.limit);
+}
+
+export function coverageOptions(declaredValue, code, plans) {
   const value = Number(declaredValue);
   const eligible = plans.filter(plan => value <= plan.limit);
   return {
     selected: eligible.find(plan => plan.code === code),
     recommended: value > 0 ? eligible[0] : undefined,
-    maximum: plans[plans.length - 1].limit,
+    maximum: plans.at(-1)?.limit ?? 0,
   };
 }

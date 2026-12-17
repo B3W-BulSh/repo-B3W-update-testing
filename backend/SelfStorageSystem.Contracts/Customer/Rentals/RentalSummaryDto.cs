@@ -17,6 +17,7 @@ public class RentalSummaryDto
     public decimal? AreaM2 { get; set; }
     public decimal? VolumeM3 { get; set; }
     public long? CheckInReservationId { get; set; }
+    public string? CheckInReservationCode { get; set; }
     public long? CancellableReservationId { get; set; }
     public DateOnly FacilityToday { get; set; }
     public DateOnly StartDate { get; set; }

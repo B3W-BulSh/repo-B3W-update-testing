@@ -383,6 +383,22 @@ public class CustomerLocationMapAndInvoicePeriodTests
         Assert.Equal(mapA.Units.Select(u => (u.UnitId, u.RowIndex, u.ColIndex)),
                      mapAfterStatusChange.Units.Select(u => (u.UnitId, u.RowIndex, u.ColIndex)));
 
+        // Before check-in, a reservation may hold the unit for the agreement.
+        agCustomerB.ReservationId = 700;
+        db.Reservations.Add(new Reservation
+        {
+            Id = 700, CustomerId = 89, FacilityId = 1, ReservationCode = "RSV-700",
+            Status = "confirmed", StartDate = agCustomerB.StartDate, EndDate = agCustomerB.EndDate
+        });
+        var reserved = await db.UnitAllocations.SingleAsync(a => a.Id == 601);
+        reserved.AgreementId = null;
+        reserved.ReservationId = 700;
+        await db.SaveChangesAsync();
+        var reservedMap = await service.GetUnitLocationMapAsync(customerId: 89, agreementId: 501);
+        Assert.True(reservedMap.HasMapLayout);
+        Assert.Equal(101, reservedMap.AssignedUnitId);
+        Assert.Equal("Gobox1-A1", reservedMap.Units.Single(u => u.IsCustomerUnit).UnitCode);
+
         // Cross-account access must be forbidden (403)
         var ex = await Assert.ThrowsAsync<AppForbiddenException>(() =>
             service.GetUnitLocationMapAsync(customerId: 999, agreementId: 500));

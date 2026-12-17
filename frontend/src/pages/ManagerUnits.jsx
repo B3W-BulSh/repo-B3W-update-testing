@@ -3,8 +3,7 @@ import ManagerUnitMap from "../components/ManagerUnitMap";
 import ManagerUnitDialog from "../components/ManagerUnitDialog";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
-import managerService from "../api/managerCoreService";
-import PAGINATION from "../constants/pagination";
+import { loadFacilityUnits } from "../api/loadFacilityUnits";
 
 const STATUS_VI_MAP = {
   available: "Khả dụng",
@@ -42,24 +41,15 @@ function FacilityMap({ facilityId, facility, lang }) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [revision, refresh] = useState(0);
-  const statusNames = lang === "vi" ? STATUS_VI_MAP : STATUS_EN_MAP;
+  const { t } = useLanguage();
+  const statusNames = { ...(lang === "vi" ? STATUS_VI_MAP : STATUS_EN_MAP), paid: t("work.paid") };
   const unit = units?.find((u) => u.id === selectedId);
 
   useEffect(() => {
     let active = true;
     async function load() {
-      const all = [];
-      for (let pageNumber = 1; ; pageNumber++) {
-        const result = await managerService.getUnits(facilityId, {
-          pageNumber,
-          pageSize: PAGINATION.MAX_PAGE_SIZE,
-        });
-        if (!active) return;
-        const rows = result?.items ?? [];
-        if (!rows.length || all.some((u) => u.id === rows[0].id)) break;
-        all.push(...rows);
-        if (all.length >= (result.totalCount ?? all.length)) break;
-      }
+      const all = await loadFacilityUnits(facilityId);
+      if (!active) return;
       setError("");
       setUnits(all);
       setUpdatedAt(new Date());
@@ -89,7 +79,7 @@ function FacilityMap({ facilityId, facility, lang }) {
           key={unit.id}
           unit={unit}
           lang={lang}
-          status={statusNames[unit.physicalStatus] || unit.physicalStatus}
+          status={statusNames[unit.paidAwaitingCheckIn ? "paid" : unit.physicalStatus] || unit.physicalStatus}
           close={() => select(null)}
           saved={() => {
             select(null);

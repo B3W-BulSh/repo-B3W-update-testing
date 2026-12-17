@@ -323,7 +323,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Thiết lập / cập nhật quy tắc tính phí toàn hệ thống hoặc theo cơ sở.
     /// </summary>
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPut("pricing/fees")]
     [ProducesResponseType(typeof(ApiResponse<OperationsFeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -388,7 +388,17 @@ public class AdminController : ControllerBase
         return Ok(ApiResponse<OperationsPolicyVersionDto>.Ok(result, "Policy version activated successfully."));
     }
 
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [HttpGet("pricing/rates")]
+    public async Task<IActionResult> GetFacilityRates([FromQuery] OperationsRateQueryParameters query, CancellationToken ct)
+        => Ok(ApiResponse<PagedResult<OperationsRateDto>>.Ok(await _operationsService.GetRatesAsync(query, ct)));
+
+    [HttpGet("pricing/price-ranges")]
+    public async Task<IActionResult> GetPriceRanges(CancellationToken ct)
+        => Ok(ApiResponse<IReadOnlyList<OperationsPriceRangeDto>>.Ok(await _operationsService.GetPriceRangesAsync(null, null, ct)));
+
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpPut("/api/v1/manager/facilities/{facilityId:long}/pricing/rates")]
+    [HttpPut("/api/v1/manager/pricing/rates")]
     [HttpPut("/api/manager/facilities/{facilityId:long}/pricing/rates")]
     [HttpPut("/api/manager/pricing/rates")]
     [ProducesResponseType(typeof(ApiResponse<OperationsRateDto>), StatusCodes.Status200OK)]

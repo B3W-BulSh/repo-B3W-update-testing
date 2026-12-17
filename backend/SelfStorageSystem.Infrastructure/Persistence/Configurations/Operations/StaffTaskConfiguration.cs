@@ -35,9 +35,13 @@ public sealed class StaffTaskConfiguration : IEntityTypeConfiguration<StaffTask>
         entity.Property(e => e.MaintenanceWorkOrderId).HasColumnName("maintenance_work_order_id");
         entity.Property(e => e.ProgressPercent).HasColumnName("progress_percent");
         entity.Property(e => e.ShiftId).HasColumnName("shift_id");
-        entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("todo").HasColumnName("status");
+        entity.Property(e => e.Status).IsConcurrencyToken().HasMaxLength(255).HasDefaultValue("todo").HasColumnName("status");
         entity.Property(e => e.TaskType).HasMaxLength(255).HasColumnName("task_type");
         entity.Property(e => e.TicketId).HasColumnName("ticket_id");
+        entity.Property(e => e.MaintenanceUnitId).HasColumnName("maintenance_unit_id");
+        entity.Property(e => e.MaintenanceLocation).HasMaxLength(255).HasColumnName("maintenance_location");
+        entity.Property(e => e.MaintenanceCategory).HasMaxLength(40).HasColumnName("maintenance_category");
+        entity.Property(e => e.MaintenanceDescription).HasMaxLength(500).HasColumnName("maintenance_description");
         entity.Property(e => e.Title).HasMaxLength(255).HasColumnName("title");
         entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
 

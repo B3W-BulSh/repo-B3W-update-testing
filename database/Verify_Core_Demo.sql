@@ -1,9 +1,34 @@
 -- Read-only acceptance check for the team demo, also run before switching databases.
 SET NOCOUNT ON;
+
+-- The clean installer and upgrades must support existing tasks without maintenance details.
+IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('maintenance_unit_id', 'bigint', 8),
+                 ('maintenance_location', 'nvarchar', 510),
+                 ('maintenance_category', 'nvarchar', 80),
+                 ('maintenance_description', 'nvarchar', 1000)) expected(column_name, type_name, bytes)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM sys.columns c
+        WHERE c.object_id = OBJECT_ID(N'core.staff_tasks') AND c.name = expected.column_name
+          AND TYPE_NAME(c.user_type_id) = expected.type_name
+          AND c.max_length = expected.bytes AND c.is_nullable = 1
+    )
+) OR NOT EXISTS (
+    SELECT 1 FROM sys.foreign_key_columns fk
+    JOIN sys.foreign_keys k ON k.object_id = fk.constraint_object_id
+    WHERE fk.parent_object_id = OBJECT_ID(N'core.staff_tasks')
+      AND COL_NAME(fk.parent_object_id, fk.parent_column_id) = 'maintenance_unit_id'
+      AND fk.referenced_object_id = OBJECT_ID(N'core.storage_units')
+      AND COL_NAME(fk.referenced_object_id, fk.referenced_column_id) = 'id'
+      AND k.is_disabled = 0 AND k.delete_referential_action = 0
+)
+    THROW 51030, 'Missing or incompatible task maintenance schema. Run Migration_Staff_Task_Maintenance.sql and verify the unit foreign key.', 1;
+
 DECLARE @today date=CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
 IF (SELECT COUNT(*) FROM core.facilities)<>2
  OR (SELECT COUNT(*) FROM core.facilities WHERE status='active' AND
-    ((code='HCM-TD' AND name=N'Gobox 1') OR (code='HN-CG' AND name=N'Gobox 2')))<>2
+    ((code='HCM-TD' AND name=N'Kho Lê Lợi - Chi nhánh Thủ Đức') OR (code='HN-CG' AND name=N'Kho Ngô Quyền - Chi nhánh Hà Nội')))<>2
  OR (SELECT COUNT(*) FROM core.unit_types WHERE is_bookable=1 AND is_active=1)<>6
  OR (SELECT COUNT(*) FROM core.unit_types WHERE code IN ('STD-S','STD-M','STD-L','FRZ-S','FRZ-M','FRZ-L')
        AND is_active=1 AND is_bookable=1)<>6
