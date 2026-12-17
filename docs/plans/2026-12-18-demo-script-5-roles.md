@@ -131,6 +131,90 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
 
 ---
 
+## 2.2 Chi tiết kỹ thuật FE (Page, Component, API/Usecase, Lý do thiết kế) & Câu hỏi biên từng Flow
+
+### Flow 1 — Đặt kho & Thanh toán (`Customer`, Thành viên 1)
+
+- **Page, Component & Service FE chính:**
+  - `CustomerStorageBooking.jsx` / `StorageCatalog.jsx` / `BookingFlow.jsx` (chọn cơ sở, loại kho, ngày nhận, thời hạn, loại hàng gửi, voucher, bảo hiểm)
+  - `CustomerQrPayment.jsx` & `CustomerPaymentCheckout.jsx` (hiển thị VietQR, đếm ngược giữ chỗ, lắng nghe SignalR / polling trạng thái thanh toán)
+  - Service & Usecase: `customerReservationService.js`, `customerPaymentService.js`, `pricingService.js`, `liveBookingQuote.js`, `pricingBookingFlow.js`, `paymentRealtime.js`, `sepayQr.test.js`
+- **Vì sao thiết kế UI/State như vậy?**
+  - `liveBookingQuote.js` chỉ dùng kết quả báo giá trả về từ `POST /api/v1/pricing/quote` thay vì tự cộng trừ tiền ở client để đảm bảo **con số trên nút Thanh toán khớp 100% với hóa đơn BE**.
+  - `CustomerQrPayment.jsx` dùng `paymentRealtime.js` kết hợp SignalR + fallback polling có giới hạn để khi SePay bắn webhook, màn hình tự chuyển sang biên nhận (`#240`) mà khách không cần F5 và không gửi email trùng.
+  - `BookingFlow.jsx` ẩn bước chọn ô cụ thể của khách, chỉ cho chọn `facilityId + unitTypeId` (`D6`).
+- **Câu hỏi biên / ngoài lề FE:**
+  1. *Hỏi: Khách F5 lại trang QR giữa chừng hoặc mất mạng tạm thời thì có mất đơn hay tạo 2 đơn trùng không?*
+     → Đơn & `paymentId` giữ trên URL/route (`CustomerReservationDetail.jsx` / `CustomerQrPayment.jsx`), tải lại trang vẫn lấy đúng trạng thái hóa đơn hiện tại từ `customerPaymentService.js`, không tạo đơn thứ hai.
+  2. *Hỏi: Khách nhập mã voucher sai định dạng, hết hạn hoặc chưa đủ số tháng tối thiểu thì FE xử lý thế nào?*
+     → Báo lỗi inline ngay bước báo giá mà không làm mất dữ liệu form đã nhập (ngày nhận, loại hàng gửi, bảo hiểm).
+  3. *Hỏi: Trên màn hình điện thoại (375px–390px), bảng báo giá và biên nhận thanh toán có bị vỡ khung không?*
+     → Đã chuẩn hóa responsive cho bảng thông tin & biên nhận ở `375px` (`#240`), danh sách ô cuộn ngang gọn trong khung (`#241`).
+
+### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, Thành viên 2 & 3)
+
+- **Page, Component & Service FE chính:**
+  - **Manager:** `ManagerReservations.jsx`, `ManagerUnits.jsx`, `ManagerUnitMap.jsx`, `FacilityIsometricMap.jsx`, `AssignStaffModal.jsx`, `AssignTaskDialog.jsx`, `StaffAssignUnit.jsx`
+  - **Staff:** `StaffDashboard.jsx`, `staffReservationService.js`, `staffTaskService.js`, `staffAssignment.js`, `managerReservations.js`, `unitLocationMap.js`
+- **Vì sao thiết kế UI/State như vậy?**
+  - `ManagerReservations.jsx` và bảng việc dùng chung `AssignTaskDialog.jsx` (`#189`): khi giao việc xong sẽ tự refresh và ẩn đơn chưa phân công để Manager không bấm giao trùng.
+  - `FacilityIsometricMap.jsx` / `ManagerUnitMap.jsx` lọc sẵn chỉ cho chọn các ô `available` **cùng loại** với đơn khi đổi ô thay thế (`#189`), đồng thời dùng `unitLocationMap.js` cho cả Customer (`RentalMapPanel.jsx`, `UnitLocationMapDialog.jsx`) và Manager để đồng nhất tọa độ.
+  - `StaffDashboard.jsx` tách rõ trạng thái `assigned` vs `confirmed`, bắt buộc tích xác nhận đã kiểm tra CCCD trước khi nút **Bàn giao** được bật.
+- **Câu hỏi biên / ngoài lề FE:**
+  1. *Hỏi: Nếu Manager bấm đổi sang ô đang `occupied` hoặc khác loại trên bản đồ 3D thì sao?*
+     → UI khóa lựa chọn các ô không phải `available` hoặc khác `unitTypeId`, chỉ hiển thị tooltip trạng thái xem chi tiết.
+  2. *Hỏi: Danh sách Staff ở cơ sở chưa có nhân viên nào (hoặc đang tải) thì hộp thoại phân công hiện gì?*
+     → `AssignInspectionModal.jsx` / `AssignTaskDialog.jsx` hiển thị trạng thái rỗng rõ ràng và disable nút Submit thay vì cho gửi `staffId = null`.
+  3. *Hỏi: Người dùng thao tác bàn phím (nhấn `Escape`, tab) trên các modal của Staff/Manager thì sao?*
+     → Các modal như `InspectionFormModal.jsx` (`#230`) và menu điều hướng (`#189`) đều hỗ trợ `role="dialog"`, `aria-modal="true"`, đóng bằng `Escape` hoặc click ra ngoài.
+
+### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, Thành viên 1, 2, 3)
+
+- **Page, Component & Service FE chính:**
+  - **Customer:** `CustomerMyUnits.jsx`, `CustomerStorageDetail.jsx`, `CustomerAccessControl.jsx`, `CustomerStoragePass.jsx`, `CustomerReturns.jsx`, `CustomerBilling.jsx` (`customerRentalService.js`, `earlyMoveOut.js`, `transferPayment.js`, `storageEntryAccess.js`)
+  - **Staff & Manager:** `StaffMoveOuts.jsx`, `StaffInspectionsPage.jsx`, `InspectionFormModal.jsx`, `MoveOutInspection.jsx`, `ManagerRefundApprovals.jsx`, `ManagerTransferRequests.jsx`, `ManagerAgreementDetailPage.jsx` (`moveOutSettlement.js`, `refundPayout.js`, `managerMoveOut.js`, `managerTransfers.js`)
+- **Vì sao thiết kế UI/State như vậy?**
+  - `CustomerReturns.jsx` dùng `earlyMoveOut.js` hiển thị trước cảnh báo **"Trả kho sớm không hoàn tiền thuê chưa sử dụng"** và preview số tiền hoàn cọc trước khi khách bấm gửi yêu cầu.
+  - `CustomerStoragePass.jsx` / `CustomerAccessControl.jsx` hiển thị rõ trạng thái PIN (chưa kích hoạt / đang hoạt động / bị khóa tạm thời) theo `storageEntryAccess.js`.
+  - `InspectionFormModal.jsx` & `MoveOutInspection.jsx` tính trực tiếp phí hư hỏng trừ vào cọc để Manager kiểm tra một màn hình duy nhất ở `ManagerRefundApprovals.jsx` (`D17`).
+- **Câu hỏi biên / ngoài lề FE:**
+  1. *Hỏi: Khách đổi ngôn ngữ VI ↔ EN ở giữa luồng (ví dụ đang mở modal nghiệm thu hoặc chi tiết hợp đồng) thì có bị trắng trang hay mất nhãn không?*
+     → Tất cả nhãn dùng từ điển `src/locales` (không dịch tên riêng/dữ liệu nhập), và các hộp thoại song ngữ fallback an toàn (`#189`).
+  2. *Hỏi: Khách mở tab `CustomerBilling.jsx` hoặc `CustomerSupport.jsx` và bấm nút nhiều lần khi mạng chậm thì có tạo request trùng không?*
+     → Các nút submit (gửi yêu cầu trả kho, đổi PIN, gửi phản hồi hỗ trợ, duyệt hoàn tiền) đều khóa `isSubmitting` trong khi request đang chạy.
+  3. *Hỏi: Khi Manager gõ ghi chú nội bộ trên ticket hỗ trợ (`ManagerTicketsPage.jsx`), khách ở `CustomerSupport.jsx` có thấy nhầm không?*
+     → FE tách riêng tab/loại tin **Ghi chú nội bộ** và **Phản hồi khách** (`#240`), giới hạn 255 ký tự theo cột DB và chỉ render tin công khai bên phía Customer.
+
+### Flow 4 — Giá, Voucher & Chính sách (`Business Operations Manager`, Thành viên 4)
+
+- **Page, Component & Service FE chính:**
+  - `ManagerPricing.jsx`, `AdminPoliciesPage.jsx`, `AdminUnitTypesPage.jsx`
+  - Service & Usecase: `facilityRates.js`, `voucherErrors.js` (`#250`), `pricingService.js`, `adminPoliciesService.js`
+- **Vì sao thiết kế UI/State như vậy?**
+  - `ManagerPricing.jsx` gom đầy đủ các field kiểm soát voucher (`code`, `validFrom`, `validTo`, `discountValue`, `maxDiscountAmount`, `usageLimit`, `perCustomerLimit`, `rules[].unitTypeId`, `rules[].minimumMonths`) và hiển thị cột `usedCount / usageLimit`, `unit_type`, `minimum_months` ngay ở bảng danh sách (`#250`).
+  - Dùng `voucherErrorText(err, fallback, lang)` (`voucherErrors.js`) và `rateErrorText(...)` (`facilityRates.js`) để dịch lỗi BE (`Operations.*`, `Validation.Failed`) sang tiếng Việt/Anh dễ hiểu theo từng field thay vì hiện raw error code.
+- **Câu hỏi biên / ngoài lề FE:**
+  1. *Hỏi: BOM để trống `maxDiscountAmount` (với voucher giảm theo %) hoặc nhập `validTo` trước `validFrom` thì FE phản ứng sao?*
+     → Validation phía FE + `voucherErrorText` chỉ rõ lỗi từng trường (`Ngày kết thúc phải sau ngày bắt đầu`, `Giá trị giảm không hợp lệ`) ngay trên form tạo voucher.
+  2. *Hỏi: Khi BOM bật/tắt trạng thái voucher (`Active ↔ Inactive`) trong lúc có lỗi mạng hoặc lỗi quyền thì UI có bị lệch trạng thái nút gạt không?*
+     → Chỉ cập nhật state danh sách sau khi API `PUT /api/v1/manager/promotions/{id}/status` trả về thành công; nếu lỗi sẽ giữ nguyên trạng thái cũ và hiện thông báo lỗi.
+
+### Flow 5 & Quản trị — Phân quyền, Cơ sở & Audit Log (`System Admin`, Thành viên 5)
+
+- **Page, Component & Service FE chính:**
+  - `AdminDashboard.jsx`, `AdminUsers.jsx`, `AdminUserDetail.jsx`, `AdminAuditLog.jsx`, `AdminStaffAssignmentForm.jsx`
+  - Service & Usecase: `adminUserService.js`, `adminFacilityService.js`, `adminStaffAssignmentService.js`, `adminAuditLogService.js`, `loginDestination.js`, `roleRoutes.test.js`, `portalRouting.test.js`
+- **Vì sao thiết kế UI/State như vậy?**
+  - `loginDestination.js` & route guard tự động điều hướng đúng dashboard theo vai trò (`/customer/dashboard`, `/staff/dashboard`, `/manager/dashboard`, `/ops/dashboard`, `/admin/dashboard`) và chặn truy cập chéo portal ngay ở router.
+  - `AdminAuditLog.jsx` cung cấp bộ lọc theo user, hành động, thời gian để kiểm chứng nhanh mọi thao tác vừa diễn ra trong buổi demo.
+- **Câu hỏi biên / ngoài lề FE:**
+  1. *Hỏi: Người dùng đã đăng nhập với vai trò `Customer` nhưng tự gõ URL `/manager/dashboard` hoặc `/admin/users` trên thanh địa chỉ thì sao?*
+     → Route guard kiểm tra role từ auth context; nếu không đúng vai trò sẽ chặn render trang quản trị và chuyển hướng về dashboard hợp lệ của tài khoản đó (`roleRoutes.test.js`).
+  2. *Hỏi: Khi đăng nhập một tài khoản khác trên cùng trình duyệt để demo nối tiếp 5 vai trò, có bị dính cache/token cũ của vai trò trước không?*
+     → Luồng logout xóa sạch token/session của phiên cũ; `loginDestination.js` đọc lại profile mới nhất để điều hướng đúng portal của vai trò tiếp theo.
+
+---
+
 ## 3. Câu trả lời phòng thủ trước Hội đồng (`FB8`, `FB21`, `FB33`)
 
 ### Câu hỏi 1 (`FB8`): Vì sao nhóm chưa làm đầy đủ các tính năng phụ (IoT khóa thông minh thật, thanh lý tự động phức tạp, đa kênh SMS/App Mobile) mà tập trung vào Flow 1–5?
