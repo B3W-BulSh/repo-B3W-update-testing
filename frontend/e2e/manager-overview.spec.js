@@ -127,9 +127,10 @@ test("Manager dashboard shows facility data, interactive schedule and navigation
   await expect(page.locator(".unit-map")).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator(".fm-sections [aria-current]")).toHaveText("Vận hành");
-  for (const [index, count] of [[2,1],[3,3]]) {
+  for (const [index, count] of [[2,1],[3,4]]) {
     await page.locator(".fm-sections a").nth(index).click();
     await expect(links).toHaveCount(count);
+    if (index === 3) await expect(page.locator('.fm-rail a[href="/manager/charge-proposals"]:visible')).toHaveCount(1);
   }
   await page.locator(".fm-sections a").first().click();
   await expect(page.locator(".fm-primary")).toBeVisible();
