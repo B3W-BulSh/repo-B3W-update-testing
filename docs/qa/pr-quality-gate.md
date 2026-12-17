@@ -26,7 +26,7 @@ PR chạm nhiều loại thì lấy mức cao nhất.
 
 | Mức | Khi nào | QA bắt buộc |
 |---|---|---|
-| **D** – tài liệu | Chỉ `docs/`, `*.md`, SRS | Kiểm link, đối chiếu nguồn (`docs/upstream/`, issue, quyết định) |
+| **D** – tài liệu | Chỉ `docs/`, `*.md`, SRS | Kiểm link, đối chiếu nguồn (`docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md`, issue, quyết định) |
 | **T** – test | Chỉ test xUnit, e2e, script QA | Chạy test mới 3 lần liên tiếp trên `dev`; mutation check (mục 6) |
 | **A** – frontend | `frontend/` | `qa-pr.ps1`: lint, unit test, build, e2e và API smoke; không lỗi console ở màn hình bị đổi |
 | **B** – backend | `backend/`, không đổi schema | `qa-pr.ps1`: `dotnet test` gồm LiveSql trên DB tạm, e2e và API smoke |
@@ -73,7 +73,7 @@ Ruleset của `dev` không bật "Require review from Code Owners", nên `CODEOW
 - Luôn làm trước bước 5. QA report chỉ có giá trị khi commit đã test là commit đầu PR và không thiếu commit nào của `dev`.
 - Nếu sau QA có PR khác vào `dev`: CI chạy lại khi nhánh được cập nhật. Chỉ chạy lại QA khi PR mới vào `dev` đụng cùng vùng (cùng thư mục, hoặc cùng `backend/` hay `database/`).
 
-**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được. Một thành viên khác phải duyệt ([WORKFLOW.md](../../WORKFLOW.md) mục 4.2, bước 8). Tài liệu này không cho phép dùng quyền admin để vượt bước duyệt.
+**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được. Một thành viên khác phải duyệt ([WORKFLOW.md](../../WORKFLOW.md) mục 5). Tài liệu này không cho phép dùng quyền admin để vượt bước duyệt.
 
 ## 4. Duyệt UX (PR có cờ U)
 
@@ -174,7 +174,7 @@ Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), b�
 - Giữ ID FR/BR cũ: không đánh số lại; mục bỏ đi thì đánh dấu deprecated thay vì xoá.
 - Cập nhật revision history.
 - Mô tả PR có phần trước/sau. Liệt kê test case trong `docs/qa/test-cases/` bị ảnh hưởng: sửa trong cùng PR hoặc mở issue.
-- Kiểm nhất quán với `docs/upstream/` và các FR liên quan. Tester duyệt nội dung. Thay đổi làm đổi hành vi backend hay frontend thì mời thêm người phụ trách phần đó.
+- Kiểm nhất quán với `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` và các FR liên quan. Tester duyệt nội dung. Thay đổi làm đổi hành vi backend hay frontend thì mời thêm người phụ trách phần đó.
 
 ### PR test (xUnit, e2e, API smoke, script QA), mức T
 
@@ -203,8 +203,8 @@ Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), b�
 7. **Database:** script chạy được khi cài mới, khi nâng cấp từ `dev`, và chạy lại lần hai không lỗi.
 8. **Bảo mật và dữ liệu:**
    - không có secret hay dữ liệu cá nhân thật;
-   - quyền đúng theo vai trò và cơ sở (`docs/upstream/`).
-9. **Tài liệu:** đổi API hoặc hành vi thì cập nhật `docs/upstream/` hoặc SRS, hoặc mở issue.
+   - quyền đúng theo vai trò và cơ sở (`docs/ROLES_AND_PERMISSIONS.md`).
+9. **Tài liệu:** đổi API hoặc hành vi thì cập nhật `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` hoặc SRS, hoặc mở issue.
 
 ### Nên có
 

@@ -139,7 +139,7 @@ Lưu ý: `FromSqlInterpolated` với `FOR UPDATE` không được kết hợp th
   - trigger chuyển trạng thái chặn bước sai (unit, reservation, agreement, invoice);
   - trigger tính tổng hoá đơn sau khi thêm dòng / thanh toán;
   - sequence sinh mã liên tục, không trùng.
-- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](TESTING.md) với 6 tài khoản test.
+- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](qa/TESTING.md) với 6 tài khoản test.
 - [ ] Cập nhật `.github/workflows/backend-ci.yml`: thêm service `postgres:16` cho test tích hợp.
 
 ### Giai đoạn 7 — Dữ liệu, tài liệu, triển khai (1 ngày)
@@ -231,7 +231,7 @@ Giai đoạn 2 và 3 có thể chia cho 2 người làm song song sau khi giai �
 ## 6. Tiêu chí hoàn thành
 - [ ] `dotnet build` 0 lỗi; `dotnet test` (unit + tích hợp Postgres) đều PASS trong CI.
 - [ ] 5 test bắt buộc ở giai đoạn 6 PASS.
-- [ ] Test tay Flow 1–7 PASS với 6 tài khoản test, kết quả ghi vào `TESTING.md`.
+- [ ] Test tay Flow 1–7 PASS với 6 tài khoản test, kết quả ghi vào PR.
 - [ ] Không còn chuỗi `UPDLOCK`, `NEXT VALUE FOR`, `sysutcdatetime`, `SqlException`, `[core].` trong `backend/` (kiểm bằng `grep`).
 - [ ] README, SRS, `setup-local.ps1` đã cập nhật; không có secret trong Git.
 - [ ] Giai đoạn 8: 5 kiểm thử ở mục 8.6 PASS; không còn URL tuyệt đối (`http://localhost...`) trong các cột ảnh; `MediaService` không còn ghi file trực tiếp khi `Storage:Provider = Supabase`.

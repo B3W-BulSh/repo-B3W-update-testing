@@ -14,7 +14,7 @@ Fixture dùng chung ở `fixtures/`: `customerPage` (khách đã đăng nhập),
 
 ## Chuẩn bị (một lần)
 
-1. SQL Server local đã chạy đủ script theo thứ tự trong `docs/reports/2026-12-07-goods-storage-handoff.md`, gồm `Local_Test_Accounts.sql` và `Local_Storage_Model_V2_Seed.sql`.
+1. SQL Server local đã đồng bộ bằng `scripts/sync-team-db.ps1` (máy mới: `scripts/setup-local.ps1 -InitializeDatabase`, xem [database/README.md](../../database/README.md)). Script đã gồm `Local_Test_Accounts.sql` và `Local_Storage_Model_V2_Seed.sql`.
 2. API chạy ở môi trường Development (cần endpoint giả lập SePay):
    `dotnet run --project backend/SelfStorageSystem --launch-profile http` → `http://localhost:51283`.
 3. Trong `frontend/`: `npm ci` rồi `npx playwright install chromium`.
