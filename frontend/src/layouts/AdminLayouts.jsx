@@ -71,7 +71,7 @@ function ManagementShell({ children }) {
         >
           {!isAdminView && <ManagerSections groups={sidebarNav} active={activeId} />}
         </AdminTopbar>
-        {pathname === "/ops/pricing" && <FacilitySwitcher />}
+        {(pathname === "/ops/pricing" || pathname === "/admin/pricing") && <FacilitySwitcher />}
         <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           {/* Chỉ phần nội dung đổi khi chuyển trang; sidebar/topbar giữ nguyên */}
           <div key={pathname} className="gb-page-in">

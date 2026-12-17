@@ -17,7 +17,7 @@ public static class PolicyVersionHelper
 
     /// <summary>Policy types whose content the business logic reads today (#27, renewal: #153, deposit: #151, cancellation: #152).</summary>
     public static readonly IReadOnlySet<string> AppliedPolicyTypes =
-        new HashSet<string>(StringComparer.Ordinal) { "overdue", "rental_terms", "renewal", "deposit", "cancellation" };
+        new HashSet<string>(StringComparer.Ordinal) { "overdue", "rental_terms", "renewal", "deposit", "cancellation", "insurance" };
 
     // Asia/Ho_Chi_Minh is UTC+7 with no daylight saving time.
     public static DateOnly GetBusinessToday() =>

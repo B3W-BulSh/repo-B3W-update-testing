@@ -6,8 +6,11 @@ import {
   POLICY_TYPE_LABELS,
   canActivatePolicy,
   canReusePolicy,
+  parsePolicyFormValues,
   policyRangeLabel,
   policyStateLabel,
+  serializePolicyFormValues,
+  validatePolicyFormValues,
 } from "../domain/usecases/adminPolicies";
 
 const FILTER_TYPES = [
@@ -33,7 +36,7 @@ export default function AdminPoliciesPage() {
   const [policyType, setPolicyType] = useState("overdue");
   const [version, setVersion] = useState("");
   const [validFrom, setValidFrom] = useState(todayLocal);
-  const [content, setContent] = useState(DEFAULT_POLICY_CONTENT.overdue);
+  const [formValues, setFormValues] = useState(() => parsePolicyFormValues("overdue", DEFAULT_POLICY_CONTENT.overdue));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,19 +57,29 @@ export default function AdminPoliciesPage() {
 
   const handleTypeChange = (nextType) => {
     setPolicyType(nextType);
-    setContent(DEFAULT_POLICY_CONTENT[nextType] || "{}");
+    setFormValues(parsePolicyFormValues(nextType, DEFAULT_POLICY_CONTENT[nextType] || "{}"));
+  };
+
+  const updateField = (key, value) => {
+    setFormValues((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    const validationError = validatePolicyFormValues(policyType, formValues);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setSaving(true);
     setError("");
     try {
+      const serializedContent = serializePolicyFormValues(policyType, formValues);
       await adminPoliciesService.createPolicy({
         policyType,
         version: version.trim(),
         validFrom: validFrom || null,
-        content,
+        content: serializedContent,
       });
       setVersion("");
       await load();
@@ -93,7 +106,7 @@ export default function AdminPoliciesPage() {
 
   const handleReuse = (policy) => {
     setPolicyType(policy.policyType);
-    setContent(policy.content);
+    setFormValues(parsePolicyFormValues(policy.policyType, policy.content));
     setVersion("");
     setValidFrom(todayLocal());
     setError("");
@@ -176,15 +189,278 @@ export default function AdminPoliciesPage() {
             {saving ? "Đang lưu..." : "Tạo phiên bản mới"}
           </button>
         </div>
-        <div className="md:col-span-4">
-          <label className="mb-1 block text-xs font-medium">Nội dung JSON</label>
-          <textarea
-            rows={2}
-            required
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
-          />
+        <div className="md:col-span-4 space-y-3">
+          {policyType === "deposit" && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Số tháng đặt cọc (1–3 tháng)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={3}
+                  step={1}
+                  required
+                  value={formValues.deposit_months ?? 1}
+                  onChange={(e) => updateField("deposit_months", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {policyType === "cancellation" && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Báo trước hoàn 100% (1–60 ngày)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  step={1}
+                  required
+                  value={formValues.full_refund_min_days ?? 3}
+                  onChange={(e) => updateField("full_refund_min_days", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Báo trước hoàn một phần (ngày)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  step={1}
+                  required
+                  value={formValues.partial_refund_min_days ?? 1}
+                  onChange={(e) => updateField("partial_refund_min_days", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Tỷ lệ hoàn một phần (0–100%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  required
+                  value={formValues.partial_refund_percent ?? 50}
+                  onChange={(e) => updateField("partial_refund_percent", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {policyType === "renewal" && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Nhắc trước hạn (1–14 ngày)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={14}
+                  step={1}
+                  required
+                  value={formValues.invoice_days_before_expiry ?? 7}
+                  onChange={(e) => updateField("invoice_days_before_expiry", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Gia hạn tối thiểu (1–12 tháng)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  required
+                  value={formValues.min_months ?? 1}
+                  onChange={(e) => updateField("min_months", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Gia hạn tối đa (1–12 tháng)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  required
+                  value={formValues.max_months ?? 12}
+                  onChange={(e) => updateField("max_months", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {policyType === "overdue" && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Số ngày ân hạn (0–90 ngày)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  step={1}
+                  required
+                  value={formValues.grace_days ?? 3}
+                  onChange={(e) => updateField("grace_days", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Số ngày chuyển nợ xấu (1–365 ngày)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  step={1}
+                  required
+                  value={formValues.default_after_days ?? 30}
+                  onChange={(e) => updateField("default_after_days", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {policyType === "rental_terms" && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Số tháng thuê tối thiểu (1–12)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  required
+                  value={formValues.minimum_months ?? 1}
+                  onChange={(e) => updateField("minimum_months", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Chu kỳ thanh toán</label>
+                <select
+                  aria-label="Chu kỳ thanh toán"
+                  value={formValues.billing_cycle ?? "monthly"}
+                  onChange={(e) => updateField("billing_cycle", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                >
+                  <option value="monthly">Hàng tháng (monthly)</option>
+                  <option value="upfront">Trả trước toàn kỳ (upfront)</option>
+                </select>
+              </div>
+              <div className="md:col-span-3">
+                <label className="mb-1 block text-xs font-medium">Ghi chú / tóm tắt điều khoản</label>
+                <textarea
+                  rows={2}
+                  placeholder="Nhập mô tả điều khoản thuê..."
+                  value={formValues.summary ?? ""}
+                  onChange={(e) => updateField("summary", e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {policyType === "insurance" && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium">Danh sách gói bảo hiểm (bắt buộc có ít nhất 1 gói 0 đ)</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateField("plans", [
+                      ...(formValues.plans || []),
+                      { code: "", label: "", monthlyFee: 0, coverCap: 100000 },
+                    ])
+                  }
+                  className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700"
+                >
+                  + Thêm gói
+                </button>
+              </div>
+              {(formValues.plans || []).map((plan, idx) => (
+                <div key={idx} className="grid gap-2 md:grid-cols-5 items-end">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium">Mã gói</label>
+                    <input
+                      required
+                      value={plan.code}
+                      onChange={(e) => {
+                        const next = [...formValues.plans];
+                        next[idx] = { ...next[idx], code: e.target.value };
+                        updateField("plans", next);
+                      }}
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium">Tên gói</label>
+                    <input
+                      required
+                      value={plan.label}
+                      onChange={(e) => {
+                        const next = [...formValues.plans];
+                        next[idx] = { ...next[idx], label: e.target.value };
+                        updateField("plans", next);
+                      }}
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium">Phí / tháng (đ)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={plan.monthlyFee}
+                      onChange={(e) => {
+                        const next = [...formValues.plans];
+                        next[idx] = { ...next[idx], monthlyFee: e.target.value };
+                        updateField("plans", next);
+                      }}
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium">Hạn mức tối đa (đ)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={plan.coverCap}
+                      onChange={(e) => {
+                        const next = [...formValues.plans];
+                        next[idx] = { ...next[idx], coverCap: e.target.value };
+                        updateField("plans", next);
+                      }}
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={(formValues.plans || []).length <= 1}
+                    onClick={() => updateField("plans", formValues.plans.filter((_, i) => i !== idx))}
+                    className="rounded border border-red-200 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
+                  >
+                    Xoá
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <details className="text-xs text-zinc-500">
+            <summary className="cursor-pointer select-none">Xem trước JSON gửi lên API</summary>
+            <pre className="mt-1 overflow-x-auto rounded bg-zinc-100 p-2 font-mono text-[11px] dark:bg-zinc-950">
+              {serializePolicyFormValues(policyType, formValues)}
+            </pre>
+          </details>
         </div>
       </form>
 

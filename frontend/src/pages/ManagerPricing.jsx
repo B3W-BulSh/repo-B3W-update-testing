@@ -4,8 +4,9 @@ import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 // facilities loaded via ManagerFacilityContext
+import catalogApi from "../services/api/catalogApi";
+import adminOps from "../api/adminOpsExtrasService";
 import managerService from "../api/managerCoreService";
-import apiClient from "../api/apiClient";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
@@ -190,101 +191,28 @@ const initialFeeForm = {
 };
 
 export default function ManagerPricing() {
+  const { user } = useAuth();
+  const { facilityId } = useManagerFacility();
+  if (hasAnyRole(user?.roles || [], ADMIN_ROLES)) {
+    return <FacilityRatesPanel facilityId={facilityId} canEdit={false} readService={adminOps} />;
+  }
+  return <OperationsPricing />;
+}
+
+function OperationsPricing() {
   const { t, lang, formatCurrency } = useLanguage();
   const { facilityId, facilities } = useManagerFacility();
   const { user } = useAuth();
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
-  const canEditPricing = hasAnyRole(userRoles, [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES]);
+  const canEditPricing = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
 
   // Active Tab: "fees" | "rates" | "promotions"
   const [activeTab, setActiveTab] = useState("fees");
 
   // Feedback states
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [storageCategories, setStorageCategories] = useState([]);
-  const [newCatName, setNewCatName] = useState("");
-  const [newCatSurcharge, setNewCatSurcharge] = useState("0");
-
-  const loadDynamicPricingConfig = async () => {
-    try {
-      const res = await apiClient.get("/v1/admin/pricing-config");
-      const d = res?.data ?? res;
-      if (d) {
-        setStorageCategories(d.categories || []);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    loadDynamicPricingConfig();
-  }, []);
-
-  const sanitizeNonNegative = (val) => {
-    if (val === "") return "";
-    const cleaned = String(val).replace(/-/g, "");
-    const num = Number(cleaned);
-    if (Number.isNaN(num) || num < 0) return "0";
-    return cleaned;
-  };
-
-  const blockNegativeKeys = (e) => {
-    if (["-", "+", "e", "E"].includes(e.key)) {
-      e.preventDefault();
-    }
-  };
-
-  const handleSaveCategorySurcharge = async (cat) => {
-    const val = Number(cat.surchargeAmount);
-    if (Number.isNaN(val) || val < 0) {
-      setError(`Phụ phí cho loại "${cat.name}" không được là số âm.`);
-      return;
-    }
-    try {
-      setSaving(true);
-      await apiClient.put(`/v1/admin/storage-categories/${cat.id}`, {
-        name: cat.name,
-        surchargeAmount: val || 0,
-        isActive: cat.isActive ?? true,
-      });
-      setNotice(`Đã lưu phụ phí cho loại "${cat.name}".`);
-      await loadDynamicPricingConfig();
-    } catch (err) {
-      setError(err?.message || "Không thể lưu phụ phí loại kho.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCreateCategory = async (e) => {
-    e.preventDefault();
-    if (!newCatName.trim()) return;
-    const val = Number(newCatSurcharge);
-    if (Number.isNaN(val) || val < 0) {
-      setError("Phụ phí loại kho mới không được là số âm.");
-      return;
-    }
-    try {
-      setSaving(true);
-      await apiClient.post("/v1/admin/storage-categories", {
-        name: newCatName.trim(),
-        surchargeAmount: val || 0,
-        isActive: true,
-      });
-      setNewCatName("");
-      setNewCatSurcharge("0");
-      setNotice("Đã thêm loại kho mới.");
-      await loadDynamicPricingConfig();
-    } catch (err) {
-      setError(err?.message || "Không thể thêm loại kho.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   // TAB 1: FEES & SURCHARGES
   const [feeFilters, setFeeFilters] = useState(initialFeeFilters);
@@ -301,6 +229,8 @@ export default function ManagerPricing() {
   // TAB 2: RATES -> FacilityRatesPanel (#157) loads and saves facility rates itself.
 
   // TAB 3: PROMOTIONS
+  const [promoPage, setPromoPage] = useState(1);
+  const [promoPages, setPromoPages] = useState(0);
   const [promotions, setPromotions] = useState([]);
   const [showPromoModal, setShowPromoModal] = useState(false);
   const [promoForm, setPromoForm] = useState({
@@ -308,9 +238,25 @@ export default function ManagerPricing() {
     name: "",
     discountType: "percentage",
     discountValue: "",
+    maxDiscountAmount: "",
     usageLimit: "100",
+    perCustomerLimit: "1",
+    validFrom: new Date().toISOString().slice(0, 10),
+    validTo: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    unitTypeId: "",
+    minMonths: "",
   });
   const [savingPromo, setSavingPromo] = useState(false);
+  const [promoTypes, setPromoTypes] = useState([]);
+  const label = (vi, en) => lang === "en" ? en : vi;
+  useEffect(() => {
+    if (showPromoModal) catalogApi.getUnitTypes().then(setPromoTypes).catch(err => setError(err.message));
+  }, [showPromoModal]);
+  const promoField = name => ({
+    name, value: promoForm[name],
+    onChange: e => setPromoForm({ ...promoForm, [name]: e.target.value }),
+    className: "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2",
+  });
 
 
 
@@ -354,9 +300,10 @@ export default function ManagerPricing() {
     let active = true;
     async function fetchRatesAndPromos() {
       try {
-        const promosRes = await managerService.getPromotions({ pageSize: PAGINATION.BATCH_PAGE_SIZE });
+        const promosRes = await managerService.getPromotions({ pageNumber: promoPage, pageSize: PAGINATION.BATCH_PAGE_SIZE });
 
         if (active) {
+          setPromoPages(promosRes?.totalPages ?? 1);
           setPromotions(promosRes?.items ?? (Array.isArray(promosRes) ? promosRes : []));
         }
       } catch (err) {
@@ -367,7 +314,7 @@ export default function ManagerPricing() {
     }
     fetchRatesAndPromos();
     return () => { active = false; };
-  }, [facilityId, ratesReloadKey]);
+  }, [facilityId, ratesReloadKey, promoPage]);
 
   // Refresh all
   const handleRefreshAll = () => {
@@ -419,7 +366,7 @@ export default function ManagerPricing() {
   const handleSaveFee = async (e) => {
     e.preventDefault();
     if (!canEditPricing) {
-      setError("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa quy tắc phí.");
+      setError("Chỉ Quản lý vận hành kinh doanh (BOM) mới có quyền chỉnh sửa quy tắc phí.");
       return;
     }
     setSavingFee(true);
@@ -460,7 +407,7 @@ export default function ManagerPricing() {
 
   const handleToggleFeeStatus = async (fee) => {
     if (!canEditPricing) {
-      setError("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa quy tắc phí.");
+      setError("Chỉ Quản lý vận hành kinh doanh (BOM) mới có quyền chỉnh sửa quy tắc phí.");
       return;
     }
     const nextStatus = !fee.isActive;
@@ -491,49 +438,92 @@ export default function ManagerPricing() {
 
   // Promotions handlers
   const handleTogglePromo = async (promoId, currentActive) => {
+    if (!canEditPricing || savingPromo) return;
+    setSavingPromo(true);
     try {
       await managerService.updatePromotionStatus(promoId, !currentActive);
-      setNotice(`Voucher status updated.`);
+      setNotice(label("Đã cập nhật trạng thái voucher.", "Voucher status updated."));
       loadRatesAndPromos();
       setTimeout(() => setNotice(""), 3000);
     } catch (err) {
       setError(err?.message || "Failed to change voucher status.");
+    } finally {
+      setSavingPromo(false);
     }
   };
 
   const handleCreatePromo = async (e) => {
     e.preventDefault();
-    if (!promoForm.code.trim() || !promoForm.discountValue) {
-      setError("Please provide a voucher code and discount value.");
+    if (!canEditPricing || savingPromo || !facilityId) return;
+    const normalizedCode = promoForm.code.trim().toUpperCase();
+    if (!normalizedCode || !promoForm.discountValue) {
+      setError("Vui lòng nhập mã voucher và giá trị giảm.");
+      return;
+    }
+    if (!/^[A-Z0-9_-]{3,30}$/.test(normalizedCode)) {
+      setError("Mã voucher phải dài 3–30 ký tự (chỉ gồm A-Z, 0-9, '-', '_').");
       return;
     }
     setSavingPromo(true);
     setError("");
 
     try {
+      const rules = [];
+      if (facilityId) {
+        rules.push({ ruleType: "facility", operator: "eq", ruleValue: String(facilityId) });
+      }
+      if (promoForm.unitTypeId) {
+        rules.push({ ruleType: "unit_type", operator: "eq", ruleValue: String(promoForm.unitTypeId) });
+      }
+      if (promoForm.minMonths) {
+        rules.push({ ruleType: "minimum_months", operator: "gte", ruleValue: String(promoForm.minMonths) });
+      }
+
+      const validFromIso = promoForm.validFrom
+        ? new Date(`${promoForm.validFrom}T00:00:00+07:00`).toISOString()
+        : new Date().toISOString();
+      const validToIso = promoForm.validTo
+        ? new Date(`${promoForm.validTo}T23:59:59+07:00`).toISOString()
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
       const payload = {
-        code: promoForm.code.trim().toUpperCase(),
-        name: promoForm.name.trim() || promoForm.code.trim().toUpperCase(),
+        code: normalizedCode,
+        name: promoForm.name.trim() || normalizedCode,
         discountType: promoForm.discountType,
         discountValue: Number(promoForm.discountValue),
-        facilityId: facilityId || null,
+        maxDiscountAmount:
+          promoForm.discountType === "percentage" && promoForm.maxDiscountAmount
+            ? Number(promoForm.maxDiscountAmount)
+            : undefined,
         usageLimit: promoForm.usageLimit ? Number(promoForm.usageLimit) : undefined,
+        perCustomerLimit: promoForm.perCustomerLimit ? Number(promoForm.perCustomerLimit) : undefined,
+        validFrom: validFromIso,
+        validTo: validToIso,
+        isActive: true,
+        rules,
       };
 
       await managerService.createPromotion(payload);
-      setNotice(`Voucher "${payload.code}" created successfully.`);
+      setPromoPage(1);
+      setNotice(`Đã tạo voucher "${payload.code}" thành công.`);
       setShowPromoModal(false);
       setPromoForm({
         code: "",
         name: "",
         discountType: "percentage",
         discountValue: "",
+        maxDiscountAmount: "",
         usageLimit: "100",
+        perCustomerLimit: "1",
+        validFrom: new Date().toISOString().slice(0, 10),
+        validTo: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        unitTypeId: "",
+        minMonths: "",
       });
       loadRatesAndPromos();
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setError(err?.message || "Failed to create voucher.");
+      setError(err?.message || "Không thể tạo voucher.");
     } finally {
       setSavingPromo(false);
     }
@@ -543,97 +533,8 @@ export default function ManagerPricing() {
 
   return (
     <div className="space-y-4">
-      {/* #157: facility rates used by booking quotes (BOM/Admin set a new price from a date). */}
+      {/* #157: facility rates used by booking quotes (BOM sets a new price from a date). */}
       <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
-
-      <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-              <span className="material-symbols-outlined text-[22px]">calculate</span>
-            </div>
-            <div>
-              <h3 className="text-[15px] font-bold text-[#0b1c30]">
-                Phụ phí loại kho
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Giá thuê nguyên ô được quản lý tại biểu giá cơ sở.
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {storageCategories.map((cat) => (
-            <div
-              key={cat.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 transition hover:border-blue-300 hover:bg-white"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-xs font-bold text-[#0b1c30]">{cat.name}</div>
-                <div className="text-[10px] text-slate-500">Phụ phí cộng thêm</div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="relative flex items-center">
-                  <span className="pl-2 text-[11px] font-bold text-slate-400">+</span>
-                  <input
-                    type="number"
-                    min="0"
-                    onKeyDown={blockNegativeKeys}
-                    value={cat.surchargeAmount}
-                    onChange={(e) =>
-                      setStorageCategories((prev) =>
-                        prev.map((c) => (c.id === cat.id ? { ...c, surchargeAmount: sanitizeNonNegative(e.target.value) } : c))
-                      )
-                    }
-                    className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs font-semibold text-slate-900 outline-none focus:border-blue-500"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleSaveCategorySurcharge(cat)}
-                  className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-zinc-800"
-                >
-                  Lưu
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <form
-          onSubmit={handleCreateCategory}
-          className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3 text-xs"
-        >
-          <span className="font-bold text-slate-700">Thêm loại kho mới:</span>
-          <input
-            type="text"
-            value={newCatName}
-            onChange={(e) => setNewCatName(e.target.value)}
-            placeholder="Tên loại kho (VD: Kho hóa chất, Kho đông lạnh...)"
-            className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-zinc-900"
-          />
-          <input
-            type="number"
-            min="0"
-            onKeyDown={blockNegativeKeys}
-            value={newCatSurcharge}
-            onChange={(e) => setNewCatSurcharge(sanitizeNonNegative(e.target.value))}
-            placeholder="Phụ phí (+VNĐ)"
-            className="w-36 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-zinc-900"
-          />
-          <button
-            type="submit"
-            disabled={saving || !newCatName.trim()}
-            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-50"
-          >
-            <span className="material-symbols-outlined text-[15px]">add</span>
-            Thêm loại kho
-          </button>
-        </form>
-      </div>
 
       {/* Top Facility Bar Action: Refresh button placed in FacilitySwitcher */}
       <FacilityBarActions>
@@ -661,6 +562,52 @@ export default function ManagerPricing() {
         </div>
       )}
 
+      {canEditPricing && <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm" aria-label="Voucher">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-bold">Voucher</h3>
+          <button type="button" className="rounded-lg bg-[#295F56] px-4 py-2 font-semibold text-white"
+            disabled={!facilityId || savingPromo} aria-expanded={showPromoModal}
+            onClick={() => setShowPromoModal(!showPromoModal)}>
+            {showPromoModal ? label("Đóng", "Close") : label("Tạo voucher", "Create voucher")}
+          </button>
+        </div>
+        {showPromoModal && <form onSubmit={handleCreatePromo} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <p className="col-span-full">{label("Áp dụng tại", "Applies at")} {facilities.find(f => String(f.id) === String(facilityId))?.name}</p>
+          <label>{label("Mã voucher", "Voucher code")}<input {...promoField("code")} required minLength={3} maxLength={30} /></label>
+          <label>{label("Tên chương trình", "Campaign name")}<input {...promoField("name")} /></label>
+          <label>{label("Loại giảm", "Discount type")}<select {...promoField("discountType")}>
+            <option value="percentage">%</option><option value="fixed">VND</option>
+          </select></label>
+          <label>{label("Giá trị giảm", "Discount value")}<input {...promoField("discountValue")} type="number" min="1" required max={promoForm.discountType === "percentage" ? 100 : undefined} /></label>
+          {promoForm.discountType === "percentage" && <label>{label("Giảm tối đa", "Maximum discount")} (VND)<input {...promoField("maxDiscountAmount")} type="number" min="1" /></label>}
+          <label>{label("Loại kho", "Unit type")}<select {...promoField("unitTypeId")}>
+            <option value="">{label("Tất cả", "All")}</option>
+            {promoTypes.map(type => <option value={type.id} key={type.id}>{type.name}</option>)}
+          </select></label>
+          <label>{label("Số tháng tối thiểu", "Minimum months")}<input {...promoField("minMonths")} type="number" min="1" /></label>
+          <label>{label("Tổng lượt dùng", "Total uses")}<input {...promoField("usageLimit")} type="number" min="1" /></label>
+          <label>{label("Lượt dùng mỗi khách", "Uses per customer")}<input {...promoField("perCustomerLimit")} type="number" min="1" /></label>
+          <label>{label("Từ ngày", "Start date")}<input {...promoField("validFrom")} type="date" required /></label>
+          <label>{label("Đến ngày", "End date")}<input {...promoField("validTo")} type="date" min={promoForm.validFrom} required /></label>
+          <button className="self-end rounded-lg bg-[#A33229] px-4 py-2 font-bold text-white" disabled={savingPromo || !facilityId}>{label("Lưu voucher", "Save voucher")}</button>
+        </form>}
+        {promotions.filter(p => !p.rules?.some(r => r.ruleType === "facility" && r.ruleValue !== String(facilityId))).map(p =>
+          <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
+            <span><strong>{p.code}</strong> · {p.name} · {p.discountType === "percentage" ? p.discountValue + "%" : formatVnd(p.discountValue)}
+              {!p.rules?.some(r => r.ruleType === "facility") && <small className="ml-2">{label("Tất cả cơ sở", "All facilities")}</small>}
+            </span>
+            <button type="button" disabled={savingPromo || loading} className="rounded-lg border px-3 py-2 font-semibold"
+              onClick={() => handleTogglePromo(p.id, p.isActive)}>
+              {p.isActive ? label("Tạm ngưng", "Deactivate") : label("Kích hoạt", "Activate")}
+            </button>
+          </div>)}
+        {promoPages > 1 && <div className="flex items-center justify-end gap-3">
+          <button type="button" disabled={loading || promoPage <= 1} onClick={() => { setLoading(true); setPromoPage(promoPage - 1); }}>{label("Trang trước", "Previous")}</button>
+          <span>{promoPage} / {promoPages}</span>
+          <button type="button" disabled={loading || promoPage >= promoPages} onClick={() => { setLoading(true); setPromoPage(promoPage + 1); }}>{label("Trang sau", "Next")}</button>
+        </div>}
+      </section>}
+
       {/* Tab Navigation Pill Bar with Right-side Primary Action */}
       {!canEditPricing && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 flex items-center gap-2.5 shadow-xs">
@@ -670,7 +617,7 @@ export default function ManagerPricing() {
               Chế độ chỉ xem biểu giá
             </p>
             <p className="text-[11px] text-amber-700 mt-0.5">
-              Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền điều chỉnh đơn giá và chính sách biểu phí.
+              Chỉ Quản lý vận hành kinh doanh (BOM) mới có quyền điều chỉnh đơn giá và chính sách biểu phí.
             </p>
           </div>
         </div>

@@ -1,15 +1,19 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Filters;
 using SelfStorageSystem.Infrastructure.Extensions;
+using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Middlewares;
 using SelfStorageSystem.Services;
 using System.Diagnostics;
+using System.Security.Claims;
 using System.Text;
 
 // Global process exception traps to diagnose silent crashes (exit code -1 / 0xffffffff)
@@ -73,6 +77,9 @@ if (builder.Environment.IsDevelopment() &&
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+// #259: prevent Microsoft.AspNetCore.Hosting.Diagnostics from logging full request URLs
+// containing SignalR ?access_token=<JWT> at Information level.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 // In .NET 8, prevent an unhandled exception in background worker from crashing the entire host process with exit code -1
 builder.Services.Configure<HostOptions>(options =>
@@ -235,6 +242,28 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                     context.Token = accessToken;
                 }
                 return Task.CompletedTask;
+            },
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? context.Principal?.FindFirstValue("sub");
+                if (!long.TryParse(userIdClaim, out var userId) || userId <= 0)
+                {
+                    context.Fail("Invalid user identifier.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<SelfStorageDbContext>();
+                var status = await db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => u.Status)
+                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                if (!string.Equals(status, UserStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Fail("Account is not active.");
+                }
             },
             OnChallenge = async context =>
             {

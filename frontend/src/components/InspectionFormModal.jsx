@@ -1,6 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import staffInspectionService from "../api/staffInspectionService";
 import MediaUpload from "./MediaUpload";
 import ProtectedImage from "./ProtectedImage";
@@ -42,6 +42,14 @@ function cleanUnitCode(code) {
   return s.trim() || "—";
 }
 
+const DEFAULT_CHECKLIST_ITEMS = [
+  { itemName: "Điều hòa / Quạt thông gió", condition: "good", cost: "0", notes: "" },
+  { itemName: "Sơn tường & Trần kho", condition: "good", cost: "0", notes: "" },
+  { itemName: "Cửa cuốn & Ổ khóa", condition: "good", cost: "0", notes: "" },
+  { itemName: "Sàn kho & Vệ sinh", condition: "good", cost: "0", notes: "" },
+  { itemName: "Hệ thống đèn & Cảm biến", condition: "good", cost: "0", notes: "" },
+];
+
 const DEFAULT_DAMAGE_ITEMS = [
   { itemName: "Vệ sinh kho / Dọn dẹp rác tồn", cost: "1000", condition: "damaged", notes: "" },
   { itemName: "Trầy xước / Sơn tường ố bẩn", cost: "2000", condition: "damaged", notes: "" },
@@ -60,15 +68,34 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
     inspection?.unpaidRentDebt
   );
 
+  const [checklistItems, setChecklistItems] = useState(DEFAULT_CHECKLIST_ITEMS);
   const [hasDamage, setHasDamage] = useState(false);
-  const [damageItems, setDamageItems] = useState([
-    { itemName: "Dọn dẹp vệ sinh kho", cost: "1000", condition: "damaged", notes: "Bụi bẩn và rác đóng gói còn sót lại" },
-  ]);
+  const [damageItems, setDamageItems] = useState([]);
   const [manualDamageCost, setManualDamageCost] = useState("");
   const [evidenceUrls, setEvidenceUrls] = useState([]);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !submitting) onClose?.();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, submitting, onClose]);
+
+  const updateChecklistItem = (index, patch) => {
+    setChecklistItems((prev) => {
+      const next = prev.map((it, i) => (i === index ? { ...it, ...patch } : it));
+      const damaged = next.filter((it) => it.condition !== "good");
+      setHasDamage(damaged.length > 0);
+      setDamageItems(damaged);
+      setManualDamageCost("");
+      return next;
+    });
+  };
 
   // Tính tổng chi phí hư hại
   const calculatedDamageCost = useMemo(() => {
@@ -188,6 +215,12 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
         damageItemNames: hasDamage
           ? damageItems.map((item) => item.itemName.trim()).filter(Boolean)
           : [],
+        inspectionItems: checklistItems.map((item) => ({
+          itemName: item.itemName.trim(),
+          condition: item.condition,
+          notes: item.notes?.trim() || "",
+          cost: Number(item.cost || 0),
+        })),
         evidenceUrls,
         photoUrls: evidenceUrls,
       };
@@ -258,6 +291,73 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {/* Checklist kiểm kê từng hạng mục (#242 / FB32) */}
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wide">
+                Checklist kiểm kê từng hạng mục *
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setChecklistItems((prev) => [
+                    ...prev,
+                    { itemName: "", condition: "good", cost: "0", notes: "" },
+                  ])
+                }
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                + Thêm hạng mục kiểm kê
+              </button>
+            </div>
+            <div className="space-y-2">
+              {checklistItems.map((item, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2 items-center rounded-lg border border-slate-100 bg-slate-50/70 p-2 text-xs">
+                  <div className="col-span-5">
+                    <input
+                      type="text"
+                      required
+                      value={item.itemName}
+                      onChange={(e) => updateChecklistItem(idx, { itemName: e.target.value })}
+                      placeholder="Tên hạng mục..."
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs"
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <select
+                      aria-label={`Tình trạng ${item.itemName || idx + 1}`}
+                      value={item.condition}
+                      onChange={(e) => {
+                        const cond = e.target.value;
+                        updateChecklistItem(idx, {
+                          condition: cond,
+                          cost: cond === "good" ? "0" : item.cost,
+                        });
+                      }}
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs"
+                    >
+                      <option value="good">Đạt (Good)</option>
+                      <option value="acceptable">Trầy nhẹ / Bẩn</option>
+                      <option value="damaged">Hư hỏng</option>
+                      <option value="missing">Thiếu / Mất</option>
+                    </select>
+                  </div>
+                  <div className="col-span-4">
+                    <input
+                      type="number"
+                      min={0}
+                      disabled={item.condition === "good"}
+                      value={item.cost}
+                      onChange={(e) => updateChecklistItem(idx, { cost: e.target.value })}
+                      placeholder="Phí (đ)"
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Toggle: Kho có bị hư hại / bẩn không? */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wide">

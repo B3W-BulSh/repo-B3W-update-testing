@@ -93,6 +93,10 @@ public interface IAdminManagementService
     Task<AdminDashboardOverviewDto> GetDashboardOverviewAsync(
         CancellationToken cancellationToken = default);
 
+    Task<AdminDashboardOverviewDto> GetDashboardOverviewAsync(
+        AdminDashboardQueryParameters query,
+        CancellationToken cancellationToken = default);
+
     // ==========================================
     // 4. Quản lý Cơ Sở (Facilities)
     // ==========================================

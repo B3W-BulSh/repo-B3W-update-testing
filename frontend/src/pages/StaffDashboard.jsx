@@ -353,7 +353,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
     const map = new Map();
 
     for (const task of tasks) {
-      // Phân loại: Nghiệm thu trả kho thuộc về quy trình Trả kho, KHÔNG đưa vào tab Sự cố
+      // Phân loại: Nghiệm thu trả kho thuộc về quy trình Trả kho, KHÔNG đưa vào tab Yêu cầu
       if (
         task.taskType === "inspection" ||
         task.title?.includes("Nghiệm thu trả kho") ||
@@ -508,11 +508,24 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
   const openTickets = activeTickets;
 
-  // Số đếm trên tab Sự cố hiển thị số lượng nhiệm vụ cần xử lý thực tế
+  // Số đếm trên tab Yêu cầu hiển thị số lượng nhiệm vụ cần xử lý thực tế
 
   const openIssuesCount = pendingTasks;
 
 
+
+  function taskFacilityLabel(task) {
+    if (task.facilityName) return task.facilityName;
+    if (task.facilityId != null) {
+      const id = String(task.facilityId);
+      if (id === String(myFacilityInfo?.facilityId) && myFacilityInfo?.facilityName) {
+        return myFacilityInfo.facilityName;
+      }
+      const facility = facilities.find(f => String(f.id) === id);
+      if (facility?.facilityName || facility?.name) return facility.facilityName || facility.name;
+    }
+    return task.facilityCode || "—";
+  }
 
   const staffFacility = useMemo(() => {
 
@@ -832,11 +845,11 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                 })}
               </section>
 
-              <section className={`${CARD_CLASS} flex flex-1 flex-col overflow-visible`} aria-label={L("Nhiệm vụ và sự cố hôm nay", "Today's tasks and incidents")}>
+              <section className={`${CARD_CLASS} flex flex-1 flex-col overflow-visible`} aria-label={L("Nhiệm vụ và yêu cầu hôm nay", "Today's tasks and requests")}>
                 <div role="tablist" aria-label={L("Phân mục tổng quan", "Overview sections")} className="flex shrink-0 flex-wrap gap-6 rounded-t-lg border-b border-[#c8c1b6] bg-[#f7f5ef] px-5 dark:border-zinc-800 dark:bg-zinc-800/50">
                   {[
                     { key: "tasks", label: L("Nhiệm vụ", "Tasks"), count: totalTasks },
-                    { key: "incidents", label: L("Sự cố", "Incidents"), count: myAssignedTickets.length },
+                    { key: "incidents", label: L("Yêu cầu", "Requests"), count: myAssignedTickets.length },
                   ].map((item) => {
                     const on = overviewTab === item.key;
                     return (
@@ -925,7 +938,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1.5 text-[11px] text-[#655e54] mt-0.5">
-                                      <span>{task.facilityCode || "HCM-TD"}</span>
+                                      <span>{taskFacilityLabel(task)}</span>
                                       <span>•</span>
                                       {isDone ? (
                                         <span className="font-semibold text-emerald-700">✓ {L("Đã khắc phục xong", "Resolved")}</span>
@@ -991,7 +1004,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
                       {filteredIncidents.length === 0 ? (
                         <div className="rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54]">
-                          {L("Không có sự cố nào phù hợp.", "No incidents found.")}
+                          {L("Không có yêu cầu nào phù hợp.", "No requests found.")}
                         </div>
                       ) : (
                         <div className="space-y-2.5">

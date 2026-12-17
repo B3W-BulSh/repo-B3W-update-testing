@@ -65,6 +65,26 @@ public class RevenueReportTests
     };
 
     [Fact]
+    public async Task DateFilterDoesNotEraseYearlySeriesOrDoubleCountRollingTrend()
+    {
+        using var clock = BusinessDate.UseNowForTests(Midnight.AddMinutes(5));
+        await using var db = Database();
+        db.Invoices.Add(Bill(Receipt(1, 3600, Midnight.AddSeconds(-1)), Receipt(2, 3600, Midnight)));
+        await db.SaveChangesAsync();
+        var date = new DateOnly(2026, 1, 1);
+        var report = await RevenueReport.CalculateAsync(db, null, default, from: date, to: date);
+
+        Assert.Equal(3600m, report.Lifetime.GrossReceipts);
+        Assert.Equal(2450m, report.Lifetime.NetRevenue);
+        Assert.Equal(12, report.MonthlyTrend.Count);
+        Assert.Equal(4900m, report.MonthlyTrend.Sum(t => t.Breakdown.NetRevenue));
+        var yearly = report.MonthlyRevenue();
+        Assert.Equal(2450m, yearly[2025][11]);
+        Assert.Equal(2450m, yearly[2026][0]);
+        Assert.Null(yearly[2026][1]);
+    }
+
+    [Fact]
     public async Task SplitsDecemberAndJanuaryAtVietnamMidnightAndCountsDiscountOnce()
     {
         using var clock = BusinessDate.UseNowForTests(Midnight.AddMinutes(5));

@@ -1,6 +1,5 @@
 import BookingCostBreakdown from "./BookingCostBreakdown";
 import { ReceiptText } from "lucide-react";
-import { plans } from "../domain/usecases/bookingProtection";
 
 // Live order summary beside the step 1 form. `quote` is the backend quote mapped by
 // getLiveBookingQuote; without it (no date or plan yet) only the rent/protection estimate is shown.
@@ -11,7 +10,7 @@ export default function BookingInvoicePreview({
   unitLabel,
   date,
   months,
-  insurancePlan,
+  plan,
   declaredValue,
   quote,
   loading,
@@ -19,7 +18,6 @@ export default function BookingInvoicePreview({
   estimate,
 }) {
   const text = (vi, en) => (isEn ? en : vi);
-  const plan = plans.find((p) => p.code === insurancePlan);
   const monthsLabel = isEn ? `${months} ${months === 1 ? "month" : "months"}` : `${months} tháng`;
   const value = Number(declaredValue) || 0;
 

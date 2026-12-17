@@ -49,7 +49,7 @@ public class CustomerReservationService : ICustomerReservationService
         CancellationToken cancellationToken = default)
     {
         // Validate before any hold, invoice or cleanup side effects.
-        BookingPolicy.Validate(request);
+        await BookingPolicy.ValidateAsync(_dbContext, request, PolicyVersionHelper.GetBusinessToday(), cancellationToken);
         var goodsCategories = BookingGoodsRules.Validate(request.GoodsCategories, request.GoodsDescription);
         var goodsDescription = string.IsNullOrWhiteSpace(request.GoodsDescription) ? null : request.GoodsDescription.Trim();
 
@@ -181,7 +181,7 @@ public class CustomerReservationService : ICustomerReservationService
                 });
             }
 
-            var plan = BookingPolicy.Plan(request.InsurancePlan);
+            var plan = await BookingPolicy.ResolvePlanAsync(_dbContext, request.InsurancePlan, PolicyVersionHelper.GetBusinessToday(), cancellationToken);
             _dbContext.BookingTerms.Add(new BookingTerms
             {
                 ReservationId = reservation.Id, Months = request.DurationMonths,

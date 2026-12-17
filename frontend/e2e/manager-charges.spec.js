@@ -36,7 +36,11 @@ test("Bell opens pending charges and decisions refresh history without real writ
     return reply(route, decision === "approved" ? { generatedInvoiceNo: "TEST-1" } : {});
   });
   await signInViaApi(page, request, manager.email, "/manager/dashboard");
-  await page.locator(".fm-bell > button").click();
+  const bell = page.locator(".fm-bell > button");
+  // Wait for the facility and its pending charges before opening the menu.
+  await expect(bell.locator("b")).toBeVisible();
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-expanded", "true");
   await page.locator('#fm-alerts a[href="' + path + '"]').click();
   const panel = page.locator(".fm-charges");
   await expect(panel.locator("article")).toHaveCount(2);

@@ -46,6 +46,7 @@ import BookingInvoicePreview from "../components/BookingInvoicePreview";
 import BookingStepper from "../components/BookingStepper";
 import ZaloLogo from "../components/ZaloLogo";
 import Header from "../components/Header";
+import { useInsurancePlans } from "../hooks/useInsurancePlans";
 import { coverageOptions } from "../domain/usecases/bookingProtection";
 import { BookingDate, BookingProtection } from "../components/BookingProtection";
 import { SUPPORT_CONTACT } from "../data/helpTopics";
@@ -158,7 +159,8 @@ export default function CustomerStorageBooking() {
     const savedMonths = saved?.durationMonths ? Number(saved.durationMonths) : null;
     const durationMonths = urlMonths || (PRICING_DURATION_OPTIONS.some(o => o.months === savedMonths) ? savedMonths : 1);
     return {
-      deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : saved?.deliveryMethod === "dropoff" ? "dropoff" : "",
+      // Home pickup is locked (FB9), so a draft saved with "pickup" starts with no method chosen.
+      deliveryMethod: saved?.deliveryMethod === "dropoff" ? "dropoff" : "",
       pickupAddress: saved?.pickupAddress || "",
       pickupNote: saved?.pickupNote || "",
       durationMonths,
@@ -200,6 +202,7 @@ export default function CustomerStorageBooking() {
   const [compressing, setCompressing] = useState(false);
   const [draft, setDraft] = useState(initialDraft);
   const [goodsConfirmed, setGoodsConfirmed] = useState(false);
+  const { plans, planError, retry } = useInsurancePlans();
   const [termsOpen, setTermsOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(null);
   const termsKey = JSON.stringify([facility?.id, selectedCatalogType?.id, draft.date, draft.durationMonths, draft.insurancePlan, draft.declaredValue]);
@@ -372,7 +375,8 @@ export default function CustomerStorageBooking() {
   const goodsError = getGoodsError(draft.goodsCategories, draft.goodsDescription, lang, storageMode);
   const hasValidDate = Boolean(draft.date && draft.date >= today);
   const datePeriodFull = dateAvailability.status === "full";
-  const hasCoverage = Boolean(coverageOptions(draft.declaredValue, draft.insurancePlan).selected);
+  const selectedPlanObj = coverageOptions(draft.declaredValue, draft.insurancePlan, plans).selected;
+  const hasCoverage = Boolean(selectedPlanObj);
   const protectedGoods = draft.declaredValue > 0 && hasCoverage && proofs.length > 0 && !compressing;
   const validDetails =
     draft.deliveryMethod === "dropoff" &&
@@ -600,7 +604,6 @@ export default function CustomerStorageBooking() {
   if (!termsAccepted) missingItems.push(isEn ? "Rental and goods handling terms checkbox" : "Đồng ý điều khoản thuê kho");
 
   const activeMonthlyRate = Number(dateAvailability.rate ?? selectedOffer?.fromRate ?? 0);
-  const selectedPlanObj = coverageOptions(draft.declaredValue, draft.insurancePlan).selected;
   const termOption = PRICING_DURATION_OPTIONS.find(o => o.months === draft.durationMonths) || PRICING_DURATION_OPTIONS[0];
   const estRentTotal = activeMonthlyRate > 0
     ? Math.round(activeMonthlyRate * (1 - (termOption?.percent || 0) / 100)) * draft.durationMonths
@@ -996,9 +999,14 @@ export default function CustomerStorageBooking() {
                     </Panel>
 
                     <Panel title={isEn ? "Rental term & protection" : "Thời hạn thuê & bảo hiểm"} icon={Clock}>
-                      <BookingProtection draft={draft} patch={patch} en={isEn} rate={dateAvailability.rate ?? selectedOffer.fromRate}
+                      {planError && <div role="alert">
+                        {isEn ? "Could not load protection plans. " : "Không tải được các gói bảo hiểm. "}
+                        <button type="button" className="underline" onClick={retry}>{isEn ? "Retry" : "Thử lại"}</button>
+                      </div>}
+                      {!planError && !plans.length && <p role="status">{isEn ? "Loading plans…" : "Đang tải gói bảo hiểm…"}</p>}
+                      {plans.length > 0 && <BookingProtection plans={plans} draft={draft} patch={patch} en={isEn} rate={dateAvailability.rate ?? selectedOffer.fromRate}
                         proofs={proofs} setProofs={setProofs} busy={compressing} setBusy={setCompressing}
-                        showMissing={showMissingSummary}/>
+                        showMissing={showMissingSummary}/>}
                     </Panel>
 
                     <BookingGoods
@@ -1037,13 +1045,15 @@ export default function CustomerStorageBooking() {
                       <fieldset className="booking-delivery-group">
                         <legend className="sr-only">{isEn ? "Delivery method" : "Cách gửi đồ"}</legend>
                         {[
-                          ["dropoff", isEn ? "Self drop-off at facility" : "Tự mang đến kho"],
-                          ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà"],
-                        ].map(([method, label]) => (
-                          <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}`}>
-                            <input type="radio" name="deliveryMethod" value={method} required
+                          ["dropoff", isEn ? "Self drop-off at facility" : "Tự mang đến kho", false],
+                          // FB9 (#237): home pickup is locked until transport pricing and dispatch exist.
+                          ["pickup", isEn ? "GoBox home pickup" : "GoBox lấy tận nhà", true],
+                        ].map(([method, label, comingSoon]) => (
+                          <label key={method} className={`booking-delivery-option${draft.deliveryMethod === method ? " is-selected" : ""}${comingSoon ? " is-locked" : ""}`}>
+                            <input type="radio" name="deliveryMethod" value={method} required disabled={comingSoon}
                               checked={draft.deliveryMethod === method} onChange={() => patch({ deliveryMethod: method })} />
                             {label}
+                            {comingSoon && <span className="booking-coming-soon">Coming soon</span>}
                           </label>
                         ))}
                       </fieldset>
@@ -1100,6 +1110,7 @@ export default function CustomerStorageBooking() {
                                 <button
                                   type="button"
                                   className="booking-primary-btn"
+                                  disabled
                                   onClick={() =>
                                     navigate("/contact", {
                                       state: {
@@ -1116,6 +1127,7 @@ export default function CustomerStorageBooking() {
                                   }
                                 >
                                   {isEn ? "Request pickup consultation" : "Yêu cầu tư vấn lấy hàng"}
+                                  <span className="booking-coming-soon">Coming soon</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1144,7 +1156,7 @@ export default function CustomerStorageBooking() {
                         <button type="button" className="bt-open" aria-haspopup="dialog" onClick={()=>setTermsOpen(true)}>
                           {isEn ? "View rental and goods handling terms" : "Xem điều khoản thuê kho và xử lý tài sản"}
                         </button>
-                        {termsOpen && <BookingTerms en={isEn}
+                        {termsOpen && <BookingTerms plans={plans} en={isEn}
                           onClose={()=>setTermsOpen(false)}
                           onAccept={()=>{setAcceptedTerms(termsKey);setTermsOpen(false);}}/>}
                       </div>
@@ -1169,7 +1181,7 @@ export default function CustomerStorageBooking() {
                     unitLabel={[selectedSize?.name ? tx(selectedSize.name) : null, `${num(selectedCatalogType.areaM2)} m²`].filter(Boolean).join(" · ")}
                     date={hasValidDate ? draft.date : null}
                     months={draft.durationMonths}
-                    insurancePlan={hasCoverage ? draft.insurancePlan : null}
+                    plan={selectedPlanObj}
                     declaredValue={draft.declaredValue}
                     quote={previewQuote}
                     loading={previewLoading}

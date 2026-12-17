@@ -230,7 +230,7 @@ html[data-customer-theme="light"] .booking-storage .rdp-weekday {background:var(
   display:grid;gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid var(--ct-line);
   font-size:14px;line-height:1.6;
 }
-.booking-consents label {display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.booking-consents label {color:var(--ct-text);font-weight:500;display:flex;align-items:flex-start;gap:10px;cursor:pointer}
 .booking-consents input[type=checkbox] {margin-top:3px}
 .booking-consents strong {color:#b42318}
 html[data-customer-theme=dark] .booking-consents strong {color:#ffaba5}
@@ -314,3 +314,14 @@ html[data-customer-theme=dark] .booking-consents strong {color:#ffaba5}
   .booking-invoice {position:static;max-height:none;overflow:visible}
   .booking-invoice h2 {position:static;border-radius:11px 11px 0 0}
 }
+
+/* FB9 (#237): home pickup and its consultation request are locked until the service launches. */
+.booking-delivery-panel .booking-delivery-option.is-locked {cursor:not-allowed;color:var(--ct-muted);background:var(--ct-panel);border-style:dashed}
+.booking-delivery-panel .booking-delivery-option.is-locked input {cursor:not-allowed}
+.booking-coming-soon {
+  margin-left:auto;padding:2px 9px;border-radius:999px;white-space:nowrap;
+  font-size:11px;font-weight:750;letter-spacing:.02em;
+  background:#fff0d3;color:#854409;border:1px solid #f1c983;
+}
+html[data-customer-theme=dark] .booking-coming-soon {background:#50311c;color:#ffcf86;border-color:#8a5a2b}
+.booking-pickup-actions button:disabled {cursor:not-allowed;opacity:.65;display:inline-flex;align-items:center;gap:8px}

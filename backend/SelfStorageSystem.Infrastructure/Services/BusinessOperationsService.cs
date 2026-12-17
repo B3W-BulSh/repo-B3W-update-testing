@@ -304,8 +304,28 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (query.IsActive.HasValue) rows = rows.Where(p => p.IsActive == query.IsActive);
         if (query.EffectiveAt.HasValue)
             rows = rows.Where(p => p.ValidFrom <= query.EffectiveAt && p.ValidTo >= query.EffectiveAt);
-        return await PageAsync(rows.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id),
-            query.PageNumber, query.PageSize, MapPromotion, ct);
+        var ordered = rows.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id);
+        var pageNumber = query.PageNumber <= 0 ? OperationsConstants.DefaultPageNumber : query.PageNumber;
+        var pageSize = query.PageSize <= 0
+            ? OperationsConstants.DefaultPageSize
+            : Math.Min(query.PageSize, OperationsConstants.MaxPageSize);
+        var totalCount = await ordered.CountAsync(ct);
+        var entities = await ordered.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var promoIds = entities.Select(p => p.Id).ToList();
+        var usedCounts = promoIds.Count == 0
+            ? new Dictionary<long, int>()
+            : await db.PromotionRedemptions.AsNoTracking()
+                .Where(pr => promoIds.Contains(pr.PromotionId) && pr.Status != PromotionRedemptionStatusConstants.Released)
+                .GroupBy(pr => pr.PromotionId)
+                .Select(g => new { PromotionId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.PromotionId, x => x.Count, ct);
+        return new PagedResult<OperationsPromotionDto>
+        {
+            Items = entities.Select(p => MapPromotion(p, usedCounts.GetValueOrDefault(p.Id))).ToList(),
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
     }
 
     public async Task<OperationsPromotionDto> CreatePromotionAsync(
@@ -361,8 +381,11 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             ?? throw AppException.FromError(OperationsErrors.PromotionNotFound);
         var old = JsonSerializer.Serialize(MapPromotion(promotion));
         promotion.IsActive = request.IsActive!.Value;
-        await SaveWithAuditAsync(actorUserId, nameof(Promotion), id.ToString(), old, MapPromotion(promotion), ct);
-        return MapPromotion(promotion);
+        var usedCount = await db.PromotionRedemptions.AsNoTracking()
+            .CountAsync(pr => pr.PromotionId == promotion.Id && pr.Status != PromotionRedemptionStatusConstants.Released, ct);
+        var updatedDto = MapPromotion(promotion, usedCount);
+        await SaveWithAuditAsync(actorUserId, nameof(Promotion), id.ToString(), old, updatedDto, ct);
+        return updatedDto;
     }
 
     public async Task<OperationsFacilityDto> CreateFacilityAsync(
@@ -698,7 +721,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
     private static string NormalizePolicyType(string policyType)
     {
         var normalized = (policyType ?? string.Empty).Trim().ToLowerInvariant();
-        if (normalized is "rental_terms" or "deposit" or "cancellation" or "renewal" or "move_out" or "overdue")
+        if (normalized is "rental_terms" or "deposit" or "cancellation" or "renewal" or "move_out" or "overdue" or "insurance")
             return normalized;
         throw AppException.FromError(OperationsErrors.InvalidRequest);
     }
@@ -768,6 +791,34 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                     if (name == "partial_refund_min_days") partial = v;
                 }
                 if ((partial ?? CancellationRefundPolicy.DefaultPartialRefundMinDays) > (full ?? CancellationRefundPolicy.DefaultFullRefundMinDays))
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+            }
+            else if (policyType == "rental_terms")
+            {
+                ReadPolicyInt(root, "minimum_months", 1, 12);
+            }
+            else if (policyType == "insurance")
+            {
+                if (!root.TryGetProperty("plans", out var plansEl) || plansEl.ValueKind != JsonValueKind.Array || plansEl.GetArrayLength() == 0)
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+
+                var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var hasFreePlan = false;
+                foreach (var item in plansEl.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    var code = item.TryGetProperty("code", out var cEl) ? cEl.GetString()?.Trim() : null;
+                    var label = item.TryGetProperty("label", out var lEl) ? lEl.GetString()?.Trim() : null;
+                    if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(label) || !seenCodes.Add(code))
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    if (!item.TryGetProperty("monthlyFee", out var feeEl) || feeEl.ValueKind != JsonValueKind.Number || !feeEl.TryGetDecimal(out var fee) || fee < 0m)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    if (!item.TryGetProperty("coverCap", out var capEl) || capEl.ValueKind != JsonValueKind.Number || !capEl.TryGetDecimal(out var cap) || cap <= 0m)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    if (fee == 0m) hasFreePlan = true;
+                }
+                if (!hasFreePlan)
                     throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
             else if (policyType is "move_out")
@@ -984,11 +1035,12 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         IsActive = fee.IsActive, CreatedBy = fee.CreatedBy, CreatedAt = fee.CreatedAt
     };
 
-    private static OperationsPromotionDto MapPromotion(Promotion p) => new()
+    private static OperationsPromotionDto MapPromotion(Promotion p, int usedCount = 0) => new()
     {
         Id = p.Id, Code = p.Code, Name = p.Name, Description = p.Description,
         DiscountType = p.DiscountType, DiscountValue = p.DiscountValue, MaxDiscountAmount = p.MaxDiscountAmount,
-        UsageLimit = p.UsageLimit, PerCustomerLimit = p.PerCustomerLimit, ValidFrom = p.ValidFrom, ValidTo = p.ValidTo,
+        UsageLimit = p.UsageLimit, UsedCount = usedCount, PerCustomerLimit = p.PerCustomerLimit,
+        ValidFrom = p.ValidFrom, ValidTo = p.ValidTo,
         IsActive = p.IsActive, CreatedBy = p.CreatedBy, CreatedAt = p.CreatedAt,
         Rules = p.PromotionRules.OrderBy(r => r.RuleType).Select(r => new OperationsPromotionRuleDto
         { Id = r.Id, RuleType = r.RuleType, Operator = r.Operator, RuleValue = r.RuleValue }).ToList()
@@ -1001,4 +1053,341 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         Timezone = f.Timezone, OpeningTime = f.OpeningTime, ClosingTime = f.ClosingTime,
         Status = f.Status, CreatedAt = f.CreatedAt, UpdatedAt = f.UpdatedAt
     };
+
+    // ==========================================
+    // UnitType CRUD (FR-4-02)
+    // ==========================================
+
+    public async Task<IReadOnlyList<OperationsUnitTypeDto>> GetUnitTypesAsync(CancellationToken cancellationToken = default)
+    {
+        return await db.UnitTypes
+            .AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => new OperationsUnitTypeDto
+            {
+                Id = u.Id,
+                Code = u.Code,
+                Name = u.Name,
+                StorageMode = u.StorageMode,
+                SizeCode = u.SizeCode,
+                IsBookable = u.IsBookable,
+                WidthM = u.WidthM,
+                LengthM = u.LengthM,
+                HeightM = u.HeightM,
+                AreaM2 = u.AreaM2 ?? (u.WidthM * u.LengthM),
+                VolumeM3 = u.VolumeM3 ?? (u.WidthM * u.LengthM * u.HeightM),
+                ClimateControlled = u.ClimateControlled,
+                MaxWeightKg = u.MaxWeightKg,
+                Description = u.Description,
+                IsActive = u.IsActive
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<OperationsUnitTypeDto> CreateUnitTypeAsync(
+        OperationsUpsertUnitTypeRequest request,
+        long actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var code = request.Code.Trim().ToUpperInvariant();
+        var name = request.Name.Trim();
+
+        var duplicate = await db.UnitTypes.AnyAsync(
+            u => u.Code.ToLower() == code.ToLower() || u.Name.ToLower() == name.ToLower(),
+            cancellationToken);
+        if (duplicate)
+            throw AppException.FromError(OperationsErrors.Conflict);
+
+        var now = DateTimeOffset.UtcNow;
+        var entity = new UnitType
+        {
+            Code = code,
+            Name = name,
+            StorageMode = string.IsNullOrWhiteSpace(request.StorageMode) ? null : request.StorageMode.Trim().ToUpperInvariant(),
+            SizeCode = string.IsNullOrWhiteSpace(request.SizeCode) ? null : request.SizeCode.Trim().ToUpperInvariant(),
+            IsBookable = request.IsBookable,
+            WidthM = request.WidthM,
+            LengthM = request.LengthM,
+            HeightM = request.HeightM,
+            AreaM2 = request.AreaM2 ?? decimal.Round(request.WidthM * request.LengthM, 2),
+            VolumeM3 = request.VolumeM3 ?? decimal.Round(request.WidthM * request.LengthM * request.HeightM, 2),
+            ClimateControlled = request.ClimateControlled,
+            MaxWeightKg = request.MaxWeightKg,
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+            IsActive = request.IsActive,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        db.UnitTypes.Add(entity);
+        await SaveWithAuditAsync(actorUserId, nameof(UnitType), code, null,
+            new { entity.Code, entity.Name, entity.WidthM, entity.LengthM, entity.HeightM, entity.IsActive, entity.IsBookable },
+            cancellationToken);
+
+        return MapUnitType(entity);
+    }
+
+    public async Task<OperationsUnitTypeDto> UpdateUnitTypeAsync(
+        long id,
+        OperationsUpsertUnitTypeRequest request,
+        long actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await db.UnitTypes.FirstOrDefaultAsync(u => u.Id == id, cancellationToken)
+            ?? throw AppException.FromError(OperationsErrors.UnitTypeNotFound);
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        var name = request.Name.Trim();
+
+        var duplicate = await db.UnitTypes.AnyAsync(
+            u => u.Id != id && (u.Code.ToLower() == code.ToLower() || u.Name.ToLower() == name.ToLower()),
+            cancellationToken);
+        if (duplicate)
+            throw AppException.FromError(OperationsErrors.Conflict);
+
+        var oldValues = JsonSerializer.Serialize(new
+        {
+            entity.Code, entity.Name, entity.WidthM, entity.LengthM, entity.HeightM, entity.IsActive, entity.IsBookable
+        });
+
+        entity.Code = code;
+        entity.Name = name;
+        entity.StorageMode = string.IsNullOrWhiteSpace(request.StorageMode) ? null : request.StorageMode.Trim().ToUpperInvariant();
+        entity.SizeCode = string.IsNullOrWhiteSpace(request.SizeCode) ? null : request.SizeCode.Trim().ToUpperInvariant();
+        entity.IsBookable = request.IsBookable;
+        entity.WidthM = request.WidthM;
+        entity.LengthM = request.LengthM;
+        entity.HeightM = request.HeightM;
+        entity.AreaM2 = request.AreaM2 ?? decimal.Round(request.WidthM * request.LengthM, 2);
+        entity.VolumeM3 = request.VolumeM3 ?? decimal.Round(request.WidthM * request.LengthM * request.HeightM, 2);
+        entity.ClimateControlled = request.ClimateControlled;
+        entity.MaxWeightKg = request.MaxWeightKg;
+        entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        entity.IsActive = request.IsActive;
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await SaveWithAuditAsync(actorUserId, nameof(UnitType), entity.Id.ToString(), oldValues,
+            new { entity.Code, entity.Name, entity.WidthM, entity.LengthM, entity.HeightM, entity.IsActive, entity.IsBookable },
+            cancellationToken);
+
+        return MapUnitType(entity);
+    }
+
+    private static OperationsUnitTypeDto MapUnitType(UnitType u) => new()
+    {
+        Id = u.Id,
+        Code = u.Code,
+        Name = u.Name,
+        StorageMode = u.StorageMode,
+        SizeCode = u.SizeCode,
+        IsBookable = u.IsBookable,
+        WidthM = u.WidthM,
+        LengthM = u.LengthM,
+        HeightM = u.HeightM,
+        AreaM2 = u.AreaM2 ?? (u.WidthM * u.LengthM),
+        VolumeM3 = u.VolumeM3 ?? (u.WidthM * u.LengthM * u.HeightM),
+        ClimateControlled = u.ClimateControlled,
+        MaxWeightKg = u.MaxWeightKg,
+        Description = u.Description,
+        IsActive = u.IsActive
+    };
+
+    // ==========================================
+    // BOM Delinquent Waive Late Fee (FR-4-12) & Compensation Claims (FR-4-16)
+    // ==========================================
+
+    public async Task<IReadOnlyList<OperationsDelinquentCaseDto>> GetDelinquentCasesAsync(
+        long? facilityId = null,
+        string? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = db.DelinquencyCases
+            .AsNoTracking()
+            .Include(d => d.Agreement)
+                .ThenInclude(a => a.Facility)
+            .Include(d => d.Agreement)
+                .ThenInclude(a => a.Customer)
+            .AsQueryable();
+
+        if (facilityId.HasValue)
+            query = query.Where(d => d.Agreement.FacilityId == facilityId.Value);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var s = status.Trim().ToLowerInvariant();
+            query = query.Where(d => d.Status == s);
+        }
+
+        var cases = await query
+            .OrderByDescending(d => d.OpenedAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+
+        var agreementIds = cases.Select(c => c.AgreementId).Distinct().ToList();
+        var lateFeesByAgreement = await db.Invoices
+            .AsNoTracking()
+            .Where(i => i.AgreementId != null && agreementIds.Contains(i.AgreementId.Value))
+            .SelectMany(i => i.InvoiceLines.Select(l => new { AgreementId = i.AgreementId!.Value, l.LineType, Amount = l.LineAmount ?? 0m }))
+            .Where(x => x.LineType == InvoiceLineTypeConstants.LateFee)
+            .GroupBy(x => x.AgreementId)
+            .Select(g => new { AgreementId = g.Key, Total = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.AgreementId, x => x.Total, cancellationToken);
+
+        var today = GetBusinessToday();
+        return cases.Select(c =>
+        {
+            var sinceDate = DateOnly.FromDateTime(c.OpenedAt.UtcDateTime.AddHours(7));
+            var overdueDays = Math.Max(0, today.DayNumber - sinceDate.DayNumber);
+            return new OperationsDelinquentCaseDto
+            {
+                DelinquencyCaseId = c.Id,
+                AgreementId = c.AgreementId,
+                AgreementNumber = c.Agreement.AgreementNo,
+                FacilityId = c.Agreement.FacilityId,
+                FacilityCode = c.Agreement.Facility.Code,
+                FacilityName = c.Agreement.Facility.Name,
+                CustomerId = c.Agreement.CustomerId,
+                CustomerName = c.Agreement.Customer?.FullName ?? string.Empty,
+                Status = c.Status,
+                OverdueDays = overdueDays,
+                OverdueAmount = c.OutstandingSnapshot,
+                LateFeeAmount = lateFeesByAgreement.GetValueOrDefault(c.AgreementId, 0m),
+                IsWaived = string.Equals(c.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase),
+                OpenedAt = c.OpenedAt
+            };
+        }).ToList();
+    }
+
+    public async Task<OperationsDelinquentCaseDto> WaiveLateFeeAsync(
+        long agreementId,
+        OperationsWaiveLateFeeRequest request,
+        long actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var reason = (request.Reason ?? string.Empty).Trim();
+        if (reason.Length < 5 || reason.Length > 400)
+            throw AppException.FromError(OperationsErrors.InvalidRequest);
+
+        var dc = await db.DelinquencyCases
+            .Include(d => d.Agreement)
+                .ThenInclude(a => a.Facility)
+            .Include(d => d.Agreement)
+                .ThenInclude(a => a.Customer)
+            .OrderByDescending(d => d.OpenedAt)
+            .FirstOrDefaultAsync(d => d.AgreementId == agreementId, cancellationToken)
+            ?? throw AppException.FromError(OperationsErrors.PolicyNotFound);
+
+        const string waivedActionType = "late_fee_waived";
+        if (string.Equals(dc.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase) ||
+            await db.DelinquencyActions.AnyAsync(a =>
+                a.DelinquencyCaseId == dc.Id &&
+                a.ActionType == waivedActionType, cancellationToken))
+        {
+            throw AppException.FromError(OperationsErrors.Conflict);
+        }
+
+        var oldStatus = dc.Status;
+        var now = DateTimeOffset.UtcNow;
+        dc.Status = DelinquencyCaseStatusConstants.Waived;
+        dc.ResolvedAt = now;
+
+        db.DelinquencyActions.Add(new DelinquencyAction
+        {
+            DelinquencyCaseId = dc.Id,
+            ActionType = waivedActionType,
+            Details = JsonSerializer.Serialize(new { reason, waivedBy = actorUserId }),
+            PerformedBy = actorUserId,
+            OccurredAt = now
+        });
+
+        await SaveWithAuditAsync(actorUserId, nameof(DelinquencyCase), dc.Id.ToString(),
+            JsonSerializer.Serialize(new { Status = oldStatus, AgreementId = agreementId }),
+            new { Status = dc.Status, AgreementId = agreementId, Reason = reason },
+            cancellationToken);
+
+        var today = GetBusinessToday();
+        var sinceDate = DateOnly.FromDateTime(dc.OpenedAt.UtcDateTime.AddHours(7));
+        return new OperationsDelinquentCaseDto
+        {
+            DelinquencyCaseId = dc.Id,
+            AgreementId = dc.AgreementId,
+            AgreementNumber = dc.Agreement.AgreementNo,
+            FacilityId = dc.Agreement.FacilityId,
+            FacilityCode = dc.Agreement.Facility.Code,
+            FacilityName = dc.Agreement.Facility.Name,
+            CustomerId = dc.Agreement.CustomerId,
+            CustomerName = dc.Agreement.Customer?.FullName ?? string.Empty,
+            Status = dc.Status,
+            OverdueDays = Math.Max(0, today.DayNumber - sinceDate.DayNumber),
+            OverdueAmount = dc.OutstandingSnapshot,
+            LateFeeAmount = 0m,
+            IsWaived = true,
+            OpenedAt = dc.OpenedAt
+        };
+    }
+
+    public async Task<IReadOnlyList<OperationsCompensationClaimDto>> GetCompensationClaimsAsync(
+        long? facilityId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var ticketsQuery = db.SupportTickets
+            .AsNoTracking()
+            .Include(t => t.Facility)
+            .Include(t => t.Agreement)
+            .Include(t => t.Customer)
+            .Where(t => t.Category == TicketCategoryConstants.StoredItem ||
+                        t.Subject.ToLower().Contains("bồi thường") ||
+                        t.Subject.ToLower().Contains("compensation"));
+
+        if (facilityId.HasValue)
+            ticketsQuery = ticketsQuery.Where(t => t.FacilityId == facilityId.Value);
+
+        var tickets = await ticketsQuery
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+
+        var agreementIds = tickets.Where(t => t.AgreementId.HasValue).Select(t => t.AgreementId!.Value).Distinct().ToList();
+        var refundsByAgreement = await db.Refunds
+            .AsNoTracking()
+            .Where(r => r.Payment != null && r.Payment.TargetInvoice != null &&
+                        r.Payment.TargetInvoice.AgreementId != null &&
+                        agreementIds.Contains(r.Payment.TargetInvoice.AgreementId.Value))
+            .Select(r => new
+            {
+                AgreementId = r.Payment!.TargetInvoice!.AgreementId!.Value,
+                r.Amount,
+                r.Status,
+                r.RefundedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return tickets.Select(t =>
+        {
+            var paidRefund = t.AgreementId.HasValue
+                ? refundsByAgreement
+                    .Where(r => r.AgreementId == t.AgreementId.Value && r.Status == RefundStatusConstants.Completed)
+                    .OrderByDescending(r => r.RefundedAt)
+                    .FirstOrDefault()
+                : null;
+
+            return new OperationsCompensationClaimDto
+            {
+                TicketId = t.Id,
+                TicketCode = t.TicketNo,
+                FacilityId = t.FacilityId,
+                FacilityName = t.Facility.Name,
+                AgreementId = t.AgreementId,
+                AgreementNumber = t.Agreement?.AgreementNo,
+                CustomerName = t.Customer.FullName,
+                Subject = t.Subject,
+                Status = t.Status,
+                ClaimedAmount = null,
+                ApprovedAmount = paidRefund?.Amount,
+                PaidAmount = paidRefund?.Amount,
+                PaidAt = paidRefund?.RefundedAt,
+                CreatedAt = t.CreatedAt
+            };
+        }).ToList();
+    }
 }

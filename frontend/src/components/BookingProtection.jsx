@@ -4,7 +4,7 @@ import { Check, Crown, Gem, ShieldCheck, Upload, X, CheckCircle2 } from "lucide-
 import { Calendar } from "./ui/Calendar";
 import { PRICING_DURATION_OPTIONS } from "../domain/usecases/pricingBookingFlow";
 import { useLanguage } from "../context/LanguageContext";
-import { coverageOptions, plans } from "../domain/usecases/bookingProtection";
+import { coverageOptions } from "../domain/usecases/bookingProtection";
 import "../styles/booking-protection.css";
 
 export function BookingDate({ date, today, onChange, en }) {
@@ -64,12 +64,12 @@ async function prepareProof(file) {
   } finally { image.close(); canvas.width = canvas.height = 0; }
 }
 
-export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, setBusy, en, showMissing = false}) {
+export function BookingProtection({plans, draft, patch, rate, proofs, setProofs, busy, setBusy, en, showMissing = false}) {
   const {formatCurrency:money} = useLanguage();
   const [fileErrors, setFileErrors] = useState([]);
   const input = useRef(null);
   const valueInputRef = useRef(null);
-  const {selected, recommended, maximum} = coverageOptions(draft.declaredValue, draft.insurancePlan);
+  const {selected, recommended, maximum} = coverageOptions(draft.declaredValue, draft.insurancePlan, plans);
   const fullMoney = amount => en ? amount.toLocaleString("en-US")+" VND" : amount.toLocaleString("vi-VN")+" đồng";
   function changeValue(e) {
     const el = e.target;
@@ -79,7 +79,7 @@ export function BookingProtection({draft, patch, rate, proofs, setProofs, busy, 
     const leadingZerosRemoved = raw.replace(/\D/g, "").length - raw.replace(/\D/g, "").replace(/^0+/, "").length;
     const digitsBeforeCaret = Math.max(0, digitsBeforeRaw.length - Math.min(digitsBeforeRaw.length, leadingZerosRemoved));
     const declaredValue = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, 15);
-    const current = coverageOptions(declaredValue, draft.insurancePlan).selected;
+    const current = coverageOptions(declaredValue, draft.insurancePlan, plans).selected;
     patch({declaredValue, insurancePlan: current?.code ?? null});
     const formatted = declaredValue ? Number(declaredValue).toLocaleString(en ? "en-US" : "vi-VN") : "";
     requestAnimationFrame(() => {

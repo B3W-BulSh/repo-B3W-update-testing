@@ -121,18 +121,18 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await bookingPage.expectBlocked(banned);
   });
 
-  test("chọn 'GoBox lấy tận nhà' thì không thanh toán online được và khách được dẫn sang yêu cầu tư vấn", async ({ bookingPage }) => {
+  test("'GoBox lấy tận nhà' bị khóa và gắn nhãn Coming soon", async ({ bookingPage }) => {
     const page = bookingPage.page;
     await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ" });
     await bookingPage.chooseGoods("Đồ nội thất");
     await bookingPage.chooseMoveInToday();
     await expect(bookingPage.toQuote).toBeEnabled();
 
-    // #91, after PR #110: pickup is a delivery option on the details step. Online payment is blocked
-    // and the customer gets a consultation request instead of a dead end.
-    await page.getByRole("radio", { name: /GoBox lấy tận nhà/ }).check();
-    await expect(page.getByRole("textbox", { name: "Địa chỉ lấy hàng" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Yêu cầu tư vấn lấy hàng" })).toBeVisible();
-    await bookingPage.expectBlocked("Chọn 'Tự mang đến kho' để thanh toán trực tuyến");
+    // #237 (FB9): home pickup replaced the #91 consultation flow with a locked "Coming soon" option,
+    // so the customer cannot pick it and the pickup address form never opens.
+    const pickup = page.getByRole("radio", { name: /GoBox lấy tận nhà/ });
+    await expect(pickup).toBeDisabled();
+    await expect(page.locator(".booking-delivery-option.is-locked")).toContainText("Coming soon");
+    await expect(page.getByRole("textbox", { name: "Địa chỉ lấy hàng" })).toHaveCount(0);
   });
 });

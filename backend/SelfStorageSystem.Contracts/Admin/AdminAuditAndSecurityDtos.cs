@@ -73,12 +73,35 @@ public class AdminLoginHistoryReportDto
     public AdminLoginSecuritySummaryDto Summary { get; set; } = new();
 }
 
+public class AdminDashboardQueryParameters
+{
+    public long? FacilityId { get; set; }
+    public long? UnitTypeId { get; set; }
+    public DateOnly? From { get; set; }
+    public DateOnly? To { get; set; }
+}
+
+public class AdminMonthlyRevenueTrendDto
+{
+    public string Month { get; set; } = string.Empty;
+    public decimal GrossReceipts { get; set; }
+    public decimal RentalRevenue { get; set; }
+    public decimal InsurancePremium { get; set; }
+    public decimal FeeIncome { get; set; }
+    public decimal Refunded { get; set; }
+    public decimal NetRevenue { get; set; }
+}
+
 public class AdminDashboardOverviewDto
 {
     public AdminRevenueKpiDto RevenueKpi { get; set; } = new();
     public AdminOccupancyKpiDto OccupancyKpi { get; set; } = new();
     public AdminUserKpiDto UserKpi { get; set; } = new();
     public List<AdminFacilityOccupancyBreakdownDto> FacilityBreakdown { get; set; } = new();
+    public List<AdminMonthlyRevenueTrendDto> MonthlyTrend { get; set; } = new();
+    public double RenewalRate { get; set; }
+    public int RenewedAgreements { get; set; }
+    public int EndedAgreements { get; set; }
 }
 
 public sealed class RevenueBreakdownDto

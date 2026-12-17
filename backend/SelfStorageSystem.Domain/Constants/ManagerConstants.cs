@@ -3,6 +3,7 @@ namespace SelfStorageSystem.Domain.Constants;
 public static class ManagerConstants
 {
     public const string ManagerOrAdmin = "facility_manager,system_administrator,business_operations_manager,manager,admin";
+    public const string ManagerOrOperations = "facility_manager,business_operations_manager,manager";
 
     public const string DefaultMapMetadata = "{}";
     public const string DefaultActionDetails = "{}";

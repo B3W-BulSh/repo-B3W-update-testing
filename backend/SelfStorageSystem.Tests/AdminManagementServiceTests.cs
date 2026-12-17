@@ -838,7 +838,7 @@ public class AdminManagementServiceTests
         var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
             adminService.AssignStaffToFacilityAsync(request, adminUserId: 1));
 
-        Assert.Equal(AdminErrors.InvalidAssignmentRole.Code, ex.Error.Code);
+        Assert.Equal(AdminErrors.UserMissingAssignmentRole.Code, ex.Error.Code);
     }
 
     [Fact]

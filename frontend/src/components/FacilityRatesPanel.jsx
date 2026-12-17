@@ -29,7 +29,7 @@ const emptyForm = () => ({ unitTypeId: "", monthlyRate: "", depositAmount: "", b
 const emptyRangeForm = () => ({ unitTypeId: "", minMonthlyRate: "", maxMonthlyRate: "", validFrom: todayLocal() });
 
 // #157 & #219: facility rates + price ranges (FR-4-03) for the selected facility.
-export default function FacilityRatesPanel({ facilityId, canEdit }) {
+export default function FacilityRatesPanel({ facilityId, canEdit, readService = managerService }) {
   const [rates, setRates] = useState([]);
   const [priceRanges, setPriceRanges] = useState([]);
   const [unitTypes, setUnitTypes] = useState([]);
@@ -50,8 +50,8 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     setLoadError("");
     try {
       const [ratesRes, rangesRes] = await Promise.all([
-        facilityId ? managerService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE }) : Promise.resolve([]),
-        managerService.getPriceRanges().catch(() => []),
+        facilityId ? readService.getPricingRates(facilityId, { pageSize: PAGINATION.BATCH_PAGE_SIZE }) : Promise.resolve([]),
+        readService.getPriceRanges(),
       ]);
       setRates(ratesRes?.items ?? (Array.isArray(ratesRes) ? ratesRes : []));
       setPriceRanges(Array.isArray(rangesRes) ? rangesRes : []);
@@ -60,7 +60,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
     } finally {
       setLoading(false);
     }
-  }, [facilityId]);
+  }, [facilityId, readService]);
 
   useEffect(() => {
     load();
@@ -188,6 +188,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit }) {
         </p>
       </div>
 
+      {!canEdit && <p className="text-sm text-slate-600">Chỉ BOM được điều chỉnh giá thuê và khung giá.</p>}
       {canEdit && (
         <form onSubmit={submit} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-6">
           <label className="text-xs font-medium md:col-span-2">

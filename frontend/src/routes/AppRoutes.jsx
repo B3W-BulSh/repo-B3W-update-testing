@@ -43,6 +43,8 @@ const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 
 // Lazy-loaded staff portal
 const StaffDashboard = lazy(() => import("../pages/StaffDashboard"));
+const AdminUnitTypesPage = lazy(() => import("../pages/AdminUnitTypesPage"));
+const AdminDelinquentAndClaimsPage = lazy(() => import("../pages/AdminDelinquentAndClaimsPage"));
 const StaffInspectionsPage = lazy(() => import("../pages/StaffInspectionsPage"));
 
 // Lazy-loaded management & operations portal
@@ -215,8 +217,8 @@ function AppRoutes() {
           {/* Protected management portal: shared layout chrome for Manager & Admin */}
           <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...ADMIN_ROLES]} />}>
           <Route element={<AdminLayouts />}>
-            {/* Manager operations console: accessible to Facility Managers & System Administrators */}
-            <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...ADMIN_ROLES]} />}>
+            {/* Manager operations console: accessible to Facility Managers only */}
+            <Route element={<RequireAuth allowedRoles={MANAGER_ROLES} />}>
               <Route path="/manager/dashboard" element={<ManagerDashboard />} />
               <Route path="/manager/dashboard/attention" element={<ManagerDashboard />} />
               <Route path="/manager/dashboard/handovers" element={<RouteAlias to="/manager/reservations" />} />
@@ -246,6 +248,9 @@ function AppRoutes() {
               <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/pricing" element={<ManagerPricing />} />
               <Route path="/ops/policies" element={<AdminPoliciesPage />} />
+              <Route path="/ops/unit-types" element={<AdminUnitTypesPage />} />
+              <Route path="/ops/delinquent" element={<AdminDelinquentAndClaimsPage initialTab="delinquent" />} />
+              <Route path="/ops/compensation" element={<AdminDelinquentAndClaimsPage initialTab="claims" />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}

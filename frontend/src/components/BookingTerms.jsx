@@ -1,11 +1,11 @@
+import { useInsurancePlans } from "../hooks/useInsurancePlans";
 import { useEffect, useRef, useState } from "react";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { createPortal } from "react-dom";
 import { Gavel, ChevronDown, Receipt, CalendarX, KeyRound, Package, ShieldCheck, CalendarPlus, ClipboardCheck, Clock, Wallet, Handshake, Check } from "lucide-react";
-import { plans } from "../domain/usecases/bookingProtection";
 import "../styles/booking-terms.css";
 
-function sections(t, money) {
+function sections(t, money, plans) {
   return [
     [Receipt, t("Thanh toán & tiền cọc","Payment & deposit"),
       t("Thanh toán trước khi hết thời gian giữ chỗ trên đơn. Nếu chưa thanh toán khi hết hạn, ô kho sẽ được mở lại cho khách khác.","Pay before the hold expires or the unit will be released."),
@@ -44,10 +44,11 @@ function sections(t, money) {
   ];
 }
 
-export default function BookingTerms({en, onClose, onAccept}) {
+export default function BookingTerms({plans: provided, en, onClose, onAccept}) {
+  const { plans, planError, retry } = useInsurancePlans(provided);
   const t = (vi,eng) => en ? eng : vi;
   const money = value => Number(value).toLocaleString(en ? "en-US" : "vi-VN") + t(" đồng"," VND");
-  const items = sections(t,money);
+  const items = sections(t,money,plans);
   const dialog = useRef(null);
   const body = useRef(null);
   const [read,setRead] = useState(false);
@@ -74,6 +75,7 @@ export default function BookingTerms({en, onClose, onAccept}) {
   return createPortal(<dialog ref={dialog} className="booking-terms" data-lenis-prevent aria-labelledby="bt-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <header><Gavel size={24}/><h2 id="bt-title">{t("Điều khoản thuê kho & xử lý tài sản","Rental & property handling terms")}</h2></header>
     <div className="bt-body" ref={body} tabIndex={0} onScroll={checkEnd}>
+      {planError && <p role="alert">{t("Không tải được các gói bảo hiểm.", "Could not load protection plans.")} <button type="button" onClick={retry}>{t("Thử lại", "Retry")}</button></p>}
       <div className="bt-index"><b>{t("Mục lục","Contents")}</b>
         <button type="button" onClick={()=>setExpanded(items.map(()=>!all))}>{all?t("Thu gọn tất cả","Collapse all"):t("Mở tất cả","Expand all")}</button>
       </div>
@@ -89,7 +91,7 @@ export default function BookingTerms({en, onClose, onAccept}) {
     <footer>
       {onAccept && <span role="status">{!read && t("Cuộn đến cuối để đồng ý","Scroll to the end to accept")}</span>}
       <button type="button" onClick={onClose}>{t("Đóng","Close")}</button>
-      {onAccept && <button type="button" disabled={!read} onClick={onAccept}><Check size={17}/>{t("Tôi đồng ý","I agree")}</button>}
+      {onAccept && <button type="button" disabled={!read || !plans.length} onClick={onAccept}><Check size={17}/>{t("Tôi đồng ý","I agree")}</button>}
     </footer>
   </dialog>,document.body);
 }

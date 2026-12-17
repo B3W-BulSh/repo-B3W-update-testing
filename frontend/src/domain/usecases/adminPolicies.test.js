@@ -6,8 +6,11 @@ import {
   canActivatePolicy,
   canReusePolicy,
   formatPolicyDate,
+  parsePolicyFormValues,
   policyRangeLabel,
   policyStateLabel,
+  serializePolicyFormValues,
+  validatePolicyFormValues,
 } from "./adminPolicies.js";
 
 test("policyRangeLabel treats validTo as exclusive (last day is the day before)", () => {
@@ -41,9 +44,41 @@ test("only scheduled versions of applied types can be activated; only expired on
 });
 
 test("every applied type has default content that is a JSON object", () => {
-  assert.deepEqual(APPLIED_POLICY_TYPES, ["overdue", "rental_terms", "renewal", "deposit", "cancellation"]);
+  assert.deepEqual(APPLIED_POLICY_TYPES, ["overdue", "rental_terms", "renewal", "deposit", "cancellation", "insurance"]);
   for (const type of APPLIED_POLICY_TYPES) {
     const parsed = JSON.parse(DEFAULT_POLICY_CONTENT[type]);
     assert.equal(typeof parsed, "object");
   }
+});
+
+test("parsePolicyFormValues and serializePolicyFormValues round-trip all policy types", () => {
+  const deposit = parsePolicyFormValues("deposit", '{"deposit_months":2}');
+  assert.equal(deposit.deposit_months, 2);
+  assert.equal(serializePolicyFormValues("deposit", deposit), '{"deposit_months":2}');
+
+  const cancel = parsePolicyFormValues("cancellation", '{"full_refund_min_days":7,"partial_refund_min_days":2,"partial_refund_percent":40}');
+  assert.equal(cancel.full_refund_min_days, 7);
+  assert.equal(cancel.partial_refund_min_days, 2);
+  assert.equal(cancel.partial_refund_percent, 40);
+  assert.equal(
+    serializePolicyFormValues("cancellation", cancel),
+    '{"full_refund_min_days":7,"partial_refund_min_days":2,"partial_refund_percent":40}',
+  );
+
+  const renewal = parsePolicyFormValues("renewal", '{"invoice_days_before_expiry":10,"min_months":2,"max_months":6}');
+  assert.equal(renewal.invoice_days_before_expiry, 10);
+  assert.equal(renewal.min_months, 2);
+  assert.equal(renewal.max_months, 6);
+
+  const overdue = parsePolicyFormValues("overdue", '{"grace_days":5,"default_after_days":45}');
+  assert.equal(overdue.grace_days, 5);
+  assert.equal(overdue.default_after_days, 45);
+});
+
+test("validatePolicyFormValues enforces FR-4-06 bounds", () => {
+  assert.notEqual(validatePolicyFormValues("deposit", { deposit_months: 4 }), "");
+  assert.equal(validatePolicyFormValues("deposit", { deposit_months: 2 }), "");
+  assert.notEqual(validatePolicyFormValues("cancellation", { full_refund_min_days: 2, partial_refund_min_days: 5, partial_refund_percent: 50 }), "");
+  assert.notEqual(validatePolicyFormValues("renewal", { invoice_days_before_expiry: 7, min_months: 6, max_months: 3 }), "");
+  assert.notEqual(validatePolicyFormValues("overdue", { grace_days: 40, default_after_days: 30 }), "");
 });

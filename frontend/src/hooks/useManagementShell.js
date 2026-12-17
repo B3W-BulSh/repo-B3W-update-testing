@@ -84,8 +84,10 @@ export function useManagementShell() {
     badge: "BIZ-OPS",
     items: [
       { id: "ops-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/ops/facilities" },
+      { id: "ops-unit-types", label: label("Loại ô kho", "Unit Types"), icon: "category", to: "/ops/unit-types" },
       { id: "ops-pricing", label: t("nav.pricing", "Pricing & Fee Rules"), icon: "payments", to: "/ops/pricing" },
       { id: "ops-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/ops/policies" },
+      { id: "ops-delinquent", label: label("Quá hạn & Bồi thường", "Overdue & Claims"), icon: "receipt_long", to: "/ops/delinquent" },
     ],
   };
 
