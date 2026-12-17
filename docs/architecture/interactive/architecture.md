@@ -54,7 +54,7 @@ Chỉ chạy local: SQL Server, `localhost`, nhánh `dev`. Từ 18/12/2026 nhóm
 
 ### Đăng nhập (POST /api/v1/auth/login) (Local (dev))
 
-5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; tài khoản bị khóa vẫn cần lưu ý phiên cũ (FR-8-06).
+5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; mỗi request kiểm tra lại trạng thái tài khoản, nên tài khoản bị khóa bị từ chối ngay cả khi JWT cũ chưa hết hạn (FR-8-06, `Program.cs` `OnTokenValidated`).
 
 ```mermaid
 sequenceDiagram

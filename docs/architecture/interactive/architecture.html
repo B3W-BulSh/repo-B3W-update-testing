@@ -1115,7 +1115,7 @@
 const flows = {
   login: {
     name: "Đăng nhập (POST /api/v1/auth/login)",
-    note: "5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; tài khoản bị khóa vẫn cần lưu ý phiên cũ (FR-8-06).",
+    note: "5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; mỗi request kiểm tra lại trạng thái tài khoản, nên tài khoản bị khóa bị từ chối ngay cả khi JWT cũ chưa hết hạn (FR-8-06, Program.cs OnTokenValidated).",
     steps: [
       {
         from: "web", to: "api", color: "--c-user",
