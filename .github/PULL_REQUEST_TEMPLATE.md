@@ -40,4 +40,6 @@ Mức rủi ro (PR chạm nhiều loại thì chọn mức cao nhất):
 - [ ] Không commit secret (`appsettings.json`, `.env*`), không dữ liệu cá nhân thật
 - [ ] Không xoá test, không nới assert; `Quarantine` hoặc `test.fail` có số issue
 - [ ] Đổi API hoặc hành vi: đã cập nhật `docs/upstream/` hoặc SRS, hoặc đã mở issue
-- [ ] Đổi `database/`: chạy được khi cài mới, khi nâng cấp, và chạy lại lần hai không lỗi
+- [ ] Đã chạy kiểm tra theo `AGENTS.md` mục 3 và ghi số pass/fail ở "Bằng chứng tự kiểm"
+- [ ] Đổi `database/`: chạy được khi cài mới, khi nâng cấp, và chạy lại lần hai không lỗi; script mới đã thêm vào danh sách trong `scripts/sync-team-db.ps1`
+- [ ] Không thêm file báo cáo, ghi chú QA hay kế hoạch theo ngày hoặc theo PR (kết quả ghi vào PR này)

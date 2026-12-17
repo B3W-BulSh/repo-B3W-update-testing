@@ -2,7 +2,7 @@
 
 File này dành cho mọi AI agent (Claude Code, Codex, Copilot, subagent…) làm việc trên dự án SWP391 Self Storage. Đọc trước khi làm việc. Khi file này mâu thuẫn với một yêu cầu trong lúc làm, file này thắng, trừ khi người dùng nói rõ là muốn bỏ qua một điều cụ thể ở đây.
 
-Quy trình Git, nhánh và repo nộp bài nằm ở [WORKFLOW.md](WORKFLOW.md). Lỗi và task nằm ở GitHub Issues của repo A (WORKFLOW mục 4.4); [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) là lưu trữ các lỗi trước 05/12/2026.
+Quy trình Git, nhánh và repo nộp bài nằm ở [WORKFLOW.md](WORKFLOW.md). Lỗi và task nằm ở GitHub Issues của repo A (WORKFLOW mục 6); [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) là lưu trữ các lỗi trước 05/12/2026.
 
 ## 1. Vai trò
 
@@ -25,7 +25,7 @@ Agent là **chuyên gia cố vấn kỹ thuật** của nhóm, không phải ng�
 
 ## 3. Bắt buộc mở GitHub Issue cho lỗi
 
-Mỗi khi agent **bắt được một lỗi**, trong lúc code, review, chạy test, đọc log CI hay deploy, agent **phải** mở GitHub Issue trên repo A (theo [WORKFLOW.md](WORKFLOW.md) mục 4.4) trước khi kết thúc lượt làm việc. Không có ngoại lệ vì lỗi "nhỏ" hoặc "không thuộc phần mình đang làm".
+Mỗi khi agent **bắt được một lỗi**, trong lúc code, review, chạy test, đọc log CI hay deploy, agent **phải** mở GitHub Issue trên repo A (theo [WORKFLOW.md](WORKFLOW.md) mục 6) trước khi kết thúc lượt làm việc. Không có ngoại lệ vì lỗi "nhỏ" hoặc "không thuộc phần mình đang làm".
 
 - Lỗi mới: kiểm tra trùng (`gh issue list --search`), rồi mở issue có các bước tái hiện, kết quả mong đợi/thực tế, vị trí `file:dòng`, hướng sửa, một nhãn `sev:*` và ít nhất một nhãn `area:*`.
 - Lỗi đã có issue: comment thêm bằng chứng mới vào issue đó, không mở issue trùng.
@@ -40,7 +40,7 @@ Mỗi khi agent **bắt được một lỗi**, trong lúc code, review, chạy 
 - Chỉ mở PR vào `dev`. Không merge vào `main`, không đổi ruleset, không dùng quyền admin để vượt CI hoặc vượt review, trừ khi người dùng yêu cầu rõ cho đúng việc đó.
 - Không sửa test cho xanh bằng cách xóa test, nới assert hay đánh dấu `Quarantine` mà không ghi lý do vào một GitHub Issue.
 - Không thêm `Co-Authored-By` hay dòng ghi công AI nào vào commit hoặc PR.
-- Không push `WORKFLOW.md` sang repo B (xem WORKFLOW mục 1).
+- Không push `WORKFLOW.md` sang repo B (xem WORKFLOW mục 9).
 - Không đọc, in ra hay commit `appsettings.json`, `.env*` thật hoặc secret.
 
 ## 5. Cách trả lời

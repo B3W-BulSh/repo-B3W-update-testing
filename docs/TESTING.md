@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test-core-demo.ps1
 ## Luồng nâng cao (cần dữ liệu/sandbox riêng)
 
 - Thanh toán xác nhận → khách lấy mã Check-in trong Kho của tôi → Staff đã được giao đơn xác minh mã, đối chiếu giấy tờ gốc và kiểm tra ô → bàn giao → hợp đồng active và kho occupied.
-- Thử thêm xác minh thủ công, khách đến sau giờ dự kiến và nhân viên được phân công lại. Xem [mã Check-in](qa/flow2-check-in-215.md) và [phân công khi khách đến muộn](qa/assignment-211.md).
+- Thử thêm xác minh thủ công, khách đến sau giờ dự kiến và nhân viên được phân công lại. Xem [mã Check-in](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/qa/flow2-check-in-215.md) và [phân công khi khách đến muộn](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/qa/assignment-211.md).
 - Với database hiện có, chạy hai migration trong database theo thứ tự Migration_CheckIn_Code.sql rồi Migration_CheckIn_Assignment_Time.sql trước khi cập nhật API. Không reset dữ liệu đang sử dụng.
 - Khai báo/sửa hàng; ticket sự cố; đề xuất phí; yêu cầu đổi kho; check-out/refund.
 - Ghi trạng thái trước/sau mỗi bước. Webhook gửi lặp không được tạo thanh toán/phân bổ trùng.

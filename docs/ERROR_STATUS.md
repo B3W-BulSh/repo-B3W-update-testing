@@ -268,4 +268,4 @@ npm run dev        # cổng mặc định 5174 (vite.config.js)
 
 ## Ghi chú tích hợp GoBox 07/12/2026
 
-Issue #28 là nguồn trạng thái release. Báo cáo code/test: [2026-12-07-customer-release.md](reports/2026-12-07-customer-release.md). Giữ nguyên danh mục lưu trữ và liên kết issue bên trên; không cấp thêm mã E-xx cho các sửa cuối. PR #9 cần CI head mới, một người duyệt và merge dev trước khi đóng #28.
+Issue #28 là nguồn trạng thái release. Báo cáo code/test: [2026-12-07-customer-release.md](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/reports/2026-12-07-customer-release.md). Giữ nguyên danh mục lưu trữ và liên kết issue bên trên; không cấp thêm mã E-xx cho các sửa cuối. PR #9 cần CI head mới, một người duyệt và merge dev trước khi đóng #28.

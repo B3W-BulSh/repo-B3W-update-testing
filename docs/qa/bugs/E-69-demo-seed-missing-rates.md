@@ -7,7 +7,7 @@
 | Ưu tiên (urgency) | P1 trước demo 08/12 (cần trước code freeze 12:00 ngày 07/12) |
 | Phần | Dữ liệu: `database/GoBox_SQLServer_CleanInstall.sql` (seed), kịch bản demo |
 | Tần suất | Luôn luôn trên DB dựng bằng `scripts/setup-local.ps1` |
-| Tìm thấy | 05/12/2026, phiên 1 của [charter trước demo](../exploratory/2026-12-05-pre-demo-smoke.md) |
+| Tìm thấy | 05/12/2026, phiên 1 của [charter trước demo](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/qa/exploratory/2026-12-05-pre-demo-smoke.md) |
 
 ## Môi trường
 

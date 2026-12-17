@@ -7,7 +7,7 @@
 | Ưu tiên (urgency) | P2 trước demo, P1 trước khi nối luồng 5 bước. Luồng `/storage-detail` đang dùng để demo không bị, vì FE gửi `storageUnitId` |
 | Phần | BE: `CustomerReservationService.CreateReservationAsync` |
 | Tần suất | Luôn luôn, 2/2 lần chạy |
-| Tìm thấy | 05/12/2026, phiên 1 của [charter trước demo](../exploratory/2026-12-05-pre-demo-smoke.md) |
+| Tìm thấy | 05/12/2026, phiên 1 của [charter trước demo](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/qa/exploratory/2026-12-05-pre-demo-smoke.md) |
 
 ## Môi trường
 

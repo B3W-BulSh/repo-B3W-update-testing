@@ -73,7 +73,7 @@ Ruleset của `dev` không bật "Require review from Code Owners", nên `CODEOW
 - Luôn làm trước bước 5. QA report chỉ có giá trị khi commit đã test là commit đầu PR và không thiếu commit nào của `dev`.
 - Nếu sau QA có PR khác vào `dev`: CI chạy lại khi nhánh được cập nhật. Chỉ chạy lại QA khi PR mới vào `dev` đụng cùng vùng (cùng thư mục, hoặc cùng `backend/` hay `database/`).
 
-**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được. Một thành viên khác phải duyệt ([WORKFLOW.md](../../WORKFLOW.md) mục 4.2, bước 8). Tài liệu này không cho phép dùng quyền admin để vượt bước duyệt.
+**Tester là tác giả trên GitHub:** PR do agent làm dưới tài khoản Tester thì Tester không tự Approve được. Một thành viên khác phải duyệt ([WORKFLOW.md](../../WORKFLOW.md) mục 5). Tài liệu này không cho phép dùng quyền admin để vượt bước duyệt.
 
 ## 4. Duyệt UX (PR có cờ U)
 

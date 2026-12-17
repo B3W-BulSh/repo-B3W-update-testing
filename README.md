@@ -4,7 +4,7 @@
 
 Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tailwind CSS) của hệ thống Self Storage.
 
-> **Trước khi commit hoặc push**, đọc [WORKFLOW.md](WORKFLOW.md): quy trình làm việc giữa repo này (toàn bộ code) và repo nộp theo ngày `SWP_BL3W_FULL`.
+> **Mỗi phiên làm việc** theo checklist ở [AGENTS.md](AGENTS.md): pull `dev`, đồng bộ database, graphify, test trước khi push. Quy trình đầy đủ (PR, review, issue, repo nộp theo ngày `SWP_BL3W_FULL`): [WORKFLOW.md](WORKFLOW.md).
 
 ## Cấu trúc
 
@@ -19,10 +19,14 @@ Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tai
 │   └── SelfStorageSystem.Tests/           Unit + HTTP integration + E2E tests
 ├── frontend/         React 19 + Vite ("vaultspace-fe")
 ├── database/         SQL Server scripts
-├── docs/             SRS, ROADMAP, TESTING, BASELINE_VERIFICATION, ERROR_STATUS, TECH_STACK_ASSESSMENT, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN
+├── docs/             SRS, ROADMAP, TESTING, ERROR_STATUS (lưu trữ), TECH_STACK_ASSESSMENT, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN
+│   ├── design/       HOME_CORE (chuẩn UI)
+│   ├── qa/           pr-quality-gate, real-payment-demo
 │   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
-├── scripts/          setup-local.ps1
-└── WORKFLOW.md       Quy trình làm việc với 2 repository (dành cho thành viên và AI agent)
+├── scripts/          setup-local.ps1, sync-team-db.ps1, qa/ (qa-pr.ps1, qa-cleanup.ps1)
+├── AGENTS.md         Checklist mỗi phiên cho người và AI agent
+├── SOUL.md           Ràng buộc cho AI agent
+└── WORKFLOW.md       Quy trình nhóm: nhánh, PR, review, issue, release, repo B
 ```
 
 ## Yêu cầu
