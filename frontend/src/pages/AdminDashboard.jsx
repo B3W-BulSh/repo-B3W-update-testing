@@ -227,6 +227,39 @@ export default function AdminDashboard({ section = "overview" }) {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
+  const [facilityId, setFacilityId] = useState("");
+  const [unitTypeId, setUnitTypeId] = useState("");
+  const [periodPreset, setPeriodPreset] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [filterOptions, setFilterOptions] = useState({ facilities: [], unitTypes: [] });
+
+  useEffect(() => {
+    adminDashboardService.getFilterOptions().then(setFilterOptions).catch(() => {});
+  }, []);
+
+  const handlePresetChange = (preset) => {
+    setPeriodPreset(preset);
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const fmt = (d) => d.toLocaleDateString("en-CA");
+    if (preset === "month") {
+      setFromDate(fmt(new Date(y, m, 1)));
+      setToDate(fmt(now));
+    } else if (preset === "quarter") {
+      const qStart = Math.floor(m / 3) * 3;
+      setFromDate(fmt(new Date(y, qStart, 1)));
+      setToDate(fmt(now));
+    } else if (preset === "year") {
+      setFromDate(fmt(new Date(y, 0, 1)));
+      setToDate(fmt(now));
+    } else {
+      setFromDate("");
+      setToDate("");
+    }
+  };
+
   const reload = useCallback(() => {
     setLoading(true);
     setError("");
@@ -236,7 +269,7 @@ export default function AdminDashboard({ section = "overview" }) {
   useEffect(() => {
     let active = true;
     adminDashboardService
-      .getOverview()
+      .getOverview({ facilityId, unitTypeId, from: fromDate, to: toDate })
       .then((data) => {
         if (active) setOverview(data);
       })
@@ -249,7 +282,7 @@ export default function AdminDashboard({ section = "overview" }) {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, facilityId, unitTypeId, fromDate, toDate]);
 
   useEffect(() => {
     window.addEventListener("admin-data-changed", reload);
@@ -284,7 +317,40 @@ export default function AdminDashboard({ section = "overview" }) {
             {label(...descriptions[section])}
           </p>
         </div>
-        <div className="reference-toolbar-actions">
+        <div className="reference-toolbar-actions flex-wrap">
+          <select
+            aria-label={label("Lọc cơ sở", "Filter facility")}
+            value={facilityId}
+            onChange={(e) => setFacilityId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="">{label("Tất cả cơ sở", "All facilities")}</option>
+            {filterOptions.facilities.map((f) => (
+              <option key={f.id} value={f.id}>{f.code} — {f.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label={label("Lọc loại kho", "Filter unit type")}
+            value={unitTypeId}
+            onChange={(e) => setUnitTypeId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="">{label("Tất cả loại kho", "All unit types")}</option>
+            {filterOptions.unitTypes.map((ut) => (
+              <option key={ut.id} value={ut.id}>{ut.code} — {ut.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label={label("Kỳ lọc", "Period")}
+            value={periodPreset}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="all">{label("Toàn kỳ", "All time")}</option>
+            <option value="month">{label("Tháng này", "This month")}</option>
+            <option value="quarter">{label("Quý này", "This quarter")}</option>
+            <option value="year">{label("Năm nay", "This year")}</option>
+          </select>
           {section === "facilities" && <><label className="reference-search">
             <Search size={16} strokeWidth={1.8} className="text-slate-400" />
             <input
@@ -374,8 +440,11 @@ export default function AdminDashboard({ section = "overview" }) {
                 detail={label("So sánh theo tháng và tổng doanh thu", "Monthly comparison and total revenue")}
                 icon={ChartNoAxesCombined} to={`${portal}/revenue`} linkLabel={label("Xem doanh thu", "View revenue")} />
               <SummaryCard label={label("Tỷ lệ lấp đầy", "Occupancy rate")} value={occupancy.systemOccupancyRate} type="rate"
-                detail={label("Phân bố trạng thái ô kho toàn hệ thống", "System-wide unit status distribution")}
+                detail={label("Công suất trên các ô đang vận hành (trừ bảo trì)", "Occupied over operational units (excl. maintenance)")}
                 icon={Boxes} to={`${portal}/capacity`} linkLabel={label("Xem công suất", "View capacity")} />
+              <SummaryCard label={label("Tỷ lệ gia hạn", "Renewal rate")} value={overview?.renewalRate ?? 0} type="rate"
+                detail={`${overview?.renewedAgreements ?? 0} ${label("gia hạn", "renewed")} / ${(overview?.renewedAgreements ?? 0) + (overview?.endedAgreements ?? 0)} ${label("đến hạn", "total")}`}
+                icon={RefreshCw} to={`${portal}/revenue`} linkLabel={label("Xem xu hướng 12 tháng", "View 12m trend")} />
             </div>}
 
             {/* Revenue Card (Royal Blue accent) */}
@@ -444,6 +513,48 @@ export default function AdminDashboard({ section = "overview" }) {
             </section>}
 
             {section === "revenue" && revenue.lifetime && <RevenueBreakdown revenue={revenue} label={label} />}
+
+            {section === "revenue" && Array.isArray(overview?.monthlyTrend) && overview.monthlyTrend.length > 0 && (
+              <section className="reference-card lg:col-span-2" aria-labelledby="trend-title">
+                <div className="reference-card-heading">
+                  <div>
+                    <h2 id="trend-title">{label("Xu hướng doanh thu 12 tháng", "12-Month Revenue Trend")}</h2>
+                    <p className="reference-muted">
+                      {label("Tỷ lệ gia hạn", "Renewal rate")}: <strong>{format(overview?.renewalRate ?? 0, "rate")}</strong>{" "}
+                      ({overview?.renewedAgreements ?? 0} / {(overview?.renewedAgreements ?? 0) + (overview?.endedAgreements ?? 0)})
+                    </p>
+                  </div>
+                </div>
+                <div className="reference-table-scroll">
+                  <table className="reference-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{label("Tháng", "Month")}</th>
+                        <th scope="col">{label("Thực thu", "Gross Receipts")}</th>
+                        <th scope="col">{label("Tiền thuê", "Rental Revenue")}</th>
+                        <th scope="col">{label("Bảo hiểm", "Insurance")}</th>
+                        <th scope="col">{label("Phụ phí", "Fees")}</th>
+                        <th scope="col">{label("Hoàn tiền", "Refunded")}</th>
+                        <th scope="col">{label("Doanh thu ròng", "Net Revenue")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.monthlyTrend.map((m) => (
+                        <tr key={m.month}>
+                          <td><strong>{m.month}</strong></td>
+                          <td>{format(m.grossReceipts, "money")}</td>
+                          <td>{format(m.rentalRevenue, "money")}</td>
+                          <td>{format(m.insurancePremium, "money")}</td>
+                          <td>{format(m.feeIncome, "money")}</td>
+                          <td>{format(m.refunded, "money")}</td>
+                          <td><strong>{format(m.netRevenue, "money")}</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
             {/* Occupancy Donut Chart */}
             {section === "capacity" && <OccupancyChart occupancy={occupancy} />}

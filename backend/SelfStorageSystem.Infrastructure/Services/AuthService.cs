@@ -804,21 +804,22 @@ public class AuthService : IAuthService
 
         var permissions = CapabilitiesService.ResolvePermissionsForRoles(rawRoles);
         var now = DateTimeOffset.UtcNow;
-        var assignedFacilityIds = canonicalRoles.Any(r =>
-                r.Equals("Staff", StringComparison.OrdinalIgnoreCase))
-            ? await _dbContext.StaffFacilityAssignments
+        var isGlobalFacilityRole = canonicalRoles.Any(r =>
+            r.Equals("BusinessOperationsManager", StringComparison.OrdinalIgnoreCase) ||
+            r.Equals("Admin", StringComparison.OrdinalIgnoreCase));
+        var assignedFacilityIds = isGlobalFacilityRole
+            ? await _dbContext.Facilities
                 .AsNoTracking()
-                .Where(a => a.EmployeeId == user.Id && a.StartsAt <= now && (a.EndsAt == null || a.EndsAt > now))
-                .Select(a => a.FacilityId)
-                .Distinct()
+                .Select(f => f.Id)
                 .ToListAsync(cancellationToken)
             : canonicalRoles.Any(r =>
-                r.Equals("Manager", StringComparison.OrdinalIgnoreCase) ||
-                r.Equals("BusinessOperationsManager", StringComparison.OrdinalIgnoreCase) ||
-                r.Equals("Admin", StringComparison.OrdinalIgnoreCase))
-                ? await _dbContext.Facilities
+                r.Equals("Staff", StringComparison.OrdinalIgnoreCase) ||
+                r.Equals("Manager", StringComparison.OrdinalIgnoreCase))
+                ? await _dbContext.StaffFacilityAssignments
                     .AsNoTracking()
-                    .Select(f => f.Id)
+                    .Where(a => a.EmployeeId == user.Id && a.StartsAt <= now && (a.EndsAt == null || a.EndsAt > now))
+                    .Select(a => a.FacilityId)
+                    .Distinct()
                     .ToListAsync(cancellationToken)
                 : new List<long>();
 

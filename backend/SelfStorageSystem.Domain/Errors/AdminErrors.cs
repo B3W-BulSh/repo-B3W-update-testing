@@ -40,6 +40,9 @@ public static class AdminErrors
     public static readonly Error InvalidAssignmentRole =
         Error.Validation("Admin.InvalidAssignmentRole", "Invalid assignment role. Only 'facility_staff' or 'facility_manager' are allowed.");
 
+    public static readonly Error UserMissingAssignmentRole =
+        Error.Validation("Admin.UserMissingAssignmentRole", "The specified user does not have the required 'facility_staff' or 'facility_manager' role for this assignment.");
+
     public static readonly Error InvalidAssignmentDates =
         Error.Validation("Admin.InvalidAssignmentDates", "The end date of the assignment must be after the start date.");
 

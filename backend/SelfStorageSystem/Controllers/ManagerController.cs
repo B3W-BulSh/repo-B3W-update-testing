@@ -13,7 +13,7 @@ namespace SelfStorageSystem.Controllers;
 
 [ApiController]
 [Route("api/manager")]
-[Authorize(Roles = ManagerConstants.ManagerOrAdmin)]
+[Authorize(Roles = ManagerConstants.ManagerOrOperations)]
 public class ManagerController : ControllerBase
 {
     private readonly IFacilityManagerService _managerService;
@@ -691,40 +691,6 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Cap nhat / thiet lap bieu gia thue moi cho loai kho tai co so.
-    /// Chi danh rieng cho system_administrator (Manager chi co quyen xem GET).
-    /// </summary>
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
-    [HttpPut("facilities/{facilityId:long}/pricing/rates")]
-    [HttpPut("pricing/rates")]
-    [ProducesResponseType(typeof(ApiResponse<OperationsRateDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> UpsertFacilityRate(
-        [FromRoute] long? facilityId,
-        [FromBody] OperationsUpsertRateRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        if (!isSystemAdmin)
-            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Chỉ Quản lý vận hành kinh doanh (BOM) hoặc Quản trị viên hệ thống (Admin) mới có quyền chỉnh sửa biểu giá."));
-
-        if (facilityId.HasValue)
-        {
-            request.FacilityId = facilityId.Value;
-        }
-
-        await _managerService.ValidateFacilityAccessAsync(request.FacilityId, userId, isSystemAdmin, cancellationToken);
-
-        var result = await _operationsService.UpsertRateAsync(request, userId, cancellationToken);
-        return Ok(ApiResponse<OperationsRateDto>.Ok(result, "Facility rate saved successfully."));
-    }
-
-    /// <summary>
     /// Đồng bộ biểu giá hàng loạt cho cơ sở theo diện tích / loại kho.
     /// </summary>
     [HttpPost("facilities/{facilityId:long}/pricing/rates/bulk-sync")]
@@ -817,7 +783,7 @@ public class ManagerController : ControllerBase
     /// Tạo mới chiến dịch khuyến mãi / voucher cho cơ sở.
     /// </summary>
     [HttpPost("promotions")]
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPromotionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
@@ -849,7 +815,7 @@ public class ManagerController : ControllerBase
     /// Kích hoạt hoặc tạm ngưng chương trình khuyến mãi.
     /// </summary>
     [HttpPut("promotions/{id:long}/status")]
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPromotionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]

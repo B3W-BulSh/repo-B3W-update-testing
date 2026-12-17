@@ -22,4 +22,10 @@ public interface IBusinessOperationsService
     Task<IReadOnlyList<OperationsPolicyVersionDto>> GetPolicyVersionsAsync(string? policyType, CancellationToken cancellationToken = default);
     Task<OperationsPolicyVersionDto> CreatePolicyVersionAsync(OperationsCreatePolicyVersionRequest request, long actorUserId, CancellationToken cancellationToken = default);
     Task<OperationsPolicyVersionDto> ActivatePolicyVersionAsync(long id, long actorUserId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<OperationsUnitTypeDto>> GetUnitTypesAsync(CancellationToken cancellationToken = default);
+    Task<OperationsUnitTypeDto> CreateUnitTypeAsync(OperationsUpsertUnitTypeRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<OperationsUnitTypeDto> UpdateUnitTypeAsync(long id, OperationsUpsertUnitTypeRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<OperationsDelinquentCaseDto>> GetDelinquentCasesAsync(long? facilityId = null, string? status = null, CancellationToken cancellationToken = default);
+    Task<OperationsDelinquentCaseDto> WaiveLateFeeAsync(long agreementId, OperationsWaiveLateFeeRequest request, long actorUserId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<OperationsCompensationClaimDto>> GetCompensationClaimsAsync(long? facilityId = null, CancellationToken cancellationToken = default);
 }

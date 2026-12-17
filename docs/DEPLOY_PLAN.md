@@ -179,6 +179,7 @@ Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test`
 - `MailSettings__Host`, `__Port`, `__SenderEmail`, `__SenderName`, `__Username`, `__Password`, `__EnableSsl`: gửi OTP và email xác nhận/nhắc hạn. Thiếu thì đăng ký tài khoản mới lỗi trên Staging/Production (xem hướng dẫn SMTP bên dưới)
 - `GoogleAuthSettings__ClientId`: đăng nhập Google
 - `SecuritySettings__QrSigningKey`: khóa ký mã QR (mã Check-in 8 ký tự dùng cơ chế riêng); để trống thì dùng `JwtSettings__Secret`
+- `Logging__LogLevel__Microsoft.AspNetCore`: đặt `Warning` để tránh log `Microsoft.AspNetCore.Hosting.Diagnostics` ở mức `Information` ghi kèm query string `?access_token=<JWT>` của SignalR (#259; backend đã có bộ lọc mặc định trong `Program.cs` và `appsettings.example.json`)
 
 **Không cần:** `MediaSettings__PublicBaseUrl`. URL ảnh lấy theo host của request, và Dockerfile đã bật `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nên link là `https://`.
 

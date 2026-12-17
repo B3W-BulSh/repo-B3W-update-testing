@@ -583,6 +583,17 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
         };
     }
 
+    public async Task<IReadOnlyList<InsurancePlanDto>> GetInsurancePlansAsync(CancellationToken cancellationToken = default)
+    {
+        var plans = await BookingPolicy.ResolvePlansAsync(
+            db,
+            PolicyVersionHelper.GetBusinessToday(),
+            cancellationToken);
+        return plans
+            .Select(p => new InsurancePlanDto(p.Code, p.Label, p.MonthlyFee, p.Limit))
+            .ToList();
+    }
+
 
     private static DateOnly GetBusinessDate(string? timezone, DateTimeOffset utcNow)
     {

@@ -15,21 +15,46 @@ internal sealed class RevenueReport
     public RevenueBreakdownDto LastMonth { get; } = new();
     public decimal DepositHeld => Lifetime.OpeningDeposit + Lifetime.DepositCollected - Lifetime.DepositReturned - Lifetime.DepositApplied;
 
+    public List<(string Month, RevenueBreakdownDto Breakdown)> MonthlyTrend { get; }
+
     private readonly DateOnly _today = BusinessDate.Today();
+    private readonly DateOnly? _from;
+    private readonly DateOnly? _to;
+
+    private RevenueReport(DateOnly? from = null, DateOnly? to = null)
+    {
+        _from = from;
+        _to = to;
+        MonthlyTrend = Enumerable.Range(0, 12)
+            .Select(offset =>
+            {
+                var monthDate = new DateOnly(_today.Year, _today.Month, 1).AddMonths(offset - 11);
+                return ($"{monthDate:yyyy-MM}", new RevenueBreakdownDto());
+            })
+            .ToList();
+    }
 
     private void Post(DateTimeOffset instant, Action<RevenueBreakdownDto> entry)
     {
         var date = BusinessDate.FromInstant(instant);
         if (date > _today) return;
-        entry(Lifetime);
+        if ((!_from.HasValue || date >= _from.Value) && (!_to.HasValue || date <= _to.Value))
+            entry(Lifetime);
         var monthsAgo = (_today.Year - date.Year) * 12 + _today.Month - date.Month;
         if (monthsAgo == 0) entry(ThisMonth);
         if (monthsAgo == 1) entry(LastMonth);
+        if (monthsAgo >= 0 && monthsAgo < 12) entry(MonthlyTrend[11 - monthsAgo].Breakdown);
     }
 
-    public static async Task<RevenueReport> CalculateAsync(SelfStorageDbContext db, long? facilityId, CancellationToken ct)
+    public static async Task<RevenueReport> CalculateAsync(
+        SelfStorageDbContext db,
+        long? facilityId,
+        CancellationToken ct,
+        long? unitTypeId = null,
+        DateOnly? from = null,
+        DateOnly? to = null)
     {
-        var report = new RevenueReport();
+        var report = new RevenueReport(from, to);
         var invoices = db.Invoices.AsNoTracking()
             .Where(i => i.Payments.Any(p => p.Status == PaymentConstants.StatusSucceeded));
         var moves = db.MoveOutRequests.AsNoTracking().Where(m => m.FinalizedAt != null);
@@ -38,6 +63,13 @@ internal sealed class RevenueReport
             invoices = invoices.Where(i => (i.Agreement != null && i.Agreement.FacilityId == facilityId)
                 || (i.Reservation != null && i.Reservation.FacilityId == facilityId));
             moves = moves.Where(m => m.Agreement.FacilityId == facilityId);
+        }
+        if (unitTypeId.HasValue)
+        {
+            invoices = invoices.Where(i =>
+                (i.Agreement != null && i.Agreement.UnitAllocations.Any(a => a.StorageUnit.UnitTypeId == unitTypeId.Value)) ||
+                (i.Reservation != null && i.Reservation.UnitTypeId == unitTypeId.Value));
+            moves = moves.Where(m => m.Agreement.UnitAllocations.Any(a => a.StorageUnit.UnitTypeId == unitTypeId.Value));
         }
 
         // One balance per booking, including invoices issued after check-in.
