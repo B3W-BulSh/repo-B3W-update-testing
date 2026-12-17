@@ -33,6 +33,7 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 | Cổng chất lượng PR, script `qa-pr.ps1` | [qa/pr-quality-gate.md](qa/pr-quality-gate.md) |
 | E2E Playwright | [frontend/e2e/README.md](../frontend/e2e/README.md) |
 | Demo chuyển khoản thật với giảng viên | [qa/real-payment-demo.md](qa/real-payment-demo.md) |
+| Test case theo luồng (Flow 0–8, 112 TC) | [qa/test-cases/README.md](qa/test-cases/README.md) |
 | Test case chi tiết (Excel) | [qa/test-cases/SelfStorage_Test_Case_Detailed.xlsx](qa/test-cases/SelfStorage_Test_Case_Detailed.xlsx) |
 
 ## Deploy và lưu trữ
