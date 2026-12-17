@@ -94,7 +94,7 @@ The system lets a self-storage company with several facilities:
 ### 1.4 References
 - Teacher's topic description (project name, 5 actors, main features, Flows 1–7).
 - [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md), [API_CONTRACT.md](API_CONTRACT.md), [DB_SCHEMA.md](DB_SCHEMA.md): original design documents.
-- [docs/ROADMAP.md](ROADMAP.md), [docs/qa/TESTING.md](qa/TESTING.md), [BASELINE_VERIFICATION.md, archived](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/BASELINE_VERIFICATION.md): known gaps, business-rule bugs and baseline test results.
+- [docs/BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md), [docs/qa/TESTING.md](qa/TESTING.md), [BASELINE_VERIFICATION.md, archived](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/BASELINE_VERIFICATION.md): known gaps, business-rule bugs and baseline test results.
 
 ### 1.5 Priority levels
 - **Must have:** Flows 1–5. The product is not acceptable without them.
@@ -787,7 +787,7 @@ Each NFR has a measurable criterion and a status checked on `dev` (`206fe44`, 14
 | NFR-14 | Email OTP: 6 digits, valid 10 minutes, resend after 60 seconds or more, at most 5 requests per hour, and after 5 wrong codes the OTP is locked for 15 minutes. Unit PIN: BR-ACC-01 (5 wrong PINs → 15-minute lock). | **Met.** `OtpSettings.cs` defaults; `RentalPolicyConstants.DefaultMaxFailedPinAttempts` 5, `DefaultPinLockoutDurationMinutes` 15; test `OtpAntiSpamTests.cs` |
 | NFR-15 | After 5 failed password logins for one account within 15 minutes, the system shall refuse further logins for that account for 15 minutes, and record each attempt (FR-C-07). | **Not met.** `AuthService.LoginAsync` records failed attempts in `LoginHistory` but does not limit them; no rate limiter in `Program.cs` |
 | NFR-16 | The frontend bundle shall contain no secret. Only public values are allowed: API URL, Google client ID, map embed key, app name. Bank account data for QR payment comes from the backend. Real `appsettings.json` and `.env` files are not in the repository. | **Met.** `import.meta.env` uses `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_MAPS_EMBED_API_KEY`, `VITE_APP_NAME`, `VITE_DEFAULT_CURRENCY`, `VITE_API_TIMEOUT_MS`; `constants/sepayConfig.js` has no default account (#107). Note: the access token is kept in `localStorage`, so an XSS bug could read it |
-| NFR-17 | In production, all browser and API traffic shall use HTTPS. Plain HTTP requests shall be redirected or refused. Every API response shall carry the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy`. | **Partly.** Security headers: `SecurityHeadersMiddleware.cs`. HTTPS depends on the hosting platform (`docs/DEPLOY_PLAN.md`); the app has no `UseHttpsRedirection` or `UseHsts`, and `RequireHttpsMetadata = false` (`Program.cs:241`). The deployed host was not checked |
+| NFR-17 | In production, all browser and API traffic shall use HTTPS. Plain HTTP requests shall be redirected or refused. Every API response shall carry the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy`. | **Partly.** Security headers: `SecurityHeadersMiddleware.cs`. HTTPS depends on the hosting platform (no deployment since 18/12/2026: the team runs the product on local machines only); the app has no `UseHttpsRedirection` or `UseHsts`, and `RequireHttpsMetadata = false` (`Program.cs:241`). The deployed host was not checked |
 | NFR-18 | The payment webhook shall reject a request without the correct SePay API key with 401, and compare keys in constant time. | **Met.** `WebhooksV1Controller.cs:30-70` (`CryptographicOperations.FixedTimeEquals`) |
 | NFR-19 | CORS shall allow only the configured frontend origins (production, staging, local development). | **Partly.** `Program.cs:168-190` also allows any `*.vercel.app` origin with credentials when origins are configured |
 
@@ -820,7 +820,7 @@ Each NFR has a measurable criterion and a status checked on `dev` (`206fe44`, 14
 | ID | Requirement and measurable criterion | Status and evidence |
 |---|---|---|
 | NFR-06 | Background jobs (hold expiry, lifecycle: renewal, overdue, late fee, suspension; transfer expiry) shall run every 60 seconds or less (transfer expiry: every few minutes), be safe to run again, and do missed work at the next run after a restart. An error in one run shall be logged and shall not stop the next run. | **Met** for the loop and error handling: `StorageLifecycleBackgroundService.cs:39-61`, `ReservationHoldExpiryWorker.cs:24-45`, `TransferExpiryWorker.cs:35-56`. Idempotency of late fees tested (`Phase3Group2Flow3And6Tests.cs:308`). No alert when a job fails again and again |
-| NFR-07 | Production shall be up 99 % of desk hours per month. The database shall be backed up daily, and a restore shall be tested once before the release. | **Not verified.** Depends on the hosting plan (`docs/DEPLOY_PLAN.md`) |
+| NFR-07 | Production shall be up 99 % of desk hours per month. The database shall be backed up daily, and a restore shall be tested once before the release. | **Not verified.** Depends on a hosting plan (no deployment since 18/12/2026: the team runs the product on local machines only) |
 | NFR-24 | The API shall expose a health endpoint that returns 200 when the API and the database are reachable, for the hosting platform's checks. | **Not met.** No health endpoint in `Program.cs`; `HealthCheckTests.cs` checks nothing |
 | NFR-25 | A failed notification email shall not roll back the business operation that sent it (payment, check-in, refund). The failure is logged. | **Not verified.** `EmailService` logs and rethrows on failure (`EmailService.cs:122`); callers were not checked |
 
@@ -898,7 +898,7 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The 17/12/2026 review updates roles, pricing, vouchers and revenue for #246 with dev `095803f`. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](qa/TESTING.md).
+Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The 17/12/2026 review updates roles, pricing, vouchers and revenue for #246 with dev `095803f`. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md) and [TESTING.md](qa/TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
