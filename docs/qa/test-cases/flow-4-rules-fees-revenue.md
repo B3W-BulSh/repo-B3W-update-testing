@@ -1,6 +1,6 @@
 # Test Cases: Flow 4 — Business Rules, Fee Management & Revenue Monitoring
 
-- **Baseline:** `dev` @ `206fe44` (bao gồm `#159` đặt giá theo ngày hiệu lực, `#158` deposit months policy, `#156` renewal policy, `#150` exclusive `valid_to`)
+- **Baseline:** `dev` @ `206fe44`; các TC ghi trong `#311` rà lại trên `dev` @ `1cba986` (19/12/2026). Bao gồm (bao gồm `#159` đặt giá theo ngày hiệu lực, `#158` deposit months policy, `#156` renewal policy, `#150` exclusive `valid_to`)
 - **Nguồn:** `docs/SRS.md` (§4.4 `FR-4-01`..`FR-4-13`, `UC-17`..`UC-21`, `BR-FIN-01,03,04`)
 - **Tài khoản mẫu:** `operations@example.test` (BOM), `administrator@example.test` (Admin), `manager.hcm@example.test` (FM), `customer.one@example.test` (mật khẩu `1`)
 
@@ -11,7 +11,7 @@
 | ID | Title | Type | Preconditions | Steps | Test data | Expected result | Priority | Actual result | Note |
 |---|---|---|---|---|---|---|---|---|---|
 | TC-F4-01 | BOM tạo, chỉnh sửa và vô hiệu hóa cơ sở (`FR-4-01`) | Happy path | Đăng nhập `operations@example.test` (hoặc `administrator@example.test`) | 1. Tạo cơ sở mới với tên, mã, địa chỉ, giờ mở cửa (`07:00–21:00`)<br>2. Sửa thông tin giờ mở cửa<br>3. Vô hiệu hóa (`inactive`) cơ sở thử nghiệm này | Mã cơ sở: `HCM-TEST`; Giờ: `07:00–21:00` | Cơ sở tạo/sửa thành công; sau khi `inactive`, cơ sở không nhận đặt chỗ mới trên catalog nhưng hợp đồng cũ (nếu có) không bị hủy | High |  |  |
-| TC-F4-02 | Quản lý danh mục loại kho (`storage-categories`) và kiểm tra trùng tên / giá trị ≤ 0 | Negative | Đăng nhập `operations@example.test` | 1. Thử tạo loại kho trùng tên với loại đã có<br>2. Thử tạo loại kho với diện tích `0` hoặc giá ≤ `0`<br>3. Tạo loại kho hợp lệ với tên duy nhất và thông số > `0` | Trùng tên: `Standard Small`; Âm: `area = 0` | Trùng tên và giá trị ≤ `0` bị từ chối (`400`); dữ liệu hợp lệ được tạo thành công | Med |  |  |
+| TC-F4-02 | Quản lý danh mục loại kho (`api/admin/unit-types`): trùng mã/tên, kích thước ≤ 0 và quyền BOM (`FR-4-02`) | Negative | Đăng nhập `operations@example.test` | 1. Gửi `POST /api/admin/unit-types` trùng mã `STD-S` hoặc trùng tên `Kho thường Nhỏ`<br>2. Gửi loại kho có `widthM = 0` (hoặc `areaM2 ≤ 0`)<br>3. Tạo loại kho hợp lệ với mã và tên chưa có, kích thước > `0`<br>4. Dùng token `administrator@example.test` gửi lại bước 3 | Trùng: `STD-S` / `Kho thường Nhỏ`; Sai: `widthM = 0` | Bước 1 trả `409` (`Operations.Conflict`); bước 2 trả `422`; bước 3 tạo thành công; bước 4 trả `403` (chỉ BOM được tạo, sửa loại kho) | Med |  | Endpoint `storage-categories` đã gỡ (`#252`). Giá thuê nằm ở bảng giá cơ sở, không thuộc loại kho |
 | TC-F4-03 | BOM đặt bảng giá cơ sở theo ngày hiệu lực trên `/ops/pricing` (#159) | Happy path | Đăng nhập `operations@example.test`; có khung giá hợp lệ cho loại kho | 1. Mở `/ops/pricing`, chọn cơ sở `HCM-TD` và loại kho<br>2. Nhập giá thuê tháng nằm trong khung giá, phí đặt chỗ và ngày bắt đầu áp dụng (`valid_from`)<br>3. Không nhập tiền cọc để kiểm tra mặc định từ BOM policy (`#158`) rồi Lưu | `monthlyRate = 100000` (hoặc trong khung); `valid_from = today` | Lưu thành công; nếu bỏ trống cọc, hệ thống tự tính `deposit = monthlyRate × deposit_months` (`#158`); báo giá mới áp dụng mức giá này | High |  |  |
 | TC-F4-04 | Từ chối giá cơ sở nằm ngoài khung giá BOM (`BR-FIN-03`, `FR-4-03`) | Business-rule | Khung giá loại kho quy định `min = 700.000`, `max = 1.300.000` | 1. Mở `/ops/pricing`, nhập giá thuê tháng `2.000` (thấp hơn min) hoặc `5.000.000` (cao hơn max)<br>2. Bấm Lưu | `monthlyRate = 2000` (khi chưa sửa `price_ranges`) | Hệ thống từ chối (`400`) với thông báo vượt ngoài khung giá cho phép của loại kho | High |  |  |
 | TC-F4-05 | Thay đổi giá không ảnh hưởng đến reservation/hợp đồng đã tạo (`FR-4-04`) | Business-rule | Đã có reservation/agreement tạo ở mức giá cũ `100.000 đ/tháng` | 1. BOM cập nhật bảng giá cơ sở lên `150.000 đ/tháng` từ hôm nay<br>2. Kiểm tra hóa đơn/giá của reservation và hợp đồng cũ<br>3. Tạo báo giá cho reservation mới | Giá cũ `100.000`; Giá mới `150.000` | Đơn/hợp đồng cũ giữ nguyên `MonthlyRateSnapshot = 100.000 đ`; reservation mới áp dụng `150.000 đ` | High |  |  |
@@ -41,7 +41,8 @@
   - `FR-4-01`..`FR-4-04` / `UC-17`, `UC-19`, `BR-FIN-03` (`#159`, `#150`): `TC-F4-01`..`TC-F4-06`
   - `FR-4-05`..`FR-4-09` / `UC-18`, `UC-20`, `BR-FIN-01`, `BR-FIN-04` (`#156`, `#158`, `#162`): `TC-F4-07`..`TC-F4-09`
   - `FR-4-10`..`FR-4-13` / `UC-21`: `TC-F4-10`..`TC-F4-12`
-- **Gaps & Rủi ro trên `dev` @ `206fe44`:**
-  - **Khung giá (`FR-4-03`):** BOM chỉnh khung giá tại /ops/pricing. Đặt giá nhanh trên mặt bằng dùng khung hiệu lực của loại kho.
+  - `FR-4-17`..`FR-4-20`: `TC-F4-13`..`TC-F4-17`
+- **Gaps & Rủi ro (rà lại trên `dev` @ `1cba986`):**
+  - **Khung giá (`FR-4-03`):** SRS ghi ✅; e2e `frontend/e2e/admin/ops-pricing-ranges.spec.js` kiểm BOM xem khung giá trên `/ops/pricing`. Chưa kiểm lại cách chuẩn bị giá demo 5.000 đ. Đặt giá nhanh trên mặt bằng dùng khung hiệu lực của loại kho.
   - **Phân tách doanh thu (`FR-4-10`) & miễn phí trễ hạn cấp BOM (`FR-4-12`):** Theo `docs/SRS.md` §4.4, công thức 4 cột doanh thu (thuê, phí, hoàn, cọc đang giữ) và quyền BOM miễn phí trễ hạn toàn hệ thống chưa được xác minh đầy đủ.
   - **Chính sách `move_out`:** Đang bị khóa trong danh sách chính sách áp dụng ở `#156`/`#158`/`#162`.
