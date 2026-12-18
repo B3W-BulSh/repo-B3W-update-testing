@@ -1,12 +1,11 @@
-# Roadmap sửa nghiệp vụ — dễ trước, khó sau
+# Lộ trình sửa quy tắc nghiệp vụ BR-01 → BR-07 (dễ trước, khó sau)
 
 File này giữ **thứ tự và tiêu chí nghiệm thu** cho BR-01 → BR-07. **Trạng thái** từng BR lấy theo GitHub Issue có nhãn `business-rule` (BR chưa có issue: xem [ERROR_STATUS.md mục 3](ERROR_STATUS.md#3-lỗi-quy-tắc-nghiệp-vụ-br)), không theo các ô `[ ]` dưới đây.
 
 - Baseline ban đầu: `main`, commit `c3bab26` (01/12/2026). Kết quả kiểm tra baseline (đã chuyển vào lịch sử git): [BASELINE_VERIFICATION.md](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/BASELINE_VERIFICATION.md).
 - Cách làm: mỗi BR một nhánh `fix/br-0x-<tên>` tách từ `dev`, PR vào `dev` (xem [WORKFLOW.md](../WORKFLOW.md) mục 2–5). Nhánh `codex/business-rule-fixes` ghi trong bản khởi tạo không còn dùng.
-- Tình trạng 05/12/2026: cả 7 BR đều **Mở**. BR-07 mức Cao, cùng gốc với E-03, đã có issue [#25](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/25). BR-01 → BR-06 sẽ được mở issue khi bắt đầu làm.
-- Góp ý của giảng viên sau buổi demo 08/12 sẽ được bổ sung vào đây và mở thành GitHub Issue.
-- Quyết định nghiệp vụ ngày 06/12 cho Flow 1–5 (vai trò BOM, thanh toán SePay, gán ô, nhận kho, loại hàng): [design doc](srs/brainstorm/2026-12-06-demo-prd-design.md). Demo 08/12 chỉ chạy Flow 1–3; các quyết định này làm sau demo.
+- Tình trạng: theo GitHub Issue. BR-07 đã có issue [#25](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/25); BR-01 → BR-06 chưa có issue, mở issue trước khi bắt đầu sửa BR nào.
+- Quyết định nghiệp vụ ngày 06/12 cho Flow 1–5 (vai trò BOM, thanh toán SePay, gán ô, nhận kho, loại hàng): [design doc](srs/brainstorm/2026-12-06-demo-prd-design.md).
 
 ## 0. Chốt quy tắc và môi trường
 

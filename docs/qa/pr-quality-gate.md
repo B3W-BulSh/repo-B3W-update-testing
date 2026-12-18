@@ -120,6 +120,7 @@ Agent QA chỉ báo "sẵn sàng merge" khi có kết quả duyệt trên commit
 # Từ thư mục gốc repo A, PowerShell
 ./scripts/qa/qa-pr.ps1 -Pr 262              # phạm vi tự xác định từ file PR đổi
 ./scripts/qa/qa-pr.ps1 -Pr 262 -Scope All   # mức C: chạy mọi bước
+./scripts/qa/qa-pr.ps1 -Pr 262 -Scope Api   # kiểm lại nhanh: DB, dotnet test, Playwright API, không Vite
 ./scripts/qa/qa-pr.ps1 -Pr 262 -KeepEnv     # giữ backend và Vite để thử tay
 ./scripts/qa/qa-cleanup.ps1 -Name pr262     # dọn môi trường đã giữ
 ```
@@ -127,9 +128,17 @@ Agent QA chỉ báo "sẵn sàng merge" khi có kết quả duyệt trên commit
 Script không push, không merge, không sửa nhánh PR. Các bước:
 
 1. Tạo worktree tạm từ commit đầu PR và merge `dev` vào đó; dừng nếu có conflict.
-2. Xác định phạm vi theo file PR đổi so với `dev`.
+2. Xác định phạm vi bằng `-Scope`:
+   - `Auto` (mặc định): theo file PR đổi so với `dev`;
+   - `All`: `database/`, `backend/`, `frontend/` và e2e đầy đủ;
+   - `Database`: chỉ bước 3;
+   - `Backend`: chỉ bước 4, trên một DB tạm mới;
+   - `BackendDb`: bước 3 và 4;
+   - `Api`: bước 3, 4 và Playwright project `api`; không chạy Vite, Chromium.
+
+   `Database`, `Backend`, `BackendDb`, `Api` dùng để kiểm lại nhanh. Cổng chất lượng của từng mức (mục 2) vẫn chạy `Auto` hoặc `All`.
 3. `database/`: cài mới, chạy lại lần hai, và nâng cấp từ DB dựng bằng script của `dev`.
-4. `backend/`: `dotnet test` gồm LiveSql (bỏ `Quarantine`).
+4. `backend/`: `dotnet test` gồm LiveSql (bỏ `Quarantine`). Đã chạy bước 3 thì dùng lại DB vừa cài mới và chạy lại lần hai, không dựng DB thứ ba.
 5. `frontend/`: `npm ci`, lint, unit test, build.
 6. Có `backend/` hoặc `frontend/`: chạy backend (cổng 51393) và Vite (cổng 5181), rồi chạy Playwright project `chromium` và `api` với 4 worker (đổi bằng `-Workers`). Không chụp ảnh, không quay video. Khi Vite vừa khởi động mà chạy nhiều worker (16 worker trên máy 32 luồng), mỗi lần lại có test khác bị timeout. Với 4 worker, hai lần chạy từ Vite nguội đều pass.
 7. Dọn môi trường:

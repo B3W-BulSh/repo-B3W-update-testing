@@ -1,4 +1,4 @@
-# Hướng dẫn test baseline
+# Hướng dẫn test tay: dữ liệu demo, tài khoản test, smoke test
 
 ## Ghi nhận phiên test
 
