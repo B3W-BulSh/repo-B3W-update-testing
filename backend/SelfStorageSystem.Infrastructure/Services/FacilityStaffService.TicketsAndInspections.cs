@@ -665,6 +665,36 @@ public partial class FacilityStaffService : IFacilityStaffService
         decimal UnpaidRentOf(long? agreementId) =>
             agreementId.HasValue && unpaidRentByAgreement.TryGetValue(agreementId.Value, out var debt) ? debt : 0m;
 
+        // #308 (BR-OPS-02): load check-in handover photos and customer stored-item photos for side-by-side comparison at move-out.
+        var checkInPhotosByAgreement = agreementIds.Count == 0
+            ? new Dictionary<long, List<string>>()
+            : (await _dbContext.Inspections
+                .AsNoTracking()
+                .Where(i => i.AgreementId.HasValue
+                         && agreementIds.Contains(i.AgreementId.Value)
+                         && i.InspectionType.ToLower() == "check_in")
+                .SelectMany(i => i.InspectionItems
+                    .Where(it => it.PhotoUrl != null && it.PhotoUrl != "")
+                    .Select(it => new { AgreementId = i.AgreementId!.Value, PhotoUrl = it.PhotoUrl! }))
+                .ToListAsync(cancellationToken))
+                .GroupBy(x => x.AgreementId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.PhotoUrl).Distinct().ToList());
+
+        var storedItemPhotosByAgreement = agreementIds.Count == 0
+            ? new Dictionary<long, List<string>>()
+            : (await _dbContext.StoredItems
+                .AsNoTracking()
+                .Where(si => agreementIds.Contains(si.AgreementId) && si.PhotoUrl != null && si.PhotoUrl != "")
+                .Select(si => new { si.AgreementId, PhotoUrl = si.PhotoUrl! })
+                .ToListAsync(cancellationToken))
+                .GroupBy(x => x.AgreementId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.PhotoUrl).Distinct().ToList());
+
+        List<string> CheckInPhotosOf(long? agreementId) =>
+            agreementId.HasValue && checkInPhotosByAgreement.TryGetValue(agreementId.Value, out var list) ? list : [];
+        List<string> StoredItemPhotosOf(long? agreementId) =>
+            agreementId.HasValue && storedItemPhotosByAgreement.TryGetValue(agreementId.Value, out var list) ? list : [];
+
         var result = new List<StaffAssignedInspectionDto>();
 
         foreach (var m in moveOuts)
@@ -738,6 +768,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 RequestedMoveOutDate = m.RequestedMoveOutDate.ToString("yyyy-MM-dd"),
                 RefundAmount = refund,
                 PenaltyAmount = penalty,
+                CheckInPhotoUrls = CheckInPhotosOf(m.AgreementId),
+                StoredItemPhotoUrls = StoredItemPhotosOf(m.AgreementId),
                 HasDamage = totalDamage > 0,
                 RefundMethod = "bank_transfer",
                 CreatedAt = m.CreatedAt
@@ -785,6 +817,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 RequestedMoveOutDate = null,
                 RefundAmount = refund,
                 PenaltyAmount = penalty,
+                CheckInPhotoUrls = CheckInPhotosOf(insp.AgreementId),
+                StoredItemPhotoUrls = StoredItemPhotosOf(insp.AgreementId),
                 HasDamage = totalDamage > 0,
                 RefundMethod = "bank_transfer",
                 CreatedAt = insp.CreatedAt

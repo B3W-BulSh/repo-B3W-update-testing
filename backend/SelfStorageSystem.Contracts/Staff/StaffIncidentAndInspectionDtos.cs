@@ -175,6 +175,8 @@ public class StaffAssignedInspectionDto
     public string? RequestedMoveOutDate { get; set; }
     public decimal? RefundAmount { get; set; }
     public decimal? PenaltyAmount { get; set; }
+    public List<string> CheckInPhotoUrls { get; set; } = new();
+    public List<string> StoredItemPhotoUrls { get; set; } = new();
     public bool HasDamage { get; set; }
     public string? RefundMethod { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

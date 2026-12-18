@@ -171,7 +171,7 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         {
             ReservationId = rsvId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "999999999999", FullNameMatched = true },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good", Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good" }] }
+            Inspection = new CheckInInspectionInput { OverallCondition = "good", Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }] }
         });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, badCheckIn.StatusCode);
 
@@ -180,7 +180,7 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         {
             ReservationId = rsvId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = cccd, FullNameMatched = true },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good", Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good" }] }
+            Inspection = new CheckInInspectionInput { OverallCondition = "good", Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }] }
         });
         goodCheckIn.EnsureSuccessStatusCode();
         var checkedIn = (await goodCheckIn.Content.ReadFromJsonAsync<ApiResponse<ConfirmCheckInResponse>>(JsonOpts))!.Data!;

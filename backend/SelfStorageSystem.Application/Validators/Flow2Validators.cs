@@ -75,6 +75,14 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
             RuleFor(x => x.Inspection.Summary)
                 .MaximumLength(255);
 
+            // #308 (BR-OPS-02, FR-2-07): check-in inspection must have at least one item and at least one photo.
+            RuleFor(x => x.Inspection.Items)
+                .NotNull().WithMessage("At least one inspection item is required.")
+                .Must(items => items != null && items.Count > 0)
+                .WithMessage("At least one inspection item is required.")
+                .Must(items => items != null && items.Any(i => i != null && !string.IsNullOrWhiteSpace(i.PhotoUrl)))
+                .WithMessage("At least one inspection photo is required.");
+
             RuleForEach(x => x.Inspection.Items).ChildRules(item =>
             {
                 item.RuleFor(i => i.ItemName).NotEmpty().MaximumLength(150);

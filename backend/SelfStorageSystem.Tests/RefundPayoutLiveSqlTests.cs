@@ -107,7 +107,7 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
             ReservationId=id,
             IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},
-            Inspection=new CheckInInspectionInput {OverallCondition="good",Items=[new CheckInInspectionItemInput {ItemName="Door Lock",Condition="good"}]}
+            Inspection=new CheckInInspectionInput {OverallCondition="good",Items=[new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]}
         }));
         var agreement=confirmed.GetProperty("agreementId").GetInt64();
 
@@ -274,7 +274,7 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             },
             Inspection = new CheckInInspectionInput {
                 OverallCondition = "good",
-                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             }
         }));
         var agreementId = confirmed.GetProperty("agreementId").GetInt64();

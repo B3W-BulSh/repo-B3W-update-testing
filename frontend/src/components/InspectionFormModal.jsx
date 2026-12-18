@@ -290,6 +290,43 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
           </div>
         )}
 
+        {/* Ảnh đối chiếu trước khi trả kho (ảnh nhận kho + ảnh tài sản khách đã gửi) */}
+        {((inspection.checkInPhotoUrls?.length > 0) || (inspection.storedItemPhotoUrls?.length > 0)) && (
+          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+            <div className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+              Ảnh đối chiếu trước khi trả kho
+            </div>
+            {inspection.checkInPhotoUrls?.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-600">
+                  Ảnh hiện trạng ô kho lúc nhận kho ({inspection.checkInPhotoUrls.length})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {inspection.checkInPhotoUrls.map((url, idx) => (
+                    <div key={`ci-${url}-${idx}`} className="h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <ProtectedImage src={url} alt={`Nhận kho ${idx + 1}`} className="h-full w-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {inspection.storedItemPhotoUrls?.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-600">
+                  Ảnh đồ vật khách đã khai báo gửi kho ({inspection.storedItemPhotoUrls.length})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {inspection.storedItemPhotoUrls.map((url, idx) => (
+                    <div key={`si-${url}-${idx}`} className="h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <ProtectedImage src={url} alt={`Đồ khách gửi ${idx + 1}`} className="h-full w-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Checklist kiểm kê từng hạng mục (#242 / FB32) */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">

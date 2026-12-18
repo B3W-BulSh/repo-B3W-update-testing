@@ -126,7 +126,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
             {
                 OverallCondition = "good",
                 Summary = "Unit ready",
-                Items = [new CheckInInspectionItemInput { ItemName = "Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             },
             CustomerSignatureRef = "sig-cust",
             StaffSignatureRef = "sig-staff",

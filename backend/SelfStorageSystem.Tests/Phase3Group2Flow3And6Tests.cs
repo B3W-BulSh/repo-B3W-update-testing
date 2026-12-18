@@ -98,7 +98,7 @@ public class Phase3Group2Flow3And6HttpTests
             {
                 OverallCondition = "good",
                 Summary = "Clean",
-                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             },
             CustomerSignatureRef = "sig-c",
             StaffSignatureRef = "sig-s",
@@ -846,7 +846,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             {
                 OverallCondition = "good",
                 Summary = "Unit ready",
-                Items = [new CheckInInspectionItemInput { ItemName = "Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             },
             CustomerSignatureRef = "sig-cust",
             StaffSignatureRef = "sig-staff",
@@ -1111,7 +1111,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             {
                 OverallCondition = "good",
                 Summary = "Clean",
-                Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Door", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             },
             CustomerSignatureRef = "sig-c",
             StaffSignatureRef = "sig-s",

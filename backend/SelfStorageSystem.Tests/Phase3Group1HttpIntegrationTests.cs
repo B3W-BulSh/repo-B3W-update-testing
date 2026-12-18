@@ -558,7 +558,11 @@ public class Phase3Group1HttpIntegrationTests
         {
             ReservationId = rsv.ReservationId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200001234", FullNameMatched = true },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+            Inspection = new CheckInInspectionInput
+            {
+                OverallCondition = "good",
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
+            }
         });
         Assert.Equal(HttpStatusCode.Forbidden, unassignedConfirm.StatusCode);
 
@@ -639,7 +643,7 @@ public class Phase3Group1HttpIntegrationTests
             {
                 OverallCondition = "good",
                 Summary = "Unit clean",
-                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             },
             Notes = "Handover complete"
         });
@@ -663,7 +667,11 @@ public class Phase3Group1HttpIntegrationTests
         {
             ReservationId = rsv.ReservationId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200008901", FullNameMatched = true },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+            Inspection = new CheckInInspectionInput
+            {
+                OverallCondition = "good",
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
+            }
         });
         Assert.Equal(HttpStatusCode.Conflict, secondCheckIn.StatusCode);
 

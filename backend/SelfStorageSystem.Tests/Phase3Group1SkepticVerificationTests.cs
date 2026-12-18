@@ -165,7 +165,11 @@ public class Phase3Group1SkepticVerificationTests
             {
                 ReservationId = rsv.ReservationId,
                 IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200001234", FullNameMatched = true },
-                Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+                Inspection = new CheckInInspectionInput
+                {
+                    OverallCondition = "good",
+                    Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
+                }
             });
             confirmResp.EnsureSuccessStatusCode();
         }
@@ -834,7 +838,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         {
             ReservationId = idemRsv1.ReservationId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = await _fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"), FullNameMatched = true, Notes = "KYC matched" },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good", Summary = "Clean", Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }] },
+            Inspection = new CheckInInspectionInput { OverallCondition = "good", Summary = "Clean", Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }] },
             Notes = "Handover complete"
         });
         confirmResp.EnsureSuccessStatusCode();

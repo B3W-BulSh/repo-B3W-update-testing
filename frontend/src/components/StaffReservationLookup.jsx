@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
+import MediaUpload from "./MediaUpload";
+import ProtectedImage from "./ProtectedImage";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
 
 function formatMoney(value) {
@@ -85,6 +87,8 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
 
   // Active Counter Check-in Modal / Panel state
   const [checkInTarget, setCheckInTarget] = useState(null);
+  const [handoverPhotos, setHandoverPhotos] = useState([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [kycMethod, setKycMethod] = useState("government_id");
   const [documentNumber, setDocumentNumber] = useState("");
   const [fullNameMatched, setFullNameMatched] = useState(false);
@@ -184,7 +188,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   }, [searched, results, reservations, query, statusFilter, completedIds]);
 
   // #97: closing the KYC dialog also clears its error, so it does not reappear on the page behind.
-  const closeCheckIn = () => { resetIdentity(false); setCheckInTarget(null); setError(""); };
+  const closeCheckIn = () => { resetIdentity(false); setHandoverPhotos([]); setCheckInTarget(null); setError(""); };
 
   // Khóa cuộn trang phía sau khi mở hộp thoại chi tiết khách hàng hoặc form KYC & Bàn giao.
   useEffect(() => {
@@ -209,6 +213,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setKycNotes("");
     setOverallCondition("good");
     setChecklistItems(DEFAULT_CHECKLIST.map((x) => ({ ...x })));
+    setHandoverPhotos([]);
     setHandoverNotes("");
     setError("");
   }
@@ -265,10 +270,18 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       setError(L("Cần xác nhận họ tên giấy tờ khớp với khách hàng đặt chỗ.", "Confirm that the name on the ID matches the booking customer."));
       return;
     }
+    if (handoverPhotos.length === 0) {
+      setError(L("Vui lòng đính kèm ít nhất 1 ảnh hiện trạng ô kho trước khi bàn giao (BR-OPS-02).", "Attach at least 1 unit condition photo before handover (BR-OPS-02)."));
+      return;
+    }
 
     setSubmittingCheckIn(true);
     setError("");
     try {
+      const itemsWithPhotos = checklistItems.map((item, idx) => ({
+        ...item,
+        photoUrl: handoverPhotos[idx] || handoverPhotos[0],
+      }));
       const res = await staffCheckInApi.confirmCheckIn({
         reservationId: Number(checkInTarget.reservationId),
         overrideUnitId: null,
@@ -282,7 +295,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         inspection: {
           overallCondition,
           summary: handoverNotes.trim() || "Counter check-in inspection completed.",
-          items: checklistItems,
+          items: itemsWithPhotos,
         },
         notes: handoverNotes.trim() || undefined,
       });
@@ -664,6 +677,38 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   </label>
                 ))}
               </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-[#44546f]">
+                  {L("Ảnh hiện trạng ô kho khi bàn giao *", "Unit condition photos at handover *")}
+                </span>
+                <MediaUpload
+                  label={L("Tải ảnh hiện trạng ô kho", "Upload unit photos")}
+                  multiple
+                  disabled={!identityReady || submittingCheckIn}
+                  onUploadingChange={setUploadingPhoto}
+                  onUploaded={(uploaded) => {
+                    const url = uploaded?.url || (typeof uploaded === "string" ? uploaded : null);
+                    if (url) setHandoverPhotos((prev) => (prev.includes(url) ? prev : [...prev, url]));
+                  }}
+                />
+                {handoverPhotos.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {handoverPhotos.map((url, idx) => (
+                      <div key={url} className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-200">
+                        <ProtectedImage src={url} alt={`Check-in ${idx + 1}`} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setHandoverPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label={L("Xóa ảnh", "Remove photo")}
+                          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[10px] text-white"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#44546f]">
                 {L("Ghi chú bàn giao (tùy chọn)", "Handover note (optional)")}
                 <textarea
@@ -695,7 +740,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </button>
               <button
                 type="submit"
-                disabled={submittingCheckIn || !identityReady}
+                disabled={submittingCheckIn || uploadingPhoto || !identityReady || handoverPhotos.length === 0}
                 className="h-11 rounded-lg bg-[#0065ff] px-5 text-sm font-semibold text-white hover:bg-[#0052cc] disabled:opacity-50"
               >
                 {submittingCheckIn ? L("Đang kích hoạt...", "Activating...") : L("Hoàn tất bàn giao", "Complete handover")}

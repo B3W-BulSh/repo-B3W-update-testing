@@ -84,7 +84,7 @@ public class TransferAllocationStartLiveSqlTests : IClassFixture<SqlServerCleanI
             Inspection = new CheckInInspectionInput
             {
                 OverallCondition = "good",
-                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }]
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
             }
         }));
         var agreementId = confirmed.GetProperty("agreementId").GetInt64();
