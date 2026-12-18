@@ -1,18 +1,58 @@
 # Hướng dẫn cho AI agent
 
-Khi sửa giao diện, đọc [docs/design/HOME_CORE.md](docs/design/HOME_CORE.md) trước. Home hiện tại là chuẩn thiết kế mới, thay thế chỉ dẫn hình ảnh Genesis/Trello. Không hồi phục UI cũ. Customer/Staff áp dụng chuẩn mới; Manager/Admin chỉ đổi logo đến khi được duyệt tiếp.
+Điểm vào chung cho mọi agent (Claude Code, Codex, Copilot, Qoder…) và là checklist cho người. Claude Code nạp file này và [SOUL.md](SOUL.md) qua `CLAUDE.md`. Agent khác: đọc thêm [SOUL.md](SOUL.md) (bắt buộc). [WORKFLOW.md](WORKFLOW.md) là quy trình chi tiết cho người; chỉ mở mục cần dùng.
 
-Khi sửa thanh toán (SePay, VietQR, webhook, giá thuê demo), đọc [docs/qa/real-payment-demo.md](docs/qa/real-payment-demo.md) trước: giảng viên yêu cầu demo chuyển khoản thật 5.000–10.000 đ, webhook SePay xác nhận tự động. Agent không quét QR, không chuyển tiền, không nhập thông tin ngân hàng.
+## 1. Bắt đầu phiên (bắt buộc, theo thứ tự)
 
-Trước khi làm việc, đọc và tuân theo:
+1. **Lấy `dev` mới nhất.** Việc mới: `git switch dev`, `git pull --ff-only origin dev`, rồi `git switch -c <loại>/<tên>` (`feature`, `fix`, `docs`, `test`, `chore`). Tiếp tục nhánh cũ: `git fetch origin` rồi `git merge origin/dev` trước khi sửa.
+2. **Đồng bộ database** (máy có SQL Server):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/sync-team-db.ps1
+   ```
+   Máy chưa có `GoBox`: `scripts/setup-local.ps1 -InitializeDatabase`. Không chạy `-SeedOperationalFlows` trên `GoBox`; cần dữ liệu vận hành mẫu thì dựng database riêng theo [database/README.md](database/README.md). Agent không mở `appsettings.json`; người dùng tự kiểm tra `DefaultConnection`.
+3. **Đọc graphify trước khi đọc code:** chạy `graphify update .` (khoảng 12 giây, không gọi LLM), rồi dùng `graphify query "<câu hỏi>"`, `graphify def <tên>`, `graphify callers <tên>`, `graphify explain "<khái niệm>"`. Chỉ grep hoặc mở file ở những dòng graph đã chỉ ra. Máy chưa cài: [WORKFLOW.md](WORKFLOW.md) mục 1.
+4. Đọc issue hoặc PR của việc đang làm: `gh issue view <số>`, `gh pr view <số>`.
 
-- [SOUL.md](SOUL.md): vai trò cố vấn, nói đúng sự thật, không khen nịnh, bắt buộc mở GitHub Issue khi bắt được lỗi.
-- [WORKFLOW.md](WORKFLOW.md): quy trình nhánh, PR vào `dev`, CI, và quy tắc repo nộp bài.
+## 2. Trong khi làm
 
-## Tiêu đề PR
+- Một nhánh, một việc, một PR vào `dev`.
+- Sửa giao diện: đọc [docs/design/HOME_CORE.md](docs/design/HOME_CORE.md) trước. Customer/Staff theo chuẩn Home; Manager/Admin chỉ đổi logo cho tới khi được duyệt tiếp.
+- Sửa thanh toán (SePay, VietQR, webhook, giá demo): đọc [docs/qa/real-payment-demo.md](docs/qa/real-payment-demo.md). Agent không quét QR, không chuyển tiền, không nhập thông tin ngân hàng.
+- **Không tạo file báo cáo, ghi chú QA hay kế hoạch theo ngày hoặc theo PR trong repo.** Kết quả test, review, QA ghi vào comment PR hoặc issue. Tài liệu chỉ sửa ở file nguồn của chủ đề (mục 6); không tạo file mới khi đã có nơi chứa. Thêm file mới thì thêm một dòng vào [docs/README.md](docs/README.md) trong cùng PR.
+- Đổi API hoặc hành vi: cập nhật `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` hoặc `docs/SRS.md` trong cùng PR, hoặc mở issue.
+- Khi người dùng đưa bộ hướng dẫn `02-ba-requirements` và `05-qa-testing`: đối chiếu SRS, ghi tiêu chí chấp nhận và phạm vi ảnh hưởng, chạy hồi quy theo rủi ro, phân biệt dữ liệu giả lập với kiểm tra trực tiếp. Kết quả ghi vào PR.
 
-Trước khi push, chuẩn bị hoặc kiểm tra tiêu đề PR theo mẫu `[DD/MM][Tên] - Loại(phạm vi): Nội dung tổng quát`. Dùng `Fix` hoặc `Feature` với phạm vi `fe`, `be` hoặc `srs`. Xem ví dụ ở mục 4.2 của [WORKFLOW.md](WORKFLOW.md).
+## 3. Trước khi push (bắt buộc)
 
-## Đối chiếu yêu cầu và kiểm thử sau thay đổi
+1. `git fetch origin` rồi `git merge origin/dev`. Có thay đổi mới thì chạy lại bước 2.
+2. Chạy kiểm tra theo phần đã sửa. Báo kết quả bằng số pass/fail, không viết "chắc chạy được".
 
-Khi có hai bộ hướng dẫn `02-ba-requirements` và `05-qa-testing` do người dùng cung cấp, áp dụng `requirements-traceability-starter` và `regression-test-plan` cho các lần sửa tiếp theo. Đối chiếu SRS, ghi rõ tiêu chí chấp nhận và phạm vi ảnh hưởng. Chạy kiểm thử hồi quy theo rủi ro, ghi kết quả, lỗi còn mở và các ca cần thử tay trong tài liệu QA. Phân biệt dữ liệu giả lập với kiểm tra trực tiếp.
+| Đã sửa | Lệnh | Đạt khi |
+|---|---|---|
+| `backend/` | `dotnet build backend/SelfStorageSystem.sln`, rồi `dotnet test backend/SelfStorageSystem.sln --filter "Category!=Quarantine&Category!=LiveSql"` | 0 lỗi build, 0 test fail |
+| `frontend/` | trong `frontend/`: `npm run lint`, `npm test`, `npm run build` | cả ba thoát mã 0 |
+| `database/` | `scripts/sync-team-db.ps1` hai lần liên tiếp | cả hai lần không lỗi |
+| PR mức A, B, C theo [pr-quality-gate](docs/qa/pr-quality-gate.md) (luồng người dùng, API, `database/`, thanh toán, check-in, phân quyền) | `./scripts/qa/qa-pr.ps1 -Branch <nhánh>`: cài mới, nâng cấp, test, lint, build, e2e trong môi trường tạm | mã thoát 0; dán report vào PR |
+| Chỉ tài liệu | link tương đối trong file đã sửa còn trỏ tới file có thật | không link hỏng |
+
+3. Tiêu đề PR: `[DD/MM][Tên] - Loại(phạm vi): Nội dung tổng quát`; `Loại` là `Fix` hoặc `Feature`, phạm vi `fe`, `be` hoặc `srs`. Điền đủ [PR template](.github/PULL_REQUEST_TEMPLATE.md); mỗi issue một dòng `Fixes #<số>`.
+
+## 4. Kết thúc phiên
+
+1. `graphify update .`. Máy đã chạy `graphify hook install` thì git tự cập nhật graph sau commit, checkout, merge.
+2. Mọi lỗi gặp trong phiên đã có GitHub Issue, hoặc đã comment bằng chứng vào issue có sẵn (SOUL.md mục 3).
+3. Dừng các tiến trình mình đã mở (API, Vite). Dọn môi trường QA bằng `./scripts/qa/qa-cleanup.ps1 -Name <tên>`, xoá worktree tạm.
+4. Báo lại: đã làm gì, kiểm tra bằng lệnh nào và kết quả, còn gì chưa làm hoặc cần người quyết.
+
+## 5. Luật cứng
+
+- Chỉ commit hoặc push khi người dùng yêu cầu; báo lại repo, nhánh, commit hash.
+- PR chỉ vào `dev`. Merge cần CI xanh và một người **khác** duyệt. Không merge bằng quyền admin, không vượt CI hay review, không merge vào `main`.
+- Không thêm `Co-Authored-By` hay dòng ghi công AI nào vào commit hoặc PR.
+- Không đọc, in, commit `appsettings.json`, `.env*` thật, token hay dữ liệu cá nhân thật. Repo public.
+- Không xoá test, không nới assert, không đánh dấu `Quarantine` hay `test.fail` khi chưa có issue ghi lý do.
+- Không push `WORKFLOW.md`, `.claude/`, `CLAUDE.local.md` sang repo B.
+
+## 6. Tài liệu
+
+Mục lục duy nhất, theo kiểu "cần biết gì thì mở file nào": [docs/README.md](docs/README.md). Mỗi chủ đề một file nguồn; sửa ở đó, không tạo bản sao. Lỗi và task: [GitHub Issues](https://github.com/ThachTheStone/repo-B3W-update-testing/issues).

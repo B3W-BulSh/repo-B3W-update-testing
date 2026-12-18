@@ -30,3 +30,6 @@ TestResults/
 # Frontend (Node / Vite)
 node_modules/
 frontend/dist/
+
+# graphify: graph dựng riêng trên từng máy (graphify update .), không commit
+graphify-out/
