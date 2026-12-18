@@ -16,6 +16,7 @@ import RentalActionDialog from "../components/RentalActionDialog";
 import "../styles/customer-my-units.css";
 import RentalWorkspace from "../components/RentalWorkspace";
 import HandoverReportModal from "../components/HandoverReportModal";
+import RentalContractDialog from "../components/RentalContractDialog";
 import UnitLocationMapDialog from "../components/UnitLocationMapDialog";
 import { canAccessStorageAgreement, isEndedAgreementStatus } from "../domain/usecases/storageEntryAccess";
 
@@ -61,6 +62,7 @@ export default function CustomerMyUnits() {
   const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
   const handoverRequest = useRef(0);
   const [locationMapUnit, setLocationMapUnit] = useState(null);
+  const [contractUnit, setContractUnit] = useState(null);
 
   const handleCloseHandover = () => {
     handoverRequest.current += 1;
@@ -287,7 +289,7 @@ export default function CustomerMyUnits() {
               </div>
             </div> : <RentalWorkspace key={activeTab} units={filteredUnits} unit={activeUnit} text={text}
               select={setSelectedUnitId} onRefresh={setAllRentals} onMap={setLocationMapUnit}
-              onRenew={setRenewalUnit} onAction={setRentalAction} onHandover={handleOpenHandover}/>
+              onRenew={setRenewalUnit} onAction={setRentalAction} onHandover={handleOpenHandover} onContract={setContractUnit}/>
           )}
         </section>
       </main>
@@ -312,6 +314,8 @@ export default function CustomerMyUnits() {
           onClose={handleCloseHandover}
         />
       )}
+
+      {contractUnit && <RentalContractDialog rental={contractUnit.rawRental} approved onClose={() => setContractUnit(null)} />}
 
       {locationMapUnit && (
         <UnitLocationMapDialog

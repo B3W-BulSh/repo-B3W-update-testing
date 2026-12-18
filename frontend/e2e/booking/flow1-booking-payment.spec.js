@@ -28,6 +28,16 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await bookingPage.simulatePaid();
     await expect(page.getByText("nhân viên bàn giao kho và kích hoạt mã PIN", { exact: false })).toBeVisible();
 
+    // #294: the paid slip opens the formal contract, sealed by the lessor representative.
+    await page.getByTestId("btn-open-contract").click();
+    const contract = page.getByTestId("rental-contract");
+    await expect(contract).toContainText("HỢP ĐỒNG THUÊ KHO");
+    await expect(contract).toContainText("Số: AGR-");
+    await expect(page.getByTestId("contract-seal")).toBeVisible();
+    await expect(contract).toContainText("Nguyễn Ngọc Thạch");
+    await page.getByTestId("btn-close-contract").click();
+    await expect(contract).toHaveCount(0);
+
     const detail = await bookingPage.fetchReservation(request, reservation.reservationId);
     expect(detail.status).toBe("confirmed");
     expect(detail.expectedArrivalTime).toBe("14:00");

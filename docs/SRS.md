@@ -6,7 +6,7 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.11 |
+| Document version | 1.12 |
 | Date | 18/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
@@ -27,6 +27,7 @@
 | 1.9 | 17/12/2026 | Booking receipt and ticket privacy (#240), reservation-specific check-in (#263), assignment and map (#189, #241), maintenance and retirement of shifts (#184). |
 | 1.10 | 17/12/2026 | #181. Actual check-in determines whether the goods insurance premium is refundable. |
 | 1.11 | 18/12/2026 | #244. Standardized facility names (`FB18`), clarified storage unit status definitions (`FB15`, `FB16`), and added the event-to-channel notification matrix (`FB27`). |
+| 1.12 | 18/12/2026 | #294. Added FR-1-16: the customer views and prints the rental agreement as a formal document, with the lessor seal shown only for paid reservations. |
 
 ---
 
@@ -282,6 +283,12 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 |---|---|---|
 | FR-1-14 | At booking, the customer shall choose one goods insurance plan from the active plans (BR-INS-01). The free plan is selected by default. The customer may declare the total value of the goods, from 0 to 10,000,000,000 VND. The system shows the cover cap of each plan and the cover cap that applies to this booking (BR-INS-02). The customer must accept the insurance terms to confirm. | ○ Not implemented. No insurance field in `Reservation` or the booking screens |
 | FR-1-15 | The quote (FR-1-06) and the first invoice shall show the insurance premium as a separate line: monthly premium × rental months (BR-INS-06). The system shall store the plan, the monthly premium, the declared value and the cover cap on the reservation and the agreement as a snapshot (FR-4-04). The plan does not change until the agreement ends. | Partial (quote, booking and first invoice) |
+
+**Rental agreement document (added in version 1.12).** The Code column uses the symbols of [section 4.4](#44-flow-4--business-rules-fee-management-and-revenue-monitoring-must-have).
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-1-16 | The customer shall view and print the rental agreement as a formal document from the payment receipt and from My Units. The layout follows the Vietnamese standard lease form: national header, agreement number, the lessor and the lessee, numbered articles and a two-column signature block. The articles show the agreement data (unit, rent, deposit, rental dates) and the rental terms that the customer accepted at booking. The document shall not show the CCCD number, tax code or bank details. When the reservation is paid, the lessor block shows the GoBox seal and the representative Nguyễn Ngọc Thạch. Before payment it shows "Awaiting payment" and no seal. The seal is an illustration for the demo, not a digital signature. The printed copy is A4 and contains only the document. | ✅ Frontend only, no new API (#294) |
 
 **Main scenario**
 1. Customer opens the catalog and filters by facility and unit type.

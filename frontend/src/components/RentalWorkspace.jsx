@@ -1,6 +1,6 @@
 import { formatCustomerUnitName } from "../domain/usecases/unitLocationMap";
 import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRightLeft, CalendarPlus, ChevronRight, DoorOpen, FileText, KeyRound, LayoutGrid, LogOut, MapPin, Package, Receipt, ScrollText, Share2, Snowflake, TriangleAlert, X } from "lucide-react";
+import { ArrowRightLeft, CalendarPlus, ChevronRight, DoorOpen, FileText, KeyRound, LayoutGrid, LogOut, MapPin, Package, Receipt, ScrollText, Share2, Snowflake, Stamp, TriangleAlert, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { canAccessStorageAgreement } from "../domain/usecases/storageEntryAccess";
@@ -47,7 +47,7 @@ function ActionWheel({ actions, close, text, code }) {
 const visibleRows = 4;
 const branch = u => u.facilityId || u.facilityName;
 
-export default function RentalWorkspace({ units, unit, select, text, onAction, onRefresh, onMap, onRenew, onHandover }) {
+export default function RentalWorkspace({ units, unit, select, text, onAction, onRefresh, onMap, onRenew, onHandover, onContract }) {
   const { lang, formatDate } = useLanguage();
   const navigate = useNavigate();
   const [overlay, setOverlay] = useState(null);
@@ -82,6 +82,7 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
     actions.push({icon, label, run, danger, testId});
   }
   add(FileText,text("Hợp đồng","Agreement"), () => setOverlay("details"));
+  add(Stamp,text("Văn bản hợp đồng","Contract document"), () => onContract(unit), false, "btn-view-contract");
   if (access) add(Share2,text("Chia sẻ","Share access"), () => onAction({kind:"share", unit}));
   if (rental.checkedInAt) add(ScrollText,text("Biên bản","Handover"), () => onHandover(unit), false, "btn-view-handover");
   if (unit.endDate && !["terminated","move_out"].includes(unit.status) && unit.daysLeft <= 7)

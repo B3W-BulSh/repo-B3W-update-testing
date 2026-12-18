@@ -1,0 +1,219 @@
+/* Rental contract viewer. Every selector is scoped to .rc-overlay / .rental-contract. */
+.rc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgb(15 23 42 / 0.65);
+}
+
+.rc-overlay .rc-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(230mm, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--gb-paper, #fff);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+}
+
+.rc-overlay .rc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--gb-line, #ddd);
+  color: var(--gb-ink, #282828);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rc-overlay .rc-toolbar-actions { display: flex; gap: 8px; }
+
+.rc-overlay .rc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--gb-line, #ccc);
+  border-radius: 8px;
+  background: var(--gb-white, #fff);
+  color: var(--gb-ink, #282828);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rc-overlay .rc-btn:hover { background: var(--gb-support-hover, #eee); }
+
+.rc-overlay .rc-btn-primary {
+  border-color: var(--gb-brick, #A33229);
+  background: var(--gb-brick, #A33229);
+  color: var(--gb-on-solid, #fff);
+}
+
+.rc-overlay .rc-btn-primary:hover { background: var(--gb-action-hover, #8a2a22); }
+
+.rc-overlay .rc-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: #e5e7eb;
+}
+
+.rc-overlay .rc-paper {
+  width: min(210mm, 100%);
+  margin: 0 auto;
+  padding: 24px 16px 24px 24px;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.25);
+}
+
+@media (min-width: 720px) {
+  .rc-overlay .rc-paper { padding: 2cm 1.5cm 2cm 3cm; }
+}
+
+.rental-contract {
+  font-family: "Times New Roman", Tinos, "Liberation Serif", serif;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: justify;
+  color: #000;
+}
+
+/* system-font.css forces the UI font on every element with !important (specificity 0,3,2).
+   The contract paper is a document exception, like booking-stack.css: these selectors outrank it.
+   The toolbar keeps the system font. */
+html body .rc-overlay .rc-paper .rental-contract,
+html body .rc-overlay .rc-paper .rental-contract *:not(.rc-signature) {
+  font-family: "Times New Roman", Tinos, "Liberation Serif", serif !important;
+}
+html body .rc-overlay .rc-paper .rental-contract .rc-stamp-box .rc-signature {
+  font-family: "Segoe Script", "Brush Script MT", "Lucida Handwriting", cursive !important;
+}
+html body .rc-overlay .rc-paper .rental-contract .rc-seal svg text,
+html body .rc-overlay .rc-paper .rental-contract .rc-seal svg textPath {
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+
+.rental-contract p { margin: 0 0 6pt; }
+.rental-contract .rc-bold { font-weight: 700; }
+.rental-contract .rc-national { text-align: center; }
+.rental-contract .rc-national hr { width: 60px; margin: 2px auto 10px; border: 0; border-top: 1px solid #000; }
+.rental-contract .rc-place { text-align: right; font-style: italic; }
+.rental-contract .rc-title { margin: 10px 0 2px; text-align: center; font-size: 1.35em; font-weight: 700; }
+.rental-contract .rc-number { text-align: center; }
+.rental-contract .rc-bases { font-style: italic; }
+.rental-contract .rc-article-title { margin: 8pt 0 4pt; font-size: 1em; font-weight: 700; }
+.rental-contract .rc-note { font-style: italic; margin: 0; text-align: center; }
+
+.rental-contract .rc-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 18px;
+  break-inside: avoid;
+}
+
+.rental-contract .rc-sign { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.rental-contract .rc-sign p { text-align: center; }
+.rental-contract .rc-sign-name { margin-top: 0; }
+
+.rental-contract .rc-stamp-box {
+  position: relative;
+  width: 100%;
+  min-height: 150px;
+  margin: 4px 0;
+}
+
+.rental-contract .rc-signature {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  transform: translateX(-30%) rotate(-6deg);
+  font-family: "Segoe Script", "Brush Script MT", "Lucida Handwriting", cursive;
+  font-size: 32px;
+  color: #1d3a8a;
+  white-space: nowrap;
+}
+
+.rental-contract .rc-seal-wrap {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-85%);
+}
+
+.rental-contract .rc-seal {
+  display: inline-block;
+  transform: rotate(-8deg);
+  opacity: 0.88;
+  mix-blend-mode: multiply;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.rental-contract .rc-pending {
+  width: 100%;
+  margin: 8px 0;
+  padding: 36px 8px;
+  border: 1px dashed #888;
+  color: #666;
+  font-style: italic;
+  text-align: center;
+}
+
+@media (max-width: 479px) {
+  .rental-contract .rc-signatures { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 20mm 15mm 20mm 30mm; }
+
+  body.rc-printing > *:not(.rc-overlay) { display: none !important; }
+
+  body.rc-printing { overflow: visible !important; background: #fff !important; }
+
+  body.rc-printing .rc-overlay {
+    position: static;
+    display: block;
+    padding: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  body.rc-printing .rc-overlay .rc-panel {
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  body.rc-printing .rc-overlay .rc-toolbar { display: none !important; }
+
+  body.rc-printing .rc-overlay .rc-scroll { overflow: visible; padding: 0; background: none; }
+
+  body.rc-printing .rc-overlay .rc-paper {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .rental-contract { font-size: 13pt; }
+  .rental-contract .rc-article { break-inside: avoid; }
+  .rental-contract .rc-article-title { break-after: avoid; }
+  .rental-contract .rc-signatures { break-inside: avoid; }
+}
