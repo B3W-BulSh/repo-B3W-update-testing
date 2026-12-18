@@ -41,7 +41,7 @@ Nếu chuyển 5.000 đ cho đơn 250.000 đ, đơn chỉ được ghi nhận th
 
 **Chưa chốt (nhóm quyết định):**
 - Đổi giá của một loại kho có sẵn, hay thêm một loại kho riêng cho demo.
-- Đổi giá trên DB nào: local hay staging. Không đổi giá trên production.
+- Đổi giá trên DB local của máy chạy demo (nhóm không có staging hay production).
 
 Sau khi đổi giá, mở trang báo giá và kiểm tra nút "Thanh toán …" hiện đúng số tiền định chuyển trước khi quét QR.
 
@@ -49,13 +49,20 @@ Sau khi đổi giá, mở trang báo giá và kiểm tra nút "Thanh toán …" 
 
 - Tài khoản ngân hàng trong `PaymentSettings:VietQr` phải là tài khoản **đã liên kết với SePay**. Nếu QR trỏ tới một tài khoản mà SePay không theo dõi, tiền vẫn tới nơi nhưng hệ thống không bao giờ nhận được webhook.
 - Webhook trên SePay trỏ tới `https://<backend>/api/v1/webhooks/sepay`, cùng API key với `PaymentSettings:SePay:ApiKey`.
-- Số tài khoản, tên chủ tài khoản và API key thật chỉ đặt trong `appsettings.json` trên máy, user secrets hoặc biến môi trường trên Render. **Không** ghi vào repo, issue hay PR (repo đang public).
+- Số tài khoản, tên chủ tài khoản và API key thật chỉ đặt trong `appsettings.json` trên máy, user secrets hoặc biến môi trường của máy chạy demo. **Không** ghi vào repo, issue hay PR (repo đang public).
 
 ### 3.3. Backend phải truy cập được từ Internet
 
-SePay gọi webhook từ Internet, nên `localhost` không nhận được. Có 2 cách (nhóm chọn):
-- **Staging trên Render:** xem [docs/DEPLOY_PLAN.md](../DEPLOY_PLAN.md). Đây là cách khuyến nghị cho buổi demo.
-- **Tunnel tới máy local** (ví dụ ngrok, Cloudflare Tunnel): chỉ để thử trước. URL tunnel đổi mỗi lần chạy, nên phải cập nhật lại URL webhook trên SePay.
+Nhóm không deploy (quyết định 18/12/2026): demo chạy trên một máy local. SePay gọi webhook từ Internet, nên `localhost` không nhận được; phải mở **tunnel** từ Internet vào backend trên máy demo.
+
+1. Chạy backend trên máy demo (`dotnet run --project backend/SelfStorageSystem --launch-profile http`, cổng `51283`).
+2. Mở tunnel tới cổng đó, ví dụ `cloudflared tunnel --url http://localhost:51283` (Cloudflare Tunnel) hoặc `ngrok http 51283`. Lệnh in ra một URL `https://…`.
+3. Trên SePay, đặt URL webhook là `https://<url-tunnel>/api/v1/webhooks/sepay`, cùng API key với `PaymentSettings:SePay:ApiKey`.
+4. Nếu `appsettings.json` trên máy có `AllowedHosts` khác `*`, thêm host của tunnel, nếu không backend trả 400.
+
+- URL tunnel thường đổi mỗi lần chạy lại tunnel. Mỗi lần đổi phải cập nhật URL webhook trên SePay, rồi diễn tập lại (mục 3.4). Không tắt tunnel hay ngủ máy giữa diễn tập và buổi demo.
+- Tunnel mở cả API của máy ra Internet. Chỉ bật trong lúc diễn tập và demo, dùng tài khoản `@example.test`, tắt ngay sau đó.
+- Agent không chạy tunnel, không đổi cấu hình SePay; người trong nhóm làm.
 
 ### 3.4. Diễn tập trước buổi demo
 

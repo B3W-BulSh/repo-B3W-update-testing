@@ -7,7 +7,7 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 | Cần biết | Mở |
 |---|---|
 | Yêu cầu chức năng, phi chức năng, quy tắc nghiệp vụ | [SRS.md](SRS.md) |
-| Thứ tự sửa BR-01 → BR-07 | [ROADMAP.md](ROADMAP.md) |
+| Thứ tự và tiêu chí nghiệm thu BR-01 → BR-07 | [BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md) |
 | Quyết định nghiệp vụ D1–D16 (06/12) | [srs/brainstorm/2026-12-06-demo-prd-design.md](srs/brainstorm/2026-12-06-demo-prd-design.md) |
 | Kỳ thuê, bảo hiểm hàng hoá, cách tính tiền đặt kho | [BOOKING_TERMS_AND_COVERAGE.md](BOOKING_TERMS_AND_COVERAGE.md) |
 | Trang thanh toán và trả kho của khách | [CUSTOMER_BILLING_OVERVIEW.md](CUSTOMER_BILLING_OVERVIEW.md) |
@@ -35,12 +35,10 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 | Demo chuyển khoản thật với giảng viên | [qa/real-payment-demo.md](qa/real-payment-demo.md) |
 | Test case chi tiết (Excel) | [qa/test-cases/SelfStorage_Test_Case_Detailed.xlsx](qa/test-cases/SelfStorage_Test_Case_Detailed.xlsx) |
 
-## Deploy và lưu trữ
+## Lưu trữ
 
 | Cần biết | Mở |
 |---|---|
-| Deploy Render, Vercel, Supabase | [DEPLOY_PLAN.md](DEPLOY_PLAN.md) |
-| Chuyển sang PostgreSQL (PR #1, chưa merge) | [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) |
 | Lỗi trước 05/12/2026 (lưu trữ, không thêm mục mới) | [ERROR_STATUS.md](ERROR_STATUS.md) |
 | Lỗi và task hiện tại | [GitHub Issues](https://github.com/ThachTheStone/repo-B3W-update-testing/issues) |
 
@@ -57,4 +55,6 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 |---|---|
 | `docs/upstream/API_CONTRACT.md`, `DB_SCHEMA.md`, `ROLES_AND_PERMISSIONS.md` | `docs/API_CONTRACT.md`, `docs/DB_SCHEMA.md`, `docs/ROLES_AND_PERMISSIONS.md` |
 | `docs/TESTING.md` | `docs/qa/TESTING.md` |
+| `docs/ROADMAP.md` (đổi ngày 18/12/2026) | `docs/BUSINESS_RULES_ROADMAP.md` |
+| `docs/DEPLOY_PLAN.md`, `docs/SUPABASE_MIGRATION_PLAN.md` | Đã xoá ngày 18/12/2026: nhóm không deploy, chỉ chạy local với SQL Server. Xem lại tại commit `9b2c7eb` |
 | `docs/API_CONTRACT.md` (bản nháp 05/12 cho luồng đặt kho), `docs/TECH_STACK_ASSESSMENT.md`, `docs/BASELINE_VERIFICATION.md`, `docs/reports/`, `docs/plans/`, `frontend/docs/`, ghi chú trong `docs/qa/` | Đã xoá. Xem lại trong lịch sử git tại commit `9111bd7` |

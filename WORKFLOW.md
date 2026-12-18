@@ -119,11 +119,11 @@ Lỗi và task quản lý bằng [GitHub Issues](https://github.com/ThachTheSton
 feature/*, fix/*, docs/*, test/*, chore/*  ──PR (squash)──▶  dev  ──PR release (merge commit)──▶  main
 ```
 
-1. **Release:** khi `dev` đã test ổn trên staging, mở PR `dev` → `main`, merge bằng **Create a merge commit**.
+1. **Release:** khi `dev` đã qua QA trên máy local (`./scripts/qa/qa-pr.ps1 -Branch dev`), mở PR `dev` → `main`, merge bằng **Create a merge commit**.
 2. **Đồng bộ ngay sau release:** mở PR `main` → `dev`, merge bằng **Create a merge commit** (không squash). Bỏ bước này thì PR release lần sau bị chặn.
 3. **Hotfix:** tách `hotfix/<tên>` từ `main`, PR vào `main`, rồi làm bước 2.
 
-Không force push lên `main` hay `dev` (GitHub chặn). Nhánh `feat/postgres` (PR #1) là việc chuyển sang PostgreSQL, chưa merge; không tách nhánh từ đó. Deploy: [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
+Không force push lên `main` hay `dev` (GitHub chặn). **Nhóm không deploy** (quyết định 18/12/2026): sản phẩm chỉ chạy local với SQL Server. Kế hoạch Render, Vercel, Supabase và PR #1 (`feat/postgres`) đã dừng; không tách nhánh từ `feat/postgres`.
 
 ## 9. Repo B — repo nộp theo ngày
 

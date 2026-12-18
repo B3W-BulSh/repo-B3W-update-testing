@@ -1,6 +1,8 @@
-# ERROR_STATUS — Danh sách lỗi và trạng thái
+# ERROR_STATUS — Lưu trữ lỗi trước 05/12/2026
 
-File này là danh sách lỗi chung của cả nhóm, được **thành viên và AI agent cập nhật liên tục** (trước đây là `INITIAL_ISSUES.md`). Mọi lỗi phát hiện được (code, test, CI, deploy, tài liệu sai) đều phải có mặt ở đây, kể cả lỗi chưa ai nhận sửa. Quy định: [WORKFLOW.md](../WORKFLOW.md) mục 4.4 và [SOUL.md](../SOUL.md) mục 3.
+> **Lưu trữ, không cập nhật.** Từ 05/12/2026 lỗi và task nằm ở [GitHub Issues](https://github.com/ThachTheStone/repo-B3W-update-testing/issues) ([WORKFLOW.md](../WORKFLOW.md) mục 6). Không thêm mục mới vào file này. Từ 18/12/2026 nhóm không deploy, chỉ chạy local với SQL Server; các mục về Render, Vercel, Supabase và `feat/postgres` dưới đây chỉ còn giá trị lịch sử.
+
+File này từng là danh sách lỗi chung của cả nhóm (trước đây là `INITIAL_ISSUES.md`).
 
 Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`cec1c70`) và `feat/postgres` (`962b353`, PR #1 chưa merge). Mỗi trạng thái đều có bằng chứng (file:dòng, lệnh đã chạy).
 
@@ -10,7 +12,7 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 
 - **Lỗi mới:** mở issue, tiêu đề ngắn, ghi các bước tái hiện, kết quả mong đợi/thực tế, vị trí `file:dòng`, hướng sửa. Gắn một nhãn `sev:*` và ít nhất một nhãn `area:*`. Gán người nhận nếu biết phần đó của ai.
 - **Bắt đầu sửa:** tự gán mình vào issue. **Sửa xong:** PR vào `dev` ghi `Fixes #<số>` trong mô tả, PR merge vào `dev` thì người merge **đóng issue bằng tay** (nhánh mặc định là `main` nên GitHub không tự đóng).
-- **Nhãn:** `sev:high`, `sev:medium`, `sev:low` (định nghĩa mức độ ở dưới); `area:be`, `area:fe`, `area:deploy`, `area:ci`, `area:docs`, `area:qa`, `area:repo`; `business-rule` (BR-01 → BR-07, xem [ROADMAP.md](ROADMAP.md)); `lecturer-req` (thiếu so với yêu cầu giảng viên).
+- **Nhãn:** `sev:high`, `sev:medium`, `sev:low` (định nghĩa mức độ ở dưới); `area:be`, `area:fe`, `area:deploy`, `area:ci`, `area:docs`, `area:qa`, `area:repo`; `business-rule` (BR-01 → BR-07, xem [BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md)); `lecturer-req` (thiếu so với yêu cầu giảng viên).
 - **Không** ghi secret, mật khẩu, connection string, token hay dữ liệu cá nhân thật vào issue hay file này. Repo đang public.
 
 **Vai trò của file này từ nay:** lưu trữ các mục cũ (E-01 → E-70, BR-xx, 1.x, 2.x, 4.x) và ghi chú cho team. Mục đã chuyển sang issue có ghi `→ #<số>` ở cột trạng thái: **trạng thái lấy theo issue**, không sửa ở đây nữa. Mục chưa có issue vẫn mở; sẽ chuyển dần sau demo 08/12. Ai sửa một mục chưa có issue thì mở issue cho nó trước.
@@ -206,7 +208,7 @@ Thiếu `backend/SelfStorageSystem/appsettings.json` thì một số test HTTP f
 | `bf46ed6` (pg) | `GET /health`; dashboard Manager đổi mốc sang UTC; mã khuyến mãi không phân biệt hoa thường; `SmtpClient` timeout 15 giây |
 | `09be76c`, `f546e8f`, `962b353` (pg) | Sửa test chuyển ô đồng thời; khoá SePay mẫu `CHANGE_ME` bị coi là chưa cấu hình (webhook trả 503); gộp `dev`, 1040/1040 test pass |
 
-**Deploy Render, những điểm hay sai** (chi tiết [DEPLOY_PLAN.md](DEPLOY_PLAN.md)):
+**Deploy Render, những điểm hay sai** (chi tiết: [DEPLOY_PLAN.md, đã xoá](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9b2c7eb2fdf58c6e8f40ea48dffeac6360782296/docs/DEPLOY_PLAN.md)):
 
 - Biến môi trường dùng `__` thay cho `:`, ví dụ `JwtSettings__Secret`, `CorsSettings__AllowedOrigins__0`.
 - `PIN_PROTECTION_KEY` bắt buộc trên Production; đặt rồi thì giữ cố định, đổi khoá thì PIN cũ không giải mã được.
