@@ -102,8 +102,8 @@ function Details({ item, close, en, t, assign }) {
     <dl>
       {item.confirmedAt && <><dt>{t("fm.ui_confirmed")}</dt><dd>{stamp(item.confirmedAt, l)}</dd></>}
       {item.holdUntil && ["pending","awaiting_deposit","expired"].includes(item.status) &&
-        <><dt>{t("fm.ui_hold_until")}</dt><dd>{stamp(item.holdUntil)}</dd></>}
-      {item.cancelledAt && <><dt>{t("fm.ui_cancelled")}</dt><dd>{stamp(item.cancelledAt)}</dd></>}
+        <><dt>{t("fm.ui_hold_until")}</dt><dd>{stamp(item.holdUntil, l)}</dd></>}
+      {item.cancelledAt && <><dt>{t("fm.ui_cancelled")}</dt><dd>{stamp(item.cancelledAt, l)}</dd></>}
       {item.cancellationReason && <><dt>{t("fm.ui_reason")}</dt><dd>{item.cancellationReason}</dd></>}
       <dt>{t("fm.ui_customer")}</dt><dd>{item.customerName}</dd>
       <dt>{t("fm.ui_phone")}</dt><dd>{item.customerPhone || "—"}</dd>
@@ -113,9 +113,9 @@ function Details({ item, close, en, t, assign }) {
     <Payment item={item}/>
     {item.invoiceId && <dl>
       <dt>{t("fm.ui_invoice")}</dt><dd>{item.invoiceNo}</dd>
-      <dt>{t("fm.ui_total")}</dt><dd>{money(item.invoiceTotal)}</dd>
-      <dt>{t("fm.ui_paid")}</dt><dd>{money(item.paidAmount)}</dd>
-      <dt>{t("fm.ui_balance_due")}</dt><dd>{money(item.amountDue)}</dd>
+      <dt>{t("fm.ui_total")}</dt><dd>{money(item.invoiceTotal, l)}</dd>
+      <dt>{t("fm.ui_paid")}</dt><dd>{money(item.paidAmount, l)}</dd>
+      <dt>{t("fm.ui_balance_due")}</dt><dd>{money(item.amountDue, l)}</dd>
     </dl>}
     {(confirmed || item.assignedStaffName || item.agreementId) && <dl className="rs-links">
       {(confirmed || item.assignedStaffName) && <><dt>{t("fm.ui_handover_staff")}</dt>
@@ -182,7 +182,7 @@ export default function ManagerReservations() {
       if (active) setPage({...result,updatedAt:new Date()});
     }).catch(err=>{if(active) setError(err.message || (en ? "API error" : "Lỗi kết nối máy chủ"));});
     return ()=>{active=false;};
-  },[facilityId,status,q,startFrom,startTo,pageNumber,refresh]);
+  },[facilityId,status,q,startFrom,startTo,pageNumber,refresh,en]);
   const loading = facilityLoading || (!!facilityId && !page && !error);
   const reset = () => {setSearch("");setParams({}, {replace:true});};
   const columns = en ? ["Reservation","Customer","Unit","Move-in date","Status","Payment",t("work.owner")] :
@@ -217,7 +217,7 @@ export default function ManagerReservations() {
             <tbody>{page.items.map(item=>{
               const left = holdMinutesLeft(item,now);
               return <tr key={item.reservationId} data-testid="reservation-row" onClick={()=>setModal(item)}>
-                <td><button aria-haspopup="dialog">{item.reservationCode}</button><small>{stamp(item.createdAt)}</small></td>
+                <td><button aria-haspopup="dialog">{item.reservationCode}</button><small>{stamp(item.createdAt, lang)}</small></td>
                 <td>{item.customerName}<small>{item.customerPhone || item.customerEmail}</small></td>
                 <td>{item.unitCode || t("fm.ui_unassigned")}<small>{managerUnitType(item.unitTypeName, lang)}</small></td>
                 <td data-label={columns[3]}>{date(item.startDate)}</td>
