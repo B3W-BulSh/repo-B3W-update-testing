@@ -120,17 +120,22 @@
     "discountAmount": 150000,
     "vatRatePercent": 10,
     "taxAmount": 140000,
+    "dailyLateFee": 0,
     "firstPaymentAmount": 3040000,
     "totalContractAmount": 6040000,
     "appliedPromotionCode": "WELCOME10"
   }
   ```
 
+- `dailyLateFee` là phí chậm trả tiền thuê mỗi ngày theo biểu phí của cơ sở tại ngày báo giá. Giá trị bằng 0 khi không có quy tắc áp dụng.
+
 ### `3.4` `POST /api/v1/reservations` — `[Authorize(Roles = "Customer")]`
 
-- `POST /api/v1/pricing/quote` trả thêm `dailyLateFee` theo biểu phí tại cơ sở ở ngày báo giá. Khi khách xác nhận bản xem trước, gửi `acceptedContract` (monthlyRate, deposit, premium, dailyLateFee, firstPayment), `acceptedTermsVersion` và `acceptedPlans` (mảng gồm `code, label, fee, limit` theo hạn mức tăng dần). Máy chủ lưu nội dung song ngữ và giá từ danh mục đã đối chiếu. Nếu phiên bản hoặc giá thay đổi, trả 409 `Reservation.TermsChanged` và yêu cầu tải lại để xác nhận. Máy khách cũ bỏ cả ba trường sẽ không có bản lưu xác nhận.
-- `GET /api/v1/rentals/{agreementId}` chỉ trả `contractSnapshot` cho khách sở hữu hợp đồng. Schema 1 chứa `signedAt`, `signedDate`, `terms` (thời điểm, chính sách, nội dung VI/EN và bảng phí), `customer`, `lessor`, `rental`. Khi giá trị là null, chỉ hiển thị bản tra cứu lịch sử. Không lấy thông tin hồ sơ hiện tại thay cho bản gốc.
-- `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (mã nghiệm thu, tóm tắt, thiệt hại, cọc khấu trừ, ảnh) cho hóa đơn bồi thường chưa tất toán. Dữ liệu cũ có thể thiếu biên bản.
+- Khi xác nhận bản xem trước, gửi cả ba trường sau trong `POST /api/v1/reservations`.
+  - `acceptedTermsVersion` là phiên bản nội dung đã đọc (tối đa 50 ký tự).
+  - `acceptedContract` chứa `monthlyRate`, `deposit`, `premium`, `dailyLateFee`, `firstPayment`, tương ứng với `baseMonthlyRate`, `depositAmount`, `insuranceAmount`, `dailyLateFee`, `firstPaymentAmount` của báo giá.
+  - `acceptedPlans` là toàn bộ danh mục gói bảo hiểm đã hiển thị, sắp theo hạn mức tăng dần. Mỗi phần tử có `code`, `label`, `fee`, `limit`.
+- Nếu chỉ gửi một phần hoặc dữ liệu không khớp khi máy chủ đối chiếu, API trả 409 `Reservation.TermsChanged`. Tải lại báo giá, danh mục và điều khoản để khách xác nhận lại. Nếu cả ba trường đều thiếu hoặc null, máy khách cũ vẫn đặt được nhưng không có bản lưu xác nhận.
 
 - **Request (`CreateReservationRequest`):**
   ```json
@@ -303,6 +308,8 @@
     - Khi hợp đồng chưa Check-in (`status == 'draft'` hoặc `checkedInAt == null`): hiển thị thông báo *"Chờ Check-in tại quầy để kích hoạt mã PIN"* (khách chưa xem/đổi được PIN).
     - Ngay sau khi hoàn tất Check-in (`status == 'active'` và `checkedInAt != null`): **luôn hiển thị khung Mã PIN hiện tại (`keypadPin`) + nút Đổi mã PIN (`Change PIN`) ** (không còn nút QR, D16 #52)!
 - **Endpoints:**
+  - `GET /api/v1/rentals/{agreementId}` chỉ trả `contractSnapshot` cho khách sở hữu hợp đồng. Schema 1 chứa `signedAt`, `signedDate`, `terms` (thời điểm, chính sách, nội dung VI/EN và bảng phí), `customer`, `lessor`, `rental`. Khi giá trị là null, chỉ hiển thị bản tra cứu lịch sử. Không lấy thông tin hồ sơ hiện tại thay cho bản gốc.
+  - `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (`inspectionId`, `summary`, `damage`, `deposit`, `photos`) cho hóa đơn bồi thường chưa tất toán. Dữ liệu cũ có thể thiếu biên bản.
   - `GET /api/v1/rentals/my` (`[Authorize(Roles = "Customer")]`) -> `RentalSummaryDto[]` (kèm `depositBalance`, `hasNegativeDepositDebt`, `isExpiringSoon`, `checkedInAt`).
   - `GET /api/v1/rentals/{agreementId:long}/access-credentials` (`[Authorize(Roles = "Customer")]`):
     - Chỉ cho phép khi `agreement.Status == "active"` và `agreement.CheckedInAt != null` (nếu chưa check-in trả `409 Rental.CheckInRequired`).
