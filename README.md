@@ -71,7 +71,7 @@ dotnet run --project .\backend\SelfStorageSystem --launch-profile http
 `setup-local.ps1` chép khối `MailSettings` từ [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) với giá trị mẫu `<email-gui>`, `<app-password>`. Khi còn giá trị mẫu hoặc để trống, API chạy ở Development không gửi mail:
 
 - OTP đăng ký ghi ra log backend, dòng bắt đầu bằng `[DEV OTP]`.
-- Để trống `Username` và `Password` thì API đăng ký trả thêm `devOtpCode` để giao diện hiện sẵn mã. Với giá trị mẫu `<...>` thì API chưa trả mã này ([#213](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/213)).
+- API đăng ký và gửi lại OTP trả thêm `devOtpCode` để giao diện hiện sẵn mã.
 
 Muốn gửi mail thật:
 
