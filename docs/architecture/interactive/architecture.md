@@ -1,204 +1,162 @@
-# Self Storage System: kiến trúc và luồng chính
+# Self Storage System (GoBox): Kiến trúc & Luồng xử lý
 
 Sơ đồ tương tác: mở [architecture.html](architecture.html) trong trình duyệt (bấm đúp file, hoặc kéo vào Chrome/Edge). File này là bản chữ của cùng nội dung.
 
-- **Nguồn:** code repo A tại commit `5a5feab` (nhánh `docs/github-issues-tracking`, code giống `dev` `cefb043`). Mỗi ô và mỗi bước trong sơ đồ có link tới file và dòng tương ứng.
-- **Người đọc:** thành viên nhóm, dùng trong buổi họp 05/12/2026 để hiểu request đi qua đâu và lỗi đang mở nằm ở bước nào.
-- **Không thay thế:** sơ đồ C4 chính thức sẽ nằm ở `docs/architecture/` (kế hoạch demo, mục 5).
+- **Nguồn:** nhánh `dev` tại commit `bf76670` (`fix(transfer): clamp new allocation start date to agreement start date (#216) (#218)`), bổ sung từ `4a12c96`: `#168`/`#176` (CORS ngoài Development), `#190`/`#196` (SMTP placeholder guard), `#191` (Core SQL chuẩn hóa 24 ô), `#192`/`#204` (sửa UI đặt kho & ổn định E2E), `#199`/`#203` (lưu giờ đến dự kiến qua `core.appointments`), `#200` (đại tu cổng Staff), `#208` (đại tu cổng Manager & bản đồ kho), `#177`/`#183` (duyệt FM & audit chi hoàn cọc tiền mặt), `#212` (validate ticket Manager), `#216`/`#218` (clamp ngày chuyển ô).
+- **Lý do thiết kế lại bố cục:** Giữ nguyên bố cục 3 tầng lệch cột (Row 1 dịch vụ ngoài `8%`, Row 2 luồng chính `web → api → db` `38%`, Row 3 realtime/background `70%`), tách khoảng `web ↔ api` (36%) và `api ↔ db` (40%) để mọi dashline tách bạch, 0 đường cắt chéo.
 
 ## Thành phần
 
-| Thành phần | Công nghệ | Local (dev) | Cloud (kế hoạch) |
-|---|---|---|---|
-| Web app | React + Vite, một app cho 4 vai trò (Customer, Staff, Manager, Admin) | `http://localhost:5174` | Vercel |
-| Web API | ASP.NET Core 8, JWT Bearer, CORS, FluentValidation | `http://localhost:51283` | Render, Docker, cổng `8080` |
-| SignalR hub | `/hubs/notifications`, cùng tiến trình với API | qua API | qua API (Render hỗ trợ WebSocket) |
-| Tác vụ nền | 3 `HostedService`: `ReservationHoldExpiryWorker`, `TransferExpiryWorker`, `StorageLifecycleBackgroundService` | cùng tiến trình API | cùng tiến trình API, chỉ chạy 1 bản |
-| Database | EF Core | SQL Server (35 trigger chỉ có trong script SQL) | PostgreSQL trên Supabase, Session pooler `:5432` (nhánh `feat/postgres`, PR #1 chưa merge) |
-| Google Identity | Google Sign-In, kiểm tra ID token | — | — |
-| SMTP | MailKit, gửi OTP và email xác nhận | — | Gói free Render có thể chặn SMTP (E-16) |
-| SePay | VietQR (ảnh từ `vietqr.app`) + webhook báo có tiền | — | Cần URL HTTPS công khai cho webhook |
+| Thành phần | Công nghệ | Local |
+|---|---|---|
+| Web app (5 vai trò) | React + Vite (`Customer`, `Staff`, `FM`, `BOM`, `Admin`) | `:5174` |
+| Web API | ASP.NET Core 8, JWT Bearer, CORS (`CorsOriginPolicy`), FluentValidation | `:51283` |
+| SignalR hub | `/hubs/notifications`, cùng tiến trình API | qua API |
+| Tác vụ nền | 3 `HostedService`: `ReservationHoldExpiryWorker`, `TransferExpiryWorker`, `StorageLifecycleBackgroundService` | cùng tiến trình API |
+| Database | EF Core | SQL Server (24 ô chuẩn, 35 trigger) |
+| Google Identity | Google Sign-In, kiểm tra ID token | `accounts.google.com` |
+| SMTP mail | MailKit, gửi OTP và thông báo (chặn placeholder `#190`) | MailKit |
+| SePay + Ngân hàng | VietQR + webhook `POST /api/v1/webhooks/sepay` | `POST /api/v1/webhooks/sepay`, SePay gọi vào qua tunnel HTTPS ([real-payment-demo.md](../../qa/real-payment-demo.md) mục 3.3) |
 
-Ảnh upload (`MediaService`, `wwwroot/uploads/media`) không vẽ trong sơ đồ vì không thuộc 5 luồng dưới đây. Trên Render ổ đĩa bị xoá mỗi lần deploy (E-16, kế hoạch chuyển sang Supabase Storage).
+## Môi trường chạy
 
-## Hai chế độ
+Chỉ chạy local: SQL Server, `localhost`, nhánh `dev`. Từ 18/12/2026 nhóm không deploy; kế hoạch Render, Vercel, Supabase đã dừng.
 
-- **Local (dev):** cách cả nhóm đang chạy hằng ngày, từ nhánh `dev`.
-- **Cloud (kế hoạch):** theo [DEPLOY_PLAN.md](../../DEPLOY_PLAN.md). **Chưa chạy thật:** staging đang tạm dừng và database PostgreSQL chỉ có trên `feat/postgres`. Chế độ này chỉ đổi nhãn host, cổng và database; các bước trong luồng giống nhau.
-
-## Các luồng
-
-### 1. Đăng nhập (`POST /api/v1/auth/login`)
-
-1. Web app gửi email và mật khẩu. Chưa giới hạn số lần đăng nhập sai (E-04, #23).
-2. API (`AuthService.LoginAsync`) đọc user và vai trò, kiểm tra mật khẩu, ghi lịch sử đăng nhập.
-3. Database trả user và vai trò.
-4. API trả JWT. Frontend gắn `Authorization: Bearer` vào mọi request sau đó.
-
-### 2. Đăng ký + OTP email
-
-1. Web app gửi form đăng ký (`POST /api/v1/auth/register`).
-2. API lưu user ở trạng thái chờ và mã OTP có hạn.
-3. API gửi email OTP qua SMTP.
-4. Khách nhập OTP (`POST /api/v1/auth/verify-otp`); có thể gửi lại bằng `resend-otp`.
-5. API kích hoạt tài khoản và trả JWT.
-
-### 3. Đăng nhập Google
-
-1. Web app mở Google Sign-In. Client ID có giá trị dự phòng viết cứng (E-05).
-2. Google trả ID token cho trình duyệt.
-3. Web app gửi ID token cho API (`POST /api/v1/auth/google-login`).
-4. API kiểm tra chữ ký token bằng `GoogleJsonWebSignature.ValidateAsync`.
-5. API tìm hoặc tạo user theo email Google.
-6. API trả JWT của hệ thống.
-
-### 4. Đặt kho + thanh toán VietQR
-
-1. Web app mở kết nối SignalR. Kết nối không tự nối lại sau khi `withAutomaticReconnect` bỏ cuộc (E-12).
-2. Web app xin báo giá (`POST /api/v1/pricing/quote`). Cách tính giảm giá khác `PricingEngine` (E-11); cặp chưa có giá trả 404 (E-69).
-3. API trả báo giá.
-4. Web app tạo đơn đặt chỗ (`POST /api/v1/reservations`). Không gửi `storageUnitId` thì trả **500** (E-68, #16).
-5. API giữ ô trong transaction `Serializable` với `UPDLOCK`; hint `READPAST` gây lỗi E-68.
-6. Web app lấy thông tin thanh toán (`POST /api/v1/payments/checkout`).
-7. API trả link ảnh VietQR và nội dung chuyển khoản.
-8. Khách quét QR và chuyển khoản bằng app ngân hàng (ngoài hệ thống; chưa có sandbox, mục 2.1, #32).
-9. SePay gọi webhook `POST /api/v1/webhooks/sepay`, có kiểm tra API key.
-10. API đối chiếu tiền và ghi nhận thanh toán. So khớp chuỗi con và chống trùng bằng `GetHashCode()` (E-15, #21, đang sửa ở PR #10).
-11. API phát sự kiện qua SignalR vào group `user_{id}` và `facility_{id}`, kèm email xác nhận.
-12. Màn hình của khách tự cập nhật trạng thái đã thanh toán.
-
-### 5. Tác vụ nền
-
-1. Mỗi worker chạy theo chu kỳ riêng (`Task.Delay`).
-2. `ReservationHoldExpiryWorker` giải phóng đơn giữ chỗ hết hạn. Khách đã trả một phần thì không được hoàn tiền (E-02, #24).
-3. `TransferExpiryWorker` huỷ yêu cầu chuyển ô quá hạn mà không kiểm tra lại trạng thái lúc ghi, có thể huỷ lần chuyển đã trả tiền (E-01, #20).
-
-Các worker không có khoá phân tán, nên chỉ được chạy **một** bản backend.
-
-## Gợi ý dùng trong buổi họp
-
-- Mở luồng 4 và bấm Play để cả nhóm thấy toàn bộ đường đi của một đơn đặt kho, rồi dừng ở bước 4–5 (E-68) và bước 10 (E-15).
-- Bấm vào một ô (ví dụ SePay) để nhảy tới bước đầu tiên dùng ô đó.
-- Nhấn `O` để đổi giữa Local và Cloud, `F` để toàn màn hình khi chia sẻ.
-- URL có ghi lại luồng và bước đang xem (`#flow=book_pay&step=5`), copy để gửi đúng bước cho người khác.
-
-## Bằng chứng (commit `5a5feab`)
+## Bằng chứng (commit `bf76670`)
 
 | Thành phần | File:dòng |
 |---|---|
-| Web app | `frontend/src/config/appConfig.js:7-9`, `frontend/src/api/apiClient.js:6-24`, `frontend/vite.config.js:43`, `frontend/vercel.json:1-8` |
-| Web API | `backend/SelfStorageSystem/Program.cs:152-212`, `:317-334`, `Properties/launchSettings.json:9`, `backend/Dockerfile:37-40` |
-| SignalR hub | `backend/SelfStorageSystem/Program.cs:109`, `:322`, `Services/RealtimeNotifier.cs:9-82` |
-| Tác vụ nền | `backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74` |
-| Database | `backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:24` |
-| Google Identity | `frontend/src/pages/AuthScene.jsx:86-99`, `Infrastructure/Services/GoogleAuthService.cs:97-104` |
-| SMTP | `Infrastructure/Services/EmailService.cs:85-99` |
-| SePay | `Controllers/WebhooksV1Controller.cs:14-46`, `Infrastructure/Common/VietQrUrlBuilder.cs:7-14` |
-
-Link tới từng bước nằm trong panel bên phải của sơ đồ (mục "Evidence").
+| `web` | `frontend/src/config/appConfig.js:7-9`, `frontend/src/api/apiClient.js:6-24`, `frontend/vite.config.js:43` |
+| `api` | `backend/SelfStorageSystem/Program.cs:170-310`, `backend/SelfStorageSystem/Services/CorsOriginPolicy.cs:13-40`, `backend/SelfStorageSystem/Properties/launchSettings.json:9` |
+| `hub` | `backend/SelfStorageSystem/Program.cs:309`, `backend/SelfStorageSystem/Services/RealtimeNotifier.cs:9-82` |
+| `jobs` | `backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:72-74` |
+| `db` | `backend/SelfStorageSystem.Infrastructure/Extensions/DependencyInjection.cs:24` |
+| `google` | `frontend/src/pages/AuthScene.jsx:86-99`, `backend/SelfStorageSystem.Infrastructure/Services/GoogleAuthService.cs:97-104` |
+| `smtp` | `backend/SelfStorageSystem.Infrastructure/Services/EmailService.cs:100-185` |
+| `sepay` | `backend/SelfStorageSystem/Controllers/WebhooksV1Controller.cs:14-46`, `backend/SelfStorageSystem.Infrastructure/Common/VietQrUrlBuilder.cs:7-14` |
 
 ## Giả định
 
-- **Bước 8 của luồng 4 (khách chuyển khoản):** do khách và ngân hàng thực hiện, không có code trong repo. Suy ra từ `VietQrUrlBuilder` và webhook SePay. Trong sơ đồ, bước này vẽ nét đứt và có dấu `?`.
-- **Chế độ Cloud:** lấy theo `docs/DEPLOY_PLAN.md` và `backend/Dockerfile`, chưa kiểm tra trên môi trường chạy thật.
-- Payload trong sơ đồ là ví dụ rút gọn để thấy hình dạng dữ liệu, không phải dữ liệu thật. Tài khoản dùng `@example.test`.
+- **Bước 4 của luồng `book_pay` (`web → sepay`, đánh dấu `assumed`):** do khách hàng quét QR và chuyển khoản thật trên ứng dụng ngân hàng (demo 5.000 đ), không có code tự động hóa bước ngân hàng trong repo.
+
+## Changes (so với bản `4a12c96`)
+
+- **Metadata & Nguồn:** cập nhật `SOURCE.commit` `4a12c96 → bf76670`; cập nhật `src` cho `api` (`CorsOriginPolicy.cs`), `smtp` (`EmailService.cs:100-185`), `hub` (`Program.cs:309`), `db` (`EF Core · 24 ô · 35 trigger`).
+- **`login` & `register`:** bổ sung chính sách CORS ngoài Development (`#168`) ở bước cấp JWT và placeholder guard SMTP (`#190`/`#196`) ở bước gửi OTP.
+- **`book_pay` (Flow 1):** bổ sung trường `arrivalTime` (`09:00` mặc định, clamp theo giờ mở cửa), tạo `core.appointments` (`check_in` / `scheduled`) khi giữ chỗ và chuyển `confirmed` khi webhook SePay khớp thanh toán (`#199`/`#203`).
+- **`checkin_moveout` (Flow 2–3):** cập nhật giao diện điều phối Manager + bản đồ 2D (`#208`), cổng Staff mới + bảng Nhận kho 7 cột đọc `expectedArrivalTime` (`#200`), hoàn tất `core.appointments` khi check-in (`#203`), bắt buộc FM duyệt & lưu audit `RefundCounterCashPayout` + ảnh biên nhận khi chi hoàn cọc tiền mặt (`#177`/`#183`), và clamp ngày phân bổ khi chuyển ô (`#216`/`#218`).
+- **`jobs`:** bổ sung bước hủy `core.appointments` sang `cancelled` khi `ReservationHoldExpiryWorker` hủy đơn giữ chỗ quá 15 phút (`#203`).
 
 ## Kiểm tra đã chạy
 
-- `node .claude/skills/architecture-diagram/references/spec.js lint architecture.html`: **lint OK** (exit 0).
-- `references/screenshot.js` (Chrome headless): chụp 6 ảnh (local/cloud, desktop/mobile), exit 0. Đã xem ảnh luồng 1 và luồng 5: không có ô chồng nhau. Vòng lặp của "Tác vụ nền" chạm nhẹ vào dòng cổng của ô Web API.
-
-## Luồng dạng tĩnh (Mermaid)
+- Lint sơ đồ (công cụ của skill `architecture-diagram` trên máy Tester, không có trong repo): **lint OK** (exit `0`, `0` lỗi, `0` cảnh báo).
+- So sánh với bản `4a12c96` và xuất các sơ đồ Mermaid bên dưới bằng cùng công cụ: chạy thành công.
 
 ### Đăng nhập (POST /api/v1/auth/login) (Local (dev))
 
-Mọi vai trò dùng chung một form; vai trò nằm trong JWT trả về.
+5 vai trò (Customer, Staff, FM, BOM, Admin) dùng chung cơ chế JWT; mỗi request kiểm tra lại trạng thái tài khoản, nên tài khoản bị khóa bị từ chối ngay cả khi JWT cũ chưa hết hạn (FR-8-06, `Program.cs` `OnTokenValidated`).
 
 ```mermaid
 sequenceDiagram
-  participant n_web as Web app (4 vai trò)
+  participant n_web as Web app (5 vai trò)
   participant n_api as Web API
   participant n_db as SQL Server
   autonumber 1
   n_web->>n_api: Gửi email và mật khẩu — POST /api/v1/auth/login
-  n_api->>n_db: Tìm user, kiểm tra mật khẩu, ghi lịch sử đăng nhập — EF Core
-  n_db->>n_api: Trả về user và vai trò — rows
-  n_api->>n_web: Trả JWT — 200 OK
+  n_api->>n_db: Kiểm tra user, BCrypt và ghi LoginHistory — AuthService.LoginAsync
+  n_db->>n_api: Trả về hồ sơ, vai trò và cơ sở — rows
+  n_api->>n_web: Cấp JWT và điều hướng portal — 200 OK
 ```
 
-### Đăng ký + OTP email (Local (dev))
+### Đăng ký + OTP email (POST /api/v1/auth/register) (Local (dev))
 
-OTP gửi qua SMTP. Trên Render gói free SMTP có thể bị chặn (E-16).
+OTP gửi qua MailKit SMTP; có cơ chế chống spam khi bấm gửi lại mã.
 
 ```mermaid
 sequenceDiagram
-  participant n_web as Web app (4 vai trò)
+  participant n_web as Web app (5 vai trò)
   participant n_api as Web API
   participant n_db as SQL Server
   participant n_smtp as SMTP mail
   autonumber 1
-  n_web->>n_api: Gửi form đăng ký — POST /api/v1/auth/register
-  n_api->>n_db: Tạo tài khoản chờ xác thực và mã OTP — EF Core
-  n_api->>n_smtp: Gửi email OTP — SMTP
-  n_web->>n_api: Nhập mã OTP — POST /api/v1/auth/verify-otp
-  n_api->>n_web: Kích hoạt tài khoản, trả JWT — 200 OK
+  n_web->>n_api: Gửi form đăng ký tài khoản Customer — POST /api/v1/auth/register
+  n_api->>n_db: Lưu tài khoản chờ kích hoạt và mã OTP — EF Core
+  n_api->>n_smtp: Gửi email chứa mã OTP qua MailKit — SMTP
+  n_web->>n_api: Khách nhập mã OTP để xác thực — POST /api/v1/auth/verify-otp
+  n_api->>n_web: Kích hoạt tài khoản và trả JWT — 200 OK
 ```
 
-### Đăng nhập Google (Local (dev))
+### Đăng nhập Google (POST /api/v1/auth/google-login) (Local (dev))
 
-Chỉ chạy trên origin đã khai báo với Google (local: http://localhost:5173).
+Chỉ hoạt động trên origin đã khai báo trên Google Cloud Console.
 
 ```mermaid
 sequenceDiagram
-  participant n_web as Web app (4 vai trò)
+  participant n_web as Web app (5 vai trò)
   participant n_google as Google Identity
   participant n_api as Web API
   participant n_db as SQL Server
   autonumber 1
-  n_web->>n_google: Mở Google Sign-In — google.accounts.id
-  n_google->>n_web: Google trả ID token — credential
-  n_web->>n_api: Gửi ID token cho backend — POST /api/v1/auth/google-login
-  n_api->>n_google: Kiểm tra chữ ký token — GoogleJsonWebSignature.ValidateAsync
-  n_api->>n_db: Tìm hoặc tạo user theo email Google — EF Core
-  n_api->>n_web: Trả JWT của hệ thống — 200 OK
+  n_web->>n_google: Mở Google Sign-In từ trình duyệt — google.accounts.id
+  n_google->>n_web: Google trả ID token cho trình duyệt — credential
+  n_web->>n_api: Gửi ID token về Web API — POST /api/v1/auth/google-login
+  n_api->>n_google: Xác thực chữ ký ID token — ValidateAsync
+  n_api->>n_db: Tìm hoặc tạo mới Customer theo email — EF Core
+  n_api->>n_web: Trả JWT của GoBox — 200 OK
 ```
 
-### Đặt kho + thanh toán VietQR (Local (dev))
+### Đặt kho, Voucher & VietQR (Flow 1) (Local (dev))
 
-Luồng chính khi demo. Bước 4 trả 500 nếu không gửi storageUnitId (E-68, issue #16).
+Gồm chọn giờ đến dự kiến lưu vào core.appointments (#199/#203), ví voucher (#144), cọc mặc định theo BOM (#158), demo chuyển khoản thật 5.000 đ qua SePay webhook và SignalR.
 
 ```mermaid
 sequenceDiagram
-  participant n_web as Web app (4 vai trò)
-  participant n_hub as SignalR hub
+  participant n_web as Web app (5 vai trò)
   participant n_api as Web API
   participant n_db as SQL Server
-  participant n_sepay as SePay + ngân hàng
+  participant n_sepay as SePay + Ngân hàng
+  participant n_hub as SignalR hub
   autonumber 1
-  n_web->>n_hub: Mở kết nối realtime — WS /hubs/notifications
-  n_web->>n_api: Xin báo giá — POST /api/v1/pricing/quote
-  n_api->>n_web: Trả báo giá — 200 OK
-  n_web->>n_api: Tạo đơn đặt chỗ — POST /api/v1/reservations
-  n_api->>n_db: Giữ ô trong transaction — Serializable + UPDLOCK
-  n_web->>n_api: Lấy thông tin thanh toán — POST /api/v1/payments/checkout
-  n_api->>n_web: Trả link ảnh VietQR — 200 OK
-  n_web-->>n_sepay: Khách quét QR và chuyển khoản — app ngân hàng (assumed)
-  n_sepay->>n_api: SePay gọi webhook — POST /api/v1/webhooks/sepay
-  n_api->>n_db: Đối chiếu và ghi nhận tiền — ProcessSePayWebhook
-  n_api->>n_hub: Phát sự kiện realtime — IHubContext
-  n_hub->>n_web: Màn hình khách tự cập nhật — PaymentSucceeded
+  n_web->>n_api: Xin báo giá, chọn giờ đến và tạo đơn giữ chỗ 15 phút — POST /api/v1/pricing/quote → /reservations
+  n_api->>n_db: Khóa ô kho, lưu lịch hẹn check-in và hóa đơn open — Serializable + UPDLOCK
+  n_api->>n_web: Trả thông tin hóa đơn và link ảnh VietQR — POST /api/v1/payments/checkout
+  n_web-->>n_sepay: Khách quét QR và chuyển khoản ngân hàng — app ngân hàng (assumed)
+  n_sepay->>n_api: SePay gọi webhook báo giao dịch thành công — POST /api/v1/webhooks/sepay
+  n_api->>n_db: Đối chiếu DH#60;id#62;, xác nhận lịch hẹn & kích hoạt hợp đồng — ProcessSePayWebhookWithResultAsync
+  n_api->>n_hub: Phát sự kiện PaymentSucceeded qua SignalR — IHubContext
+  n_hub->>n_web: Trang QR tự chuyển sang Đã ghi nhận thanh toán — PaymentSucceeded
 ```
 
-### Tác vụ nền (hết hạn giữ chỗ, chuyển ô) (Local (dev))
+### Bàn giao, Trả kho & Hoàn tiền (Flow 2–3) (Local (dev))
 
-Chạy chung tiến trình với API, không có khoá phân tán: chỉ được chạy 1 bản backend.
+Gồm cổng Manager mới (#208), cổng Staff mới (#200), lịch hẹn check-in (#203), bàn giao cấp PIN, nghiệm thu trả kho & duyệt chi tiền mặt (#177/#183), thu hồi PIN (#131) và chuyển ô (#216/#218).
+
+```mermaid
+sequenceDiagram
+  participant n_web as Web app (5 vai trò)
+  participant n_api as Web API
+  participant n_hub as SignalR hub
+  participant n_db as SQL Server
+  autonumber 1
+  n_web->>n_api: FM gán Staff phụ trách đơn đã xác nhận — POST /api/v1/manager/reservations/{id}/assign-staff
+  n_api->>n_hub: Đẩy thông báo giao việc check-in tới Staff — checkin_assigned_staff
+  n_hub->>n_web: Cổng Staff nhận đơn kèm giờ đến dự kiến — StaffDashboard
+  n_web->>n_api: Staff quét QR, kiểm CCCD và hoàn tất bàn giao nhận kho — POST /api/v1/staff/check-ins/{id}/handover
+  n_api->>n_db: Kích hoạt hợp đồng, hoàn tất lịch hẹn & cấp PIN 6 số — EF Core
+  n_web->>n_api: Hủy đơn / Trả kho → FM duyệt hoàn cọc & Staff chi tiền mặt — POST /reservations/{id}/cancel · /move-outs
+  n_api->>n_db: Thu hồi PIN (#35;131), hủy lịch hẹn (#35;203) & phạt vượt cọc (#35;164) — EF Core
+```
+
+### Tác vụ nền (3 HostedService) (Local (dev))
+
+Chạy chung tiến trình Web API, chưa có khóa phân tán nên bắt buộc chỉ chạy 1 bản backend.
 
 ```mermaid
 sequenceDiagram
   participant n_jobs as Tác vụ nền
   participant n_db as SQL Server
   autonumber 1
-  n_jobs->>n_jobs: Đến chu kỳ chạy — Task.Delay(interval)
-  n_jobs->>n_db: Giải phóng đơn giữ chỗ hết hạn — ReleaseExpiredHoldsAsync
-  n_jobs->>n_db: Huỷ yêu cầu chuyển ô quá hạn — TransferExpiryWorker
+  n_jobs->>n_jobs: Chu kỳ quét nền theo cấu hình — Task.Delay(interval)
+  n_jobs->>n_db: Hết hạn giữ chỗ 15 phút, lịch hẹn & chuyển ô — ReleaseExpiredHolds · TransferExpiry
+  n_jobs->>n_db: Vòng đời hợp đồng: nhắc T-7, quá hạn & phạt 150#37; — StorageLifecycleBackgroundService
 ```
