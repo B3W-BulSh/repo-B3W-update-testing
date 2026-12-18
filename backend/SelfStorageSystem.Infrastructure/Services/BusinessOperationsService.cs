@@ -511,14 +511,44 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         catch (JsonException) { throw AppException.FromError(OperationsErrors.InvalidRequest); }
     }
 
+    private async Task<string?> ResolveActorRoleAsync(long actorUserId, CancellationToken ct)
+    {
+        var roleCodes = await db.UserRoles
+            .AsNoTracking()
+            .Where(ur => ur.UserId == actorUserId)
+            .Select(ur => ur.Role.Code)
+            .ToListAsync(ct);
+
+        if (roleCodes.Count == 0)
+            return null;
+
+        string[] priority =
+        [
+            RoleConstants.SystemAdministrator,
+            RoleConstants.BusinessOperationsManager,
+            RoleConstants.FacilityManager,
+            RoleConstants.FacilityStaff,
+            RoleConstants.Customer
+        ];
+
+        foreach (var candidate in priority)
+        {
+            if (roleCodes.Any(c => string.Equals(c, candidate, StringComparison.OrdinalIgnoreCase)))
+                return candidate;
+        }
+
+        return roleCodes[0];
+    }
+
     private async Task SaveWithAuditAsync(long actorUserId, string entityType, string entityId,
         string? oldValues, object newValues, CancellationToken ct, string? action = null)
     {
         if (entityId.Length > 255) entityId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entityId)));
+        var actorRole = await ResolveActorRoleAsync(actorUserId, ct);
         // A single SaveChanges makes the configuration change and its audit record atomic.
         db.AuditLogs.Add(new AuditLog
         {
-            ActorUserId = actorUserId, EntitySchema = AdminConstants.DefaultAuditSchema,
+            ActorUserId = actorUserId, ActorRole = actorRole, EntitySchema = AdminConstants.DefaultAuditSchema,
             EntityType = entityType, EntityId = entityId,
             Action = action ?? (oldValues is null ? AuditActionConstants.Create : AuditActionConstants.Update),
             OldValues = oldValues, NewValues = JsonSerializer.Serialize(newValues), OccurredAt = DateTimeOffset.UtcNow
@@ -673,6 +703,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             throw AppException.FromError(OperationsErrors.PolicyVersionInUse);
 
         var now = DateTimeOffset.UtcNow;
+        var actorRole = await ResolveActorRoleAsync(actorUserId, ct);
         foreach (var existing in overlapping)
         {
             var before = JsonSerializer.Serialize(new { existing.Id, existing.Version, existing.ValidFrom, existing.ValidTo });
@@ -690,7 +721,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
 
             db.AuditLogs.Add(new AuditLog
             {
-                ActorUserId = actorUserId, EntitySchema = AdminConstants.DefaultAuditSchema,
+                ActorUserId = actorUserId, ActorRole = actorRole, EntitySchema = AdminConstants.DefaultAuditSchema,
                 EntityType = "PolicyVersion", EntityId = existing.Id.ToString(), Action = action,
                 OldValues = before,
                 NewValues = action == AuditActionConstants.Delete
@@ -1280,7 +1311,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
                 .ThenInclude(a => a.Customer)
             .OrderByDescending(d => d.OpenedAt)
             .FirstOrDefaultAsync(d => d.AgreementId == agreementId, cancellationToken)
-            ?? throw AppException.FromError(OperationsErrors.PolicyNotFound);
+            ?? throw AppException.FromError(OperationsErrors.DelinquencyCaseNotFound);
 
         const string waivedActionType = "late_fee_waived";
         if (string.Equals(dc.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase) ||

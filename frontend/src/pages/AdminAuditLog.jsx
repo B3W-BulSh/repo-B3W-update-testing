@@ -49,8 +49,28 @@ function formatDate(value) {
   return !value || Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
 }
 
+function formatActorRole(role, lang) {
+  const en = lang === "en";
+  switch (String(role || "").toLowerCase()) {
+    case "system_administrator":
+    case "admin":
+      return en ? "System Admin" : "Quản trị viên (Admin)";
+    case "business_operations_manager":
+      return en ? "Business Operations (BOM)" : "Quản lý vận hành (BOM)";
+    case "facility_manager":
+    case "manager":
+      return en ? "Facility Manager (FM)" : "Quản lý cơ sở (FM)";
+    case "facility_staff":
+      return en ? "Facility Staff" : "Nhân viên cơ sở";
+    case "customer":
+      return en ? "Customer" : "Khách hàng";
+    default:
+      return role || "—";
+  }
+}
+
 export default function AdminAuditLog() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [filters, setFilters] = useState(defaults);
   const [query, setQuery] = useState({ ...defaults, PageNumber: 1 });
   const [result, setResult] = useState(null);
@@ -334,7 +354,7 @@ export default function AdminAuditLog() {
                         </td>
                         <td>
                           <span className="reference-pill !py-0.5 !px-2 !text-[10px]">
-                            {entry.actorRole || "—"}
+                            {formatActorRole(entry.actorRole, lang)}
                           </span>
                         </td>
                         <td>
