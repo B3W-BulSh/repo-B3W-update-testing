@@ -48,10 +48,7 @@ public partial class FacilityManagerService
             throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
 
         var now = _clock.GetUtcNow();
-        var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, [agreement], now, cancellationToken);
-        var current = agreement.DelinquencyCases.Where(LiquidationEligibility.IsOpen)
-            .OrderByDescending(c => c.OpenedAt).ThenByDescending(c => c.Id).FirstOrDefault();
-        if (eligibility.BlockReason(agreement, current) != null)
+        if (agreement.Status != RentalAgreementStatusConstants.Defaulted)
             throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
 
         var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone);
@@ -59,6 +56,25 @@ public partial class FacilityManagerService
 
         try
         {
+            var activeAlloc = agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
+            var unit = activeAlloc?.StorageUnit;
+            if (activeAlloc == null || unit == null)
+                throw AppException.FromError(ManagerErrors.LiquidationMissingActiveAllocation);
+
+            var hasOtherActiveOwner = await _dbContext.UnitAllocations.AnyAsync(
+                ua => ua.StorageUnitId == unit.Id
+                      && ua.AgreementId != agreement.Id
+                      && ua.Status == AllocationStatusConstants.Active,
+                cancellationToken);
+            if (hasOtherActiveOwner)
+                throw AppException.FromError(ManagerErrors.LiquidationUnitOccupiedByOther);
+
+            var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, [agreement], now, cancellationToken);
+            var current = agreement.DelinquencyCases.Where(LiquidationEligibility.IsOpen)
+                .OrderByDescending(c => c.OpenedAt).ThenByDescending(c => c.Id).FirstOrDefault();
+            if (eligibility.BlockReason(agreement, current) != null)
+                throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
+
             var deductedDeposit = request.DeductDeposit ? Math.Max(0m, agreement.DepositBalance) : 0m;
             if (request.DeductDeposit)
             {
@@ -130,14 +146,13 @@ public partial class FacilityManagerService
             }
 
             // Release active allocation and transition unit to pending_inspection
-            var activeAlloc = agreement.UnitAllocations.Single(ua => ua.Status == AllocationStatusConstants.Active);
-            var unit = activeAlloc.StorageUnit;
             activeAlloc.Status = AllocationStatusConstants.Released;
             activeAlloc.EndedAt = now;
             if (localToday > activeAlloc.AllocationStartDate)
                 activeAlloc.AllocationEndDate = localToday;
             else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
                 activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
+
             unit.PhysicalStatus = StorageUnitStatusConstants.PendingInspection;
             unit.UpdatedAt = now;
 
