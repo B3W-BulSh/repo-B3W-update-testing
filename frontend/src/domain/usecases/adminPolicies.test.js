@@ -5,6 +5,7 @@ import {
   DEFAULT_POLICY_CONTENT,
   canActivatePolicy,
   canReusePolicy,
+  formatPolicyContentItems,
   formatPolicyDate,
   parsePolicyFormValues,
   policyRangeLabel,
@@ -81,4 +82,62 @@ test("validatePolicyFormValues enforces FR-4-06 bounds", () => {
   assert.notEqual(validatePolicyFormValues("cancellation", { full_refund_min_days: 2, partial_refund_min_days: 5, partial_refund_percent: 50 }), "");
   assert.notEqual(validatePolicyFormValues("renewal", { invoice_days_before_expiry: 7, min_months: 6, max_months: 3 }), "");
   assert.notEqual(validatePolicyFormValues("overdue", { grace_days: 40, default_after_days: 30 }), "");
+});
+
+test("formatPolicyContentItems formats policy JSON into readable Vietnamese and English", () => {
+  const overdueVi = formatPolicyContentItems(
+    "overdue",
+    '{"grace_days":0,"late_fee_from_day":1,"suspend_access_from_day":1,"default_after_days":30}',
+    "vi",
+  );
+  assert.deepEqual(overdueVi, [
+    { label: "Số ngày ân hạn", value: "0 ngày" },
+    { label: "Tính phí trễ hạn từ", value: "Ngày thứ 1" },
+    { label: "Tạm khóa ra vào từ", value: "Ngày thứ 1" },
+    { label: "Chuyển nợ xấu sau", value: "30 ngày" },
+  ]);
+
+  const overdueEn = formatPolicyContentItems(
+    "overdue",
+    '{"grace_days":1,"late_fee_from_day":2,"default_after_days":30}',
+    "en",
+  );
+  assert.deepEqual(overdueEn, [
+    { label: "Grace period", value: "1 day" },
+    { label: "Late fee starts", value: "Day 2" },
+    { label: "Default after", value: "30 days" },
+  ]);
+
+  const depositVi = formatPolicyContentItems("deposit", '{"refund_after_checkout":1,"manager_approval":0}', "vi");
+  assert.deepEqual(depositVi, [
+    { label: "Hoàn cọc sau trả kho", value: "Có" },
+    { label: "Cần quản lý duyệt", value: "Không" },
+  ]);
+
+  const rentalEn = formatPolicyContentItems("rental_terms", '{"minimum_months":1,"billing_cycle":"monthly"}', "en");
+  assert.deepEqual(rentalEn, [
+    { label: "Minimum rental", value: "1 month" },
+    { label: "Billing cycle", value: "Monthly" },
+  ]);
+
+  const cancelVi = formatPolicyContentItems("cancellation", '{"full_refund_min_days":3,"partial_refund_min_days":1,"partial_refund_percent":50}', "vi");
+  assert.deepEqual(cancelVi, [
+    { label: "Báo trước hoàn 100%", value: "≥ 3 ngày" },
+    { label: "Báo trước hoàn một phần", value: "≥ 1 ngày" },
+    { label: "Tỷ lệ hoàn một phần", value: "50%" },
+  ]);
+
+  const insEn = formatPolicyContentItems(
+    "insurance",
+    '{"plans":[{"code":"BASIC","label":"Cơ bản","monthlyFee":0,"coverCap":100000},{"code":"CUSTOM","label":"Custom Plan","monthlyFee":5000,"coverCap":1000000}]}',
+    "en",
+  );
+  assert.deepEqual(insEn, [
+    { label: "Basic (BASIC)", value: "Free · Up to 100,000 VND" },
+    { label: "Custom Plan (CUSTOM)", value: "5,000 VND/month · Up to 1,000,000 VND" },
+  ]);
+
+  assert.deepEqual(formatPolicyContentItems("rental_terms", "Plain text policy", "en"), [{ value: "Plain text policy" }]);
+  assert.deepEqual(formatPolicyContentItems("deposit", "", "vi"), [{ value: "Không có nội dung" }]);
+  assert.deepEqual(formatPolicyContentItems("move_out", '{"custom_flag":true}', "en"), [{ label: "Custom flag", value: "Yes" }]);
 });
