@@ -7,30 +7,41 @@ import AuditChangeDetails from "../components/AuditChangeDetails";
 import adminAuditLogService from "../api/adminAuditLogService";
 import { isValidPositiveInteger, isValidDateRange } from "../lib/validators";
 import PAGINATION from "../constants/pagination";
+import { operationsLabel } from "../locales/operations";
 
 const ENTITY_OPTIONS = [
-  { value: "", label: "Tất cả đối tượng" },
-  { value: "Facility", label: "Cơ sở kho" },
-  { value: "StorageUnit", label: "Ô kho lưu trữ" },
-  { value: "User", label: "Tài khoản người dùng" },
-  { value: "RentalAgreement", label: "Hợp đồng thuê" },
-  { value: "Reservation", label: "Đơn đặt chỗ" },
-  { value: "SupportTicket", label: "Yêu cầu hỗ trợ" },
-  { value: "StaffFacilityAssignment", label: "Phân công nhân sự" },
-  { value: "Invoice", label: "Hóa đơn" },
-  { value: "Payment", label: "Giao dịch thanh toán" },
+  { value: "", vi: "Tất cả đối tượng", en: "All entities" },
+  { value: "Facility", vi: "Cơ sở kho", en: "Facility" },
+  { value: "StorageUnit", vi: "Ô kho lưu trữ", en: "Storage unit" },
+  { value: "User", vi: "Tài khoản người dùng", en: "User account" },
+  { value: "RentalAgreement", vi: "Hợp đồng thuê", en: "Rental agreement" },
+  { value: "Reservation", vi: "Đơn đặt chỗ", en: "Reservation" },
+  { value: "SupportTicket", vi: "Yêu cầu hỗ trợ", en: "Support ticket" },
+  { value: "StaffFacilityAssignment", vi: "Phân công nhân sự", en: "Staff assignment" },
+  { value: "Invoice", vi: "Hóa đơn", en: "Invoice" },
+  { value: "Payment", vi: "Giao dịch thanh toán", en: "Payment" },
 ];
 
 const ACTION_OPTIONS = [
-  { value: "", label: "Tất cả hành động" },
-  { value: "Create", label: "Tạo mới" },
-  { value: "Update", label: "Cập nhật" },
-  { value: "Update_Status", label: "Đổi trạng thái" },
-  { value: "Update_Roles", label: "Phân quyền / Đổi vai trò" },
-  { value: "Assign_Staff", label: "Phân công nhân viên" },
-  { value: "Revoke_Staff_Assignment", label: "Thu hồi phân công" },
-  { value: "Delete", label: "Xóa dữ liệu" },
+  { value: "", vi: "Tất cả hành động", en: "All actions" },
+  { value: "Create", vi: "Tạo mới", en: "Create" },
+  { value: "Update", vi: "Cập nhật", en: "Update" },
+  { value: "Update_Status", vi: "Đổi trạng thái", en: "Change status" },
+  { value: "Update_Roles", vi: "Phân quyền / Đổi vai trò", en: "Change roles" },
+  { value: "Assign_Staff", vi: "Phân công nhân viên", en: "Assign staff" },
+  { value: "Revoke_Staff_Assignment", vi: "Thu hồi phân công", en: "Revoke assignment" },
+  { value: "Delete", vi: "Xóa dữ liệu", en: "Delete" },
 ];
+
+const ACTION_LABELS = {
+  ASSIGN_STAFF: ["Phân công NV", "Assign staff"],
+  REVOKE_STAFF_ASSIGNMENT: ["Thu hồi phân công", "Revoke assignment"],
+  UPDATE_ROLES: ["Đổi vai trò", "Change roles"],
+  UPDATE_STATUS: ["Đổi trạng thái", "Change status"],
+  CREATE: ["Tạo mới", "Create"],
+  UPDATE: ["Cập nhật", "Update"],
+  DELETE: ["Xóa", "Delete"],
+};
 
 const defaults = {
   EntityType: "",
@@ -43,14 +54,15 @@ const defaults = {
   PageSize: PAGINATION.TABLE_PAGE_SIZE,
 };
 
-const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium" });
-function formatDate(value) {
+function formatDate(value, lang) {
   const date = new Date(value);
-  return !value || Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
+  if (!value || Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "vi-VN", { dateStyle: "short", timeStyle: "medium" }).format(date);
 }
 
 export default function AdminAuditLog() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = operationsLabel(lang);
   const [filters, setFilters] = useState(defaults);
   const [query, setQuery] = useState({ ...defaults, PageNumber: 1 });
   const [result, setResult] = useState(null);
@@ -69,13 +81,13 @@ export default function AdminAuditLog() {
         if (active) setResult({ query, data });
       },
       (err) => {
-        if (active) setResult({ query, error: err.message || "Failed to load audit logs." });
+        if (active) setResult({ query, error: err.message || L("Không tải được nhật ký.", "Failed to load audit logs.") });
       }
     );
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, L]);
 
   function apply(event) {
     if (event) event.preventDefault();
@@ -103,13 +115,13 @@ export default function AdminAuditLog() {
       if (!next[key]) continue;
       const date = new Date(next[key]);
       if (Number.isNaN(date.getTime())) {
-        setValidation("Invalid date and time entered.");
+        setValidation(L("Ngày giờ không hợp lệ.", "Invalid date and time entered."));
         return;
       }
       next[key] = date.toISOString();
     }
     if (!isValidDateRange(next.FromDate, next.ToDate)) {
-      setValidation("End date must be later than or equal to start date.");
+      setValidation(L("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", "End date must be later than or equal to start date."));
       return;
     }
 
@@ -129,10 +141,10 @@ export default function AdminAuditLog() {
         <div>
           <div className="flex items-center gap-3">
             <h1>{t("admin.audit_logs_title", "Audit Logs")}</h1>
-            {data && <span className="reference-pill">{data.totalCount} events recorded</span>}
+            {data && <span className="reference-pill">{data.totalCount} {L("sự kiện đã ghi", "events recorded")}</span>}
           </div>
           <p className="reference-muted mt-0.5">
-            System-wide audit trail for data mutations, security events, and administrative changes.
+            {L("Nhật ký toàn hệ thống về thay đổi dữ liệu, sự kiện bảo mật và thao tác quản trị.", "System-wide audit trail for data mutations, security events, and administrative changes.")}
           </p>
         </div>
         <div className="reference-toolbar-actions">
@@ -144,8 +156,8 @@ export default function AdminAuditLog() {
               setExpanded(null);
               setQuery({ ...query });
             }}
-            aria-label="Refresh audit logs"
-            title="Refresh audit logs"
+            aria-label={L("Làm mới nhật ký", "Refresh audit logs")}
+            title={L("Làm mới nhật ký", "Refresh audit logs")}
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
@@ -161,7 +173,7 @@ export default function AdminAuditLog() {
             <input
               value={filters.SearchKeyword}
               onChange={(e) => setFilters({ ...filters, SearchKeyword: e.target.value })}
-              placeholder="Search ID, Actor, or keyword..."
+              placeholder={L("Tìm theo ID, người thực hiện hoặc từ khóa...", "Search ID, Actor, or keyword...")}
               className="reference-input !pl-9 text-xs"
             />
           </div>
@@ -175,7 +187,7 @@ export default function AdminAuditLog() {
             >
               {ENTITY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {L(opt.vi, opt.en)}
                 </option>
               ))}
             </SelectDropdown>
@@ -190,7 +202,7 @@ export default function AdminAuditLog() {
             >
               {ACTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {L(opt.vi, opt.en)}
                 </option>
               ))}
             </SelectDropdown>
@@ -207,7 +219,7 @@ export default function AdminAuditLog() {
             }`}
           >
             <Filter size={13} />
-            <span>{t("common.date", "Thời gian")}</span>
+            <span>{L("Thời gian", "Time")}</span>
           </button>
 
           {/* Action Buttons */}
@@ -222,10 +234,10 @@ export default function AdminAuditLog() {
               }}
               className="reference-button-secondary !py-1.5 !px-3 !text-xs"
             >
-              Reset
+              {L("Đặt lại", "Reset")}
             </button>
             <button type="submit" className="reference-button-primary !py-1.5 !px-3.5 !text-xs">
-              Apply
+              {L("Áp dụng", "Apply")}
             </button>
           </div>
         </div>
@@ -234,14 +246,14 @@ export default function AdminAuditLog() {
         {showDates && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 border-t border-slate-100 pt-3">
             <div>
-              <span className="mb-1 block text-xs font-semibold text-slate-600">{t("common.date", "Từ ngày")}</span>
+              <span className="mb-1 block text-xs font-semibold text-slate-600">{L("Từ ngày", "From")}</span>
               <DatePicker
                 value={filters.FromDate}
                 onChange={(e) => setFilters({ ...filters, FromDate: e.target.value })}
               />
             </div>
             <div>
-              <span className="mb-1 block text-xs font-semibold text-slate-600">Đến ngày</span>
+              <span className="mb-1 block text-xs font-semibold text-slate-600">{L("Đến ngày", "To")}</span>
               <DatePicker
                 value={filters.ToDate}
                 onChange={(e) => setFilters({ ...filters, ToDate: e.target.value })}
@@ -261,9 +273,9 @@ export default function AdminAuditLog() {
       <section aria-busy={loading} className="reference-card reference-table-card">
         <div className="reference-card-heading">
           <div>
-            <h2>Nhật ký hoạt động hệ thống</h2>
+            <h2>{L("Nhật ký hoạt động hệ thống", "System activity log")}</h2>
             <p className="reference-muted">
-              {data ? `Hiển thị trang ${data.pageNumber} / ${data.totalPages} (Tổng số ${data.totalCount} sự kiện)` : "Đang tải dữ liệu nhật ký..."}
+              {data ? L(`Hiển thị trang ${data.pageNumber} / ${data.totalPages} (Tổng số ${data.totalCount} sự kiện)`, `Page ${data.pageNumber} / ${data.totalPages} (${data.totalCount} events in total)`) : L("Đang tải dữ liệu nhật ký...", "Loading audit log...")}
             </p>
           </div>
         </div>
@@ -272,7 +284,7 @@ export default function AdminAuditLog() {
           <div role="alert" className="reference-error mx-5 my-4">
             <AlertTriangle size={20} />
             <div>
-              <strong>Error Loading Audit Events</strong>
+              <strong>{L("Không tải được nhật ký", "Error loading audit events")}</strong>
               <p>{error}</p>
             </div>
           </div>
@@ -282,22 +294,22 @@ export default function AdminAuditLog() {
           <table className="reference-table">
             <thead>
               <tr>
-                <th scope="col">Mã sự kiện</th>
-                <th scope="col">Thời gian</th>
-                <th scope="col">Người thực hiện</th>
-                <th scope="col">Vai trò</th>
-                <th scope="col">Đối tượng</th>
-                <th scope="col">Mã ĐT</th>
-                <th scope="col">Hành động</th>
-                <th scope="col">Địa chỉ IP</th>
-                <th scope="col" className="text-right pr-6">Chi tiết</th>
+                <th scope="col">{L("Mã sự kiện", "Event ID")}</th>
+                <th scope="col">{L("Thời gian", "Time")}</th>
+                <th scope="col">{L("Người thực hiện", "Actor")}</th>
+                <th scope="col">{L("Vai trò", "Role")}</th>
+                <th scope="col">{L("Đối tượng", "Entity")}</th>
+                <th scope="col">{L("Mã ĐT", "Entity ID")}</th>
+                <th scope="col">{L("Hành động", "Action")}</th>
+                <th scope="col">{L("Địa chỉ IP", "IP address")}</th>
+                <th scope="col" className="text-right pr-6">{L("Chi tiết", "Details")}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-xs text-slate-400">
-                    Đang tải danh sách nhật ký...
+                    {L("Đang tải danh sách nhật ký...", "Loading audit events...")}
                   </td>
                 </tr>
               ) : !data || data.items.length === 0 ? (
@@ -305,8 +317,8 @@ export default function AdminAuditLog() {
                   <td colSpan={9} className="py-12 text-center">
                     <div className="admin-empty py-4">
                       <History size={32} className="mx-auto text-slate-400 mb-2" />
-                      <strong className="block text-sm text-slate-900">Không tìm thấy sự kiện nhật ký nào</strong>
-                      <p className="text-xs text-slate-500 mt-1">Không có hoạt động nào phù hợp với điều kiện lọc đã chọn.</p>
+                      <strong className="block text-sm text-slate-900">{L("Không tìm thấy sự kiện nhật ký nào", "No audit events found")}</strong>
+                      <p className="text-xs text-slate-500 mt-1">{L("Không có hoạt động nào phù hợp với điều kiện lọc đã chọn.", "No activity matches the selected filters.")}</p>
                     </div>
                   </td>
                 </tr>
@@ -326,10 +338,10 @@ export default function AdminAuditLog() {
                           <span className="font-mono text-xs text-slate-500">#{entry.id}</span>
                         </td>
                         <td className="text-xs text-slate-600 whitespace-nowrap">
-                          {formatDate(entry.occurredAt)}
+                          {formatDate(entry.occurredAt, lang)}
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-900">{entry.actorEmail || "System"}</div>
+                          <div className="font-semibold text-slate-900">{entry.actorEmail || L("Hệ thống", "System")}</div>
                           <div className="text-[10px] text-slate-400 font-mono">ID: {entry.actorUserId ?? "—"}</div>
                         </td>
                         <td>
@@ -338,25 +350,18 @@ export default function AdminAuditLog() {
                           </span>
                         </td>
                         <td>
-                          <span className="font-semibold text-slate-800">{entry.entityType || "—"}</span>
+                          <span className="font-semibold text-slate-800">{(() => { const o = ENTITY_OPTIONS.find((x) => x.value && x.value === entry.entityType); return o ? L(o.vi, o.en) : entry.entityType || "—"; })()}</span>
                         </td>
                         <td>
                           <span className="font-mono text-xs text-slate-600">{entry.entityId || "—"}</span>
                         </td>
                         <td>
                           <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold ${actionStyle}`}>
-                            {entry.action === "ASSIGN_STAFF" ? "Phân công NV" :
-                             entry.action === "REVOKE_STAFF_ASSIGNMENT" ? "Thu hồi phân công" :
-                             entry.action === "UPDATE_ROLES" ? "Đổi vai trò" :
-                             entry.action === "UPDATE_STATUS" ? "Đổi trạng thái" :
-                             entry.action === "CREATE" ? "Tạo mới" :
-                             entry.action === "UPDATE" ? "Cập nhật" :
-                             entry.action === "DELETE" ? "Xóa" :
-                             (entry.action ?? "—")}
+                            {ACTION_LABELS[entry.action] ? L(...ACTION_LABELS[entry.action]) : (entry.action ?? "—")}
                           </span>
                         </td>
                         <td>
-                          <span className="font-mono text-xs text-slate-500">{entry.ipAddress === "::1" || entry.ipAddress === "127.0.0.1" ? "Nội bộ (Local)" : (entry.ipAddress || "—")}</span>
+                          <span className="font-mono text-xs text-slate-500">{entry.ipAddress === "::1" || entry.ipAddress === "127.0.0.1" ? L("Nội bộ (Local)", "Local") : (entry.ipAddress || "—")}</span>
                         </td>
                         <td className="text-right pr-6">
                           <button
@@ -368,11 +373,11 @@ export default function AdminAuditLog() {
                           >
                             {expanded === entry.id ? (
                               <>
-                                Thu gọn <ChevronUp size={12} />
+                                {L("Thu gọn", "Collapse")} <ChevronUp size={12} />
                               </>
                             ) : (
                               <>
-                                Chi tiết <ChevronDown size={12} />
+                                {L("Chi tiết", "Details")} <ChevronDown size={12} />
                               </>
                             )}
                           </button>
@@ -397,7 +402,7 @@ export default function AdminAuditLog() {
         {data && data.totalPages > 1 && (
           <div className="reference-pagination">
             <span>
-              Trang <strong>{data.pageNumber}</strong> / <strong>{data.totalPages}</strong> ({data.totalCount} sự kiện)
+              {L("Trang", "Page")} <strong>{data.pageNumber}</strong> / <strong>{data.totalPages}</strong> ({data.totalCount} {L("sự kiện", "events")})
             </span>
             <div className="reference-pagination-buttons">
               <button
@@ -406,7 +411,7 @@ export default function AdminAuditLog() {
                 onClick={() => changePage(data.pageNumber - 1)}
                 className="reference-button-secondary !py-1 !px-2 text-xs"
               >
-                <ChevronLeft size={14} /> Trước
+                <ChevronLeft size={14} /> {L("Trước", "Previous")}
               </button>
               <button
                 type="button"
@@ -414,7 +419,7 @@ export default function AdminAuditLog() {
                 onClick={() => changePage(data.pageNumber + 1)}
                 className="reference-button-secondary !py-1 !px-2 text-xs"
               >
-                Sau <ChevronRight size={14} />
+                {L("Sau", "Next")} <ChevronRight size={14} />
               </button>
             </div>
           </div>

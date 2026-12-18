@@ -7,9 +7,11 @@ import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import { formatVnd } from "../lib/utils";
 import { CHECKOUT_STATUS } from "../constants/paymentConstants";
+import { useCustomerText } from "../hooks/useCustomerText";
 
 function CustomerPaymentCheckout() {
   const { t, lang, formatCurrency } = useLanguage();
+  const { tx } = useCustomerText();
   const {
     checkout,
     reservation,
@@ -89,7 +91,7 @@ function CustomerPaymentCheckout() {
             <h2 className="mt-3 text-[18px] font-bold text-[#b42318]">
               {t("billing.pay_failed", "Payment Error")}
             </h2>
-            <p className="mt-2 text-[13px] text-[#58657a]">{error}</p>
+            <p className="mt-2 text-[13px] text-[#58657a]">{tx(error)}</p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => navigate("/customer/dashboard")}
@@ -437,7 +439,7 @@ function CustomerPaymentCheckout() {
 
             {cancelError && (
               <div className="mt-3 rounded-[10px] bg-[#fff1f1] border border-[#fecdca] p-2.5 text-[12px] font-semibold text-[#b3261e]">
-                {cancelError}
+                {tx(cancelError)}
               </div>
             )}
 

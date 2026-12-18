@@ -6,7 +6,7 @@ import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
-import { appUrl, siteUrl } from "../config/portals";
+import { appUrl, siteUrl, crossOriginUrl } from "../config/portals";
 import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
@@ -193,7 +193,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const handleLogout = () => {
     logout();
     // Signed out: back to the public home page (the "sảnh chính").
-    window.location.assign(siteUrl("/home"));
+    window.location.assign(crossOriginUrl(siteUrl("/home")));
   };
 
   // Highlight active customer menu item from the route when rendered by the shared shell.

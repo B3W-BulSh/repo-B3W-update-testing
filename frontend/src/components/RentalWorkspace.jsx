@@ -157,8 +157,8 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
             </tbody>
           </table>
         </div>
-        <small className="mu-signature" lang="en">
-          © <span>GoBox.</span> All rights reserved.
+        <small className="mu-signature">
+          © <span>GoBox.</span> {text("Bảo lưu mọi quyền.", "All rights reserved.")}
         </small>
       </div>
       <RentalMapPanel key={branch(unit)} {...{lang, text, unit, highlightModel}} select={pickUnit}

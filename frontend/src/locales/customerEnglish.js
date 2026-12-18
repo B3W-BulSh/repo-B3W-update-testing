@@ -424,5 +424,9 @@ export const customerEnglish = {
   "Gửi yêu cầu hoặc gọi": "Submit a request or call",
   "Không tìm thấy chủ đề này": "Topic not found",
   "Về Trung tâm hỗ trợ": "Back to help center",
-  "Chúng tôi có thể giúp gì cho bạn?": "How can we help you?"
+  "Chúng tôi có thể giúp gì cho bạn?": "How can we help you?",
+  "Không có khoản thanh toán nào đang chờ xử lý.": "There is no pending payment.",
+  "Không thể khởi tạo thông tin thanh toán VietQR.": "Unable to create the VietQR payment details.",
+  "Hủy giao dịch thất bại. Vui lòng thử lại.": "Could not cancel the transaction. Please try again.",
+  "Kho hàng khô": "Dry storage"
 };

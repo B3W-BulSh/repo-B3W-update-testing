@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { translations } from "../locales/translations";
+import { takeLanguageFromUrl, withLanguage } from "../domain/usecases/languageHandoff";
 
 const LanguageContext = createContext({
   lang: "vi",
@@ -16,6 +17,12 @@ const STORAGE_KEY = "app_language";
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
     try {
+      // Arriving from the other origin (site <-> app): its choice wins over this origin's storage.
+      const carried = takeLanguageFromUrl(window.location.href).lang;
+      if (carried) {
+        localStorage.setItem(STORAGE_KEY, carried);
+        return carried;
+      }
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === "vi" || saved === "en") return saved;
       // Default to Vietnamese as requested
@@ -29,6 +36,28 @@ export function LanguageProvider({ children }) {
     if (typeof document !== "undefined") {
       document.documentElement.lang = lang;
     }
+  }, [lang]);
+
+  // Drop the carried ?lang= from the address bar once it has been stored.
+  useEffect(() => {
+    const { cleanUrl } = takeLanguageFromUrl(window.location.href);
+    if (cleanUrl) window.history.replaceState(window.history.state, "", cleanUrl);
+  }, []);
+
+  // Links to the other origin take the current language with them.
+  useEffect(() => {
+    const carry = (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link) return;
+      const next = withLanguage(link.href, lang, window.location.origin);
+      if (next !== link.href) link.href = next;
+    };
+    document.addEventListener("click", carry, true);
+    document.addEventListener("auxclick", carry, true);
+    return () => {
+      document.removeEventListener("click", carry, true);
+      document.removeEventListener("auxclick", carry, true);
+    };
   }, [lang]);
 
   const setLang = useCallback((newLang) => {

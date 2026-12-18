@@ -193,7 +193,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit, readService = 
         </p>
       </div>
 
-      {!canEdit && <p className="text-sm text-slate-600">Chỉ BOM được điều chỉnh giá thuê và khung giá.</p>}
+      {!canEdit && <p className="text-sm text-slate-600">{label("Chỉ Quản lý vận hành (BOM) được điều chỉnh giá thuê và khung giá.", "Only the Business Operations Manager can change rates and price ranges.")}</p>}
       {canEdit && (
         <form onSubmit={submit} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-6">
           <label className="text-xs font-medium md:col-span-2">
@@ -225,7 +225,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit, readService = 
           <label className="text-xs font-medium">
             {label("Tiền cọc (đ)", "Deposit (VND)")}
             <input aria-label={label("Tiền cọc", "Deposit")} type="number" min="0" step="1" value={form.depositAmount}
-              placeholder="Theo chính sách cọc" onChange={update(label("depositAmount", "Use deposit policy"))}
+              placeholder={label("Theo chính sách cọc", "Use deposit policy")} onChange={update(label("depositAmount", "Use deposit policy"))}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-medium">

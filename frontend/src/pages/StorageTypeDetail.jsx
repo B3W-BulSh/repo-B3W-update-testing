@@ -5,7 +5,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../hooks/useAuth";
 import { CUSTOMER_ROLES, hasAnyRole } from "../constants/roles";
-import { appUrl, portals } from "../config/portals";
+import { appUrl, portals, crossOriginUrl } from "../config/portals";
 import { buildBookingSelectionPath } from "../domain/usecases/pricingBookingFlow";
 import { TYPE_INFO, num, useStorageCatalog } from "../data/storageCatalog";
 import { UnitTypeVisual } from "./StorageCatalog";
@@ -141,7 +141,7 @@ export default function StorageTypeDetail() {
                     if (window.location.origin === portals.app) {
                       navigate(target);
                     } else {
-                      window.location.assign(appUrl(target));
+                      window.location.assign(crossOriginUrl(appUrl(target)));
                     }
                   }
                 }}

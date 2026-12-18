@@ -344,7 +344,7 @@ export default function Profile({ managerView = false }) {
                     {isVi ? "Vai trò hệ thống" : "System Role"}
                   </span>
                   <span className="font-bold text-purple-900 mt-0.5 block">
-                    Super Admin / System Administrator
+                    {isVi ? "Quản trị hệ thống" : "System Administrator"}
                   </span>
                 </div>
 

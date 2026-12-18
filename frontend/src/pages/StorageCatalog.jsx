@@ -19,7 +19,7 @@ import {
   writePricingFiltersToParams,
 } from "../domain/usecases/pricingBookingFlow";
 import { CUSTOMER_ROLES, hasAnyRole } from "../constants/roles";
-import { appUrl, portals } from "../config/portals";
+import { appUrl, portals, crossOriginUrl } from "../config/portals";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
@@ -450,7 +450,7 @@ export default function StorageCatalog() {
       if (window.location.origin === portals.app) {
         navigate(target);
       } else {
-        window.location.assign(appUrl(target));
+        window.location.assign(crossOriginUrl(appUrl(target)));
       }
     },
     [appliedFilters.durationMonths, isVi, navigate, user]

@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { X, ExternalLink, Clock, FileText, ShieldAlert, Phone } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
-import { formatStatusToEnglish, formatVnd } from "../lib/utils";
+import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 
 function formatDate(value) {
@@ -119,7 +119,7 @@ function ManagerAgreements() {
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") load(); }}
             onBlur={load}
-            placeholder="Search agreement # / customer..."
+            placeholder={t("manager.search_agreement_customer", "Tìm số hợp đồng / khách hàng...")}
             className="w-64 rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
           />
           <SelectDropdown
@@ -186,7 +186,7 @@ function ManagerAgreements() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium capitalize ${getStatusBadgeClass(agreement.status)}`}>
-                        {formatStatusToEnglish(agreement.status)}
+                        {translateStatus(agreement.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -225,7 +225,7 @@ function ManagerAgreements() {
                 </div>
                 {detail?.status && (
                   <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold capitalize ${getStatusBadgeClass(detail.status)}`}>
-                    {formatStatusToEnglish(detail.status)}
+                    {translateStatus(detail.status)}
                   </span>
                 )}
               </div>
@@ -311,7 +311,7 @@ function ManagerAgreements() {
                           </span>
                           <span className="font-bold text-slate-900">
                             {formatVnd(invoice.paidAmount)} / {formatVnd(invoice.totalAmount)}
-                            <span className="ml-2 font-semibold capitalize text-[10px] text-slate-500">({formatStatusToEnglish(invoice.status)})</span>
+                            <span className="ml-2 font-semibold capitalize text-[10px] text-slate-500">({translateStatus(invoice.status)})</span>
                           </span>
                         </div>
                       ))
