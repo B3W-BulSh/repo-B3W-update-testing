@@ -1,6 +1,6 @@
 # Bộ Test Case theo từng luồng — GoBox Self Storage (SWP391)
 
-- **Baseline:** `dev` @ `206fe44` (`feat: cập nhật luồng khách hàng, voucher, thanh toán QR và hỗ trợ (#144)`)
+- **Baseline:** `dev` @ `206fe44` (`feat: cập nhật luồng khách hàng, voucher, thanh toán QR và hỗ trợ (#144)`). Ngày 19/12/2026 rà lại trên `dev` @ `1cba986` các TC lệch ghi trong [#311](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/311) (Flow 1, 2, 3, 4, 5, 8); các TC khác chưa rà lại. TC mà code là phía sai giữ kết quả mong đợi theo SRS và ghi số issue ở cột Note.
 - **Nguồn đặc tả:** [docs/SRS.md](../../SRS.md), [docs/qa/real-payment-demo.md](../real-payment-demo.md)
 - **Tài khoản test chuẩn:** `database/Local_Test_Accounts.sql` (`@example.test`, mật khẩu `1`). Không dùng dữ liệu thật, không dùng tài khoản thật.
 - **Tài liệu cũ (giữ nguyên):** [SelfStorage_Test_Case_Detailed.xlsx](SelfStorage_Test_Case_Detailed.xlsx)
@@ -21,12 +21,14 @@
 
 **Tổng cộng:** **112 test case** chia thành 9 luồng độc lập.
 
-## Lưu ý các điểm chưa hoàn thiện / Issue đang mở trên `dev` @ `206fe44`
+## Lưu ý các điểm chưa hoàn thiện / Issue đang mở (rà lại trên `dev` @ `1cba986`)
 
-- **Flow 0 (`FR-C-04`, `#23`):** Quên mật khẩu chưa có backend API hoàn chỉnh; rate limit đăng nhập mặc định `10`/phút/IP có thể gây `429` khi nhiều người test/demo chung Wi-Fi (PR `#128` nâng lên `60`).
-- **Flow 1 (`TC-F1-16`):** Chuyển khoản thật `5.000 đ` qua SePay chỉ do người thực hiện, không dùng nút Dev simulator khi demo giảng viên; không chạy E2E trên DB demo.
-- **Flow 2 (`FR-2-01`, `FR-2-02`, `#161`):** Chưa có E2E cho Flow 2; giờ đến dự kiến, task check-in tự động hạn `21:00` và tự động đánh dấu `no_show` chưa hoàn thiện.
-- **Flow 3 (`#71`, `#25`, `FR-3-16`):** PR `#131` (thu hồi PIN sau trả kho `#71`) và PR `#139` (không giải phóng ô cũ trước khi bàn giao trả ô `#25`) chưa merge vào `dev` @ `206fe44`; guard chuyển trạng thái ô (`FR-3-16`) còn lỏng.
-- **Flow 4 (`FR-4-03`, `FR-4-10`, `FR-4-12`):** Chưa có màn hình BOM sửa khung giá `core.price_ranges`; chính sách `move_out` vẫn đang khóa.
-- **Flow 5 (`FR-5-05`, `FR-5-09`..`16`):** FM chưa có quyền `PUT pricing/rates`; màn hình ca trực (`ManagerShifts.jsx`) vẫn còn trong code.
-- **Flow 8 (`FR-8-06`):** Tài khoản bị khóa vẫn giữ JWT cũ cho đến khi hết hạn 8 giờ.
+- **Flow 0 (`FR-C-04`, `NFR-15`):** Quên mật khẩu chưa có API; trang đăng nhập không có nút quên mật khẩu (`#312`). Chưa khóa đăng nhập theo tài khoản sau nhiều lần sai và chưa có rate limit request (`#23` đã đóng nhưng chưa có code; `TC-F0-06`).
+- **Flow 1 (`TC-F1-16`):** Chuyển khoản thật `5.000 đ` qua SePay chỉ do người thực hiện, không dùng nút Dev simulator khi demo giảng viên; không chạy E2E trên DB demo. Ô kho do server cấp theo loại kho, khách không chọn ô (`TC-F1-02`, `TC-F1-07`, `TC-F1-08`).
+- **Flow 2 (`FR-2-02`, `FR-2-11`, `BR-OPS-02`):** Mã check-in 8 ký tự thay mã QR (`#215`); giờ đến dự kiến đã có; hạn task check-in theo giờ đóng cửa mới làm một phần. No-show chưa có code (`#161` đã đóng; `TC-F2-11`). Biên bản bàn giao chưa bắt buộc hạng mục và ảnh (`#308`; `TC-F2-09`).
+- **Flow 3 (`FR-3-15`, `FR-3-16`):** Thu hồi PIN sau trả kho đã sửa (`#71`, `#131`). Ô về `available` ngay sau kiểm tra sạch, bỏ qua `cleaning`; trạng thái khi khách yêu cầu trả kho lệch SRS §6.1, §6.3 (`#321`; `TC-F3-13`, `TC-F3-17`, `TC-F3-19`). Guard chuyển trạng thái ô còn lỏng.
+- **Flow 4 (`FR-4-02`):** `storage-categories` đã gỡ (`#252`); loại kho quản lý qua `api/admin/unit-types` (`TC-F4-02`). Khung giá `FR-4-03` và chính sách `move_out`: chưa kiểm lại trong đợt này.
+- **Flow 5 (`FR-5-02`, `FR-5-05`, `FR-5-16`):** FM chỉ xem bảng giá, đúng SRS. Đã gỡ màn hình ca (`#184`). FM chỉ sửa ảnh, ghi chú, nhân viên phụ trách của ô; API cũ tạo ô và sửa bố cục vẫn còn.
+- **Flow 6 (`BR-REN-02`, `BR-REN-04`):** Phí trễ hạn tính trên giá tháng (`#306`, PR `#316` chưa merge). Thanh lý không kiểm ngưỡng 30 ngày (`#307`; `TC-F6-10`).
+- **Flow 7 (`FR-7-01`):** Tạo ticket không kiểm độ dài mô tả và trạng thái hợp đồng (`#309`; `TC-F7-03`).
+- **Flow 8 (`FR-8-06`):** Đã sửa: token của tài khoản bị khóa bị từ chối ở request kế tiếp (`TC-F8-03`).
