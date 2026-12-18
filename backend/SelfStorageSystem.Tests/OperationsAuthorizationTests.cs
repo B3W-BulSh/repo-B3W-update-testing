@@ -15,6 +15,7 @@ using Moq;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Contracts.Admin;
 using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Contracts.Operations;
 using SelfStorageSystem.Controllers;
 using SelfStorageSystem.Domain.Constants;
@@ -139,6 +140,75 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         Assert.Equal(serviceMethod, invocation.Method.Name);
         if (method != "GET")
             Assert.Contains(OperationsAuthorizationFixture.UserId, invocation.Arguments);
+    }
+
+    [Theory]
+    [InlineData("GET", "facilities/1/reservations")]
+    [InlineData("GET", "facilities/1/staff")]
+    [InlineData("GET", "facilities/1/refund-approvals")]
+    [InlineData("GET", "facilities/1/charge-proposals")]
+    [InlineData("GET", "facilities/1/map-layout")]
+    [InlineData("GET", "tickets/1/messages")]
+    [InlineData("POST", "facilities/1/staff-tasks/2/cancel")]
+    [InlineData("PUT", "refund-approvals/1/decide")]
+    public async Task BusinessAndAdminRolesCannotRunFacilityOperations(string method, string route)
+    {
+        foreach (var prefix in new[] { "/api/manager/", "/api/v1/manager/" })
+        foreach (var role in new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator })
+        {
+            using var response = await SendAsync(method, prefix + route, "{}", role);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData(RoleConstants.BusinessOperationsManager)]
+    [InlineData(RoleConstants.SystemAdministrator)]
+    public async Task ExtraRoleDoesNotBypassManagerFacilityScope(string extraRole)
+    {
+        _fixture.ManagerService.Setup(m => m.GetFacilityStaffAsync(1, OperationsAuthorizationFixture.UserId,
+            false, It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ManagerFacilityStaffDto>());
+        using var response = await SendAsync("GET", "/api/manager/facilities/1/staff", "",
+            $"{RoleConstants.FacilityManager},{extraRole}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ManagerCannotListRatesWithoutFacility()
+    {
+        using var response = await SendAsync("GET", "/api/manager/pricing/rates", "", RoleConstants.FacilityManager);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, 1, false)]
+    [InlineData(true, 2, false)]
+    [InlineData(true, 1, true)]
+    public async Task BomDashboardOnlyIncludesTasksForAssignedManagers(bool manager, long assignedId, bool showTasks)
+    {
+        var roles = RoleConstants.BusinessOperationsManager;
+        if (manager)
+        {
+            roles += "," + RoleConstants.FacilityManager;
+            _fixture.ManagerService.Setup(m => m.GetMyFacilitiesAsync(OperationsAuthorizationFixture.UserId,
+                false, It.IsAny<CancellationToken>())).ReturnsAsync(new List<ManagerFacilityScopeDto> { new() { Id = assignedId } });
+        }
+        _fixture.ManagerService.Setup(m => m.GetFacilityDashboardAsync(1, OperationsAuthorizationFixture.UserId,
+            true, It.IsAny<CancellationToken>())).ReturnsAsync(new ManagerFacilityDashboardDto
+            {
+                TotalUnits = 123,
+                DailySchedule = new ManagerDailyScheduleDto
+                {
+                    WorkItems = [new ManagerWorkItemDto("task", 1, "maintenance", "private-task",
+                        DateTimeOffset.UtcNow, "pending", null)]
+                }
+            });
+        using var response = await SendAsync("GET", "/api/v1/manager/facilities/1/dashboard", "", roles);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var data = body.RootElement.GetProperty("data");
+        Assert.Equal(123, data.GetProperty("totalUnits").GetInt32());
+        Assert.Equal(showTasks ? 1 : 0, data.GetProperty("dailySchedule").GetProperty("workItems").GetArrayLength());
     }
 
     private async Task<HttpResponseMessage> SendAsync(
@@ -274,9 +344,8 @@ public sealed class OperationsAuthorizationFixture : IDisposable
 
             var identity = new ClaimsIdentity(new[]
             {
-                new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
-                new Claim(ClaimTypes.Role, role.ToString())
-            }, Scheme.Name);
+                new Claim(ClaimTypes.NameIdentifier, UserId.ToString())
+            }.Concat(role.ToString().Split(',').Select(value => new Claim(ClaimTypes.Role, value))), Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(
                 new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }

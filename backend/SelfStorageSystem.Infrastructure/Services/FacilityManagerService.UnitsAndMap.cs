@@ -193,6 +193,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             .GroupBy(h => h.StorageUnitId)
             .Select(g => g.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).First())
             .ToListAsync(cancellationToken);
+        var positions = (await WarehouseLayout.FindAsync(_dbContext, facilityId, cancellationToken))?.Positions();
         var items = rawUnits.Select(u =>
         {
             var (cleanNotes, imageUrl) = ExtractNotesAndImageUrl(u.Notes);
@@ -206,6 +207,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             return new ManagerStorageUnitDto
             {
                 Id = u.Id,
+                MapSlot = positions != null && positions.TryGetValue(u.Id, out var slot) ? slot : null,
                 CurrentRental = currentRentals.FirstOrDefault(r => r.StorageUnitId == u.Id)?.Rental,
                 HasAllocation = allocations.Any(a => a.StorageUnitId == u.Id),
                 PaidAwaitingCheckIn = allocations.Any(a => a.StorageUnitId == u.Id && a.Paid),
@@ -269,6 +271,9 @@ public partial class FacilityManagerService : IFacilityManagerService
         await EnsureFacilityAccessAsync(facilityId, currentUserId, isSystemAdmin, cancellationToken);
 
 
+
+        if ((await WarehouseLayout.FindAsync(_dbContext, facilityId, cancellationToken))?.Published.Length > 0)
+            throw AppException.FromError(Error.Conflict("Manager.PublishedLayout", "Vui lòng thêm ô qua trình thiết kế mặt bằng của BOM."));
 
         var unitCode = request.UnitCode.Trim().ToUpperInvariant();
 
@@ -564,6 +569,9 @@ public partial class FacilityManagerService : IFacilityManagerService
         }
 
         await EnsureFacilityAccessAsync(unit.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+        if ((await WarehouseLayout.FindAsync(_dbContext, unit.FacilityId, cancellationToken))?.Positions().ContainsKey(unit.Id) == true)
+            throw AppException.FromError(Error.Conflict("Manager.PublishedUnit", "Không thể xóa ô kho thuộc mặt bằng đã xuất bản."));
 
         if (unit.PhysicalStatus == StorageUnitStatusConstants.Occupied ||
             unit.PhysicalStatus == StorageUnitStatusConstants.Reserved ||

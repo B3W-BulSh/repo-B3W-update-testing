@@ -7,13 +7,13 @@ import { buildStoredContract } from "../domain/usecases/rentalContract";
 import RentalContractDocument from "./RentalContractDocument";
 import "../styles/rental-contract.css";
 
-export default function RentalContractDialog({ rental, approved, onClose, preview, onConfirm }) {
+export default function RentalContractDialog({ rental, storedDetail, approved, onClose, preview, onConfirm }) {
   const { lang } = useLanguage();
   const en = lang !== "vi";
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState(null);
   const [accepted, setAccepted] = useState(false);
-  const agreementId = rental?.agreementId;
+  const agreementId = storedDetail ? null : rental?.agreementId;
   useEffect(() => {
     if (agreementId == null) return;
     let active = true;
@@ -23,9 +23,10 @@ export default function RentalContractDialog({ rental, approved, onClose, previe
     );
     return () => { active = false; };
   }, [agreementId, attempt]);
-  const loading = !preview && (result?.agreementId !== agreementId || result?.attempt !== attempt);
-  const stored = useMemo(() => !loading && result?.detail
-    ? buildStoredContract(result.detail, approved, en) : null, [loading, result, approved, en]);
+  const loading = !storedDetail && !preview && (result?.agreementId !== agreementId || result?.attempt !== attempt);
+  const detail = storedDetail ?? result?.detail;
+  const stored = useMemo(() => !loading && detail
+    ? buildStoredContract(detail, approved, en) : null, [loading, detail, approved, en]);
   const model = preview ?? stored;
   const titleId = useId();
   const panel = useRef(null);
@@ -74,7 +75,7 @@ export default function RentalContractDialog({ rental, approved, onClose, previe
               : model ? <RentalContractDocument model={model} en={en} />
               : <div role="alert">
                 <p>{en ? "Could not load the agreement." : "Không thể tải hợp đồng."}</p>
-                <button type="button" className="rc-btn" onClick={() => retry(n => n + 1)}>{en ? "Retry" : "Thử lại"}</button>
+                {!storedDetail && <button type="button" className="rc-btn" onClick={() => retry(n => n + 1)}>{en ? "Retry" : "Thử lại"}</button>}
               </div>}
           </div>
         </div>

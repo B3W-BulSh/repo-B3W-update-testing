@@ -1,0 +1,50 @@
+import { test, expect, signInViaApi, apiLogin } from "./fixtures/index.js";
+import { ROLE_ACCOUNTS } from "./fixtures/accounts.js";
+import { API_URL } from "./fixtures/env.js";
+
+test("BOM sets a missing rate, undoes edits and discards only draft units", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const bom = ROLE_ACCOUNTS.find(a => a.role === "Business Operations Manager");
+  const headers = { Authorization: "Bearer " + await apiLogin(request, bom.email) };
+  const code = "WB" + Date.now();
+  const created = await request.post(API_URL + "/admin/facilities", { headers, data: {
+    code, name: code, addressLine: "Demo", city: "Ha Noi", timezone: "Asia/Ho_Chi_Minh",
+    openingTime: "07:00:00", closingTime: "21:00:00", status: "active",
+  } });
+  expect(created).toBeOK();
+  const { id } = (await created.json()).data;
+  await signInViaApi(page, request, bom.email, "/ops/warehouse-builder");
+  const board = page.locator(".wb");
+  await board.locator("header select").selectOption(String(id));
+  const slot = board.locator(".wb-grid button").first();
+  await board.locator(".wb-type").filter({ hasText: "STD-S" }).click();
+  await slot.click();
+  await expect(slot).toContainText("STD-S");
+  await page.keyboard.press("Control+z");
+  await expect(slot).toContainText("+");
+  await slot.click();
+  const publish = board.locator(".wb-actions > .wb-primary").first();
+  await expect(publish).toBeDisabled();
+  await board.locator(".wb-set-price").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('[name="monthlyRate"]').fill("3000");
+  await dialog.locator(".wb-primary").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(publish).toBeEnabled();
+  page.on("dialog", d => d.accept());
+  await publish.click();
+  await expect(slot).toHaveAttribute("data-live", "true");
+  await board.locator(".wb-zones button").last().click();
+  await board.locator(".wb-modes button").last().click();
+  await board.locator("aside .wb-primary").click();
+  await expect(slot).toContainText("STD-S");
+  await board.getByRole("button", { name: /Lưu nháp|Save draft/ }).click();
+  await expect(board.getByRole("status")).toContainText(/Đã lưu|saved/);
+  await board.getByRole("button", { name: /Xóa bản nháp|Discard draft/ }).click();
+  await expect(board.getByRole("status")).toContainText(/Đã xóa|discarded/);
+  const plan = (await (await request.get(API_URL + "/v1/warehouse-plans/" + id, { headers })).json()).data;
+  expect(plan.draft ?? null).toBeNull();
+  expect(plan.published).toHaveLength(1);
+  expect(plan.published[0].filter(Boolean)).toHaveLength(1);
+  expect(plan.types.find(t => t.code === "STD-S").rate).toBe(3000);
+});

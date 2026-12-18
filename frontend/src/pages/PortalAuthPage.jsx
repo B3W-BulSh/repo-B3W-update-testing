@@ -8,7 +8,7 @@ import AuthModal from "../components/auth/AuthModal";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { siteUrl } from "../config/portals";
-import { loginReturnPath, resolveLoginDestination } from "../domain/usecases/loginDestination";
+import { loginReturnPath, afterAuthentication } from "../domain/usecases/loginDestination";
 import "../styles/public-auth.css";
 
 // Dedicated app-host sign-in / sign-up page (/login, /register) styled with GoBox Home Core.
@@ -50,9 +50,9 @@ export default function PortalAuthPage() {
   const handleAuthenticated = useCallback((res) => {
     const userData = adoptSession(res);
     if (!userData) return false;
-    navigate(resolveLoginDestination(userData, nextPath), { replace: true });
+    navigate(afterAuthentication(userData, nextPath, sessionExpired, sessionStorage), { replace: true });
     return true;
-  }, [adoptSession, navigate, nextPath]);
+  }, [adoptSession, navigate, nextPath, sessionExpired]);
 
   return (
     <div className="gobox-auth-page public-font-trial">

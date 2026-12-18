@@ -8,6 +8,7 @@ public sealed record ManagerCurrentRentalDto(
 
 public class ManagerStorageUnitDto
 {
+    public int? MapSlot { get; set; }
     public ManagerCurrentRentalDto? CurrentRental { get; set; }
     public string? MaintenanceReason { get; set; }
     public bool HasAllocation { get; set; }

@@ -15,9 +15,8 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
   const [turns, setTurns] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [reset, setReset] = useState(0);
-  // The floor plan is shared by the agreements at this branch. Never reuse it across sites.
-  const source = units.find(u => u.rawRental.checkedInAt && u.storageUnitId)?.agreementId
-    ?? units.find(u => u.storageUnitId)?.agreementId ?? unit.agreementId;
+  // Agreements at the same facility can belong to different zones.
+  const source = unit.agreementId;
   useEffect(() => {
     let active = true;
     rentalService.getUnitLocationMap(source).then(data => {
@@ -42,7 +41,7 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
   const loading = <p role="status">{text("Đang tải sơ đồ…","Loading map…")}</p>;
   return <section className="mu-map">
     <header>
-      <h2><MapPin size={19}/>{text("Sơ đồ kho","Facility map")}</h2>
+      <h2><MapPin size={19}/>{text("Sơ đồ kho","Facility map")}{map?.data?.zoneLabel && " · " + map.data.zoneLabel}</h2>
       <div>
         <button type="button" disabled={!current} title={text("Xoay 90°","Rotate 90°")} onClick={() => setTurns(t => t + 1)}><RotateCw size={17}/></button>
         <button type="button" disabled={!current} title={text("Đặt lại góc nhìn","Reset view")} onClick={() => { setTurns(0); setZoom(1); setReset(n => n + 1); }}><Scan size={18}/></button>

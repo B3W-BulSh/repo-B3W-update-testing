@@ -512,5 +512,23 @@ public class CustomerLocationMapAndInvoicePeriodTests
         Assert.Equal("unit_unassigned", unassigned.LayoutIssueCode);
         Assert.Null(unassigned.AssignedUnitId);
         Assert.Empty(unassigned.Units);
+
+        // Published sparse zones are intentional. Only show the assigned zone, preserving gaps.
+        var builder = new WarehousePlanService(db);
+        db.FacilityRates.Add(new FacilityRate { FacilityId = 2, UnitTypeId = 21,
+            MonthlyRate = 100, ValidFrom = new DateOnly(2020, 1, 1) });
+        await db.SaveChangesAsync();
+        var plan = await builder.ReadAsync(2, true, default);
+        var first = plan.Published.Single().Select(u => u?.TypeId).ToArray();
+        first[11] = 21;
+        var second = new long?[12];
+        second[7] = 21;
+        var published = await builder.SaveAsync(2, new(plan.Revision, [first, second]), 1, true, default);
+        var map = await service.GetUnitLocationMapAsync(88, 501);
+        Assert.True(map.HasMapLayout);
+        Assert.Equal(6, map.Units.Count);
+        Assert.Equal(3, map.Units.Last().ColIndex);
+        Assert.Equal(2, map.Units.Last().RowIndex);
+        Assert.DoesNotContain(map.Units, u => u.UnitId == published.Published[1][7]!.Id);
     }
 }

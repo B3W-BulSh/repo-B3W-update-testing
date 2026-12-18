@@ -49,7 +49,7 @@ export default defineConfig({
     },
   ],
   webServer: apiOnly ? undefined : {
-    // Port 5173 matches the backend CORS defaults (appsettings.example.json) and README; vite.config.js says 5174 (issue #50).
+    // Port 5173 matches the backend CORS defaults (appsettings.example.json) and README and Vite.
     command: `npm run dev -- --host localhost --port ${new URL(SITE_URL).port || 80} --strictPort`,
     url: SITE_URL,
     reuseExistingServer: true,

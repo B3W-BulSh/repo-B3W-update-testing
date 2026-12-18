@@ -172,6 +172,7 @@ export default function UnitLocationMapDialog({
         <div className="rental-map-header-info">
           <p className="rental-map-subtitle">
             {facilityTitle}
+            {mapData?.zoneLabel && ` · ${mapData.zoneLabel}`}
             {facilityAddress ? ` · ${facilityAddress}` : ""}
           </p>
           <div className="rental-map-title-wrap">
@@ -305,8 +306,8 @@ export default function UnitLocationMapDialog({
             <h3>{text("Chưa xác định được ô kho trên sơ đồ cơ sở", "Unit could not be matched on the facility diagram")}</h3>
             <p>
               {text(
-                "Ô kho thuộc hợp đồng này không nằm trong danh sách 12 ô đang hiển thị của cơ sở nên hệ thống không đánh dấu ngẫu nhiên.",
-                "The unit assigned to this agreement is not in the facility's 12 displayed units, so no cell is highlighted."
+                "Ô kho thuộc hợp đồng này chưa có vị trí trên mặt bằng đang hiển thị.",
+                "The unit assigned to this agreement has no position on this map."
               )}
             </p>
             <dl className="rental-map-fallback-meta">

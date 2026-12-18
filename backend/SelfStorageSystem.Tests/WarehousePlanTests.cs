@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore;
+using SelfStorageSystem.Domain.Entities;
+using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Persistence;
+using SelfStorageSystem.Infrastructure.Services;
+
+namespace SelfStorageSystem.Tests;
+
+public class WarehousePlanTests
+{
+    [Fact]
+    public async Task DraftIsPrivateAndPublishValidatesCurrentPricesPositionsAndRevision()
+    {
+        await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Facilities.Add(new Facility { Id = 1, Code = "F", Name = "Test", AddressLine = "1", City = "HN",
+            Status = "active", Timezone = "Asia/Ho_Chi_Minh" });
+        db.UnitTypes.Add(new UnitType { Id = 1, Name = "Small", Code = "STD-S", IsActive = true, IsBookable = true });
+        await db.SaveChangesAsync();
+        var service = new WarehousePlanService(db);
+        var initial = await service.ReadAsync(1, true, default);
+        var zone = new long?[12];
+        zone[11] = 1;
+        await Assert.ThrowsAsync<AppValidationException>(() =>
+            service.SaveAsync(1, new(initial.Revision, [new long?[13]]), 10, false, default));
+        var draft = await service.SaveAsync(1, new(initial.Revision, [zone]), 10, false, default);
+        Assert.Empty(db.StorageUnits);
+        Assert.Equal(1L, draft.Draft![0][11]);
+        Assert.Null((await service.ReadAsync(1, false, default)).Draft);
+        await Assert.ThrowsAsync<AppConflictException>(() =>
+            service.SaveAsync(1, new(initial.Revision, [zone]), 10, true, default));
+        await Assert.ThrowsAsync<AppValidationException>(() =>
+            service.SaveAsync(1, new(draft.Revision, [zone]), 10, true, default));
+        Assert.Empty(db.AuditLogs);
+        db.FacilityRates.Add(new FacilityRate { FacilityId = 1, UnitTypeId = 1, MonthlyRate = 100,
+            ValidFrom = new DateOnly(2020,1,1) });
+        await db.SaveChangesAsync();
+        var current = await service.ReadAsync(1, true, default);
+        var live = await service.SaveAsync(1, new(current.Revision, [zone]), 10, true, default);
+        Assert.Null(live.Draft);
+        Assert.Equal("GB1-Z01-12", live.Published[0][11]!.Code);
+        Assert.Equal(10, (await db.AuditLogs.SingleAsync()).ActorUserId);
+        zone[0] = 1;
+        var expanded = await service.SaveAsync(1, new(live.Revision, [zone]), 10, true, default);
+        Assert.Equal(live.Published[0][11]!.Id, expanded.Published[0][11]!.Id);
+        var pending = await service.SaveAsync(1, new(expanded.Revision, [zone, new long?[12]]), 10, false, default);
+        await Assert.ThrowsAsync<AppConflictException>(() =>
+            service.SaveAsync(1, new(expanded.Revision, [], true), 10, false, default));
+        await Assert.ThrowsAsync<AppValidationException>(() =>
+            service.SaveAsync(1, new(pending.Revision, [], true), 10, true, default));
+        expanded = await service.SaveAsync(1, new(pending.Revision, [], true), 10, false, default);
+        Assert.Null(expanded.Draft);
+        Assert.Equal(live.Published[0][11]!.Id, expanded.Published[0][11]!.Id);
+        Assert.Single(expanded.Published);
+        zone[11] = null;
+        await Assert.ThrowsAsync<AppValidationException>(() =>
+            service.SaveAsync(1, new(expanded.Revision, [zone]), 10, true, default));
+        Assert.Equal(2, await db.StorageUnits.CountAsync());
+    }
+}

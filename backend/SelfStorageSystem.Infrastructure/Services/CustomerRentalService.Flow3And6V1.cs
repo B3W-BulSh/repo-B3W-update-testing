@@ -874,9 +874,23 @@ public partial class CustomerRentalService
             .ThenBy(u => u.Id)
             .ToList();
 
+        var layout = await WarehouseLayout.FindAsync(_dbContext, agreement.FacilityId, cancellationToken);
+        var positions = layout?.Positions();
+        if (positions != null && positions.TryGetValue(assignedUnit.Id, out var slot))
+        {
+            var zone = slot / WarehouseLayout.Capacity;
+            orderedUnits = orderedUnits.Where(u => positions.TryGetValue(u.Id, out var position)
+                && position / WarehouseLayout.Capacity == zone).OrderBy(u => positions[u.Id]).ToList();
+            dto.ExpectedUnitCount = orderedUnits.Count;
+            dto.ZoneLabel = $"Z{zone + 1:D2}";
+        }
+        else
+        {
+            positions = null;
+        }
         dto.ActualUnitCount = orderedUnits.Count;
 
-        if (orderedUnits.Count != IllustrativeExpectedUnits)
+        if (orderedUnits.Count != dto.ExpectedUnitCount)
         {
             dto.LayoutIssueCode = "unit_count_mismatch";
             return dto;
@@ -898,8 +912,8 @@ public partial class CustomerRentalService
                 UnitId = u.Id,
                 UnitCode = u.UnitCode,
                 UnitTypeCode = typeCodes.GetValueOrDefault(u.UnitTypeId),
-                RowIndex = idx / IllustrativeMapCols,
-                ColIndex = idx % IllustrativeMapCols,
+                RowIndex = (positions?[u.Id] ?? idx) % WarehouseLayout.Capacity / IllustrativeMapCols,
+                ColIndex = (positions?[u.Id] ?? idx) % IllustrativeMapCols,
                 IsCustomerUnit = u.Id == assignedUnit.Id
             })
             .ToList();

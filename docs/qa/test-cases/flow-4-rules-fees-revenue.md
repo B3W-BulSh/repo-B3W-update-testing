@@ -25,6 +25,16 @@
 
 ---
 
+### UC-37 · Thiết kế mặt bằng 3D (SRS 1.17)
+
+| ID | Tình huống | Thao tác và kết quả mong đợi |
+|---|---|---|
+| TC-F4-13 | Thủ công và hoàn tác | Thêm khu 12 vị trí. Đặt, thay, gỡ loại kho. Ctrl+Z khôi phục từng bước. Ô đã công bố giữ nguyên. |
+| TC-F4-14 | Tạo nhanh và sao chép | Tạo theo số lượng tối đa bằng số vị trí còn trống. Chép sang khu mới chỉ giữ loại và vị trí, dùng mã và giá cơ sở đích. |
+| TC-F4-15 | Giá còn thiếu | Thử xuất bản khi chưa có giá, đặt giá ngoài khung rồi giá hợp lệ. Chỉ giá hợp lệ được lưu. Kiểm tra doanh thu cập nhật, không ghi đè giá do phiên khác vừa tạo. |
+| TC-F4-16 | Xóa bản nháp | Lưu nháp và tải lại. Hủy xác nhận phải giữ bản nháp. Xác nhận xóa rồi tải lại, đối chiếu giá và ô đã công bố. Phiên cũ nhận 409. |
+| TC-F4-17 | Đồng bộ sau xuất bản | Kiểm tra mã ô, audit, bản đồ Manager và Staff thuộc cơ sở, Admin chỉ đọc và Customer chỉ thấy khu được gán. |
+
 ### Coverage Note
 
 - **Truy vết yêu cầu:**
@@ -32,6 +42,6 @@
   - `FR-4-05`..`FR-4-09` / `UC-18`, `UC-20`, `BR-FIN-01`, `BR-FIN-04` (`#156`, `#158`, `#162`): `TC-F4-07`..`TC-F4-09`
   - `FR-4-10`..`FR-4-13` / `UC-21`: `TC-F4-10`..`TC-F4-12`
 - **Gaps & Rủi ro trên `dev` @ `206fe44`:**
-  - **Khung giá (`FR-4-03`):** Chưa có màn hình BOM để chỉnh sửa `core.price_ranges` (khi chuẩn bị demo 5.000 đ vẫn phải chạy SQL `Local_Demo_Pricing.sql` hoặc sửa DB).
+  - **Khung giá (`FR-4-03`):** BOM chỉnh khung giá tại /ops/pricing. Đặt giá nhanh trên mặt bằng dùng khung hiệu lực của loại kho.
   - **Phân tách doanh thu (`FR-4-10`) & miễn phí trễ hạn cấp BOM (`FR-4-12`):** Theo `docs/SRS.md` §4.4, công thức 4 cột doanh thu (thuê, phí, hoàn, cọc đang giữ) và quyền BOM miễn phí trễ hạn toàn hệ thống chưa được xác minh đầy đủ.
   - **Chính sách `move_out`:** Đang bị khóa trong danh sách chính sách áp dụng ở `#156`/`#158`/`#162`.

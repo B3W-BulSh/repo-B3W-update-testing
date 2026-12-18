@@ -59,6 +59,7 @@ export function useManagementShell() {
     badge: "SYS-ADMIN",
     items: [
       { id: "admin-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/admin/facilities" },
+      { id: "admin-warehouse-builder", label: label("Mặt bằng 3D", "3D warehouse maps"), icon: "view_in_ar", to: "/admin/warehouse-builder" },
       { id: "admin-pricing", label: t("nav.pricing", "Pricing Table"), icon: "payments", to: "/admin/pricing" },
       { id: "admin-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/admin/policies" },
       { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin/users" },
@@ -85,6 +86,7 @@ export function useManagementShell() {
     badge: "BIZ-OPS",
     items: [
       { id: "ops-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/ops/facilities" },
+      { id: "ops-warehouse-builder", label: label("Thiết kế mặt bằng 3D", "3D warehouse builder"), icon: "view_in_ar", to: "/ops/warehouse-builder" },
       { id: "ops-unit-types", label: label("Loại ô kho", "Unit Types"), icon: "category", to: "/ops/unit-types" },
       { id: "ops-pricing", label: t("nav.pricing", "Pricing & Fee Rules"), icon: "payments", to: "/ops/pricing" },
       { id: "ops-policies", label: t("nav.policies", "Rental Policies"), icon: "gavel", to: "/ops/policies" },

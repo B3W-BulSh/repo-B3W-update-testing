@@ -284,11 +284,11 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 ### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, HTnguyen)
 
 - **Page, Component & Service FE chính:**
-  - **Customer:** `CustomerMyUnits.jsx`, `CustomerStorageDetail.jsx`, `CustomerAccessControl.jsx`, `CustomerStoragePass.jsx`, `CustomerReturns.jsx`, `CustomerBilling.jsx` (`customerRentalService.js`, `earlyMoveOut.js`, `transferPayment.js`, `storageEntryAccess.js`)
-  - **Staff & Manager:** `StaffMoveOuts.jsx`, `StaffInspectionsPage.jsx`, `InspectionFormModal.jsx`, `MoveOutInspection.jsx`, `ManagerRefundApprovals.jsx`, `ManagerTransferRequests.jsx`, `ManagerAgreementDetailPage.jsx` (`moveOutSettlement.js`, `refundPayout.js`, `managerMoveOut.js`, `managerTransfers.js`)
+  - **Customer:** `CustomerMyUnits.jsx`, `CustomerStorageDetail.jsx`, `CustomerStoragePass.jsx`, `CustomerReturns.jsx`, `CustomerBilling.jsx` (`customerRentalService.js`, `earlyMoveOut.js`, `transferPayment.js`, `storageEntryAccess.js`)
+  - **Staff & Manager:** `StaffInspectionsPage.jsx`, `InspectionFormModal.jsx`, `MoveOutInspection.jsx`, `ManagerRefundApprovals.jsx`, `ManagerTransferRequests.jsx`, `ManagerAgreementDetailPage.jsx` (`moveOutSettlement.js`, `refundPayout.js`, `managerMoveOut.js`, `managerTransfers.js`)
 - **Vì sao thiết kế UI/State như vậy?**
   - `CustomerReturns.jsx` dùng `earlyMoveOut.js` hiển thị trước cảnh báo **"Trả kho sớm không hoàn tiền thuê chưa sử dụng"** và preview số tiền hoàn cọc trước khi khách bấm gửi yêu cầu.
-  - `CustomerStoragePass.jsx` / `CustomerAccessControl.jsx` hiển thị rõ trạng thái PIN (chưa kích hoạt / đang hoạt động / bị khóa tạm thời) theo `storageEntryAccess.js`.
+  - `CustomerStoragePass.jsx` hiển thị rõ trạng thái PIN (chưa kích hoạt / đang hoạt động / bị khóa tạm thời) theo `storageEntryAccess.js`.
   - `InspectionFormModal.jsx` & `MoveOutInspection.jsx` tính trực tiếp phí hư hỏng trừ vào cọc để Manager kiểm tra một màn hình duy nhất ở `ManagerRefundApprovals.jsx` (`D17`).
 - **Câu hỏi biên / ngoài lề FE:**
   1. *Hỏi: Khách đổi ngôn ngữ VI ↔ EN ở giữa luồng (ví dụ đang mở modal nghiệm thu hoặc chi tiết hợp đồng) thì có bị trắng trang hay mất nhãn không?*
@@ -302,6 +302,8 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 - **Page, Component & Service FE chính:**
   - `ManagerPricing.jsx`, `AdminPoliciesPage.jsx`, `AdminUnitTypesPage.jsx`
+  - Mặt bằng 3D (UC-37) dùng `WarehouseBuilder.jsx`, `warehousePlan.js`, `WarehouseRateDialog.jsx` và `warehousePlanService.js`. BOM có thể tạo từng ô, tạo theo số lượng hoặc chép khu đã xuất bản. Mỗi khu có 12 vị trí.
+  - Khi demo trên dữ liệu dùng chung, thêm khu và thử Ctrl+Z trước khi lưu. Chỉ thử xóa nháp trên cơ sở riêng vì thao tác áp dụng cho toàn cơ sở. Giá nhanh có hiệu lực ngay, kể cả khi bỏ nháp. Muốn xuất bản phải có giá hiệu lực cho từng loại tại cơ sở đích.
   - Service & Usecase: `facilityRates.js`, `voucherErrors.js` (`#250`), `pricingService.js`, `adminPoliciesService.js`
 - **Vì sao thiết kế UI/State như vậy?**
   - `ManagerPricing.jsx` gom đầy đủ các field kiểm soát voucher (`code`, `validFrom`, `validTo`, `discountValue`, `maxDiscountAmount`, `usageLimit`, `perCustomerLimit`, `rules[].unitTypeId`, `rules[].minimumMonths`) và hiển thị cột `usedCount / usageLimit`, `unit_type`, `minimum_months` ngay ở bảng danh sách (`#250`).

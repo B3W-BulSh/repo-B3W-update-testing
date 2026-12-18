@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IMediaService, MediaService>();
         services.AddScoped<IAdminManagementService, AdminManagementService>();
         services.AddScoped<IFacilityManagerService, FacilityManagerService>();
+        services.AddScoped<IWarehousePlanService, WarehousePlanService>();
         services.AddScoped<IBusinessOperationsService, BusinessOperationsService>();
         services.AddScoped<ICapabilitiesService, CapabilitiesService>();
 
