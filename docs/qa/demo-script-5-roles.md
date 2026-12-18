@@ -96,14 +96,14 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 1. Customer: `/customer/my-units`, hợp đồng `AGR-DEMO-008` (`Gobox1-B2`): xem PIN và mã QR cổng; đổi PIN (thử `123456` bị từ chối vì là dãy tuần tự).
 2. Customer: bấm **Văn bản hợp đồng** của `AGR-DEMO-008`. Hợp đồng mẫu này có từ trước khi hệ thống lưu bản đã đồng ý, nên chỉ hiện "Bản tra cứu hợp đồng cũ" và không áp điều khoản hiện tại cho hợp đồng cũ. Hợp đồng đầy đủ có dấu mộc đã xem ở Flow 1, bước 7.
 3. Customer: mở trả kho, xem trước tiền hoàn cọc, rồi **không gửi**, vì `AGR-DEMO-008` còn dùng cho Flow 6 và 7.
-4. FM: nếu ca trả kho `AGR-DEMO-009` chưa có Staff phụ trách, phân công ở `/manager/move-outs`.
-5. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có.
+4. FM: `/manager/move-outs`, tab "Chờ phân công": phân công Staff cho ca trả kho `AGR-DEMO-009`. Bước này bắt buộc: Staff chỉ thấy ca đã được phân công, còn dữ liệu mẫu để `AGR-DEMO-009` và `AGR-DEMO-003` ở trạng thái chưa phân công.
+5. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có. Nộp xong thì tải lại trang: khi chưa sửa `#314`, ca có hư hại hiện sai "Kho nguyên vẹn" ngay sau khi nộp.
 6. FM: `/manager/refund-approvals`, duyệt hoàn cọc và nhập mã giao dịch chuyển khoản thủ công.
 7. FM: `/manager/transfer-requests`, duyệt yêu cầu nâng cấp ô của `AGR-DEMO-001`.
 8. Không bắt buộc, trình bày thiệt hại vượt cọc:
-   - Staff nghiệm thu `AGR-DEMO-003` (`Gobox1-COLD-A1`, cọc 2.000 đ) như bước 5, ghi hư hỏng lớn hơn 2.000 đ (ví dụ mục mẫu "Móp méo / Kẹt ray cửa cuốn", 3.000 đ), kèm biên bản và ảnh. Ca này chưa có Staff phụ trách thì FM phân công trước như bước 4.
+   - Staff nghiệm thu `AGR-DEMO-003` (`Gobox1-COLD-A1`, cọc 2.000 đ) như bước 5, ghi hư hỏng lớn hơn 2.000 đ (ví dụ mục mẫu "Móp méo / Kẹt ray cửa cuốn", 3.000 đ), kèm biên bản và ảnh. FM phải phân công ca này trước, như bước 4. Nộp xong thì tải lại trang (`#314`).
    - Hệ thống trừ hết cọc và lập hóa đơn phần còn thiếu, hạn thanh toán 7 ngày kể từ ngày lập.
-   - Đăng nhập `customer.five@example.test`, mở `/customer/billing?tab=returns`: thấy hạn thanh toán, biên bản nghiệm thu, số thiệt hại, số cọc đã trừ và ảnh.
+   - Đăng nhập `customer.five@example.test`, mở `/customer/billing?tab=returns`: thấy phí còn phải trả, hạn thanh toán và ghi chú. Bấm **Biên bản nghiệm thu #…** để mở số thiệt hại, số cọc đã trừ và ảnh.
 - **Điểm nhấn:** công thức hoàn cọc hiện trước khi khách gửi; duyệt hoàn cọc xong thì PIN bị thu hồi; thiệt hại vượt cọc thì có hóa đơn phần thiếu kèm chứng từ, không để số dư âm.
 
 ### Flow 4 — zaris (BOM)
@@ -206,7 +206,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
   1. *Hỏi: Khách nhập sai PIN mở cửa liên tiếp 5 lần thì sao?*
      → Khóa truy cập tạm thời 15 phút và ghi log vào `access_logs` (`GetAccessLogs`) để chống dò PIN.
   2. *Hỏi: Khách làm hư hỏng kho nặng hơn cả tiền cọc thì sao?*
-     → Phí hư hỏng trừ hết vào tiền cọc (`refund = 0`). Phần vượt được lập hóa đơn thiếu hụt `INV-PEN-…`, hạn thanh toán 7 ngày kể từ ngày lập (FR-3-13a). Metadata hóa đơn lưu biên bản, số thiệt hại, số cọc đã trừ và ảnh; khách nhận email cảnh báo công nợ. Hợp đồng có bản lưu mà thiếu biên bản hoặc ảnh thì bị từ chối với `Inspection.MissingEvidence`.
+     → Phí hư hỏng trừ hết vào tiền cọc (`refund = 0`). Phần vượt được lập hóa đơn thiếu hụt `INV-PEN-…`, hạn thanh toán 7 ngày kể từ ngày lập (FR-3-13a). Metadata hóa đơn lưu biên bản, số thiệt hại, số cọc đã trừ và ảnh. Khách nhận thông báo trong app "[CẢNH BÁO CÔNG NỢ] …", không có email; FR-3-13a tính hạn từ lúc hóa đơn và biên bản có trên nền tảng, không phụ thuộc email. Hợp đồng có bản lưu mà thiếu biên bản hoặc ảnh thì bị từ chối với `Inspection.MissingEvidence`.
   3. *Hỏi: Chuyển kho (`transfer`) giữa chừng thì ô cũ nhả ra khi nào?*
      → Ô cũ chỉ nhả sau khi Staff hoàn tất bàn giao nhận lại ô cũ và bàn giao ô mới (`#25`), tránh tình trạng khách vẫn còn đồ ở ô cũ mà hệ thống đã bán cho người khác.
 
