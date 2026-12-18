@@ -690,6 +690,11 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .FirstOrDefault();
     }
 
+    // Daily rent = monthly rent / 30, the same month length as PricingEngine (free days)
+    // and CustomerRentalService (proration).
+    internal const decimal BillingDaysPerMonth = 30m;
+
+    // BR-REN-02: a percentage late fee is a percentage of the daily rent, charged per day overdue.
     internal static decimal ComputeDailyLateFee(FeeRule? rule, decimal monthlyRate)
     {
         if (rule == null)
@@ -699,7 +704,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
         if (method == FeeCalculationMethod.Percentage.ToDbValue() || method == "percentage" || method == "percent")
         {
             var pct = rule.RatePercent ?? 0m;
-            return Math.Round(monthlyRate * (pct / 100m), 0, MidpointRounding.AwayFromZero);
+            return Math.Round(monthlyRate * pct / 100m / BillingDaysPerMonth, 0, MidpointRounding.AwayFromZero);
         }
 
         return Math.Max(0m, rule.Amount ?? 0m);
