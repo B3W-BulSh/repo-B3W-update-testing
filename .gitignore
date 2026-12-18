@@ -33,3 +33,6 @@ frontend/dist/
 
 # graphify: graph dựng riêng trên từng máy (graphify update .), không commit
 graphify-out/
+
+# Demo-day mailboxes and other machine-only demo files (see database/README.md), never commit
+database/private/

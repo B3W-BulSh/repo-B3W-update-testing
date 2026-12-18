@@ -1,50 +1,138 @@
-# Kịch bản Demo 5 Vai Trò & Câu Trả Lời Hội Đồng
+# Kịch bản demo theo luồng & câu trả lời hội đồng
 
-**Liên kết tài liệu:** [SRS.md](../SRS.md) · [database/README.md](../../database/README.md) · [real-payment-demo.md](real-payment-demo.md)
-
----
-
-## 1. Chuẩn bị môi trường & Khớp cụm cơ sở (`FB14`)
-
-Trước khi chạy demo, dựng database demo riêng có dữ liệu vận hành mẫu. Không chạy `-SeedOperationalFlows` trên `GoBox` vì script ghi đè trạng thái ô ([database/README.md](../../database/README.md), [AGENTS.md](../../AGENTS.md) mục 1):
-
-```powershell
-.\scripts\sync-team-db.ps1 -DatabaseName GoBox_Demo -Fresh -SeedOperationalFlows
-```
-
-Sau đó trỏ `DefaultConnection` của máy demo sang `GoBox_Demo`.
-
-Để tránh lệch dữ liệu khi chuyển màn hình giữa Customer, Staff và Facility Manager (`FB14`), toàn bộ phần demo live Flow 1–3 chạy thống nhất trên **cùng cụm cơ sở `HCM-TD` (`Kho Lê Lợi - Chi nhánh Thủ Đức`)**:
-
-| Vai trò | Tài khoản demo (`password: 1`) | Cụm cơ sở | Dữ liệu trọng tâm |
-|---|---|---|---|
-| **Customer** | `customer.one@example.test` | `HCM-TD` — Kho Lê Lợi - Chi nhánh Thủ Đức | Đặt kho mới + đơn đã xác nhận (`Gobox1-A1`) + hợp đồng đang thuê (`Gobox1-B1`) + yêu cầu trả kho (`Gobox1-COLD-A1`) |
-| **Facility Staff** | `staff.hcm@example.test` (dự phòng: `staff.hcm3@example.test`) | `HCM-TD` — Kho Lê Lợi - Chi nhánh Thủ Đức | Bảng việc nhận kho (`Gobox1-A1`), nghiệm thu trả kho (`Gobox1-COLD-A1`), cập nhật trạng thái ô |
-| **Facility Manager** | `manager.hcm@example.test` | `HCM-TD` — Kho Lê Lợi - Chi nhánh Thủ Đức | Phân công Staff nhận kho/trả kho, đổi ô trên bản đồ 3D minh họa, duyệt hoàn cọc, xử lý ticket |
-| **Business Ops Manager (BOM)** | Tài khoản BOM (`operations@example.test`) | Toàn hệ thống (`HCM-TD` & `HN-CG`) | Cấu hình giá theo loại kho, voucher/khuyến mãi, chính sách cọc/hủy/quá hạn, báo cáo doanh thu |
-| **System Admin** | Tài khoản Admin (`administrator@example.test`) | Toàn hệ thống | Quản lý người dùng, phân quyền vai trò, gán cơ sở, lịch sử đăng nhập & audit log |
-
-> **Lưu ý cụm `HN-CG` (`Kho Ngô Quyền - Chi nhánh Hà Nội`):** Dùng cho case quá hạn/nhắc nợ (`manager.hn@example.test`, `staff.hn@example.test`) nếu hội đồng hỏi thêm Flow 6; không dùng chung trong lượt demo Flow 1–2 của `customer.one@example.test` để đảm bảo khớp cơ sở tuyệt đối.
+**Buổi demo:** chủ nhật 20/12/2026. **Liên kết tài liệu:** [SRS.md](../SRS.md) · [database/README.md](../../database/README.md) · [real-payment-demo.md](real-payment-demo.md) · [TESTING.md](TESTING.md)
 
 ---
 
-## 2. Phân vai demo 5 người (`FB25`)
+## 1. Chuẩn bị trên máy demo
 
-Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng dụng** (không dồn 1 người nói hết):
+1. **Dựng lại `GoBox_Demo` vào sáng 20/12, trước giờ demo.** Seed vận hành tính mọi ngày theo ngày chạy script: đơn nhận kho hôm nay, hợp đồng hết hạn sau 4 ngày, ca quá hạn. Dựng từ hôm trước thì các mốc này lệch một ngày. Dừng API trước, rồi chạy:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/build-demo-db.ps1 -DropExisting
+   ```
+   Script xoá và dựng lại `GoBox_Demo` (không đụng `GoBox`), rồi chạy seed vận hành. Chi tiết: [database/README.md](../../database/README.md), mục "Dựng database cho buổi demo".
+   Không chạy `-SeedOperationalFlows` trên `GoBox` vì script ghi đè trạng thái ô ([database/README.md](../../database/README.md), [AGENTS.md](../../AGENTS.md) mục 1).
+2. **Trỏ API sang `GoBox_Demo`** bằng biến môi trường trong cửa sổ chạy API, không sửa `appsettings.json`:
+   ```powershell
+   $env:ConnectionStrings__DefaultConnection = "Server=localhost;Database=GoBox_Demo;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
+   dotnet run --project backend/SelfStorageSystem --launch-profile http
+   ```
+3. **Thanh toán thật cho Flow 1:** mở tunnel và cập nhật URL webhook SePay theo [real-payment-demo.md](real-payment-demo.md) mục 3.3. Sau khi dựng DB, diễn tập một lần theo mục 3.4.
+4. **Tài khoản:** mật khẩu như tài khoản test ([TESTING.md](TESTING.md)). Trên máy demo, 4 tài khoản mẫu (Customer, Staff HCM, FM HCM, BOM) dùng hộp thư thật của nhóm để nhận được email thông báo: `build-demo-db.ps1` đổi email theo file `database/private/demo-mailboxes.psd1` của máy đó (mẫu: `database/demo-mailboxes.example.psd1`). File này bị git bỏ qua; email thật không ghi vào repo vì repo public. Người trình bày hỏi Tester email đăng nhập. Dữ liệu mẫu đi theo tài khoản, nên bảng ở mục 1.1 vẫn đúng.
 
-| Thành viên | Vai trò trình bày | Case phụ trách | Thời lượng | Điểm nhấn cần nói |
+| Vai trò | Tài khoản mẫu | Cơ sở |
+|---|---|---|
+| Customer | `customer.one@example.test` (máy demo: email thật) | — |
+| Facility Staff | `staff.hcm@example.test` (máy demo: email thật). Dự phòng: `staff.hcm3@example.test` | HCM-TD |
+| Facility Manager | `manager.hcm@example.test` (máy demo: email thật) | HCM-TD |
+| Business Operations Manager (BOM) | `operations@example.test` (máy demo: email thật) | Toàn hệ thống |
+| System Admin | `administrator@example.test` | Toàn hệ thống |
+
+Toàn bộ phần demo chạy trên cơ sở **`HCM-TD` — Kho Lê Lợi - Chi nhánh Thủ Đức**, để màn hình của Customer, Staff và FM khớp nhau (`FB14`). Cơ sở `HN-CG` chỉ dùng khi hội đồng hỏi thêm.
+
+### 1.1 Dữ liệu mẫu dùng trong demo
+
+Đã kiểm tra trên `GoBox_Demo` dựng ngày 18/12/2026. "Hôm nay" là ngày dựng DB. Sau khi API chạy, tác vụ nền có thể đổi trạng thái các đơn giữ chỗ quá 15 phút.
+
+| Mã | Khách | Ô | Tình trạng | Dùng ở |
 |---|---|---|---|---|
-| **Thành viên 1** | **Customer** | Flow 1: Tìm kho tại `Kho Lê Lợi - Chi nhánh Thủ Đức` (`HCM-TD`), chọn loại kho + ngày nhận + loại hàng gửi + áp voucher, xem báo giá, xác nhận & thanh toán VietQR (SePay) | ~3 phút | Khách chọn **cơ sở + loại kho** (không tự chọn ô lẻ để tránh mảnh hóa tồn kho); hệ thống giữ ô 15 phút và khóa chống đặt trùng. |
-| **Thành viên 2** | **Facility Manager** | Flow 5 & điều phối Flow 2: Kiểm tra đơn mới của `customer.one@example.test` tại `HCM-TD`, gán việc nhận kho cho `staff.hcm@example.test`, minh họa đổi ô trên bản đồ 3D cùng loại | ~2.5 phút | Chỉ hiển thị dữ liệu của cơ sở `HCM-TD`; đổi ô giới hạn đúng các ô `available` cùng loại; bắt buộc phân công Staff cho nhận kho & nghiệm thu. |
-| **Thành viên 3** | **Facility Staff** | Flow 2 & Flow 3 (nghiệm thu): Đăng nhập `staff.hcm@example.test`, mở bảng việc tại `HCM-TD`, đối chiếu CCCD, bấm **Bàn giao** (kích hoạt PIN 6 số), kiểm tra case nghiệm thu trả kho (`Gobox1-COLD-A1`) | ~2.5 phút | PIN chỉ có hiệu lực sau khi Staff xác nhận bàn giao; nghiệm thu trả kho cập nhật trạng thái ô sang `cleaning`/`damaged` trước khi cho thuê lại. |
-| **Thành viên 4** | **Business Ops Manager (BOM)** | Flow 4: Cấu hình bảng giá cơ sở, tạo/kiểm soát voucher (quy tắc theo loại kho, số tháng tối thiểu, hạn dùng, giới hạn lượt), xem báo cáo doanh thu & chính sách | ~2 phút | Tách bạch quyền vận hành kinh doanh (BOM) khỏi quyền vận hành hiện trường (FM); thay đổi giá áp dụng theo hiệu lực ngày mà không làm sai lệch hợp đồng cũ. |
-| **Thành viên 5** | **System Admin + QA/Tổng kết** | Quản trị hệ thống & Flow 3/7 kết thúc: Mở khóa/gán vai trò & cơ sở cho nhân sự, xem Audit Log ghi nhận thao tác trong buổi demo, kết hợp giải đáp luồng Support/Overdue | ~2 phút | Chứng minh kiểm soát truy cập theo vai trò & cơ sở (`FR-C-03`), audit log minh bạch (`FR-C-07`) và tổng kết kiến trúc. |
+| — | — | `Gobox1-COLD-A2` (Kho đông lạnh Nhỏ) | trống | Flow 1: đặt mới 1 tháng = 2.000 thuê + 2.000 cọc + 1.000 phí đặt chỗ = **5.000 đ** |
+| `RES-DEMO-001` | `customer.one` | `Gobox1-A1` | đã thanh toán, ngày nhận kho là hôm nay, đã giao `staff.hcm` | Flow 2 |
+| `AGR-DEMO-008` | `customer.one` | `Gobox1-B2` | đang thuê, hết hạn sau 4 ngày | Flow 3 (PIN, xem trước trả kho), Flow 5 (sắp hết hạn), Flow 6 (gia hạn), Flow 7 (gửi ticket) |
+| `AGR-DEMO-009` | `customer.two` | `Gobox1-COLD-B2` | đã hẹn trả kho hôm nay | Flow 3: Staff nghiệm thu, FM duyệt hoàn cọc |
+| `AGR-DEMO-003` | `customer.five` | `Gobox1-COLD-A1` | đã hẹn trả kho hôm nay | Flow 3: dự phòng |
+| `AGR-DEMO-001` | `customer.three` | `Gobox1-B1` | có yêu cầu nâng cấp ô đang chờ duyệt | Flow 3: FM duyệt chuyển ô |
+| `AGR-DEMO-011` | `customer.four` | `Gobox1-COLD-C1` | quá hạn, đang ân hạn | Flow 6 |
+| `AGR-DEMO-010` | `customer.five` | `Gobox1-C2` | quá hạn, đã hết ân hạn | Flow 6 |
+| `AGR-DEMO-006` | `customer.three` | `Gobox1-C1` | ca nợ đã giải quyết | Flow 6 |
+| `TKT-DEMO-001` | `customer.three` | — | ticket tại HCM-TD đang xử lý | Flow 7: dự phòng |
+| — | — | `Gobox1-COLD-C2` | bảo trì | Flow 5 |
+
+---
+
+## 2. Phân công và thứ tự trình bày (`FB25`)
+
+Mỗi người demo trực tiếp trên app phần mình phụ trách và tự đăng nhập ở đầu phần (Flow 0). Thứ tự theo số flow trong SRS.
+
+| # | Flow (SRS) | Người trình bày | Đăng nhập | Thời lượng |
+|---|---|---|---|---|
+| 1 | Flow 1 — Đặt kho & thanh toán | Ngọc Hân (`ngochan0120`) | Customer | ~3 phút |
+| 2 | Flow 2 — Nhận kho & bàn giao | DungShunNguyen | FM HCM, rồi Staff HCM | ~3 phút |
+| 3 | Flow 3 — Quản lý kho đang thuê, chuyển ô, trả kho | HTnguyen (`HTnguyen91`) | Customer, Staff HCM, FM HCM | ~3 phút |
+| 4 | Flow 4 — Giá, voucher, chính sách, doanh thu | zaris (`zaris0406`) | BOM | ~2,5 phút |
+| 5 | Flow 5 — Quản lý cơ sở, ô kho, nhân viên | Thạch (`ThachTheStone`) | FM HCM | ~2,5 phút |
+| 6 | Flow 6 — Gia hạn & quá hạn | Thạch | Customer, FM HCM | ~2 phút |
+| 7 | Flow 7 — Hỗ trợ & sự cố | DungShunNguyen | Customer, FM HCM, Staff HCM | ~2,5 phút |
+| 8 | Flow 8 — Quản trị hệ thống | Thạch | Admin | ~1,5 phút |
+
+Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, để phần sau không bị ảnh hưởng.
+
+### Flow 1 — Ngọc Hân (Customer)
+
+1. Mở `/storage` hoặc `/customer/booking`: chọn `HCM-TD`, Kho đông lạnh Nhỏ, ngày nhận, thời hạn 1 tháng, loại hàng gửi.
+2. Nếu trình bày voucher: áp `CHAOMUNG` để thấy báo giá giảm, rồi gỡ mã trước khi thanh toán, để số tiền chuyển đúng 5.000 đ.
+3. Thanh toán VietQR. Một người trong nhóm chuyển khoản thật đúng số tiền, giữ nguyên nội dung `DH<invoiceId>`. Trang QR chuyển sang "Đã ghi nhận thanh toán".
+- **Điểm nhấn:** khách chọn cơ sở và loại kho, không tự chọn ô; hệ thống giữ ô 15 phút và chống đặt trùng; giá tính ở server.
+
+### Flow 2 — DungShunNguyen (FM HCM → Staff HCM)
+
+1. FM: `/manager/reservations`, mở `RES-DEMO-001` (`Gobox1-A1`), đơn đã giao `staff.hcm`. Có thể trình bày đổi Staff, hoặc đổi sang ô trống cùng loại trên bản đồ.
+2. Staff: `/staff/dashboard`, mở việc nhận kho `RES-DEMO-001`, đối chiếu CCCD `079200000001`, bấm **Bàn giao**. PIN 6 số được kích hoạt.
+3. Tuỳ chọn: chỉ ra đơn vừa đặt ở Flow 1 trong danh sách của FM.
+- **Điểm nhấn:** Staff chỉ thấy việc được giao; PIN chỉ có hiệu lực sau khi Staff xác nhận bàn giao.
+
+### Flow 3 — HTnguyen (Customer → Staff HCM → FM HCM)
+
+1. Customer: `/customer/my-units`, hợp đồng `AGR-DEMO-008` (`Gobox1-B2`): xem PIN và mã QR cổng; đổi PIN (thử `123456` bị từ chối vì là dãy tuần tự).
+2. Customer: mở trả kho, xem trước tiền hoàn cọc, rồi **không gửi**, vì `AGR-DEMO-008` còn dùng cho Flow 6 và 7.
+3. FM: nếu ca trả kho `AGR-DEMO-009` chưa có Staff phụ trách, phân công ở `/manager/move-outs`.
+4. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có.
+5. FM: `/manager/refund-approvals`, duyệt hoàn cọc và nhập mã giao dịch chuyển khoản thủ công.
+6. FM: `/manager/transfer-requests`, duyệt yêu cầu nâng cấp ô của `AGR-DEMO-001`.
+- **Điểm nhấn:** công thức hoàn cọc hiện trước khi khách gửi; duyệt hoàn cọc xong thì PIN bị thu hồi.
+
+### Flow 4 — zaris (BOM)
+
+1. `/ops/pricing`: đổi giá một loại kho với ngày hiệu lực trong tương lai; giải thích hợp đồng đang chạy giữ giá đã chốt.
+2. Cùng trang: tạo voucher (loại kho, số tháng tối thiểu, hạn dùng, giới hạn lượt); thử nhập ngày kết thúc trước ngày bắt đầu để thấy lỗi.
+3. `/ops/policies`: chính sách cọc, hủy, gia hạn, quá hạn theo phiên bản.
+4. `/ops/revenue`: báo cáo doanh thu, tìm khoản thu từ Flow 1.
+- **Điểm nhấn:** BOM quản lý giá và chính sách toàn hệ thống; FM không sửa giá.
+
+### Flow 5 — Thạch (FM HCM)
+
+1. `/manager/dashboard`: số ô theo trạng thái và việc trong ngày; chỉ có dữ liệu `HCM-TD`.
+2. `/manager/units`: bản đồ ô, ô bảo trì `Gobox1-COLD-C2`, đổi trạng thái một ô.
+3. `/manager/facility-users`: tạo tài khoản Staff mới cho `HCM-TD` (mật khẩu ít nhất 6 ký tự), khoá rồi mở lại.
+4. `/manager/expiring-contracts`: hợp đồng sắp hết hạn (`AGR-DEMO-008`) và các ca trả kho.
+- **Điểm nhấn:** FM chỉ thao tác trong cơ sở được gán.
+
+### Flow 6 — Thạch (Customer → FM HCM)
+
+1. Customer: `/customer/my-units`, `AGR-DEMO-008` sắp hết hạn: gia hạn theo số tháng chính sách cho phép, xem hóa đơn gia hạn. Không chuyển khoản thật lần hai.
+2. FM: `/manager/delinquent-cases`: `AGR-DEMO-011` (đang ân hạn), `AGR-DEMO-010` (hết ân hạn), `AGR-DEMO-006` (đã giải quyết); ghi một hành động nhắc nợ.
+3. Giải thích quy tắc theo SRS `BR-REN-02..04`: phí trễ 150% giá thuê ngày, khóa truy cập khi hết ân hạn, thanh lý khi quá hạn trên 30 ngày.
+
+### Flow 7 — DungShunNguyen (Customer → FM HCM → Staff HCM)
+
+1. Customer: `/customer/support`, tạo ticket cho `AGR-DEMO-008`, đính kèm ảnh.
+2. FM: `/manager/tickets`, gán ticket cho Staff HCM.
+3. Staff: `/staff/support-tickets`, trả lời; tuỳ chọn đề xuất phí bồi thường; hoàn tất ticket.
+4. FM: `/manager/charge-proposals`, duyệt hoặc từ chối đề xuất phí.
+5. Customer: xác nhận đã khắc phục và đánh giá 1–5 sao.
+- **Dự phòng:** `TKT-DEMO-001` đang xử lý tại `HCM-TD`.
+
+### Flow 8 — Thạch (Admin)
+
+1. `/admin/users`: tìm `customer.two@example.test`, khoá rồi mở lại; mở `/admin/users/:id` để gán vai trò và cơ sở. Không khoá tài khoản đang dùng cho demo.
+2. `/admin/login-history` và `/admin/audit-log`: lọc các thao tác vừa làm trong buổi demo.
+- **Điểm nhấn:** tài khoản bị khoá bị từ chối ngay ở request kế tiếp, kể cả khi JWT cũ chưa hết hạn.
 
 ---
 
 ## 2.1 Chi tiết kỹ thuật BE (API, Hàm, Lý do tham số) & Câu hỏi biên từng Flow
 
-### Flow 1 — Đặt kho & Thanh toán (`Customer`, Thành viên 1)
+### Flow 1 — Đặt kho & Thanh toán (`Customer`, Ngọc Hân)
 
 - **API & Hàm BE chính:**
   - `POST /api/v1/pricing/quote` → `FacilitiesV1Controller.Quote` → `ICustomerCatalogService.GetPricingQuoteAsync(...)`
@@ -63,7 +151,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Khách hủy đơn đã trả tiền trước ngày nhận kho thì hoàn tiền thế nào?*
      → Gọi `GET /api/v1/reservations/{id}/cancellation-preview` rồi `POST /api/v1/reservations/{id}/cancel`, tính hoàn tiền theo bậc chính sách hủy + quy tắc hoàn bảo hiểm nếu chưa check-in (`#181`).
 
-### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, Thành viên 2 & 3)
+### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, DungShunNguyen)
 
 - **API & Hàm BE chính:**
   - `GET /api/v1/manager/facilities/{facilityId}/check-ins` → `ManagerV1Controller.GetFacilityCheckIns`
@@ -83,7 +171,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Một Staff chưa được Manager phân công có tự bấm nhận bàn giao đơn của người khác không?*
      → Không (`#226/#227`): bắt buộc Manager phân công `assign-staff` trước; bảng việc Staff chỉ hiển thị đúng các ca được giao.
 
-### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, Thành viên 1, 2, 3)
+### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, HTnguyen)
 
 - **API & Hàm BE chính:**
   - `PUT /api/v1/rentals/{agreementId}/pin` & `POST /api/v1/rentals/{agreementId}/unlock` → `RentalsV1Controller.ChangePin` / `UnlockUnit`
@@ -103,7 +191,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Chuyển kho (`transfer`) giữa chừng thì ô cũ nhả ra khi nào?*
      → Ô cũ chỉ nhả sau khi Staff hoàn tất bàn giao nhận lại ô cũ và bàn giao ô mới (`#25`), tránh tình trạng khách vẫn còn đồ ở ô cũ mà hệ thống đã bán cho người khác.
 
-### Flow 4 — Giá, Voucher & Chính sách (`Business Operations Manager`, Thành viên 4)
+### Flow 4 — Giá, Voucher & Chính sách (`Business Operations Manager`, zaris)
 
 - **API & Hàm BE chính:**
   - `GET/POST /api/v1/manager/pricing/rates` & `POST /api/v1/manager/pricing/rates/bulk-sync` → `ManagerController` → `BusinessOperationsService.GetRatesAsync` / `BulkUpsertRatesAsync`
@@ -119,7 +207,30 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Tại sao lại xóa `PricingConfigController` cũ?*
      → Hợp nhất về `FacilitiesV1Controller` (`/api/v1/insurance-plans`, `/api/v1/pricing/quote`) và `ManagerController` (`/api/v1/manager/...`) để tránh trùng endpoint và lệch auth (`#256`).
 
-### Flow 5 & Quản trị — Phân quyền, Cơ sở & Audit Log (`System Admin`, Thành viên 5)
+### Flow 5 — Quản lý cơ sở, ô kho & nhân viên (`Facility Manager`, Thạch)
+
+- **API & Hàm BE chính:**
+  - `GET/POST /api/v1/manager/facilities/{facilityId}/units` → `ManagerController`: xem và tạo ô kho của cơ sở.
+  - `GET/POST /api/v1/manager/staffs`, `PUT /api/v1/manager/staffs/{staffUserId}`, `PATCH /api/v1/manager/staffs/{staffUserId}/status` → `ManagerController`: tạo, sửa, khoá/mở tài khoản Staff của cơ sở.
+  - `GET /api/v1/manager/agreements/expiring-cases` → `ManagerController`: hợp đồng sắp hết hạn và ca trả kho.
+- **Vì sao dùng các tham số này?** `facilityId` luôn được đối chiếu với cơ sở FM được gán, nên FM `HCM-TD` không xem hay sửa được `HN-CG`.
+
+### Flow 6 — Gia hạn & quá hạn (`Customer` + `Facility Manager`, Thạch)
+
+- **API & Hàm BE chính:**
+  - `POST /api/v1/rentals/{agreementId}/renew`, `POST /api/v1/renewals/{renewalId}/cancel` → `RentalsV1Controller`.
+  - `GET /api/v1/manager/facilities/{facilityId}/delinquent-cases`, `POST /api/v1/manager/delinquent-cases/{id}/actions` → `ManagerController`.
+  - `POST /api/v1/manager/agreements/{agreementId}/liquidate` → `ManagerV1Controller`.
+  - `POST /api/v1/staff/agreements/{agreementId}/lock-access` → `StaffV1Controller`.
+
+### Flow 7 — Hỗ trợ & sự cố (`Customer` + `Facility Manager` + `Facility Staff`, DungShunNguyen)
+
+- **API & Hàm BE chính:**
+  - `POST /api/customer/support-tickets`, `POST /api/customer/support-tickets/{id}/messages`, `POST /api/customer/support-tickets/{id}/confirm-and-rate` → `CustomerSupportTicketsController`.
+  - `GET /api/v1/manager/tickets`, `GET /api/v1/manager/tickets/{ticketId}/charge-proposals`, `PUT /api/v1/manager/charge-proposals/{id}/decide` → `ManagerController`.
+  - `PUT /api/staff/tickets/{id}/assign`, `POST /api/staff/tickets/{id}/messages`, `POST /api/staff/tickets/{id}/propose-charge`, `PUT /api/staff/tickets/{id}/complete` → `StaffController`.
+
+### Flow 8 — Quản trị: Phân quyền, Cơ sở & Audit Log (`System Admin`, Thạch)
 
 - **API & Hàm BE chính:**
   - `AdminController` (`/api/admin/...` — quản lý tài khoản, gán role `Customer / Staff / Manager / Operations / Admin`, gán `facilityId`, khóa/mở khóa tài khoản, xem login history & audit log).
@@ -127,7 +238,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   - Tách `role` (làm được hành động gì) và `facilityId` (làm ở chi nhánh nào) để một Staff/FM chỉ thao tác đúng chi nhánh `HCM-TD` hoặc `HN-CG`, còn BOM/Admin có phạm vi toàn hệ thống.
 - **Câu hỏi biên / ngoài lề:**
   1. *Hỏi: Tài khoản bị Admin khóa khi đang giữ JWT còn hạn thì sao?*
-     → Middleware/Auth check trạng thái active của user & audit log; tài khoản bị khóa không thể tiếp tục thao tác nhạy cảm hay đăng nhập mới.
+     → Ở mỗi request, `Program.cs` (`OnTokenValidated`) đọc lại trạng thái tài khoản; khác `active` thì trả `401`, kể cả khi JWT cũ chưa hết hạn. Đăng nhập mới cũng bị chặn.
   2. *Hỏi: Làm sao truy vết nếu có người sửa giá hoặc duyệt hoàn cọc sai?*
      → Mọi thao tác thay đổi dữ liệu (đổi giá, tạo voucher, bàn giao, đổi ô, duyệt hoàn tiền, khóa tài khoản) đều ghi `audit_logs` kèm `userId`, thời gian, hành động và đối tượng tác động (`FR-C-07`).
 
@@ -135,7 +246,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
 
 ## 2.2 Chi tiết kỹ thuật FE (Page, Component, API/Usecase, Lý do thiết kế) & Câu hỏi biên từng Flow
 
-### Flow 1 — Đặt kho & Thanh toán (`Customer`, Thành viên 1)
+### Flow 1 — Đặt kho & Thanh toán (`Customer`, Ngọc Hân)
 
 - **Page, Component & Service FE chính:**
   - `CustomerStorageBooking.jsx` / `StorageCatalog.jsx` / `BookingFlow.jsx` (chọn cơ sở, loại kho, ngày nhận, thời hạn, loại hàng gửi, voucher, bảo hiểm)
@@ -153,7 +264,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Trên màn hình điện thoại (375px–390px), bảng báo giá và biên nhận thanh toán có bị vỡ khung không?*
      → Đã chuẩn hóa responsive cho bảng thông tin & biên nhận ở `375px` (`#240`), danh sách ô cuộn ngang gọn trong khung (`#241`).
 
-### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, Thành viên 2 & 3)
+### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, DungShunNguyen)
 
 - **Page, Component & Service FE chính:**
   - **Manager:** `ManagerReservations.jsx`, `ManagerUnits.jsx`, `ManagerUnitMap.jsx`, `FacilityIsometricMap.jsx`, `AssignStaffModal.jsx`, `AssignTaskDialog.jsx`, `StaffAssignUnit.jsx`
@@ -170,7 +281,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Người dùng thao tác bàn phím (nhấn `Escape`, tab) trên các modal của Staff/Manager thì sao?*
      → Các modal như `InspectionFormModal.jsx` (`#230`) và menu điều hướng (`#189`) đều hỗ trợ `role="dialog"`, `aria-modal="true"`, đóng bằng `Escape` hoặc click ra ngoài.
 
-### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, Thành viên 1, 2, 3)
+### Flow 3 — Quản lý ô đang thuê, Trả kho & Hoàn cọc (`Customer` + `Staff` + `Manager`, HTnguyen)
 
 - **Page, Component & Service FE chính:**
   - **Customer:** `CustomerMyUnits.jsx`, `CustomerStorageDetail.jsx`, `CustomerAccessControl.jsx`, `CustomerStoragePass.jsx`, `CustomerReturns.jsx`, `CustomerBilling.jsx` (`customerRentalService.js`, `earlyMoveOut.js`, `transferPayment.js`, `storageEntryAccess.js`)
@@ -187,7 +298,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   3. *Hỏi: Khi Manager gõ ghi chú nội bộ trên ticket hỗ trợ (`ManagerTicketsPage.jsx`), khách ở `CustomerSupport.jsx` có thấy nhầm không?*
      → FE tách riêng tab/loại tin **Ghi chú nội bộ** và **Phản hồi khách** (`#240`), giới hạn 255 ký tự theo cột DB và chỉ render tin công khai bên phía Customer.
 
-### Flow 4 — Giá, Voucher & Chính sách (`Business Operations Manager`, Thành viên 4)
+### Flow 4 — Giá, Voucher & Chính sách (`Business Operations Manager`, zaris)
 
 - **Page, Component & Service FE chính:**
   - `ManagerPricing.jsx`, `AdminPoliciesPage.jsx`, `AdminUnitTypesPage.jsx`
@@ -201,7 +312,7 @@ Mỗi thành viên phụ trách **ít nhất 1 case trực tiếp trên ứng d�
   2. *Hỏi: Khi BOM bật/tắt trạng thái voucher (`Active ↔ Inactive`) trong lúc có lỗi mạng hoặc lỗi quyền thì UI có bị lệch trạng thái nút gạt không?*
      → Chỉ cập nhật state danh sách sau khi API `PUT /api/v1/manager/promotions/{id}/status` trả về thành công; nếu lỗi sẽ giữ nguyên trạng thái cũ và hiện thông báo lỗi.
 
-### Flow 5 & Quản trị — Phân quyền, Cơ sở & Audit Log (`System Admin`, Thành viên 5)
+### Flow 8 — Quản trị: Phân quyền, Cơ sở & Audit Log (`System Admin`, Thạch)
 
 - **Page, Component & Service FE chính:**
   - `AdminDashboard.jsx`, `AdminUsers.jsx`, `AdminUserDetail.jsx`, `AdminAuditLog.jsx`, `AdminStaffAssignmentForm.jsx`
