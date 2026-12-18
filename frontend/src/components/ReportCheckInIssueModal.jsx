@@ -4,7 +4,7 @@ import supportService from "../api/customerSupportService";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function ReportCheckInIssueModal({ target, isOpen, onClose, onSuccess, isStaff = true }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [description, setDescription] = useState("");
   const [selectedPreset, setSelectedPreset] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -35,7 +35,7 @@ export default function ReportCheckInIssueModal({ target, isOpen, onClose, onSuc
 
     const facilityId = Number(target.facilityId);
     if (!Number.isFinite(facilityId) || facilityId <= 0) {
-      setError("Missing assigned facility ID.");
+      setError(lang === "en" ? "Missing assigned facility ID." : "Thiếu mã cơ sở được phân công.");
       return;
     }
 

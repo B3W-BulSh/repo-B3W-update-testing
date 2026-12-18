@@ -8,9 +8,9 @@ import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
 
-function formatMoney(value) {
+function formatMoney(value, lang = "vi") {
   if (value == null) return "—";
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+  return new Intl.NumberFormat(lang === "en" ? "en-GB" : "vi-VN", { style: "currency", currency: "VND" }).format(value);
 }
 
 function normalizeSearch(value) {
@@ -39,11 +39,14 @@ function formatCheckInTime(item) {
   return "—";
 }
 
-function formatCheckInDate(item) {
-  const dateRaw = item?.startDate;
+function formatDateString(dateRaw) {
   if (!dateRaw) return "—";
   const parts = String(dateRaw).slice(0, 10).split("-");
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(dateRaw);
+}
+
+function formatCheckInDate(item) {
+  return formatDateString(item?.startDate);
 }
 
 function checkInSortTimestamp(item) {
@@ -75,7 +78,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   const [results, setResults] = useState([]);
   const [completedIds, setCompletedIds] = useState(() => new Set());
   const [detailTarget, setDetailTarget] = useState(null);
-  const [qrData, setQrData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
@@ -230,7 +232,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setLoading(true);
     setError("");
     setToastMsg("");
-    setQrData(null);
     setSearched(true);
 
     try {
@@ -281,7 +282,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         },
         inspection: {
           overallCondition,
-          summary: handoverNotes.trim() || "Counter check-in inspection completed.",
+          summary: handoverNotes.trim() || L("Đã hoàn tất kiểm tra bàn giao tại quầy.", "Counter check-in inspection completed."),
           items: checklistItems,
         },
         notes: handoverNotes.trim() || undefined,
@@ -297,7 +298,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       setResults((prev) => prev.map((r) => (r.reservationId === handedId ? { ...r, status: "checked_in" } : r)));
       setCheckInTarget(null);
       setDetailTarget(null);
-      setQrData(null);
       setToastMsg(L(`Check-in hoàn tất! Ô kho ${res.unitCode} đã được bàn giao cho khách.`, `Check-in complete. Unit ${res.unitCode} has been handed over.`));
       if (onCheckInComplete) await onCheckInComplete(res);
     } catch (err) {
@@ -419,82 +419,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {/* Verified Check-in QR Card */}
-      {qrData && (
-        <div className="mt-4 rounded-2xl border border-indigo-200 bg-linear-to-br from-indigo-50/70 via-white to-blue-50/60 p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-indigo-600 text-[22px]">verified_user</span>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">
-                  {L("QR hợp lệ · Đơn", "Valid QR · Reservation")} {qrData.reservation?.reservationCode}
-                </h3>
-                <p className="text-xs text-slate-600">{L("Khách hàng", "Customer")}: {qrData.customer?.fullName} ({qrData.customer?.phoneNumber || "—"})</p>
-              </div>
-            </div>
-            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 uppercase">
-              {qrData.reservation?.status}
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
-              <div className="font-bold text-slate-800">{L("Thông tin khách hàng", "Customer details")}</div>
-              <div className="font-semibold text-slate-900">{qrData.customer?.fullName}</div>
-              <div className="text-slate-600">{L("SĐT", "Phone")}: {qrData.customer?.phoneNumber || "—"}</div>
-              <div className="text-slate-600">{L("CCCD đăng ký", "Registered ID")}: <strong>{qrData.customer?.identityNumberMasked || "—"}</strong></div>
-              <div className="text-slate-600 truncate">Email: {qrData.customer?.email || "—"}</div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
-              <div className="font-bold text-slate-800">{L("Ô kho & thời hạn thuê", "Unit & rental term")}</div>
-              <div>{L("Ô kho", "Unit")}: <strong>{qrData.unit?.unitCode || L("Chưa gán", "Unassigned")}</strong> ({qrData.unit?.unitTypeName || "—"})</div>
-              <div>{L("Thời hạn", "Term")}: {qrData.reservation?.startDate} → {qrData.reservation?.endDate}</div>
-            </div>
-          </div>
-
-          <GoodsSummary categories={qrData.reservation?.goodsCategories} description={qrData.reservation?.goodsDescription} />
-
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-indigo-100 pt-3">
-            <button
-              type="button"
-              onClick={() =>
-                setIssueModalTarget({
-                  facilityId: qrData.unit?.facilityId || resolvedFacilityId,
-                  reservationId: qrData.reservation?.reservationId,
-                  agreementId: qrData.agreement?.agreementId,
-                  storageUnitId: qrData.unit?.unitId,
-                  unitCode: qrData.unit?.unitCode,
-                  agreementNo: qrData.agreement?.agreementNo,
-                  customerName: qrData.customer?.fullName,
-                })
-              }
-              className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
-            >
-              {L("Báo sự cố", "Report issue")}
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                openCheckInForm({
-                  reservationId: qrData.reservation?.reservationId,
-                  reservationCode: qrData.reservation?.reservationCode,
-                  customerName: qrData.customer?.fullName,
-                  unitCode: qrData.unit?.unitCode,
-                  unitTypeName: qrData.unit?.unitTypeName,
-                  identityNumberMasked: qrData.customer?.identityNumberMasked,
-                })
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0e7b4c] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0b633d]"
-            >
-              <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
-              <span>{L("Tiến hành KYC & Bàn giao", "Start KYC & handover")}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Counter KYC + Inspection Check-in Panel */}
       {checkInTarget && createPortal(
         <div
@@ -561,7 +485,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </>}
               {verified && <div role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-950">
                 <strong>{L("Mã hợp lệ", "Valid code")} · {verified.fullName}</strong>
-                <div>CCCD · {verified.identityNumberMasked}</div>
+                <div>{L("CCCD", "National ID")} · {verified.identityNumberMasked}</div>
                 <button type="button" className="text-sm underline" onClick={() => resetIdentity(false)}>
                   {L("Nhập mã mới", "Enter new code")}
                 </button>
@@ -579,7 +503,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                     onChange={(e) => { setKycMethod(e.target.value); setFullNameMatched(false); }}
                     className="h-11 rounded-lg border border-[#c7d1db] bg-white px-3 text-sm font-normal text-[#172b4d] dark:bg-zinc-800 dark:text-zinc-100"
                   >
-                    <option value="government_id">CCCD / CMND</option>
+                    <option value="government_id">{L("CCCD / CMND", "National ID (CCCD/CMND)")}</option>
                     <option value="passport">{L("Hộ chiếu (Passport)", "Passport")}</option>
                     <option value="digital_identity">{L("VNeID / Định danh số", "VNeID / Digital ID")}</option>
                     <option value="manual">{L("Xác minh trực tiếp", "In-person verification")}</option>
@@ -853,7 +777,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 <div>
                   <span className="text-[11px] text-[#655e54]">{L("Thời hạn & Tổng tiền", "Term & Total")}:</span>
                   <div className="font-semibold text-[#1c1b19]">
-                    {detailTarget.startDate} → {detailTarget.endDate} · {formatMoney(detailTarget.quotedTotal)}
+                    {formatDateString(detailTarget.startDate)} → {formatDateString(detailTarget.endDate)} · {formatMoney(detailTarget.quotedTotal, lang)}
                   </div>
                 </div>
               </div>
