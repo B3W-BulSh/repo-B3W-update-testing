@@ -36,11 +36,11 @@ Toàn bộ phần demo chạy trên cơ sở **`HCM-TD` — Kho Lê Lợi - Chi 
 
 | Mã | Khách | Ô | Tình trạng | Dùng ở |
 |---|---|---|---|---|
-| — | — | `Gobox1-COLD-A2` (Kho đông lạnh Nhỏ) | trống | Flow 1: đặt mới 1 tháng = 2.000 thuê + 2.000 cọc + 1.000 phí đặt chỗ = **5.000 đ** |
+| — | — | `Gobox1-COLD-A2` (Kho đông lạnh Nhỏ) | trống | Flow 1: đặt mới 1 tháng, gói bảo hiểm Cơ bản = 2.000 thuê + 2.000 cọc + 1.000 phí đặt chỗ = **5.000 đ**. Gói Nâng cao cộng thêm 2.000 đ |
 | `RES-DEMO-001` | `customer.one` | `Gobox1-A1` | đã thanh toán, ngày nhận kho là hôm nay, đã giao `staff.hcm` | Flow 2 |
-| `AGR-DEMO-008` | `customer.one` | `Gobox1-B2` | đang thuê, hết hạn sau 4 ngày | Flow 3 (PIN, xem trước trả kho), Flow 5 (sắp hết hạn), Flow 6 (gia hạn), Flow 7 (gửi ticket) |
+| `AGR-DEMO-008` | `customer.one` | `Gobox1-B2` | đang thuê, hết hạn sau 4 ngày | Flow 3 (PIN, văn bản hợp đồng dạng tra cứu, xem trước trả kho), Flow 5 (sắp hết hạn), Flow 6 (gia hạn), Flow 7 (gửi ticket) |
 | `AGR-DEMO-009` | `customer.two` | `Gobox1-COLD-B2` | đã hẹn trả kho hôm nay | Flow 3: Staff nghiệm thu, FM duyệt hoàn cọc |
-| `AGR-DEMO-003` | `customer.five` | `Gobox1-COLD-A1` | đã hẹn trả kho hôm nay | Flow 3: dự phòng |
+| `AGR-DEMO-003` | `customer.five` | `Gobox1-COLD-A1` | đã hẹn trả kho hôm nay, cọc 2.000 đ | Flow 3: thiệt hại vượt cọc (không bắt buộc), hoặc dự phòng |
 | `AGR-DEMO-001` | `customer.three` | `Gobox1-B1` | có yêu cầu nâng cấp ô đang chờ duyệt | Flow 3: FM duyệt chuyển ô |
 | `AGR-DEMO-011` | `customer.four` | `Gobox1-COLD-C1` | quá hạn, đang ân hạn | Flow 6 |
 | `AGR-DEMO-010` | `customer.five` | `Gobox1-C2` | quá hạn, đã hết ân hạn | Flow 6 |
@@ -69,10 +69,20 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 ### Flow 1 — Ngọc Hân (Customer)
 
-1. Mở `/storage` hoặc `/customer/booking`: chọn `HCM-TD`, Kho đông lạnh Nhỏ, ngày nhận, thời hạn 1 tháng, loại hàng gửi.
-2. Nếu trình bày voucher: áp `CHAOMUNG` để thấy báo giá giảm, rồi gỡ mã trước khi thanh toán, để số tiền chuyển đúng 5.000 đ.
-3. Thanh toán VietQR. Một người trong nhóm chuyển khoản thật đúng số tiền, giữ nguyên nội dung `DH<invoiceId>`. Trang QR chuyển sang "Đã ghi nhận thanh toán".
-- **Điểm nhấn:** khách chọn cơ sở và loại kho, không tự chọn ô; hệ thống giữ ô 15 phút và chống đặt trùng; giá tính ở server.
+1. Mở `/storage`, bấm **Đặt kho ngay** ở Kho đông lạnh Nhỏ, rồi bấm **Thuê tại đây** ở "Kho Lê Lợi - Chi nhánh Thủ Đức" (cơ sở `HCM-TD`).
+2. Bước chi tiết: chọn ngày nhận, giữ thời hạn 1 tháng, rồi:
+   - khai báo giá trị hàng không quá 100.000 đ và giữ gói bảo hiểm **Cơ bản** (miễn phí). Chọn gói Nâng cao thì tổng thành 7.000 đ;
+   - tải 1 tệp chứng từ giá trị hàng (ảnh hoặc PDF, 1–5 tệp). Chuẩn bị sẵn tệp này trên máy demo;
+   - chọn loại hàng gửi, chọn "Tự mang đến kho", đánh dấu cam kết không gửi hàng cấm;
+   - đánh dấu "Đồng ý điều khoản thuê kho". Popup điều khoản mở ra; cuộn tới cuối thì nút **Tôi đồng ý** mới bấm được.
+
+   Bấm **Kiểm tra & thanh toán**.
+3. Bước báo giá: bấm **Thông tin chính xác →** để mở bảng chi phí, chỉ vào dòng "Tổng hợp đồng 5.000 đ".
+4. Nếu trình bày voucher: áp `CHAOMUNG` ở ô **Mã giảm giá** để thấy báo giá giảm, rồi gỡ mã để số tiền chuyển đúng 5.000 đ. Phải làm trước khi bấm **Hoàn tất**, vì sau đó ô mã giảm giá không còn hiện.
+5. Bấm **Hoàn tất**, rồi **Xem trước hợp đồng**. Popup "Hợp đồng thuê kho · Xem trước" hiện số tiền, gói bảo hiểm và điều khoản theo ngôn ngữ đang chọn (Việt hoặc Anh); bản xem trước chưa có dấu mộc. Đánh dấu "Tôi đã đọc và đồng ý…", rồi bấm **Xác nhận và thanh toán** để tạo mã QR.
+6. Thanh toán VietQR. Một người trong nhóm chuyển khoản thật đúng số tiền, giữ nguyên nội dung `DH<invoiceId>`. Trang QR chuyển sang "Đã ghi nhận thanh toán".
+7. Ở khối "Hợp đồng thuê kho" trên trang đó, bấm **Xem & in hợp đồng**: hợp đồng chứa nội dung khách đã đồng ý ở bước 5 và có dấu mộc.
+- **Điểm nhấn:** khách chọn cơ sở và loại kho, không tự chọn ô; hệ thống giữ ô 15 phút và chống đặt trùng; giá tính ở server; khách đọc và đồng ý hợp đồng trước khi có mã QR, và hệ thống lưu đúng nội dung đã đồng ý.
 
 ### Flow 2 — DungShunNguyen (FM HCM → Staff HCM)
 
@@ -84,12 +94,17 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 ### Flow 3 — HTnguyen (Customer → Staff HCM → FM HCM)
 
 1. Customer: `/customer/my-units`, hợp đồng `AGR-DEMO-008` (`Gobox1-B2`): xem PIN và mã QR cổng; đổi PIN (thử `123456` bị từ chối vì là dãy tuần tự).
-2. Customer: mở trả kho, xem trước tiền hoàn cọc, rồi **không gửi**, vì `AGR-DEMO-008` còn dùng cho Flow 6 và 7.
-3. FM: nếu ca trả kho `AGR-DEMO-009` chưa có Staff phụ trách, phân công ở `/manager/move-outs`.
-4. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có.
-5. FM: `/manager/refund-approvals`, duyệt hoàn cọc và nhập mã giao dịch chuyển khoản thủ công.
-6. FM: `/manager/transfer-requests`, duyệt yêu cầu nâng cấp ô của `AGR-DEMO-001`.
-- **Điểm nhấn:** công thức hoàn cọc hiện trước khi khách gửi; duyệt hoàn cọc xong thì PIN bị thu hồi.
+2. Customer: bấm **Văn bản hợp đồng** của `AGR-DEMO-008`. Hợp đồng mẫu này có từ trước khi hệ thống lưu bản đã đồng ý, nên chỉ hiện "Bản tra cứu hợp đồng cũ" và không áp điều khoản hiện tại cho hợp đồng cũ. Hợp đồng đầy đủ có dấu mộc đã xem ở Flow 1, bước 7.
+3. Customer: mở trả kho, xem trước tiền hoàn cọc, rồi **không gửi**, vì `AGR-DEMO-008` còn dùng cho Flow 6 và 7.
+4. FM: `/manager/move-outs`, tab "Chờ phân công": phân công Staff cho ca trả kho `AGR-DEMO-009`. Bước này bắt buộc: Staff chỉ thấy ca đã được phân công, còn dữ liệu mẫu để `AGR-DEMO-009` và `AGR-DEMO-003` ở trạng thái chưa phân công.
+5. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có. Nộp xong thì tải lại trang: khi chưa sửa `#314`, ca có hư hại hiện sai "Kho nguyên vẹn" ngay sau khi nộp.
+6. FM: `/manager/refund-approvals`, duyệt hoàn cọc và nhập mã giao dịch chuyển khoản thủ công.
+7. FM: `/manager/transfer-requests`, duyệt yêu cầu nâng cấp ô của `AGR-DEMO-001`.
+8. Không bắt buộc, trình bày thiệt hại vượt cọc:
+   - Staff nghiệm thu `AGR-DEMO-003` (`Gobox1-COLD-A1`, cọc 2.000 đ) như bước 5, ghi hư hỏng lớn hơn 2.000 đ (ví dụ mục mẫu "Móp méo / Kẹt ray cửa cuốn", 3.000 đ), kèm biên bản và ảnh. FM phải phân công ca này trước, như bước 4. Nộp xong thì tải lại trang (`#314`).
+   - Hệ thống trừ hết cọc và lập hóa đơn phần còn thiếu, hạn thanh toán 7 ngày kể từ ngày lập.
+   - Đăng nhập `customer.five@example.test`, mở `/customer/billing?tab=returns`: thấy phí còn phải trả, hạn thanh toán và ghi chú. Bấm **Biên bản nghiệm thu #…** để mở số thiệt hại, số cọc đã trừ và ảnh.
+- **Điểm nhấn:** công thức hoàn cọc hiện trước khi khách gửi; duyệt hoàn cọc xong thì PIN bị thu hồi; thiệt hại vượt cọc thì có hóa đơn phần thiếu kèm chứng từ, không để số dư âm.
 
 ### Flow 4 — zaris (BOM)
 
@@ -136,7 +151,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 - **API & Hàm BE chính:**
   - `POST /api/v1/pricing/quote` → `FacilitiesV1Controller.Quote` → `ICustomerCatalogService.GetPricingQuoteAsync(...)`
-  - `POST /api/v1/reservations` → `ReservationsV1Controller.Create` → `ICustomerReservationService.CreateReservationAsync(...)`
+  - `POST /api/v1/reservations` → `ReservationsV1Controller.Create` → `ICustomerReservationService.CreateReservationAsync(...)`. Request mang thêm `acceptedTermsVersion`, `acceptedContract` (giá đã xem) và `acceptedPlans`; `RentalContractSnapshot.AcceptAsync` lưu nội dung đã đồng ý vào `booking_terms.accepted_terms_json`. Khi hợp đồng được tạo, `RentalContractSnapshot.CaptureAsync` chép sang `rental_agreements.contract_snapshot_json` (FR-1-16b/c).
   - `POST /api/v1/payments/checkout` → `PaymentsV1Controller.CreateCheckout` → tạo giao dịch VietQR.
   - `POST /api/v1/webhooks/sepay` → `WebhooksV1Controller.SepayWebhook` → `ICustomerPaymentService.ProcessSepayWebhookAsync(...)`
 - **Vì sao dùng các tham số này?**
@@ -150,6 +165,10 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
      → `ReservationHoldExpiryService` nhả khóa ô sau 15 phút; tiền về muộn/lệch số tiền bị đánh dấu cờ ngoại lệ để Facility Manager xử lý thủ công (khớp hóa đơn hoặc hoàn tiền), không tự động kích hoạt hợp đồng sai tiền.
   3. *Hỏi: Khách hủy đơn đã trả tiền trước ngày nhận kho thì hoàn tiền thế nào?*
      → Gọi `GET /api/v1/reservations/{id}/cancellation-preview` rồi `POST /api/v1/reservations/{id}/cancel`, tính hoàn tiền theo bậc chính sách hủy + quy tắc hoàn bảo hiểm nếu chưa check-in (`#181`).
+  4. *Hỏi: Giá hoặc điều khoản đổi trong lúc khách đang đọc bản xem trước thì sao?*
+     → Server so giá, phiên bản điều khoản và danh sách gói bảo hiểm khách gửi lên với báo giá hiện tại. Lệch thì trả `409 Reservation.TermsChanged` và khách phải xem lại; không tạo đơn với điều khoản cũ.
+  5. *Hỏi: Sau này đổi điều khoản thì hợp đồng đã ký có đổi theo không?*
+     → Không. Hợp đồng hiển thị từ `contract_snapshot_json`, được ghi một lần khi tạo hợp đồng. Hợp đồng tạo trước khi có bản lưu chỉ hiện bản tra cứu, không áp hồi tố.
 
 ### Flow 2 — Điều phối & Nhận kho (`Facility Manager` + `Facility Staff`, DungShunNguyen)
 
@@ -187,7 +206,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
   1. *Hỏi: Khách nhập sai PIN mở cửa liên tiếp 5 lần thì sao?*
      → Khóa truy cập tạm thời 15 phút và ghi log vào `access_logs` (`GetAccessLogs`) để chống dò PIN.
   2. *Hỏi: Khách làm hư hỏng kho nặng hơn cả tiền cọc thì sao?*
-     → Phí hư hỏng trừ tối đa vào tiền cọc (`refund = 0` nếu âm), phần chênh lệch nợ được ghi nhận công nợ/ticket thu bổ sung, không tự âm số dư hệ thống.
+     → Phí hư hỏng trừ hết vào tiền cọc (`refund = 0`). Phần vượt được lập hóa đơn thiếu hụt `INV-PEN-…`, hạn thanh toán 7 ngày kể từ ngày lập (FR-3-13a). Metadata hóa đơn lưu biên bản, số thiệt hại, số cọc đã trừ và ảnh. Khách nhận thông báo trong app "[CẢNH BÁO CÔNG NỢ] …", không có email; FR-3-13a tính hạn từ lúc hóa đơn và biên bản có trên nền tảng, không phụ thuộc email. Hợp đồng có bản lưu mà thiếu biên bản hoặc ảnh thì bị từ chối với `Inspection.MissingEvidence`.
   3. *Hỏi: Chuyển kho (`transfer`) giữa chừng thì ô cũ nhả ra khi nào?*
      → Ô cũ chỉ nhả sau khi Staff hoàn tất bàn giao nhận lại ô cũ và bàn giao ô mới (`#25`), tránh tình trạng khách vẫn còn đồ ở ô cũ mà hệ thống đã bán cho người khác.
 
@@ -251,11 +270,13 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 - **Page, Component & Service FE chính:**
   - `CustomerStorageBooking.jsx` / `StorageCatalog.jsx` / `BookingFlow.jsx` (chọn cơ sở, loại kho, ngày nhận, thời hạn, loại hàng gửi, voucher, bảo hiểm)
   - `CustomerQrPayment.jsx` & `CustomerPaymentCheckout.jsx` (hiển thị VietQR, đếm ngược giữ chỗ, lắng nghe SignalR / polling trạng thái thanh toán)
+  - `RentalContractDialog.jsx`, `RentalContractDocument.jsx`, `CompanySeal.jsx`, `PaidAgreement.jsx` (xem trước, đồng ý, xem và in hợp đồng), usecase `rentalContract.js`, `rentalTerms.js`
   - Service & Usecase: `customerReservationService.js`, `customerPaymentService.js`, `pricingService.js`, `liveBookingQuote.js`, `pricingBookingFlow.js`, `paymentRealtime.js`, `sepayQr.test.js`
 - **Vì sao thiết kế UI/State như vậy?**
   - `liveBookingQuote.js` chỉ dùng kết quả báo giá trả về từ `POST /api/v1/pricing/quote` thay vì tự cộng trừ tiền ở client để đảm bảo **con số trên nút Thanh toán khớp 100% với hóa đơn BE**.
   - `CustomerQrPayment.jsx` dùng `paymentRealtime.js` kết hợp SignalR + fallback polling có giới hạn để khi SePay bắn webhook, màn hình tự chuyển sang biên nhận (`#240`) mà khách không cần F5 và không gửi email trùng.
   - `BookingFlow.jsx` ẩn bước chọn ô cụ thể của khách, chỉ cho chọn `facilityId + unitTypeId` (`D6`).
+  - Nút thanh toán ở bước báo giá mở bản xem trước hợp đồng; mã QR chỉ được tạo sau khi khách đồng ý. Khóa xem trước gồm báo giá, thông tin liên hệ và ngôn ngữ: đổi một trong số đó thì phải xem lại.
 - **Câu hỏi biên / ngoài lề FE:**
   1. *Hỏi: Khách F5 lại trang QR giữa chừng hoặc mất mạng tạm thời thì có mất đơn hay tạo 2 đơn trùng không?*
      → Đơn & `paymentId` giữ trên URL/route (`CustomerReservationDetail.jsx` / `CustomerQrPayment.jsx`), tải lại trang vẫn lấy đúng trạng thái hóa đơn hiện tại từ `customerPaymentService.js`, không tạo đơn thứ hai.
@@ -290,6 +311,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
   - `CustomerReturns.jsx` dùng `earlyMoveOut.js` hiển thị trước cảnh báo **"Trả kho sớm không hoàn tiền thuê chưa sử dụng"** và preview số tiền hoàn cọc trước khi khách bấm gửi yêu cầu.
   - `CustomerStoragePass.jsx` hiển thị rõ trạng thái PIN (chưa kích hoạt / đang hoạt động / bị khóa tạm thời) theo `storageEntryAccess.js`.
   - `InspectionFormModal.jsx` & `MoveOutInspection.jsx` tính trực tiếp phí hư hỏng trừ vào cọc để Manager kiểm tra một màn hình duy nhất ở `ManagerRefundApprovals.jsx` (`D17`).
+  - `RentalWorkspace.jsx` thêm thao tác **Văn bản hợp đồng** mở `RentalContractDialog.jsx`; hợp đồng thiếu bản lưu hiện bản tra cứu. `CustomerReturns.jsx` hiện hạn thanh toán và biên bản nghiệm thu (thiệt hại, cọc đã trừ, ảnh) khi thiệt hại vượt cọc.
 - **Câu hỏi biên / ngoài lề FE:**
   1. *Hỏi: Khách đổi ngôn ngữ VI ↔ EN ở giữa luồng (ví dụ đang mở modal nghiệm thu hoặc chi tiết hợp đồng) thì có bị trắng trang hay mất nhãn không?*
      → Tất cả nhãn dùng từ điển `src/locales` (không dịch tên riêng/dữ liệu nhập), và các hộp thoại song ngữ fallback an toàn (`#189`).
