@@ -1178,6 +1178,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 Id = d.Id,
                 AgreementId = d.AgreementId,
                 AgreementNo = d.Agreement.AgreementNo,
+                AgreementStatus = d.Agreement.Status,
                 UnitCode = activeAlloc?.StorageUnit?.UnitCode ?? string.Empty,
                 CustomerId = d.Agreement.CustomerId,
                 CustomerName = d.Agreement.Customer.FullName,

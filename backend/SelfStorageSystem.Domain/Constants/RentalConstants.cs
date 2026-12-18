@@ -7,6 +7,8 @@ public static class RentalAgreementStatusConstants
     public const string Active = "active";
     public const string ExpiringSoon = "expiring_soon";
     public const string Overdue = "overdue";
+    // Overdue past the liquidation threshold (BR-REN-04); set by the lifecycle job.
+    public const string Defaulted = "defaulted";
     public const string MoveOutScheduled = "move_out_scheduled";
     public const string CheckoutPending = "checkout_pending";
     public const string Terminated = "terminated";

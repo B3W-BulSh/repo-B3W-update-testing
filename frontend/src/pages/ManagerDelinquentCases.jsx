@@ -9,6 +9,7 @@ import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { formatVnd } from "../lib/utils";
 import { TabMark, useSmoothTabSwitch, useTabMark } from "../components/SmoothTabs";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
+import { canLiquidateCase, isOpenDelinquencyCase } from "../domain/usecases/managerDelinquency";
 
 function formatDateTime(value) {
   if (!value) return "—";
@@ -404,7 +405,7 @@ function ManagerDelinquentCases() {
                 </span>
               </button>
 
-              {item.status !== "cured" && item.status !== "waived" && (
+              {canLiquidateCase(item) ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -419,7 +420,9 @@ function ManagerDelinquentCases() {
                   <span className="material-symbols-outlined text-[15px]">gavel</span>
                   <span>{t("fm.terminate_agreement")}</span>
                 </button>
-              )}
+              ) : isOpenDelinquencyCase(item) ? (
+                <span className="text-[11px] text-slate-500">{t("fm.liquidation_requires_default")}</span>
+              ) : null}
             </div>
 
             {/* Action History Timeline */}

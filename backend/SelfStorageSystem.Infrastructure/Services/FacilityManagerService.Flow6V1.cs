@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
@@ -35,7 +36,9 @@ public partial class FacilityManagerService
         if (agreement.Status is RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
             throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
 
-        if (agreement.Status is not (RentalAgreementStatusConstants.Overdue or "defaulted"))
+        // BR-REN-04: only after the lifecycle job moved the agreement to `defaulted`, that is,
+        // overdue past the policy's default_after_days, with daily overdue notices sent.
+        if (agreement.Status != RentalAgreementStatusConstants.Defaulted)
             throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
 
         var now = DateTimeOffset.UtcNow;
@@ -174,7 +177,7 @@ public partial class FacilityManagerService
                 Action = "agreement_liquidated",
                 EntityType = "rental_agreement",
                 EntityId = agreement.Id.ToString(),
-                OldValues = "overdue/defaulted",
+                OldValues = RentalAgreementStatusConstants.Defaulted,
                 NewValues = JsonSerializer.Serialize(new
                 {
                     status = agreement.Status,
@@ -188,8 +191,53 @@ public partial class FacilityManagerService
                 OccurredAt = now
             });
 
+            // FR-6-11: notify the customer that the agreement was liquidated.
+            var noticeSubject = $"[Thanh lý hợp đồng] HĐ #{agreement.AgreementNo}";
+            var noticeMessage = $"Hợp đồng #{agreement.AgreementNo} đã bị thanh lý do quá hạn thanh toán vượt ngưỡng cho phép. "
+                + $"Kho {unit?.UnitCode ?? string.Empty} đã được niêm phong và mã PIN đã bị thu hồi. "
+                + $"Đã trừ cọc {deductedDeposit:N0} VND, cấn trừ nợ {settledAmount:N0} VND, nợ còn lại {remainingDebt:N0} VND. "
+                + $"Vui lòng liên hệ {agreement.Facility?.Name ?? "cơ sở"} để được hướng dẫn về hàng hoá trong kho.";
+            _dbContext.Notifications.Add(new Notification
+            {
+                UserId = agreement.CustomerId,
+                Channel = "in_app",
+                TemplateCode = "AGREEMENT_LIQUIDATED",
+                Subject = noticeSubject.Length <= 255 ? noticeSubject : noticeSubject[..255],
+                DeduplicationKey = $"agreement-liquidated-{agreement.Id}",
+                Payload = JsonSerializer.Serialize(new
+                {
+                    agreementId = agreement.Id,
+                    agreementNo = agreement.AgreementNo,
+                    unitCode = unit?.UnitCode,
+                    deductedDeposit,
+                    settledAmount,
+                    remainingDebt,
+                    message = noticeMessage
+                }),
+                Status = "pending",
+                ScheduledAt = now,
+                CreatedAt = now
+            });
+
             await _dbContext.SaveChangesAsync(cancellationToken);
             if (tx != null) await tx.CommitAsync(cancellationToken);
+
+            if (_realtimeNotifier != null)
+            {
+                try
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        agreement.CustomerId,
+                        noticeSubject,
+                        noticeMessage,
+                        new { agreementId = agreement.Id, agreementNo = agreement.AgreementNo });
+                }
+                catch (Exception ex)
+                {
+                    // The liquidation is committed; a failed push must not turn it into an error.
+                    _logger.LogWarning(ex, "Realtime liquidation notice failed for agreement {AgreementId}", agreement.Id);
+                }
+            }
 
             return new ManagerLiquidateAgreementResultDto
             {
