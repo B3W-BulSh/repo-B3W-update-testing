@@ -6,10 +6,11 @@
 
 ## 1. Chuẩn bị trên máy demo
 
-1. **Dựng lại `GoBox_Demo` vào sáng 20/12, trước giờ demo.** Seed vận hành tính mọi ngày theo ngày chạy script: đơn nhận kho hôm nay, hợp đồng hết hạn sau 4 ngày, ca quá hạn. Dựng từ hôm trước thì các mốc này lệch một ngày. Dừng API trước. `-Fresh` từ chối chạy khi `GoBox_Demo` đã tồn tại, nên xoá bản cũ trong SSMS trước (chỉ xoá `GoBox_Demo`, không đụng `GoBox`), rồi chạy:
+1. **Dựng lại `GoBox_Demo` vào sáng 20/12, trước giờ demo.** Seed vận hành tính mọi ngày theo ngày chạy script: đơn nhận kho hôm nay, hợp đồng hết hạn sau 4 ngày, ca quá hạn. Dựng từ hôm trước thì các mốc này lệch một ngày. Dừng API trước, rồi chạy:
    ```powershell
-   .\scripts\sync-team-db.ps1 -DatabaseName GoBox_Demo -Fresh -SeedOperationalFlows
+   powershell -ExecutionPolicy Bypass -File scripts/build-demo-db.ps1 -DropExisting
    ```
+   Script xoá và dựng lại `GoBox_Demo` (không đụng `GoBox`), rồi chạy seed vận hành. Chi tiết: [database/README.md](../../database/README.md), mục "Dựng database cho buổi demo".
    Không chạy `-SeedOperationalFlows` trên `GoBox` vì script ghi đè trạng thái ô ([database/README.md](../../database/README.md), [AGENTS.md](../../AGENTS.md) mục 1).
 2. **Trỏ API sang `GoBox_Demo`** bằng biến môi trường trong cửa sổ chạy API, không sửa `appsettings.json`:
    ```powershell
@@ -17,7 +18,7 @@
    dotnet run --project backend/SelfStorageSystem --launch-profile http
    ```
 3. **Thanh toán thật cho Flow 1:** mở tunnel và cập nhật URL webhook SePay theo [real-payment-demo.md](real-payment-demo.md) mục 3.3. Sau khi dựng DB, diễn tập một lần theo mục 3.4.
-4. **Tài khoản:** mật khẩu như tài khoản test ([TESTING.md](TESTING.md)). Trên máy demo, Tester đổi email của 4 tài khoản mẫu (Customer, Staff HCM, FM HCM, BOM) sang hộp thư thật của nhóm để nhận được email thông báo. Việc đổi dùng script chỉ có trên máy đó; email thật không ghi vào repo vì repo public. Người trình bày hỏi Tester email đăng nhập. Dữ liệu mẫu đi theo tài khoản, nên bảng ở mục 1.1 vẫn đúng.
+4. **Tài khoản:** mật khẩu như tài khoản test ([TESTING.md](TESTING.md)). Trên máy demo, 4 tài khoản mẫu (Customer, Staff HCM, FM HCM, BOM) dùng hộp thư thật của nhóm để nhận được email thông báo: `build-demo-db.ps1` đổi email theo file `database/private/demo-mailboxes.psd1` của máy đó (mẫu: `database/demo-mailboxes.example.psd1`). File này bị git bỏ qua; email thật không ghi vào repo vì repo public. Người trình bày hỏi Tester email đăng nhập. Dữ liệu mẫu đi theo tài khoản, nên bảng ở mục 1.1 vẫn đúng.
 
 | Vai trò | Tài khoản mẫu | Cơ sở |
 |---|---|---|

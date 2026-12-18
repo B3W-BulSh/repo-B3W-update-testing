@@ -9,6 +9,25 @@ Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại 
 - Nếu muốn nạp thêm dữ liệu vận hành mẫu cho các luồng (khách đặt chỗ, hợp đồng đang thuê, quá hạn, lịch trả kho, hoàn tất, ticket, kiểm tra kho, thông báo), thêm cờ `-SeedOperationalFlows` vào `scripts/sync-team-db.ps1`. Trên database demo mới, ngay sau khi chạy `Local_Operational_Flows_Seed.sql` có 11/24 ô trống (2 tại HCM-TD, 9 tại HN-CG), 9 ô đang thuê, 2 ô giữ chỗ và 2 ô bảo trì. Chạy lại trong cùng ngày không nhân đôi các bản ghi mẫu. Script cập nhật trạng thái các ô theo mã cố định, nên dùng database demo riêng để tránh ghi đè trạng thái đang dùng.
 - Máy có dữ liệu lệch, ví dụ 121 ô, dùng quy trình đặt lại bên dưới. Pull code không tự chạy SQL.
 
+## Dựng database cho buổi demo
+
+Dùng database riêng `GoBox_Demo`, không dùng `GoBox`. Chạy vào sáng hôm demo, vì seed vận hành tính mọi mốc ngày theo ngày chạy (đơn nhận kho hôm nay, hợp đồng hết hạn sau 4 ngày, ca quá hạn). Dừng API trước.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-demo-db.ps1 -DropExisting
+```
+
+Script xoá `GoBox_Demo` nếu đã có (tên cố định, không đụng `GoBox`), rồi chạy `sync-team-db.ps1 -DatabaseName GoBox_Demo -Fresh -SeedOperationalFlows`. Không có `-DropExisting` thì script dừng khi `GoBox_Demo` đã tồn tại.
+
+Muốn 4 tài khoản demo nhận email thật trong buổi demo: chép [demo-mailboxes.example.psd1](demo-mailboxes.example.psd1) thành `database/private/demo-mailboxes.psd1` và điền 4 địa chỉ. Thư mục `database/private/` bị git bỏ qua; không commit email thật vì repo public. Khi có file này, script chạy thêm [Local_Demo_Mailboxes.sql](Local_Demo_Mailboxes.sql): `customer.one`, `staff.hcm`, `manager.hcm`, `operations` đổi sang các địa chỉ đó và giữ nguyên dữ liệu mẫu cùng mật khẩu. Không có file thì giữ tài khoản `@example.test`.
+
+Sau đó chạy API trỏ sang `GoBox_Demo` bằng biến môi trường, không sửa `appsettings.json`:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=localhost;Database=GoBox_Demo;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
+dotnet run --project backend/SelfStorageSystem --launch-profile http
+```
+
 ## Đặt lại máy demo cũ
 
 **Thay toàn bộ database local**, bao gồm tài khoản, đơn, hóa đơn, giao dịch, chứng từ lưu trong DB và sơ đồ cũ. Chỉ thực hiện khi được phép bỏ dữ liệu thử nghiệm trên máy đó. Không ảnh hưởng tệp ngoài SQL Server. Lệnh chỉ áp dụng cho instance mặc định localhost và các tên database demo của nhóm. Không dùng với SQL Express có tên instance riêng.
