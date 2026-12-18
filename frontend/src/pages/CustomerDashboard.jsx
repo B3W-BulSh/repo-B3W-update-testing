@@ -48,6 +48,16 @@ export default function CustomerDashboard() {
       {!previewEmpty && error && <div role="alert" className="customer-error">{tx("Chưa tải được thông tin kho đang thuê.")}<button onClick={refresh}>{tx("Thử lại")}</button></div>}
       {!previewEmpty && billing.error && <div role="alert" className="customer-error">{tx("Chưa tải được thông tin thanh toán.")}<button onClick={billing.reloadInvoices}>{tx("Thử lại")}</button></div>}
       <div className="unit-home-tasks">
+        {!previewEmpty && (rentals || []).filter(r => r.rentalNotice).map(r => (
+          <details key={r.agreementId} className="rounded-xl bg-white p-4 text-slate-900 shadow-sm">
+            <summary className="cursor-pointer font-semibold">
+              {r.status === "terminated"
+                ? (lang === "en" ? "Agreement liquidated" : "Thông báo thanh lý hợp đồng")
+                : (lang === "en" ? "Overdue rent" : "Thông báo quá hạn")} · {r.agreementNo}
+            </summary>
+            <p className="mt-2 text-sm">{r.rentalNotice}</p>
+          </details>
+        ))}
         {!previewEmpty && !billing.loading && !billing.error && due > 0 && <Link className="warehouse-notice" to="/customer/billing"><Receipt size={20} aria-hidden="true" /><span>{tx("Chờ thanh toán")}: <b>{money(due)}</b></span><strong>{tx("Xem hóa đơn")} →</strong></Link>}
         {ready && expiring.length > 0 && <Link className="warehouse-notice" to="/customer/my-units"><CalendarClock size={20} aria-hidden="true" /><span>{expiring.length} {tx("hợp đồng hết hạn trong 7 ngày tới")}</span><strong>{tx("Xem kho của tôi")} →</strong></Link>}
       </div>

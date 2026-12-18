@@ -1137,7 +1137,10 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var cases = await _dbContext.DelinquencyCases
 
-            .AsNoTracking()
+            .AsNoTrackingWithIdentityResolution()
+            .AsSplitQuery()
+            .Include(d => d.Agreement).ThenInclude(a => a.Invoices)
+            .Include(d => d.Agreement).ThenInclude(a => a.Facility)
 
             .Include(d => d.Agreement)
 
@@ -1165,6 +1168,9 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var now = DateTimeOffset.UtcNow;
 
+        var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, cases.Select(c => c.Agreement), now, cancellationToken);
+        var openCases = cases.Where(LiquidationEligibility.IsOpen).GroupBy(c => c.AgreementId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.OpenedAt).ThenByDescending(c => c.Id).First().Id);
         var result = cases.Select(d =>
         {
             var overdueDays = (int)(now - d.GraceEndsAt).TotalDays;
@@ -1173,19 +1179,26 @@ public partial class FacilityManagerService : IFacilityManagerService
             var isResolved = string.Equals(d.Status, DelinquencyCaseStatusConstants.Cured, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(d.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase);
 
+            var reason = openCases.GetValueOrDefault(d.AgreementId) == d.Id
+                ? eligibility.BlockReason(d.Agreement, d) : "CASE_MISMATCH";
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now,
+                TimeZoneHelper.ResolveTimeZone(d.Agreement.Facility?.Timezone)).DateTime);
+            var debt = LiquidationEligibility.OverdueRent(d.Agreement, today).Sum(i => i.TotalAmount - i.PaidAmount);
             return new ManagerDelinquencyCaseDto
             {
                 Id = d.Id,
                 AgreementId = d.AgreementId,
                 AgreementNo = d.Agreement.AgreementNo,
                 AgreementStatus = d.Agreement.Status,
+                CanLiquidate = reason == null,
+                LiquidationBlockReason = reason,
                 UnitCode = activeAlloc?.StorageUnit?.UnitCode ?? string.Empty,
                 CustomerId = d.Agreement.CustomerId,
                 CustomerName = d.Agreement.Customer.FullName,
                 CustomerPhone = d.Agreement.Customer.User.PhoneNumber,
                 Status = d.Status,
                 OutstandingSnapshot = isResolved ? 0m : d.OutstandingSnapshot,
-                CurrentDebt = isResolved ? 0m : d.OutstandingSnapshot,
+                CurrentDebt = isResolved ? 0m : debt,
                 OverdueDays = isResolved ? 0 : Math.Max(0, overdueDays),
 
                 OpenedAt = d.OpenedAt,

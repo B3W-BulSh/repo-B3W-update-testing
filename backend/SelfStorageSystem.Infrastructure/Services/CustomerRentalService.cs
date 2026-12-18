@@ -170,6 +170,32 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
+        // Return only this customer's latest in-app notice for each applicable agreement.
+        var notices = new Dictionary<(long Id, bool Liquidated), string>();
+        if (agreements.Any(a => a.Status is RentalAgreementStatusConstants.Terminated
+            or RentalAgreementStatusConstants.Defaulted or RentalAgreementStatusConstants.Overdue))
+        {
+            var rows = await _dbContext.Notifications.AsNoTracking()
+                .Where(n => n.UserId == customerId && n.Channel == "in_app" && n.Status == "sent"
+                    && (n.TemplateCode == "AGREEMENT_LIQUIDATED" || n.TemplateCode == "AGREEMENT_OVERDUE"))
+                .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
+                .Select(n => new { n.Payload, n.TemplateCode }).ToListAsync(cancellationToken);
+            foreach (var row in rows)
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(row.Payload);
+                var root = doc.RootElement;
+                var liquidated = row.TemplateCode == "AGREEMENT_LIQUIDATED";
+                if (root.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                var data = root.TryGetProperty("data", out var nested) ? nested : root;
+                if (data.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && data.TryGetProperty("agreementId", out var id) && id.ValueKind == System.Text.Json.JsonValueKind.Number
+                    && id.TryGetInt64(out var agreementId)
+                    && root.TryGetProperty(liquidated ? "message" : "body", out var text)
+                    && text.ValueKind == System.Text.Json.JsonValueKind.String)
+                    notices.TryAdd((agreementId, liquidated), text.GetString()!);
+            }
+        }
+
         var result = agreements.Select(r =>
 
         {
@@ -239,6 +265,13 @@ public partial class CustomerRentalService : ICustomerRentalService
             }
             return new RentalSummaryDto
             {
+                RentalNotice = r.Status switch
+                {
+                    RentalAgreementStatusConstants.Terminated => notices.GetValueOrDefault((r.Id, true)),
+                    RentalAgreementStatusConstants.Overdue or RentalAgreementStatusConstants.Defaulted
+                        when hasOverdueDebt => notices.GetValueOrDefault((r.Id, false)),
+                    _ => null
+                },
                 AgreementId = r.Id,
                 AgreementNo = r.AgreementNo,
                 FacilityId = r.FacilityId,

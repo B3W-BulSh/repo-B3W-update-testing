@@ -2,6 +2,7 @@ namespace SelfStorageSystem.Contracts.Customer.Rentals;
 
 public class RentalSummaryDto
 {
+    public string? RentalNotice { get; set; }
     public long AgreementId { get; set; }
     public string AgreementNo { get; set; } = null!;
     public long FacilityId { get; set; }

@@ -195,7 +195,13 @@ function ManagerDelinquentCases() {
       setDeductDeposit(true);
       await load();
     } catch (err) {
-      setError(err?.message || t("fm.could_not_terminate_the_agreement_check_its_overdue"));
+      if (err?.status === 409) {
+        setLiquidatingItem(null);
+        await load();
+        setError(t("fm.liquidation_changed"));
+      } else {
+        setError(err?.message || t("fm.could_not_terminate_the_agreement_check_its_overdue"));
+      }
     } finally {
       setLiquidating(false);
     }
@@ -421,7 +427,7 @@ function ManagerDelinquentCases() {
                   <span>{t("fm.terminate_agreement")}</span>
                 </button>
               ) : isOpenDelinquencyCase(item) ? (
-                <span className="text-[11px] text-slate-500">{t("fm.liquidation_requires_default")}</span>
+                <span className="text-[11px] text-slate-500">{t(`fm.liquidation_${item.liquidationBlockReason || "NOT_DEFAULTED"}`)}</span>
               ) : null}
             </div>
 
@@ -809,7 +815,7 @@ function ManagerDelinquentCases() {
             </div>
 
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-800">
-              <p className="font-semibold">Kho {liquidatingItem.unitCode} {t("fm.balance_due_253")} {formatVnd(liquidatingItem.currentDebt || liquidatingItem.outstandingSnapshot)}</p>
+              <p className="font-semibold">Kho {liquidatingItem.unitCode} {t("fm.balance_due_253")} {formatVnd(liquidatingItem.currentDebt ?? liquidatingItem.outstandingSnapshot)}</p>
               <p className="mt-1 text-[11px]">{t("fm.this_permanently_revokes_all_pins_and_access_rights")}</p>
             </div>
 

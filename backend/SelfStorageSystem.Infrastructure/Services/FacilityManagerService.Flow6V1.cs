@@ -19,7 +19,18 @@ public partial class FacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default)
     {
-        var agreement = await _dbContext.RentalAgreements
+        // Acquire the agreement update lock before reading its balances. Serializable holds
+        // invoice, allocation and notice reads through commit, including competing inserts.
+        var sql = _dbContext.Database.IsSqlServer();
+        await using var tx = sql && _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
+        var agreements = sql
+            ? _dbContext.RentalAgreements.FromSqlInterpolated(
+                $"SELECT * FROM [core].[rental_agreements] WITH (UPDLOCK, HOLDLOCK) WHERE [id] = {agreementId}")
+                .AsSplitQuery()
+            : _dbContext.RentalAgreements.AsQueryable();
+        var agreement = await agreements
             .Include(a => a.Facility)
             .Include(a => a.UnitAllocations)
                 .ThenInclude(ua => ua.StorageUnit)
@@ -36,18 +47,15 @@ public partial class FacilityManagerService
         if (agreement.Status is RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
             throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
 
-        // BR-REN-04: only after the lifecycle job moved the agreement to `defaulted`, that is,
-        // overdue past the policy's default_after_days, with daily overdue notices sent.
-        if (agreement.Status != RentalAgreementStatusConstants.Defaulted)
+        var now = DateTimeOffset.UtcNow;
+        var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, [agreement], now, cancellationToken);
+        var current = agreement.DelinquencyCases.Where(LiquidationEligibility.IsOpen)
+            .OrderByDescending(c => c.OpenedAt).ThenByDescending(c => c.Id).FirstOrDefault();
+        if (eligibility.BlockReason(agreement, current) != null)
             throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
 
-        var now = DateTimeOffset.UtcNow;
         var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone);
         var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
-
-        await using var tx = _dbContext.Database.IsSqlServer() && _dbContext.Database.CurrentTransaction == null
-            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
 
         try
         {
@@ -122,25 +130,16 @@ public partial class FacilityManagerService
             }
 
             // Release active allocation and transition unit to pending_inspection
-            var activeAlloc = agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
-                              ?? agreement.UnitAllocations.OrderByDescending(ua => ua.Id).FirstOrDefault();
-            var unit = activeAlloc?.StorageUnit;
-
-            if (activeAlloc != null && activeAlloc.Status == AllocationStatusConstants.Active)
-            {
-                activeAlloc.Status = AllocationStatusConstants.Released;
-                activeAlloc.EndedAt = now;
-                if (localToday > activeAlloc.AllocationStartDate)
-                    activeAlloc.AllocationEndDate = localToday;
-                else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
-                    activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
-            }
-
-            if (unit != null)
-            {
-                unit.PhysicalStatus = StorageUnitStatusConstants.PendingInspection;
-                unit.UpdatedAt = now;
-            }
+            var activeAlloc = agreement.UnitAllocations.Single(ua => ua.Status == AllocationStatusConstants.Active);
+            var unit = activeAlloc.StorageUnit;
+            activeAlloc.Status = AllocationStatusConstants.Released;
+            activeAlloc.EndedAt = now;
+            if (localToday > activeAlloc.AllocationStartDate)
+                activeAlloc.AllocationEndDate = localToday;
+            else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
+                activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
+            unit.PhysicalStatus = StorageUnitStatusConstants.PendingInspection;
+            unit.UpdatedAt = now;
 
             agreement.Status = RentalAgreementStatusConstants.Terminated;
             agreement.ActualEndDate ??= localToday;
@@ -181,7 +180,7 @@ public partial class FacilityManagerService
                 NewValues = JsonSerializer.Serialize(new
                 {
                     status = agreement.Status,
-                    unitStatus = unit?.PhysicalStatus,
+                    unitStatus = unit.PhysicalStatus,
                     deductedDeposit,
                     auctionProceeds = proceeds,
                     settledAmount,
@@ -194,7 +193,7 @@ public partial class FacilityManagerService
             // FR-6-11: notify the customer that the agreement was liquidated.
             var noticeSubject = $"[Thanh lý hợp đồng] HĐ #{agreement.AgreementNo}";
             var noticeMessage = $"Hợp đồng #{agreement.AgreementNo} đã bị thanh lý do quá hạn thanh toán vượt ngưỡng cho phép. "
-                + $"Kho {unit?.UnitCode ?? string.Empty} đã được niêm phong và mã PIN đã bị thu hồi. "
+                + $"Kho {unit.UnitCode} đang chờ kiểm tra và mã PIN đã bị thu hồi. "
                 + $"Đã trừ cọc {deductedDeposit:N0} VND, cấn trừ nợ {settledAmount:N0} VND, nợ còn lại {remainingDebt:N0} VND. "
                 + $"Vui lòng liên hệ {agreement.Facility?.Name ?? "cơ sở"} để được hướng dẫn về hàng hoá trong kho.";
             _dbContext.Notifications.Add(new Notification
@@ -208,13 +207,16 @@ public partial class FacilityManagerService
                 {
                     agreementId = agreement.Id,
                     agreementNo = agreement.AgreementNo,
-                    unitCode = unit?.UnitCode,
+                    unitCode = unit.UnitCode,
                     deductedDeposit,
                     settledAmount,
                     remainingDebt,
                     message = noticeMessage
                 }),
-                Status = "pending",
+                // Readable immediately in the customer's rental history, even without SignalR.
+                Status = "sent",
+                SentAt = now,
+                Attempts = 1,
                 ScheduledAt = now,
                 CreatedAt = now
             });
@@ -244,9 +246,9 @@ public partial class FacilityManagerService
                 AgreementId = agreement.Id,
                 AgreementNo = agreement.AgreementNo,
                 AgreementStatus = agreement.Status,
-                StorageUnitId = unit?.Id ?? 0,
-                UnitCode = unit?.UnitCode ?? string.Empty,
-                UnitStatus = unit?.PhysicalStatus ?? StorageUnitStatusConstants.PendingInspection,
+                StorageUnitId = unit.Id,
+                UnitCode = unit.UnitCode ?? string.Empty,
+                UnitStatus = unit.PhysicalStatus,
                 RevokedCredentialsCount = revokedCount,
                 DeductedDepositAmount = deductedDeposit,
                 SettledDebtAmount = settledAmount,

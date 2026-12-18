@@ -211,7 +211,8 @@ public class ManagerDelinquencyCaseDto
     public long Id { get; set; }
     public long AgreementId { get; set; }
     public string AgreementNo { get; set; } = string.Empty;
-    // Agreement status; the FM may liquidate only when it is `defaulted` (BR-REN-04).
+    public bool CanLiquidate { get; set; }
+    public string? LiquidationBlockReason { get; set; }
     public string AgreementStatus { get; set; } = string.Empty;
     public string UnitCode { get; set; } = string.Empty;
     public long CustomerId { get; set; }

@@ -108,7 +108,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .ThenByDescending(f => f.Id)
             .ToListAsync(cancellationToken);
 
-        var (policyGraceDays, policyDefaultAfterDays) = await LoadOverduePolicyAsync(cancellationToken);
+        var (policyGraceDays, policyDefaultAfterDays) = await LiquidationEligibility.LoadPolicyAsync(_db, defaultToday, cancellationToken);
         // #153: lead time for renewal and monthly invoices comes from the active renewal policy (default 7 days).
         var renewalPolicy = await RenewalPolicyReader.LoadAsync(_db, defaultToday, _rentalSettings, cancellationToken);
         var invoiceLeadDays = renewalPolicy.InvoiceDaysBeforeExpiry;
@@ -382,16 +382,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 : defaultTz;
             var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
 
-            var unpaidPastDue = ag.Invoices
-                .Where(i => (i.Status == InvoiceStatusConstants.Overdue || i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.PartiallyPaid)
-                            && i.DueDate < localToday
-                            && (i.TotalAmount - i.PaidAmount) > 0
-                            && (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix, StringComparison.OrdinalIgnoreCase))
-                            && !i.InvoiceNo.StartsWith("INV-PEN-", StringComparison.OrdinalIgnoreCase)
-                            && !i.InvoiceNo.StartsWith(TransferConstants.InvoicePrefix, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(i => i.DueDate)
-                .ThenBy(i => i.Id)
-                .ToList();
+            var unpaidPastDue = LiquidationEligibility.OverdueRent(ag, localToday);
 
             var expiredWithoutMoveOut = ag.EndDate < localToday && ag.MoveOutRequest == null;
 
@@ -593,11 +584,11 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            // > 30 days overdue -> transition to defaulted + termination_started
-            var overdueFromEndDays = Math.Max(daysPastDue, localToday.DayNumber - ag.EndDate.DayNumber);
-            if (overdueFromEndDays > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
+            // BR-REN-04 measures the unpaid invoice, not the age of an expired lease.
+            if (LiquidationEligibility.PastLimit(targetInvoice, localToday, policyDefaultAfterDays)
+                && ag.Status == RentalAgreementStatusConstants.Overdue)
             {
-                ag.Status = "defaulted";
+                ag.Status = RentalAgreementStatusConstants.Defaulted;
                 ag.UpdatedAt = now;
                 dCase.Status = DelinquencyCaseStatusConstants.TerminationStarted;
 
@@ -607,7 +598,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     ActionType = DelinquencyActionTypeConstants.TerminationStarted,
                     Details = JsonSerializer.Serialize(new
                     {
-                        note = $"Agreement transitioned to defaulted after {overdueFromEndDays} days overdue.",
+                        note = $"Agreement transitioned to defaulted after {daysPastDue} days overdue.",
                         system = true
                     }),
                     PerformedBy = null,
@@ -617,7 +608,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
 
             // Notify customer and facility staff/manager once per day
-            var custNotifyKey = $"overdue-cust-{ag.Id}-{localToday:yyyyMMdd}";
+            var custNotifyKey = LiquidationEligibility.WarningPrefix(dCase, targetInvoice) + $"{localToday:yyyyMMdd}";
             if (!await _db.Notifications.AnyAsync(n => n.DeduplicationKey == custNotifyKey, cancellationToken))
             {
                 await AddNotificationSafeAsync(
@@ -626,7 +617,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     $"Hợp đồng #{ag.AgreementNo} quá hạn thanh toán",
                     $"Hợp đồng #{ag.AgreementNo} đã quá hạn {daysPastDue} ngày. Mã PIN đã bị tạm khóa; vui lòng gia hạn hoặc thanh toán để mở lại quyền truy cập.",
                     custNotifyKey,
-                    new { agreementId = ag.Id, agreementNo = ag.AgreementNo, daysPastDue, status = ag.Status },
+                    new { agreementId = ag.Id, agreementNo = ag.AgreementNo, caseId = dCase.Id, invoiceId = targetInvoice.Id, daysPastDue, status = ag.Status },
                     now,
                     cancellationToken);
 
@@ -654,30 +645,6 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
         }
     }
 
-    private async Task<(int GraceDays, int DefaultAfterDays)> LoadOverduePolicyAsync(CancellationToken cancellationToken)
-    {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone(null, _rentalSettings.DefaultTimezone)).DateTime);
-        var policy = await PolicyVersionHelper.GetActivePolicyAsync(_db, PolicyType.Overdue.ToDbValue(), today, cancellationToken);
-
-        int graceDays = 0;
-        int defaultAfterDays = 30;
-        if (!string.IsNullOrWhiteSpace(policy?.Content))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(policy.Content);
-                if (doc.RootElement.TryGetProperty("grace_days", out var g) && g.TryGetInt32(out var gv))
-                    graceDays = Math.Max(0, gv);
-                if (doc.RootElement.TryGetProperty("default_after_days", out var d) && d.TryGetInt32(out var dv))
-                    defaultAfterDays = Math.Max(1, dv);
-            }
-            catch (JsonException)
-            {
-                // Ignore malformed policy JSON
-            }
-        }
-        return (graceDays, defaultAfterDays);
-    }
 
     internal static FeeRule? ResolveLateFeeRule(IReadOnlyList<FeeRule> rules, long facilityId, DateOnly today)
     {
