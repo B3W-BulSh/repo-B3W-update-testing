@@ -219,7 +219,7 @@ public class PricingConfigControllerTests
                 ValidFrom = today,
                 IsActive = true
             }, ActorId));
-        Assert.Equal(OperationsErrors.InvalidRequest.Code, badRateEx.Error.Code);
+        Assert.Equal(OperationsErrors.InvalidLateFee.Code, badRateEx.Error.Code);
 
         // Reject graceDays != 0
         var badGraceEx = await Assert.ThrowsAsync<AppValidationException>(() => service.UpsertFeeAsync(
@@ -234,7 +234,7 @@ public class PricingConfigControllerTests
                 ValidFrom = today,
                 IsActive = true
             }, ActorId));
-        Assert.Equal(OperationsErrors.InvalidRequest.Code, badGraceEx.Error.Code);
+        Assert.Equal(OperationsErrors.InvalidLateFee.Code, badGraceEx.Error.Code);
 
         // Accept 150%/day from day 1 and write AuditLog
         var saved = await service.UpsertFeeAsync(

@@ -44,6 +44,7 @@ const formatDate = (value) => {
 const ROLE_PILLS = [
   { id: "", label: "All Accounts" },
   { id: USER_ROLES.SYSTEM_ADMINISTRATOR, label: "Admin" },
+  { id: USER_ROLES.BUSINESS_OPERATIONS_MANAGER, label: "Business Operations Manager" },
   { id: USER_ROLES.FACILITY_MANAGER, label: "Facility Manager" },
   { id: USER_ROLES.FACILITY_STAFF, label: "Facility Staff" },
   { id: USER_ROLES.CUSTOMER, label: "Customer" },
@@ -136,7 +137,7 @@ export default function AdminUsers() {
     setReassigningUserId(user.id);
     setActionError("");
     try {
-      const isManager = user.roles?.some((r) => r.toLowerCase().includes("manager"));
+      const isManager = user.roles?.some((r) => [USER_ROLES.FACILITY_MANAGER, USER_ROLES.MANAGER].includes(r.toLowerCase()));
       const assignmentRole = isManager ? USER_ROLES.FACILITY_MANAGER : USER_ROLES.FACILITY_STAFF;
       await adminStaffAssignmentService.create({
         employeeId: user.id,
@@ -402,7 +403,7 @@ export default function AdminUsers() {
               ) : (
                 data.items.map((user) => {
                   const isStaffOrManager = user.roles?.some(
-                    (r) => r.toLowerCase().includes("staff") || r.toLowerCase().includes("manager")
+                    (r) => [USER_ROLES.FACILITY_STAFF, USER_ROLES.STAFF, USER_ROLES.FACILITY_MANAGER, USER_ROLES.MANAGER].includes(r.toLowerCase())
                   );
                   return (
                     <tr key={user.id}>

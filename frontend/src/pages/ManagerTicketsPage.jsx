@@ -16,6 +16,7 @@ import {
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
+import ProtectedImage, { isProtectedUploadUrl, openProtectedFile } from "../components/ProtectedImage";
 import tickets from "../api/managerTicketService";
 import users from "../api/managerUserService";
 import core from "../api/managerCoreService";
@@ -364,6 +365,24 @@ function InboxPage({ facilityId, initial }) {
   );
 }
 
+function Evidence({ attachments, en }) {
+  const files = attachments?.filter(file => isProtectedUploadUrl(file.objectUrl));
+  if (!files?.length) return null;
+  return <section className="mb-4">
+    <h4 className="mb-2 text-sm font-semibold">{en ? "Customer attachments" : "Tệp khách đính kèm"} ({files.length})</h4>
+    <div className="flex flex-wrap gap-3">
+      {files.map(file => (
+        <button key={file.id} type="button" onClick={() => openProtectedFile(file.objectUrl)}
+          className="w-28 rounded-lg border border-stone-200 bg-white p-1.5 text-left hover:border-[#295F56]">
+          {file.mimeType?.startsWith("image/") && <ProtectedImage src={file.objectUrl} alt=""
+            className="mb-1 h-20 w-full rounded object-cover" />}
+          <span className="block truncate text-xs underline" title={file.fileName}>{file.fileName}</span>
+        </button>
+      ))}
+    </div>
+  </section>;
+}
+
 function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
   const s = getTicketStage(x),
     locked = s.isClosed || s.isResolved;
@@ -446,6 +465,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
         <section>
           <h3 className="font-bold">{t("fm.action.messages")}</h3>
           <blockquote className="ib-body border-l-4 border-[#295F56] pl-3 my-3">“{x.description}”</blockquote>
+          <Evidence attachments={x.attachments} en={en} />
           <Chat key={x.id} id={x.id} {...{ locked, t, en, updated }} />
         </section>
         <div>

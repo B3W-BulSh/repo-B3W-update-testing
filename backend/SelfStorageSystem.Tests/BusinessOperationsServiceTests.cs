@@ -247,6 +247,21 @@ public class BusinessOperationsServiceTests
         await Assert.ThrowsAsync<AppValidationException>(() => new BusinessOperationsService(db).UpsertFeeAsync(request, ActorId));
     }
 
+    [Fact]
+    public async Task ExplicitCreate_DoesNotOverwriteFee()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        var request = NewFee();
+        request.CreateOnly = true;
+        var service = new BusinessOperationsService(db);
+        var first = await service.UpsertFeeAsync(request, ActorId);
+        request.Amount = 999;
+        var ex = await Assert.ThrowsAsync<AppConflictException>(() => service.UpsertFeeAsync(request, ActorId));
+        Assert.Equal("Operations.FeeOverlap", ((IHasAppError)ex).Error.Code);
+        Assert.Equal(first.Amount, (await db.FeeRules.SingleAsync()).Amount);
+    }
+
     [Theory]
     [InlineData("\"1\"")]
     [InlineData("true")]

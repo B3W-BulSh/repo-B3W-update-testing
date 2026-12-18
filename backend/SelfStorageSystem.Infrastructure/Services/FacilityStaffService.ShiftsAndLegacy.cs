@@ -365,11 +365,25 @@ public partial class FacilityStaffService : IFacilityStaffService
     public async Task<IReadOnlyList<StaffMoveOutSummaryDto>> GetMoveOutsAsync(long employeeUserId, long? facilityId = null, DateOnly? date = null, CancellationToken cancellationToken = default)
     {
         var targetFacilityId = await EnsureStrictFacilityAccessAsync(employeeUserId, facilityId, cancellationToken);
-        return await GetMoveOutsCoreAsync(targetFacilityId, date, cancellationToken);
+        long? inspectorId = await IsManagerOrAdminAsync(employeeUserId, cancellationToken) ? null : employeeUserId;
+        return await GetMoveOutsCoreAsync(targetFacilityId, date, inspectorId, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<StaffMoveOutSummaryDto>> GetMoveOutsCoreAsync(long? facilityId, DateOnly? date, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<StaffMoveOutSummaryDto>> GetMoveOutsCoreAsync(long? facilityId, DateOnly? date, long? inspectorId, CancellationToken cancellationToken)
     {
+        var inspections = _dbContext.Inspections.AsNoTracking()
+            .Where(i => i.AgreementId.HasValue && i.Agreement!.FacilityId == i.FacilityId &&
+                (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == InspectionTypeConstants.MoveOut));
+        if (facilityId.HasValue) inspections = inspections.Where(i => i.FacilityId == facilityId.Value);
+        if (inspectorId.HasValue)
+        {
+            // Resolve the latest assignment before checking ownership, including after reassignment.
+            var all = inspections;
+            inspections = all.Where(i => i.InspectedBy == inspectorId && i.Status != InspectionStatusConstants.Failed &&
+                !all.Any(next => next.AgreementId == i.AgreementId &&
+                    (next.CreatedAt > i.CreatedAt || (next.CreatedAt == i.CreatedAt && next.Id > i.Id))));
+        }
+
         var q = _dbContext.MoveOutRequests.AsNoTracking()
             .Include(m => m.Agreement)
                 .ThenInclude(a => a.Customer)
@@ -385,6 +399,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             .AsQueryable();
 
         if (facilityId.HasValue) q = q.Where(m => m.Agreement.FacilityId == facilityId.Value);
+        if (inspectorId.HasValue) q = q.Where(m => inspections.Any(i => i.AgreementId == m.AgreementId));
         if (date.HasValue) q = q.Where(m => m.RequestedMoveOutDate == date.Value);
         var list = await q.OrderByDescending(m => m.RequestedMoveOutDate).ToListAsync(cancellationToken);
 
@@ -439,18 +454,14 @@ public partial class FacilityStaffService : IFacilityStaffService
         }).ToList();
 
         // Đồng bộ các biên bản nghiệm thu trả kho (check_out) mà Quản lý trực tiếp phân công (chưa có bản ghi move_out_requests)
-        var existingAgreementIds = list.Select(m => (long?)m.AgreementId).ToHashSet();
-        var inspQuery = _dbContext.Inspections.AsNoTracking()
+        var standaloneInspections = await inspections
+            .Where(i => i.Agreement!.MoveOutRequest == null)
             .Include(i => i.Agreement).ThenInclude(a => a!.Customer)
             .Include(i => i.Agreement).ThenInclude(a => a!.Facility)
             .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.StorageUnit)
-            .Where(i => i.AgreementId.HasValue && !existingAgreementIds.Contains(i.AgreementId) &&
-                        (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out"));
-
-        if (facilityId.HasValue) inspQuery = inspQuery.Where(i => i.FacilityId == facilityId.Value);
-
-        var standaloneInspections = await inspQuery.OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
+            .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id)
+            .ToListAsync(cancellationToken);
 
         if (standaloneInspections.Count > 0)
         {

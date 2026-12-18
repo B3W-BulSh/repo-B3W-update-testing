@@ -369,7 +369,7 @@ export default function AdminUserDetail() {
 
           {/* Manage Roles Form (with inline granted audit details, NO redundant second table) */}
           <AdminUserRolesForm
-            key={`roles-${user.id}`}
+            key={`roles-${user.id}-${(user.roles || []).map(role => role.code).join(",")}`}
             user={user}
             disabled={savingStatus || assignmentBusy}
             onSavingChange={setSavingRoles}

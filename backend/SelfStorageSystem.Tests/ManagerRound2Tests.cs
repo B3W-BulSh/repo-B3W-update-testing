@@ -329,6 +329,9 @@ public class ManagerRound2Tests
         };
 
         db.SupportTickets.AddRange(ticketAssigned, ticketInProgress, ticketOpenUnassigned, ticketOpenAssigned);
+        db.TicketAttachments.AddRange(
+            new TicketAttachment { Id = 1, TicketId = 801, UploadedBy = 2, FileName = "door.png", MimeType = "image/png", ObjectUrl = "/uploads/door.png" },
+            new TicketAttachment { Id = 2, TicketId = 801, UploadedBy = 30, FileName = "internal.png", MimeType = "image/png", ObjectUrl = "/uploads/internal.png" });
 
         var assignment = new TicketAssignment
         {
@@ -346,7 +349,9 @@ public class ManagerRound2Tests
         // Act & Assert 1: in_progress includes both assigned and in_progress
         var inProgressResult = await service.GetFacilityTicketsAsync(1L, "in_progress", null, 1, 50, 10L, false);
 
-        Assert.Contains(inProgressResult.Items, t => t.Id == 801L);
+        var ticket = Assert.Single(inProgressResult.Items, t => t.Id == 801L);
+        var evidence = Assert.Single(ticket.Attachments);
+        Assert.Equal("/uploads/door.png", evidence.ObjectUrl);
         Assert.Contains(inProgressResult.Items, t => t.Id == 802L);
         Assert.DoesNotContain(inProgressResult.Items, t => t.Id == 803L);
         Assert.DoesNotContain(inProgressResult.Items, t => t.Id == 804L);

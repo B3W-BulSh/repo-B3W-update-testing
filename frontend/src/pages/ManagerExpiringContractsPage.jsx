@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useManagerText } from "../hooks/useManagerText";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, CheckCircle2, ChevronRight, Search } from "lucide-react";
@@ -41,7 +42,15 @@ function Cases({ facilityId,facilityLoading }) {
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
   const [loading,setLoading] = useState(true);
-  const [selected,setSelected] = useState(null);
+  const [params,setParams] = useSearchParams();
+  const agreementNo = params.get("agreementNo");
+  const selected = agreementNo ? items.find(item => item.agreementNo === agreementNo) : null;
+  function setSelected(item) {
+    const next = new URLSearchParams(params);
+    if (item) next.set("agreementNo",item.agreementNo);
+    else next.delete("agreementNo");
+    setParams(next,{replace:true});
+  }
   const [search,setSearch] = useState("");
   const [tab,setTab] = useState("all");
   const [deadline,setDeadline] = useState("");
@@ -94,6 +103,9 @@ function Cases({ facilityId,facilityLoading }) {
   return <div className="fm-dashboard fm-layout fm-moveout">
     <ManagerPageHeader title={translate("nav.expiring_moveout","Hết hạn & trả kho")}
       en={en} updatedAt={updated} loading={busy} refresh={load}/>
+    {agreementNo && !selected && !busy && !error && <p role="alert">
+      {en ? "Agreement unavailable at this facility" : "Không tìm thấy hợp đồng tại cơ sở này"} · {agreementNo}
+    </p>}
     <section className="fm-attention">
       <div className="fm-filters">
         {Object.entries(groups).map(([key,labels])=>

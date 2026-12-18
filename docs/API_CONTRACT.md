@@ -451,12 +451,12 @@
 
 ## 6. KHUNG ROUTE CHUẨN CHO FLOW 4, FLOW 5, FLOW 6, FLOW 7 & ADMIN (SẼ TRIỂN KHAI Ở CỤM TIẾP THEO)
 
-- **Flow 4 (`Manager` — Toàn quyền hệ thống, không giới hạn chi nhánh):**
-  - `/api/v1/manager/pricing/price-ranges` (`GET`, `PUT`)
+- **Flow 4 (BOM quản lý giá và voucher toàn hệ thống):**
+  - `/api/v1/manager/pricing/price-ranges` (`GET`, `POST`, `POST /{id}/close`)
   - `/api/v1/manager/pricing/rates` (`GET`, `PUT`, `POST /bulk-sync`)
-  - `/api/v1/manager/pricing/fees` (`GET`, `PUT`)
-  - `/api/v1/manager/policies` (`GET`, `PUT`)
-  - `/api/v1/manager/promotions` (`GET`, `POST`, `PATCH /{id}/status`)
+  - `/api/v1/manager/pricing/fees` (`GET`, `PUT`). Xem quy tắc ghi và mã lỗi bên dưới.
+  - `/api/admin/policies` (`GET`, `POST`, `PUT /{id}/activate`)
+  - `/api/v1/manager/promotions` (`GET`, `POST`, `PUT /{id}/status`)
   - `/api/v1/manager/reports/revenue` (`GET`) & `/api/v1/manager/reports/export` (`GET` CSV/Excel toàn hệ thống hoặc theo từng chi nhánh)
 - **Flow 5 (`Manager` toàn hệ thống & `Staff` tại chi nhánh):**
   - `Manager`: `/api/v1/manager/facilities*`, `/api/v1/manager/facilities/{id}/units*`, `/api/v1/manager/facilities/{id}/map-layout`, `/api/v1/manager/facilities/{id}/shifts*`, `/api/v1/manager/facilities/{id}/staff-tasks`
@@ -467,6 +467,59 @@
 - **Flow 7 (`Customer`, `Staff`, `Manager`):**
   - `Customer`: `/api/v1/support-tickets` (`POST`, `GET /my`, `GET /{id}`, `POST /{id}/messages`, `POST /{id}/confirm-close`)
   - `Staff`: `/api/v1/staff/tickets` (`GET`, `POST /{id}/claim`, `POST /{id}/report`, `POST /{id}/propose-charge`)
-  - `Manager`: `/api/v1/manager/tickets*` (xem toàn hệ thống, giao việc, đổi kho, duyệt hoàn phí/đền bù `PUT /api/v1/manager/charge-proposals/{id}/decide`, duyệt hoàn cọc `PUT /api/v1/manager/refund-approvals/{id}/decide`)
+  - `Manager`: `/api/v1/manager/tickets*` (xem theo phạm vi cơ sở, giao việc, đổi kho, duyệt hoàn phí/đền bù `PUT /api/v1/manager/charge-proposals/{id}/decide`, duyệt hoàn cọc `PUT /api/v1/manager/refund-approvals/{id}/decide`)
 - **`Admin` (`[Authorize(Roles = "Admin")]`):**
-  - `/api/v1/admin/users` (`GET`, `POST`, `PUT /{id}`, `PATCH /{id}/status`, `PUT /{id}/roles`), `/api/v1/admin/staff-assignments`, `/api/v1/admin/login-history`, `/api/v1/admin/audit-logs`.
+  - `/api/admin/users` (`GET`, `POST`, `GET /{id}`, `PUT /{id}/status`, `PUT /{id}/roles`), `/api/admin/staff-assignments`, `GET /api/admin/login-histories`, `GET /api/admin/audit-logs`.
+
+### Biểu phí vận hành
+
+- `GET /api/v1/manager/pricing/fees` và `GET /api/admin/pricing/fees` trả danh sách phân trang. Có `facilityId` thì lấy phí của cơ sở đó cùng phí toàn hệ thống. Không truyền bộ lọc phạm vi thì lấy mọi phạm vi. Khi chưa chọn cơ sở, giao diện gửi `globalOnly=true` để chỉ lấy phí toàn hệ thống. Không gửi đồng thời `globalOnly=true` và `facilityId`.
+- `PUT /api/v1/manager/pricing/fees` yêu cầu quyền BOM. Admin đơn vai trò chỉ được xem. Tài khoản kiêm BOM và Admin có thể chỉnh tại `/ops/pricing`, còn `/admin/pricing` chỉ hiển thị thông tin.
+- `PUT /api/admin/pricing/fees` nhận cùng request, trả cùng kết quả và mã lỗi như `PUT /api/v1/manager/pricing/fees`, cũng yêu cầu vai trò BOM: Admin đơn vai trò nhận 403. Giao diện không gọi route này.
+- Tạo mới bằng `createOnly: true` và bỏ `id`. Khi bỏ `createOnly` hoặc gửi `false`, API tìm theo `id` nếu có, nếu không thì theo `facilityId`, `code` chuẩn hóa và `validFrom`. Bản ghi khớp được cập nhật. Không có `id` và không khớp thì tạo mới. `facilityId: null` là phạm vi toàn hệ thống.
+- Khi chỉnh hoặc bật/tắt, gửi `id` cùng đầy đủ trường ghi. Khi chỉ đổi `isActive`, giữ nguyên giá trị và điều kiện, bỏ các trường chỉ đọc như `facilityName` và `createdAt`.
+
+Ví dụ tạo phí quá hạn toàn hệ thống. Trường `conditions` là chuỗi JSON.
+
+```json
+{
+  "createOnly": true,
+  "facilityId": null,
+  "code": "LATE_DAILY",
+  "feeType": "late_fee",
+  "calculationMethod": "percentage",
+  "amount": null,
+  "ratePercent": 150,
+  "graceDays": 0,
+  "conditions": "{\"base\":\"daily_rent\",\"start_day\":1}",
+  "validFrom": "2026-12-18",
+  "validTo": null,
+  "isActive": true
+}
+```
+
+| HTTP | `errorCode` | Điều kiện |
+|---|---|---|
+| 404 | `Operations.FeeNotFound` | Không tìm thấy `id` cần cập nhật. |
+| 409 | `Operations.FeeOverlap` | `createOnly=true` khớp bản ghi có sẵn hoặc thời gian hiệu lực chồng lấn với quy tắc khác cùng mã và phạm vi. Ngày kết thúc không tính vào kỳ hiệu lực. |
+| 422 | `Operations.InvalidLateFee` | Phí quá hạn phải tính theo phần trăm, bằng 150% tiền thuê ngày, không có ngày miễn phí. `base` phải là `daily_rent` và nếu truyền `start_day` thì phải bằng 1. |
+
+### Tệp khách gửi trong danh sách ticket của Facility Manager
+
+`GET /api/v1/manager/tickets` và `GET /api/manager/tickets` hỗ trợ `facilityId`, `status`, `category`, `pageNumber`, `pageSize`. Trong phạm vi cơ sở được phép xem, mỗi phần tử `data.items[]` có thêm `attachments` kiểu mảng, mặc định `[]`. Chỉ lấy tệp thuộc ticket do chính khách hàng của ticket tải lên, sắp xếp theo `id` tăng dần.
+
+| Trường trong `attachments[]` | Kiểu | Ý nghĩa |
+|---|---|---|
+| `id` | integer (int64) | ID tệp đính kèm |
+| `fileName` | string | Tên tệp |
+| `mimeType` | string | Kiểu nội dung |
+| `objectUrl` | string | Đường dẫn tệp. Kiểm tra đường dẫn upload được phép trước khi tải bằng Bearer token. |
+
+### Đơn trả kho của Staff
+
+`GET /api/staff/move-outs` và `GET /api/v1/staff/move-outs` nhận `facilityId` và `date` tùy chọn. Với Staff, hệ thống chọn lần phân công nghiệm thu trả kho mới nhất của từng hợp đồng theo `createdAt`, sau đó theo `id` lớn nhất nếu trùng thời điểm. Chỉ trả đơn nếu lần đó thuộc nhân viên đang đăng nhập và không ở trạng thái thất bại. Đơn chưa giao hoặc đã giao lại cho người khác không xuất hiện. Không quay lại lần phân công cũ khi lần mới nhất thất bại.
+
+### Phân quyền và lịch sử đăng nhập Admin
+
+- `PUT /api/admin/users/{id}/roles` nhận danh sách vai trò, ví dụ `{"roles":["system_administrator","business_operations_manager"]}`.
+- `GET /api/admin/login-histories` yêu cầu System Administrator. Lọc theo `userId`, `attemptedEmail`, `result`, `isSuspiciousOnly`, `fromDate`, `toDate`. Mặc định `pageNumber=1`, `pageSize=20`. Kết quả gồm `data.histories` phân trang và `data.summary` tổng hợp số lượt đăng nhập, thành công, thất bại, bị khóa, bị chặn và đáng ngờ.

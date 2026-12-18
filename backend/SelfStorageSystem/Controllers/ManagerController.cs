@@ -651,7 +651,7 @@ public class ManagerController : ControllerBase
 
     /// <summary>
     /// Thiet lap / cap nhat quy tac tinh phi toan he thong hoac theo co so.
-    /// Chi danh rieng cho system_administrator (Manager chi co quyen xem GET).
+    /// Chỉ BOM được sửa biểu phí. Admin chỉ được xem.
     /// </summary>
     [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPut("pricing/fees")]
