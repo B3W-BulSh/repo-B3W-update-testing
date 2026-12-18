@@ -69,15 +69,19 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 ### Flow 1 — Ngọc Hân (Customer)
 
-1. Mở `/storage` hoặc `/customer/booking`: chọn `HCM-TD`, Kho đông lạnh Nhỏ, ngày nhận, thời hạn 1 tháng, loại hàng gửi.
-2. Bước chi tiết:
+1. Mở `/storage`, bấm **Đặt kho ngay** ở Kho đông lạnh Nhỏ, rồi bấm **Thuê tại đây** ở "Kho Lê Lợi - Chi nhánh Thủ Đức" (cơ sở `HCM-TD`).
+2. Bước chi tiết: chọn ngày nhận, giữ thời hạn 1 tháng, rồi:
    - khai báo giá trị hàng không quá 100.000 đ và giữ gói bảo hiểm **Cơ bản** (miễn phí). Chọn gói Nâng cao thì tổng thành 7.000 đ;
    - tải 1 tệp chứng từ giá trị hàng (ảnh hoặc PDF, 1–5 tệp). Chuẩn bị sẵn tệp này trên máy demo;
-   - chọn "Tự mang đến kho", đánh dấu cam kết không gửi hàng cấm và "Đồng ý điều khoản thuê kho".
-3. Nếu trình bày voucher: áp `CHAOMUNG` để thấy báo giá giảm, rồi gỡ mã để số tiền chuyển đúng 5.000 đ. Làm trước bước 4: báo giá đổi sau khi xem trước thì phải xem lại hợp đồng.
-4. Bước báo giá: bấm **Xem trước hợp đồng**. Popup "Hợp đồng thuê kho · Xem trước" hiện số tiền, gói bảo hiểm và điều khoản theo ngôn ngữ đang chọn (Việt hoặc Anh). Đánh dấu "Tôi đã đọc và đồng ý…", rồi bấm **Xác nhận và thanh toán** để tạo mã QR.
-5. Thanh toán VietQR. Một người trong nhóm chuyển khoản thật đúng số tiền, giữ nguyên nội dung `DH<invoiceId>`. Trang QR chuyển sang "Đã ghi nhận thanh toán".
-6. Ở khối "Hợp đồng thuê kho" trên trang đó, bấm **Xem & in hợp đồng**: hợp đồng chứa nội dung khách đã đồng ý ở bước 4 và có dấu mộc.
+   - chọn loại hàng gửi, chọn "Tự mang đến kho", đánh dấu cam kết không gửi hàng cấm;
+   - đánh dấu "Đồng ý điều khoản thuê kho". Popup điều khoản mở ra; cuộn tới cuối thì nút **Tôi đồng ý** mới bấm được.
+
+   Bấm **Kiểm tra & thanh toán**.
+3. Bước báo giá: bấm **Thông tin chính xác →** để mở bảng chi phí, chỉ vào dòng "Tổng hợp đồng 5.000 đ".
+4. Nếu trình bày voucher: áp `CHAOMUNG` ở ô **Mã giảm giá** để thấy báo giá giảm, rồi gỡ mã để số tiền chuyển đúng 5.000 đ. Phải làm trước khi bấm **Hoàn tất**, vì sau đó ô mã giảm giá không còn hiện.
+5. Bấm **Hoàn tất**, rồi **Xem trước hợp đồng**. Popup "Hợp đồng thuê kho · Xem trước" hiện số tiền, gói bảo hiểm và điều khoản theo ngôn ngữ đang chọn (Việt hoặc Anh); bản xem trước chưa có dấu mộc. Đánh dấu "Tôi đã đọc và đồng ý…", rồi bấm **Xác nhận và thanh toán** để tạo mã QR.
+6. Thanh toán VietQR. Một người trong nhóm chuyển khoản thật đúng số tiền, giữ nguyên nội dung `DH<invoiceId>`. Trang QR chuyển sang "Đã ghi nhận thanh toán".
+7. Ở khối "Hợp đồng thuê kho" trên trang đó, bấm **Xem & in hợp đồng**: hợp đồng chứa nội dung khách đã đồng ý ở bước 5 và có dấu mộc.
 - **Điểm nhấn:** khách chọn cơ sở và loại kho, không tự chọn ô; hệ thống giữ ô 15 phút và chống đặt trùng; giá tính ở server; khách đọc và đồng ý hợp đồng trước khi có mã QR, và hệ thống lưu đúng nội dung đã đồng ý.
 
 ### Flow 2 — DungShunNguyen (FM HCM → Staff HCM)
@@ -90,7 +94,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 ### Flow 3 — HTnguyen (Customer → Staff HCM → FM HCM)
 
 1. Customer: `/customer/my-units`, hợp đồng `AGR-DEMO-008` (`Gobox1-B2`): xem PIN và mã QR cổng; đổi PIN (thử `123456` bị từ chối vì là dãy tuần tự).
-2. Customer: bấm **Văn bản hợp đồng** của `AGR-DEMO-008`. Hợp đồng mẫu này có từ trước khi hệ thống lưu bản đã đồng ý, nên chỉ hiện "Bản tra cứu hợp đồng cũ" và không áp điều khoản hiện tại cho hợp đồng cũ. Hợp đồng đầy đủ có dấu mộc đã xem ở Flow 1, bước 6.
+2. Customer: bấm **Văn bản hợp đồng** của `AGR-DEMO-008`. Hợp đồng mẫu này có từ trước khi hệ thống lưu bản đã đồng ý, nên chỉ hiện "Bản tra cứu hợp đồng cũ" và không áp điều khoản hiện tại cho hợp đồng cũ. Hợp đồng đầy đủ có dấu mộc đã xem ở Flow 1, bước 7.
 3. Customer: mở trả kho, xem trước tiền hoàn cọc, rồi **không gửi**, vì `AGR-DEMO-008` còn dùng cho Flow 6 và 7.
 4. FM: nếu ca trả kho `AGR-DEMO-009` chưa có Staff phụ trách, phân công ở `/manager/move-outs`.
 5. Staff: `/staff/move-outs`, nghiệm thu `AGR-DEMO-009` (`Gobox1-COLD-B2`): checklist, ảnh, ghi hư hỏng nếu có.
