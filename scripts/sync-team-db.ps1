@@ -56,7 +56,8 @@ function Invoke-SqlScript([string]$File, [switch]$NoDatabase) {
     [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding $true))
     try {
         Write-Host "==> $File"
-        $sqlArgs = (Get-SqlCmdAuthArgs) + @('-I', '-b', '-f', '65001', '-i', $tmp)
+        $codepageArgs = $(if ($IsLinux -or $IsMacOS) { @() } else { @('-f', '65001') })
+        $sqlArgs = (Get-SqlCmdAuthArgs) + @('-I', '-b') + $codepageArgs + @('-i', $tmp)
         if (-not $NoDatabase) { $sqlArgs = @('-d', $DatabaseName) + $sqlArgs }
         & sqlcmd @sqlArgs
         if ($LASTEXITCODE -ne 0) { throw "$File failed (exit $LASTEXITCODE). Later scripts were not run." }
