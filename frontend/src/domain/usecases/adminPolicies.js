@@ -183,3 +183,203 @@ export function validatePolicyFormValues(policyType, values) {
   }
   return "";
 }
+
+const DEFAULT_INSURANCE_PLAN_EN = {
+  BASIC: "Basic",
+  ADVANCED: "Advanced",
+  PREMIUM: "Premium",
+};
+
+const BILLING_CYCLE_LABELS = {
+  monthly: ["Hàng tháng", "Monthly"],
+  quarterly: ["Hàng quý", "Quarterly"],
+  yearly: ["Hàng năm", "Yearly"],
+};
+
+function yesNo(val, isEn) {
+  const truthy = val === true || val === 1 || val === "1" || String(val).toLowerCase() === "true";
+  return truthy ? (isEn ? "Yes" : "Có") : (isEn ? "No" : "Không");
+}
+
+function plural(n, unitEn, isEn) {
+  if (!isEn) return unitEn === "day" ? `${n} ngày` : `${n} tháng`;
+  return `${n} ${unitEn}${Number(n) === 1 ? "" : "s"}`;
+}
+
+function formatMoneyValue(amount, isEn) {
+  const formatted = new Intl.NumberFormat(isEn ? "en-US" : "vi-VN").format(Number(amount) || 0);
+  return isEn ? `${formatted} VND` : `${formatted} đ`;
+}
+
+const POLICY_FIELD_FORMATTERS = {
+  deposit_months: {
+    vi: "Số tháng đặt cọc",
+    en: "Deposit",
+    format: (v, isEn) => plural(v, "month", isEn),
+  },
+  refund_after_checkout: {
+    vi: "Hoàn cọc sau trả kho",
+    en: "Refund after check-out",
+    format: (v, isEn) => yesNo(v, isEn),
+  },
+  manager_approval: {
+    vi: "Cần quản lý duyệt",
+    en: "Manager approval",
+    format: (v, isEn) => yesNo(v, isEn),
+  },
+  full_refund_min_days: {
+    vi: "Báo trước hoàn 100%",
+    en: "Full refund notice",
+    format: (v, isEn) => `≥ ${plural(v, "day", isEn)}`,
+  },
+  partial_refund_min_days: {
+    vi: "Báo trước hoàn một phần",
+    en: "Partial refund notice",
+    format: (v, isEn) => `≥ ${plural(v, "day", isEn)}`,
+  },
+  partial_refund_percent: {
+    vi: "Tỷ lệ hoàn một phần",
+    en: "Partial refund rate",
+    format: (v) => `${v}%`,
+  },
+  free_before_start_days: {
+    vi: "Hủy miễn phí trước ngày nhận",
+    en: "Free cancellation before start",
+    format: (v, isEn) => `≥ ${plural(v, "day", isEn)}`,
+  },
+  invoice_days_before_expiry: {
+    vi: "Tạo hóa đơn trước hạn",
+    en: "Invoice lead time",
+    format: (v, isEn) => plural(v, "day", isEn),
+  },
+  min_months: {
+    vi: "Kỳ hạn tối thiểu",
+    en: "Minimum term",
+    format: (v, isEn) => plural(v, "month", isEn),
+  },
+  max_months: {
+    vi: "Kỳ hạn tối đa",
+    en: "Maximum term",
+    format: (v, isEn) => plural(v, "month", isEn),
+  },
+  minimum_months: {
+    vi: "Thuê tối thiểu",
+    en: "Minimum rental",
+    format: (v, isEn) => plural(v, "month", isEn),
+  },
+  billing_cycle: {
+    vi: "Chu kỳ thanh toán",
+    en: "Billing cycle",
+    format: (v, isEn) => BILLING_CYCLE_LABELS[String(v).toLowerCase()]?.[isEn ? 1 : 0] ?? String(v),
+  },
+  grace_days: {
+    vi: "Số ngày ân hạn",
+    en: "Grace period",
+    format: (v, isEn) => plural(v, "day", isEn),
+  },
+  late_fee_from_day: {
+    vi: "Tính phí trễ hạn từ",
+    en: "Late fee starts",
+    format: (v, isEn) => (isEn ? `Day ${v}` : `Ngày thứ ${v}`),
+  },
+  suspend_access_from_day: {
+    vi: "Tạm khóa ra vào từ",
+    en: "Access suspended from",
+    format: (v, isEn) => (isEn ? `Day ${v}` : `Ngày thứ ${v}`),
+  },
+  default_after_days: {
+    vi: "Chuyển nợ xấu sau",
+    en: "Default after",
+    format: (v, isEn) => plural(v, "day", isEn),
+  },
+  inspection_required: {
+    vi: "Yêu cầu nghiệm thu",
+    en: "Inspection required",
+    format: (v, isEn) => yesNo(v, isEn),
+  },
+  refund_percent: {
+    vi: "Tỷ lệ hoàn cọc",
+    en: "Deposit refund rate",
+    format: (v) => `${v}%`,
+  },
+  summary: {
+    vi: "Ghi chú",
+    en: "Summary",
+    format: (v) => String(v),
+  },
+};
+
+function humanizePolicyKey(key) {
+  const words = String(key || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}
+
+export function formatPolicyContentItems(policyType, content, lang = "vi") {
+  const isEn = lang === "en";
+  if (content === null || content === undefined || String(content).trim() === "") {
+    return [{ value: isEn ? "No content" : "Không có nội dung" }];
+  }
+
+  let parsed = null;
+  if (typeof content === "object" && !Array.isArray(content)) {
+    parsed = content;
+  } else if (typeof content === "string") {
+    try {
+      const candidate = JSON.parse(content);
+      if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+        parsed = candidate;
+      }
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!parsed) {
+    return [{ value: String(content).trim() }];
+  }
+
+  if (policyType === "insurance" || Array.isArray(parsed.plans)) {
+    const plans = Array.isArray(parsed.plans) ? parsed.plans : [];
+    if (plans.length === 0) {
+      return [{ value: isEn ? "No insurance plans" : "Chưa có gói bảo hiểm" }];
+    }
+    return plans.map((plan) => {
+      const code = String(plan?.code || "").trim().toUpperCase();
+      const rawLabel = String(plan?.label || "").trim();
+      const planLabel = isEn ? (DEFAULT_INSURANCE_PLAN_EN[code] || rawLabel || code) : (rawLabel || code);
+      const fee = Number(plan?.monthlyFee ?? 0);
+      const feeText = fee <= 0
+        ? (isEn ? "Free" : "Miễn phí")
+        : `${formatMoneyValue(fee, isEn)}/${isEn ? "month" : "tháng"}`;
+      const capText = isEn
+        ? `Up to ${formatMoneyValue(plan?.coverCap ?? 0, true)}`
+        : `Hạn mức ${formatMoneyValue(plan?.coverCap ?? 0, false)}`;
+      return {
+        label: code && planLabel !== code ? `${planLabel} (${code})` : planLabel,
+        value: `${feeText} · ${capText}`,
+      };
+    });
+  }
+
+  const entries = Object.entries(parsed).filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+  if (entries.length === 0) {
+    return [{ value: isEn ? "No content" : "Không có nội dung" }];
+  }
+
+  return entries.map(([key, value]) => {
+    const meta = POLICY_FIELD_FORMATTERS[key];
+    if (meta) {
+      return {
+        label: isEn ? meta.en : meta.vi,
+        value: meta.format(value, isEn),
+      };
+    }
+    return {
+      label: humanizePolicyKey(key),
+      value: typeof value === "boolean" ? yesNo(value, isEn) : String(value),
+    };
+  });
+}

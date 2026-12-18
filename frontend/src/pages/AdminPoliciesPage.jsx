@@ -8,6 +8,7 @@ import {
   POLICY_TYPE_LABELS,
   canActivatePolicy,
   canReusePolicy,
+  formatPolicyContentItems,
   parsePolicyFormValues,
   policyRangeLabel,
   policyStateLabel,
@@ -496,7 +497,22 @@ export default function AdminPoliciesPage() {
                     <td className="px-4 py-3 font-medium">{typeName(p.policyType)}</td>
                     <td className="px-4 py-3">{p.version}</td>
                     <td className="px-4 py-3 text-xs">{policyRangeLabel(p.validFrom, p.validTo, lang)}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{p.content}</td>
+                    <td className="max-w-md px-4 py-3 text-xs text-zinc-700 dark:text-zinc-200">
+                      <ul className="space-y-1">
+                        {formatPolicyContentItems(p.policyType, p.content, lang).map((item, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            {item.label ? (
+                              <>
+                                <span className="font-medium text-zinc-900 dark:text-zinc-100">{item.label}:</span>{" "}
+                                <span>{item.value}</span>
+                              </>
+                            ) : (
+                              <span>{item.value}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATE_BADGE[state.tone]}`}>
                         {label(state.label, { active: "Active", scheduled: "Scheduled", expired: "Expired" }[state.tone])}
