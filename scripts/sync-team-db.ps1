@@ -23,6 +23,9 @@
 param(
     [string]$SqlServer = 'localhost',
     [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')][string]$DatabaseName = 'GoBox',
+    [string]$SqlUser,
+    [string]$SqlPassword,
+    [switch]$TrustServerCertificate,
     [switch]$Fresh,
     [switch]$Backup,
     [switch]$SeedOperationalFlows
@@ -30,6 +33,18 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) { throw 'sqlcmd was not found. Install SQL Server command line tools.' }
+
+function Get-SqlCmdAuthArgs {
+    $argsList = @('-S', $SqlServer)
+    if ($SqlUser) {
+        if (-not $SqlPassword) { throw 'Pass -SqlPassword when -SqlUser is specified.' }
+        $argsList += @('-U', $SqlUser, '-P', $SqlPassword)
+    } else {
+        $argsList += '-E'
+    }
+    if ($TrustServerCertificate -or $IsLinux) { $argsList += '-C' }
+    return $argsList
+}
 
 function Invoke-SqlScript([string]$File, [switch]$NoDatabase) {
     $path = Join-Path $repo "database/$File"
@@ -41,14 +56,15 @@ function Invoke-SqlScript([string]$File, [switch]$NoDatabase) {
     [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding $true))
     try {
         Write-Host "==> $File"
-        $sqlArgs = @('-S', $SqlServer, '-E', '-I', '-b', '-f', '65001', '-i', $tmp)
+        $sqlArgs = (Get-SqlCmdAuthArgs) + @('-I', '-b', '-f', '65001', '-i', $tmp)
         if (-not $NoDatabase) { $sqlArgs = @('-d', $DatabaseName) + $sqlArgs }
         & sqlcmd @sqlArgs
         if ($LASTEXITCODE -ne 0) { throw "$File failed (exit $LASTEXITCODE). Later scripts were not run." }
     } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 
-$exists = (& sqlcmd -S $SqlServer -E -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'").Trim()
+$authArgs = Get-SqlCmdAuthArgs
+$exists = (& sqlcmd @authArgs -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'").Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect SQL Server.' }
 if ($Fresh) {
     if ($exists -ne '0') { throw "$DatabaseName already exists. Run without -Fresh to update it, or rename/drop it yourself first." }
@@ -58,13 +74,13 @@ if ($Fresh) {
 } elseif ($Backup) {
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
     Write-Host "==> Backup $DatabaseName (COPY_ONLY) to the instance default backup folder"
-    & sqlcmd -S $SqlServer -E -b -Q "DECLARE @p nvarchar(400) = CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400)) + N'\${DatabaseName}_before_sync_$stamp.bak'; BACKUP DATABASE [$DatabaseName] TO DISK = @p WITH COPY_ONLY, INIT, CHECKSUM; SELECT @p AS backup_file;"
+    & sqlcmd @authArgs -b -Q "DECLARE @p nvarchar(400) = CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400)) + N'\${DatabaseName}_before_sync_$stamp.bak'; BACKUP DATABASE [$DatabaseName] TO DISK = @p WITH COPY_ONLY, INIT, CHECKSUM; SELECT @p AS backup_file;"
     if ($LASTEXITCODE -ne 0) { throw 'Backup failed. Nothing was changed.' }
 }
 
 if (-not $Fresh) {
     # Do not partially overlay a different demo dataset (or reset account passwords there).
-    & sqlcmd -S $SqlServer -E -d $DatabaseName -b -Q @"
+    & sqlcmd @authArgs -d $DatabaseName -b -Q @"
 IF (SELECT COUNT(*) FROM core.facilities)<>2
  OR (SELECT COUNT(*) FROM core.facilities WHERE code IN ('HCM-TD','HN-CG'))<>2
  OR NOT EXISTS (SELECT 1 FROM core.users WHERE email='customer.one@example.test')
@@ -116,7 +132,7 @@ if ($SeedOperationalFlows) {
 
 Write-Host ''
 
-& sqlcmd -S $SqlServer -E -d $DatabaseName -b -W -Q @"
+& sqlcmd @authArgs -d $DatabaseName -b -W -Q @"
 SET NOCOUNT ON;
 DECLARE @today date = CONVERT(date, SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
 SELECT f.code AS facility, t.code AS unit_type, r.monthly_rate, r.deposit_amount, r.booking_fee,
