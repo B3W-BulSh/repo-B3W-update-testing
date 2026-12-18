@@ -5,8 +5,11 @@
 .DESCRIPTION
   Runs the scripts in database/ in a fixed order with sqlcmd. Incremental sync refuses legacy
   inventory. Use reset-team-demo.ps1 to replace stale local demo databases.
-  Each file is read as UTF-8 and passed to sqlcmd as UTF-8 (-f 65001), which avoids the
-  broken Vietnamese names of #79. The database name in a script is replaced by -DatabaseName.
+  Each file is read as UTF-8 and passed to sqlcmd as UTF-8 (on Windows via `-f 65001`; on Linux/macOS
+  go-sqlcmd reads UTF-8 natively without `-f`), which avoids the broken Vietnamese names of #79.
+  The database name in a script is replaced by -DatabaseName.
+  Defaults to Windows authentication (`-E`). Pass `-SqlUser` and `-SqlPassword` (and optionally
+  `-TrustServerCertificate`, auto-enabled on Linux) to use SQL authentication.
   Stops at the first failing script (sqlcmd -b). Completed scripts remain committed.
 
   LOCAL / DEMO ONLY. Never run against staging or production: it inserts synthetic test accounts,

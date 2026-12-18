@@ -3,7 +3,14 @@ name: Backend CI
 on:
   push:
     branches: [main, dev]
-    paths: ['backend/**', 'database/**', 'scripts/sync-team-db.ps1', '.github/workflows/backend-ci.yml']
+    paths:
+      - 'backend/**'
+      - 'database/**'
+      - 'scripts/sync-team-db.ps1'
+      - 'frontend/e2e/api/**'
+      - 'frontend/playwright.config.js'
+      - 'frontend/e2e/global-setup.js'
+      - '.github/workflows/backend-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
@@ -20,6 +27,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       database: ${{ steps.filter.outputs.database }}
+      api_tests: ${{ steps.filter.outputs.api_tests }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -32,6 +40,11 @@ jobs:
             database:
               - 'database/**'
               - 'scripts/sync-team-db.ps1'
+              - '.github/workflows/backend-ci.yml'
+            api_tests:
+              - 'frontend/e2e/api/**'
+              - 'frontend/playwright.config.js'
+              - 'frontend/e2e/global-setup.js'
               - '.github/workflows/backend-ci.yml'
 
   build-test:
@@ -94,7 +107,7 @@ jobs:
       contents: read
     services:
       mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
         env:
           ACCEPT_EULA: Y
           MSSQL_SA_PASSWORD: GoBox_Ci_Sql!2026
@@ -113,7 +126,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install sqlcmd
         run: |
-          curl -sSL https://github.com/microsoft/go-sqlcmd/releases/latest/download/sqlcmd-linux-amd64.tar.bz2 | sudo tar -xj -C /usr/local/bin sqlcmd
+          curl -sSL https://github.com/microsoft/go-sqlcmd/releases/download/v1.8.2/sqlcmd-linux-amd64.tar.bz2 | sudo tar -xj -C /usr/local/bin sqlcmd
           sqlcmd --version
       - name: Fresh database install (sync-team-db.ps1 -Fresh)
         shell: pwsh
@@ -154,13 +167,13 @@ jobs:
 
   api-smoke:
     needs: [changes, db-check]
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.database == 'true' || contains(github.event.pull_request.labels.*.name, 'ci:backend')) }}
+    if: ${{ !cancelled() && needs.db-check.result != 'failure' && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.database == 'true' || needs.changes.outputs.api_tests == 'true' || contains(github.event.pull_request.labels.*.name, 'ci:backend')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     services:
       mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
         env:
           ACCEPT_EULA: Y
           MSSQL_SA_PASSWORD: GoBox_Ci_Sql!2026
@@ -178,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install sqlcmd
-        run: curl -sSL https://github.com/microsoft/go-sqlcmd/releases/latest/download/sqlcmd-linux-amd64.tar.bz2 | sudo tar -xj -C /usr/local/bin sqlcmd
+        run: curl -sSL https://github.com/microsoft/go-sqlcmd/releases/download/v1.8.2/sqlcmd-linux-amd64.tar.bz2 | sudo tar -xj -C /usr/local/bin sqlcmd
       - name: Create disposable QA database
         shell: pwsh
         run: |
@@ -208,7 +221,7 @@ jobs:
         run: |
           export JwtSettings__Secret="$(openssl rand -base64 48)"
           export PaymentSettings__SePay__ApiKey="$(openssl rand -base64 48)"
-          dotnet run --project SelfStorageSystem --no-build --configuration Release > backend-api-smoke.log 2>&1 &
+          dotnet run --project SelfStorageSystem --no-build --no-launch-profile --configuration Release > backend-api-smoke.log 2>&1 &
           BACKEND_PID=$!
           echo "BACKEND_PID=$BACKEND_PID" >> "$GITHUB_ENV"
           for i in $(seq 1 30); do

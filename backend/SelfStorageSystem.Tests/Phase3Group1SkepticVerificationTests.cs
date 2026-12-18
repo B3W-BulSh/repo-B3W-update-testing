@@ -482,7 +482,11 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
         if (string.IsNullOrWhiteSpace(server)) server = "localhost";
         var user = Environment.GetEnvironmentVariable("LIVESQL_USER");
         var password = Environment.GetEnvironmentVariable("LIVESQL_PASSWORD");
-        var auth = !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(password)
+        var hasUser = !string.IsNullOrWhiteSpace(user);
+        var hasPassword = !string.IsNullOrWhiteSpace(password);
+        if (hasUser != hasPassword)
+            throw new InvalidOperationException("Set both LIVESQL_USER and LIVESQL_PASSWORD, or leave both unset for Windows authentication.");
+        var auth = hasUser
             ? $"User Id={user};Password={password};"
             : "Trusted_Connection=True;";
         var mars = multipleActiveResultSets ? "MultipleActiveResultSets=True;" : string.Empty;
