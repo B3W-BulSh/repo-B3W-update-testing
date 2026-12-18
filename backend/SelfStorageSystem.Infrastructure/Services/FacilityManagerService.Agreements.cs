@@ -1166,7 +1166,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
 
         var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, cases.Select(c => c.Agreement), now, cancellationToken);
         var openCases = cases.Where(LiquidationEligibility.IsOpen).GroupBy(c => c.AgreementId)

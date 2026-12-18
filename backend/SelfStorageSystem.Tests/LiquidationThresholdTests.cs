@@ -164,7 +164,7 @@ public class LiquidationThresholdTests
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
-        await new StorageLifecycleService(db).RunCycleAsync();
+        await new StorageLifecycleService(db, clock: factory.Desk).RunCycleAsync();
     }
 
     private static async Task<HttpResponseMessage> LiquidateAsync(HttpClient client) =>

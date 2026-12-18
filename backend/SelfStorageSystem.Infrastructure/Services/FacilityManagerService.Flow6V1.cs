@@ -47,7 +47,7 @@ public partial class FacilityManagerService
         if (agreement.Status is RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
             throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var eligibility = await LiquidationEligibility.LoadAsync(_dbContext, [agreement], now, cancellationToken);
         var current = agreement.DelinquencyCases.Where(LiquidationEligibility.IsOpen)
             .OrderByDescending(c => c.OpenedAt).ThenByDescending(c => c.Id).FirstOrDefault();
