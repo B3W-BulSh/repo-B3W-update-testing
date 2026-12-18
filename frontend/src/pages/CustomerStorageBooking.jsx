@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../context/AuthContext";
+import RentalContractDialog from "../components/RentalContractDialog";
+import { buildContractPreview, reviewedPrices } from "../domain/usecases/rentalContract";
 import { getLiveBookingQuote } from "../domain/usecases/liveBookingQuote";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
@@ -40,6 +42,7 @@ import {
 } from "../domain/usecases/pricingBookingFlow";
 import BookingGoods from "../components/BookingGoods";
 import BookingGlassButton from "../components/BookingGlassButton";
+import { TERMS_VERSION } from "../domain/usecases/rentalTerms";
 import BookingTerms from "../components/BookingTerms";
 import BookingQuote from "../components/BookingQuote";
 import BookingInvoicePreview from "../components/BookingInvoicePreview";
@@ -203,9 +206,10 @@ export default function CustomerStorageBooking() {
   const [draft, setDraft] = useState(initialDraft);
   const [goodsConfirmed, setGoodsConfirmed] = useState(false);
   const { plans, planError, retry } = useInsurancePlans();
+  const [reviewKey, setReviewKey] = useState(null);
   const [termsOpen, setTermsOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(null);
-  const termsKey = JSON.stringify([facility?.id, selectedCatalogType?.id, draft.date, draft.durationMonths, draft.insurancePlan, draft.declaredValue]);
+  const termsKey = JSON.stringify([TERMS_VERSION, plans, facility?.id, selectedCatalogType?.id, draft.date, draft.durationMonths, draft.insurancePlan, draft.declaredValue]);
   const termsAccepted = acceptedTerms === termsKey;
   const confirmed = goodsConfirmed && termsAccepted;
   const [dependencyNotice, setDependencyNotice] = useState("");
@@ -430,6 +434,7 @@ export default function CustomerStorageBooking() {
 
   const appliedCode = livePricing?.key === pricingKey ? livePricing.data.appliedPromotionCode : undefined;
   const bookingKey = JSON.stringify([
+    termsKey,
     changes?.revision,
     facility?.id,
     selectedCatalogType?.id,
@@ -709,6 +714,9 @@ export default function CustomerStorageBooking() {
       const reservation =
         pending.reservation ||
         (await reservationApi.createReservation({
+          acceptedTermsVersion: TERMS_VERSION,
+          acceptedContract: reviewedPrices(liveQuote),
+          acceptedPlans: plans.map(({code, vi, fee, limit}) => ({code, label: vi, fee, limit})),
           contact,
           facilityId: Number(facility.id),
           unitTypeId: Number(selectedCatalogType.id),
@@ -807,6 +815,8 @@ export default function CustomerStorageBooking() {
     }
   };
 
+  // A changed quote or contact requires a new review. Never persist the contact in the hold key.
+  const contractKey = canConfirm ? JSON.stringify([bookingKey, contact, reviewedPrices(liveQuote), lang]) : null;
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!isQuoteStep) {
@@ -832,7 +842,7 @@ export default function CustomerStorageBooking() {
       return;
     }
     if (canConfirm && event.nativeEvent.submitter?.name === "confirmPayment") {
-      payByQr();
+      setReviewKey(contractKey);
     }
   };
 
@@ -1293,7 +1303,7 @@ export default function CustomerStorageBooking() {
                             ? (isEn ? "Processing…" : "Đang tạo mã QR…")
                             : priceChangedNotice?.currentAmount != null
                               ? (isEn ? "Confirm new price" : "Xác nhận giá mới")
-                              : (isEn ? "Pay" : "Thanh toán")}
+                              : (isEn ? "Preview agreement" : "Xem trước hợp đồng")}
                           <ArrowRight size={16} aria-hidden="true" />
                         </button>
                       )}
@@ -1318,6 +1328,17 @@ export default function CustomerStorageBooking() {
                 </>
               )}
             </form>
+            {isQuoteStep && contractKey && reviewKey === contractKey && (
+              <RentalContractDialog
+                preview={buildContractPreview({
+                  facility, type: selectedCatalogType, size: selectedSize, contact, start: startDateIso,
+                  months: draft.durationMonths, plans, planCode: draft.insurancePlan,
+                  declaredValue: Number(draft.declaredValue), quote: liveQuote,
+                }, isEn)}
+                onClose={() => setReviewKey(null)}
+                onConfirm={() => { setReviewKey(null); payByQr(); }}
+              />
+            )}
           </div>
         )}
       </main>

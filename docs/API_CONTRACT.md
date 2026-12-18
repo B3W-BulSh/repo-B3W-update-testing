@@ -127,6 +127,11 @@
   ```
 
 ### `3.4` `POST /api/v1/reservations` — `[Authorize(Roles = "Customer")]`
+
+- `POST /api/v1/pricing/quote` trả thêm `dailyLateFee` theo biểu phí tại cơ sở ở ngày báo giá. Khi khách xác nhận bản xem trước, gửi `acceptedContract` (monthlyRate, deposit, premium, dailyLateFee, firstPayment), `acceptedTermsVersion` và `acceptedPlans` (mảng gồm `code, label, fee, limit` theo hạn mức tăng dần). Máy chủ lưu nội dung song ngữ và giá từ danh mục đã đối chiếu. Nếu phiên bản hoặc giá thay đổi, trả 409 `Reservation.TermsChanged` và yêu cầu tải lại để xác nhận. Máy khách cũ bỏ cả ba trường sẽ không có bản lưu xác nhận.
+- `GET /api/v1/rentals/{agreementId}` chỉ trả `contractSnapshot` cho khách sở hữu hợp đồng. Schema 1 chứa `signedAt`, `signedDate`, `terms` (thời điểm, chính sách, nội dung VI/EN và bảng phí), `customer`, `lessor`, `rental`. Khi giá trị là null, chỉ hiển thị bản tra cứu lịch sử. Không lấy thông tin hồ sơ hiện tại thay cho bản gốc.
+- `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (mã nghiệm thu, tóm tắt, thiệt hại, cọc khấu trừ, ảnh) cho hóa đơn bồi thường chưa tất toán. Dữ liệu cũ có thể thiếu biên bản.
+
 - **Request (`CreateReservationRequest`):**
   ```json
   {
@@ -404,7 +409,7 @@
        - **Kịch bản 2 (`newDepositBalance == 0`):** Không phát sinh hoàn tiền cũng không nợ thêm.
        - **Kịch bản 3 (`newDepositBalance < 0` — Tiền thiệt hại vượt quá tiền cọc, số dư cọc bị ÂM):**
          1. Giữ `agreement.DepositBalance = newDepositBalance` (ví dụ `-350000`).
-         2. Tự động phát hành `Invoice` công nợ bồi thường thiếu hụt (`total_amount = abs(newDepositBalance)`, `status = 'overdue'`, `line_type = 'damage'`).
+         2. Tự động phát hành `Invoice` công nợ bồi thường thiếu hụt (`total_amount = abs(newDepositBalance)`, `status = 'open'`, `line_type = 'damage'`). Cả hai luồng nghiệm thu tính `dueDate = issueDate + 7` ngày lịch theo giờ Việt Nam. Hợp đồng có bản lưu yêu cầu tóm tắt và ảnh khi thiệt hại vượt cọc, thiếu sẽ báo `Inspection.MissingEvidence`.
          3. **Kích hoạt chế độ cảnh báo nợ âm liên tục:**
             - Ghi `Notification` khẩn cấp trong ứng dụng.
             - Gửi ngay **Email cảnh báo công nợ âm** kèm link thanh toán VietQR.

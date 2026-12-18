@@ -177,6 +177,11 @@ html body .rc-overlay .rc-paper .rental-contract .rc-seal svg textPath {
   .rental-contract .rc-signatures { grid-template-columns: 1fr; }
 }
 
+.rc-overlay .rc-confirm { border-top: 1px solid var(--gb-line, #ddd); }
+.rc-overlay .rc-confirm label { display: flex; gap: 10px; align-items: center; flex: 1 1 300px; cursor: pointer; }
+.rc-overlay .rc-confirm input { flex: none; width: 18px; height: 18px; accent-color: var(--gb-action, #a33226); }
+.rc-overlay .rc-confirm button:disabled { opacity: .5; cursor: not-allowed; }
+
 @media print {
   @page { size: A4; margin: 20mm 15mm 20mm 30mm; }
 

@@ -2,6 +2,7 @@ namespace SelfStorageSystem.Contracts.Customer.Rentals;
 
 public sealed class RentalDetailDto
 {
+    public System.Text.Json.JsonElement? ContractSnapshot { get; set; }
     public long AgreementId { get; set; }
     public string AgreementNo { get; set; } = string.Empty;
     public long ReservationId { get; set; }

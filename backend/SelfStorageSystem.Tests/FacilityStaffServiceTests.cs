@@ -994,6 +994,51 @@ public class FacilityStaffServiceTests
     {
         // Arrange
         await using var db = CreateInMemoryDbContext();
+        await SeedDamageInspectionAsync(db);
+        var service = new FacilityStaffService(db);
+
+        // Act
+        var result = await service.SubmitInspectionReportAsync(
+            employeeUserId: 3,
+            inspectionId: 700,
+            new StaffSubmitInspectionReportRequest
+            {
+                OverallCondition = "damaged",
+                Summary = "Hỏng cửa cuốn nặng",
+                DamageCost = 1500000m
+            });
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(0m, result.RefundAmount);
+        Assert.Equal(500000m, result.ExtraPenalty);
+        Assert.NotNull(result.PenaltyInvoiceId);
+
+        var updatedAgreement = await db.RentalAgreements.FindAsync(600L);
+        Assert.Equal(0m, updatedAgreement!.DepositBalance);
+    }
+
+    [Fact]
+    public async Task SubmitInspectionReport_PublishesEvidenceAndSevenDayInvoice()
+    {
+        await using var db = CreateInMemoryDbContext();
+        await SeedDamageInspectionAsync(db, snapshot: """{"schema":1}""");
+        var result = await new FacilityStaffService(db).SubmitInspectionReportAsync(3, 700,
+            new StaffSubmitInspectionReportRequest
+            {
+                OverallCondition = "damaged", Summary = "Broken door", DamageCost = 1500000m,
+                PhotoUrls = ["/uploads/media/u3/test/door.jpg"]
+            });
+        var invoice = await db.Invoices.SingleAsync(i => i.Id == result.PenaltyInvoiceId);
+        Assert.Equal(invoice.IssueDate.AddDays(7), invoice.DueDate);
+        Assert.Equal(500000m, invoice.TotalAmount);
+        Assert.Equal(-500000m, (await db.RentalAgreements.SingleAsync()).DepositBalance);
+        var line = await db.InvoiceLines.SingleAsync(l => l.InvoiceId == invoice.Id);
+        Assert.Contains("door.jpg", line.Metadata);
+    }
+
+    private static async Task SeedDamageInspectionAsync(SelfStorageDbContext db, string? snapshot = null)
+    {
         var staffUser = new User { Id = 3, Email = "staff@system.local", PasswordHash = "hash", Status = "active" };
         var customerUser = new User { Id = 10, Email = "cust@system.local", PasswordHash = "hash", Status = "active" };
         var customer = new CustomerProfile { UserId = 10, FullName = "Customer Test" };
@@ -1002,7 +1047,7 @@ public class FacilityStaffServiceTests
 
         var agreement = new RentalAgreement
         {
-            Id = 600,
+            Id = 600, ContractSnapshotJson = snapshot,
             AgreementNo = "AGR-600",
             CustomerId = 10,
             FacilityId = 1,
@@ -1052,28 +1097,6 @@ public class FacilityStaffServiceTests
         db.Inspections.Add(inspection);
         db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 303, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
         await db.SaveChangesAsync();
-
-        var service = new FacilityStaffService(db);
-
-        // Act
-        var result = await service.SubmitInspectionReportAsync(
-            employeeUserId: 3,
-            inspectionId: 700,
-            new StaffSubmitInspectionReportRequest
-            {
-                OverallCondition = "damaged",
-                Summary = "Hỏng cửa cuốn nặng",
-                DamageCost = 1500000m
-            });
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal(0m, result.RefundAmount);
-        Assert.Equal(500000m, result.ExtraPenalty);
-        Assert.NotNull(result.PenaltyInvoiceId);
-
-        var updatedAgreement = await db.RentalAgreements.FindAsync(600L);
-        Assert.Equal(0m, updatedAgreement!.DepositBalance);
     }
 
     [Fact]

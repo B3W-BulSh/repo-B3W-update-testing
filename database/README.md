@@ -1,5 +1,9 @@
 # SQL demo chuẩn GoBox
 
+`Migration_Disable_Automatic_Late_Fee.sql` bỏ phí 150% tính cứng trong thủ tục xử lý quá hạn. Phí mặc định là 0 đồng khi không có biểu phí `late_fee` đang áp dụng. Migration không thay đổi hóa đơn cũ.
+
+Bản lưu hợp đồng dùng `Migration_Contract_Snapshots.sql` sau khi có bảng `core.booking_terms`. Script đồng bộ chạy migration này tự động. Không cần cài mới hoặc điền lại dữ liệu lịch sử. Hạn 7 ngày chỉ áp dụng cho hóa đơn thiếu hụt mới.
+
 Dùng cho SQL Server local trên máy demo của nhóm. Chạy PowerShell tại thư mục gốc repo với Windows Authentication và sqlcmd ODBC. Không dùng cho production. Không chia sẻ bản sao lưu, appsettings hay dữ liệu khách thật qua Git.
 
 ## Chọn đúng lệnh

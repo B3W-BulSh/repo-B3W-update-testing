@@ -1,0 +1,193 @@
+{
+  "version": "2026-12-18.3",
+  "vi": [
+    {
+      "key": "payment",
+      "title": "Thanh toán & tiền cọc",
+      "paragraphs": [
+        "Thanh toán trước khi hết thời gian giữ chỗ trên đơn. Nếu chưa thanh toán khi hết hạn, ô kho sẽ được mở lại cho khách khác.",
+        "Hóa đơn đầu gồm tiền thuê kỳ đầu sau giảm giá, tiền cọc, phí đặt chỗ, thuế áp dụng và phí bảo hiểm cả kỳ. Tiền thuê các tháng sau được thu theo từng kỳ.",
+        "Tiền cọc theo mức của cơ sở, mặc định một tháng thuê. Mỗi hóa đơn dùng tối đa một mã ưu đãi. Khi chuyển khoản, nhập đúng số tiền và nội dung trên hóa đơn."
+      ]
+    },
+    {
+      "key": "cancellation",
+      "title": "Hủy đơn trước khi nhận kho",
+      "paragraphs": [
+        "Với đơn đã thanh toán, tiền cọc được hoàn đủ. Phí đặt chỗ và thuế trên phí này không được hoàn.",
+        "Chính sách hoàn tiền thuê và thuế tương ứng phụ thuộc vào thời điểm hủy đơn. Theo chính sách mặc định, hủy trước ngày bắt đầu thuê từ 3 ngày trở lên được hoàn 100%, hủy trước 1–2 ngày được hoàn 50%. Đến ngày bắt đầu thuê, quý khách sẽ không còn được hưởng chính sách hoàn tiền nữa.",
+        "Kiểm tra số tiền dự kiến trước khi xác nhận hủy, nhất là khi có phí bảo hiểm. Nếu không thể đến nhận kho, hãy liên hệ cơ sở sớm."
+      ]
+    },
+    {
+      "key": "checkin",
+      "title": "Nhận kho",
+      "paragraphs": [
+        "Đến đúng cơ sở trong giờ mở cửa, mang giấy tờ tùy thân và chứng từ giá trị hàng để đối chiếu với khai báo.",
+        "Cùng nhân viên kiểm tra hiện trạng ô kho và biên bản. Báo sai lệch trước khi xác nhận bàn giao. Mã PIN và mã QR ra vào chỉ được cấp sau khi bàn giao được xác nhận."
+      ]
+    },
+    {
+      "key": "during",
+      "title": "Trong thời gian thuê",
+      "paragraphs": [
+        "GoBox bàn giao ô kho đúng loại và tình trạng đã thỏa thuận, bảo đảm quyền sử dụng của Bên thuê, bảo trì cơ sở và tiếp nhận yêu cầu sửa chữa. Nếu ô kho không phù hợp, Bên thuê có thể yêu cầu kiểm tra, khắc phục hoặc thỏa thuận đổi ô.",
+        "GoBox dùng thông tin liên hệ, hồ sơ xác minh và chứng từ để thực hiện hợp đồng, bảo đảm an toàn, thanh toán và giải quyết yêu cầu. GoBox giới hạn quyền truy cập, bảo mật dữ liệu và chỉ chia sẻ khi có căn cứ phù hợp. Bên thuê có thể liên hệ hỗ trợ để kiểm tra hoặc yêu cầu sửa thông tin.",
+        "Khi sự kiện bất khả kháng cản trở thực hiện hợp đồng, bên bị ảnh hưởng thông báo sớm cho bên kia, cung cấp căn cứ và hạn chế thiệt hại. Hai bên thống nhất cách bảo vệ hàng hóa, thời gian tiếp tục hoặc chấm dứt theo thỏa thuận và pháp luật.",
+        "Bảo mật mã ra vào, chỉ sử dụng đúng ô được giao và bảo quản hàng phù hợp với loại kho. Báo ngay cho cơ sở khi phát hiện sự cố.",
+        "Khi cần chuyển kho, gửi yêu cầu để kiểm tra chỗ trống và phí. Bạn vẫn chịu trách nhiệm với ô cũ đến khi hoàn tất bàn giao."
+      ]
+    },
+    {
+      "key": "protection",
+      "title": "Bảo hiểm & bồi thường hàng hóa",
+      "paragraphs": [
+        "Khai đúng giá trị hàng và gửi 1–5 chứng từ. Gói phải đủ hạn mức cho toàn bộ giá trị đã khai. Phí tháng nhân với số tháng thuê được thu một lần trên hóa đơn đầu.",
+        "Nếu mất hoặc hỏng hàng, báo hỗ trợ kèm mã hợp đồng, ảnh và chứng từ để GoBox kiểm tra nguyên nhân, mức thiệt hại và trách nhiệm. Hạn mức không phải số tiền mặc định được nhận.",
+        "Bồi thường hàng hóa được duyệt không vượt giá trị thiệt hại được xác nhận, giá trị khai báo và hạn mức gói. Một thiệt hại chỉ được tính một lần."
+      ]
+    },
+    {
+      "key": "renewal",
+      "title": "Gia hạn",
+      "paragraphs": [
+        "Gửi yêu cầu trước khi hết hạn thuê. Kiểm tra thời gian, tình trạng ô kho và đơn giá cho kỳ mới trước khi xác nhận.",
+        "Thanh toán hóa đơn gia hạn trong thời gian giữ chỗ. Kiểm tra ngày kết thúc mới trên hợp đồng sau khi thanh toán."
+      ]
+    },
+    {
+      "key": "moveout",
+      "title": "Trả kho & tất toán",
+      "paragraphs": [
+        "Hẹn trả kho, dọn hết hàng và cùng nhân viên xác nhận biên bản, ảnh hiện trạng và các khoản phát sinh. Kiểm tra điều kiện hợp đồng trước khi trả sớm.",
+        "Bên thuê có trách nhiệm bảo quản ô kho và thiết bị, bồi thường thiệt hại thực tế do mình gây ra, trừ hao mòn tự nhiên và các trường hợp được miễn trách nhiệm theo pháp luật.",
+        "GoBox được khấu trừ tiền thuê chưa trả và các khoản phí có căn cứ theo hợp đồng từ tiền cọc. GoBox gửi Bên thuê thông báo quyết toán kèm biên bản nghiệm thu, ảnh và chứng từ làm căn cứ tính chi phí.",
+        "Nếu tiền cọc không đủ, GoBox lập hóa đơn cho phần còn thiếu. Bên thuê thanh toán phần này chậm nhất 07 ngày kể từ ngày GoBox phát hành hóa đơn và cung cấp đầy đủ biên bản cùng chứng từ trên hệ thống (theo giờ Việt Nam).",
+        "Bên thuê có quyền yêu cầu giải trình, đối chiếu chứng từ và khiếu nại về kết quả nghiệm thu hoặc số tiền phải trả. Nếu quá hạn mà Bên thuê chưa thanh toán đủ, GoBox có quyền yêu cầu thanh toán và khởi kiện tại Tòa án có thẩm quyền theo quy định pháp luật."
+      ]
+    },
+    {
+      "key": "overdue",
+      "title": "Quá hạn & xử lý tài sản",
+      "paragraphs": [
+        "Mức phí chậm trả tiền thuê theo ngày tại thời điểm báo giá được ghi ở Điều 2. Khi tiền thuê quá hạn 1 ngày, GoBox thông báo số ngày tính phí, mức áp dụng theo thỏa thuận và số tiền trên hóa đơn. Phí này không tự động áp dụng cho hóa đơn bồi thường.",
+        "Mỗi bên có thể đơn phương chấm dứt khi bên kia vi phạm nghiêm trọng nghĩa vụ hoặc khi có căn cứ theo thỏa thuận hoặc pháp luật. Bên chấm dứt phải thông báo cho bên kia về lý do và thời điểm chấm dứt. Hai bên phối hợp thu hồi hàng, bàn giao ô kho và quyết toán các khoản còn lại.",
+        "Chậm thanh toán có thể phát sinh phí theo ngày. Quyền ra vào bị tạm ngưng từ ngày sau hạn thanh toán cho đến khi thanh toán đủ.",
+        "Khi nhận thông báo quá hạn, hãy liên hệ cơ sở để thanh toán và sắp xếp nhận lại hàng. Việc chấm dứt hợp đồng và xử lý tài sản còn lại căn cứ vào thông báo và hợp đồng đã ký."
+      ]
+    },
+    {
+      "key": "refunds",
+      "title": "Hoàn tiền",
+      "paragraphs": [
+        "Theo dõi yêu cầu tại Thanh toán & trả kho. Bổ sung thông tin ngân hàng chính xác khi được yêu cầu. Hoàn cọc sau khi trả kho cần quản lý phê duyệt.",
+        "Nếu số tiền không khớp hoặc chưa nhận được tiền, liên hệ hỗ trợ kèm mã đơn và thông tin giao dịch để đối soát."
+      ]
+    },
+    {
+      "key": "commitment",
+      "title": "Cam kết",
+      "paragraphs": [
+        "Tôi đồng ý bảo quản ô kho, bồi thường thiệt hại thực tế do tôi gây ra và thanh toán phần vượt cọc theo mục Trả kho & tất toán (Điều 10 của hợp đồng), trừ hao mòn tự nhiên và trường hợp được miễn trách nhiệm.",
+        "Khi có tranh chấp, Bên thuê có thể gửi mã hợp đồng, nội dung và chứng từ qua mục Hỗ trợ hoặc liên hệ cơ sở. GoBox đối chiếu hồ sơ và phản hồi để hai bên thương lượng. Các bên vẫn có quyền yêu cầu giải quyết tại cơ quan có thẩm quyền theo pháp luật.",
+        "Tôi xác nhận thông tin và chứng từ đã cung cấp là chính xác. Tôi không gửi hàng cấm, hàng lậu, chất dễ cháy nổ hoặc hóa chất độc hại.",
+        "Tôi đã đọc và đồng ý với các điều khoản thuê kho, bảo hiểm hàng hóa và xử lý tài sản của GoBox."
+      ]
+    }
+  ],
+  "en": [
+    {
+      "key": "payment",
+      "title": "Payment & deposit",
+      "paragraphs": [
+        "Pay before the hold expires or the unit will be released.",
+        "The first invoice includes discounted first-period rent, deposit, booking fee, tax and protection for the full term. Later rent is billed monthly.",
+        "The facility sets the deposit, normally one month’s rent. Use one voucher per invoice and transfer the exact amount with the reference shown."
+      ]
+    },
+    {
+      "key": "cancellation",
+      "title": "Cancellation before check-in",
+      "paragraphs": [
+        "For paid bookings, the deposit is refundable in full. The booking fee and its tax are non-refundable.",
+        "By default, you receive a 100% refund of rent and related tax if you cancel at least 3 days before the start date, or a 50% refund if you cancel 1–2 days before. From the start date, rent and related tax are no longer refundable.",
+        "Check the refund estimate before cancelling, especially for paid protection. Contact the facility early if you cannot attend."
+      ]
+    },
+    {
+      "key": "checkin",
+      "title": "Check-in",
+      "paragraphs": [
+        "Bring identification and proof of value to the selected facility during opening hours.",
+        "Review the unit and report with staff. Report discrepancies before confirming handover. Access credentials are issued only after confirmation."
+      ]
+    },
+    {
+      "key": "during",
+      "title": "During the rental",
+      "paragraphs": [
+        "GoBox provides the agreed unit type and condition, ensures the lessee can use it, maintains the facility and handles repair requests. The lessee may request inspection, repairs or an agreed replacement if the unit is unsuitable.",
+        "GoBox uses contact details, verification records and supporting documents for contract performance, safety, payments and claims. GoBox restricts access, protects personal data and shares it only on appropriate grounds. Contact support to review or request corrections to your data.",
+        "If force majeure prevents performance, the affected party promptly notifies the other, provides evidence and mitigates losses. The parties coordinate protection of goods and agree on resumption or termination under the agreement and applicable law.",
+        "Keep access codes private, use the assigned unit for suitable goods and report problems promptly.",
+        "Request a transfer to check availability and charges. You remain responsible for the original unit until handover."
+      ]
+    },
+    {
+      "key": "protection",
+      "title": "Goods protection & compensation",
+      "paragraphs": [
+        "Declare the full value and attach 1–5 receipts. Choose a plan covering that value. All months of protection are billed on the first invoice.",
+        "Report loss or damage with the agreement number, photos and receipts. GoBox reviews cause, loss and responsibility. The limit is not a guaranteed payout.",
+        "Approved goods compensation cannot exceed verified loss, declared value or the plan limit. A loss is counted only once."
+      ]
+    },
+    {
+      "key": "renewal",
+      "title": "Renewal",
+      "paragraphs": [
+        "Request a renewal before expiry. Check availability, the new dates and the quoted rate.",
+        "Pay within the renewal hold and verify the updated end date on your agreement."
+      ]
+    },
+    {
+      "key": "moveout",
+      "title": "Move-out & settlement",
+      "paragraphs": [
+        "Schedule move-out, empty the unit and review the report, photos and charges with staff. Check your agreement before leaving early.",
+        "The lessee must take care of the unit and equipment and compensate the lessor for actual damage caused by the lessee, excluding normal wear and tear and cases of exemption under applicable law.",
+        "GoBox may deduct unpaid rent and substantiated contractual charges from the deposit. GoBox sends the lessee a settlement notice with the inspection report, photographs and documents supporting the charges.",
+        "If the deposit is insufficient, GoBox invoices the shortfall. The lessee must pay it within 7 days of GoBox issuing the invoice and making the inspection report and supporting documents available in the system (Vietnam time).",
+        "The lessee may request an explanation, review the supporting documents and dispute the inspection findings or the amount due. If any amount remains unpaid after the deadline, GoBox may demand payment and bring a civil claim before a court of competent jurisdiction under applicable law."
+      ]
+    },
+    {
+      "key": "overdue",
+      "title": "Overdue rent & remaining goods",
+      "paragraphs": [
+        "Article 2 shows the daily late rent fee at quotation. When rent is 1 day overdue, GoBox notifies the lessee of the days charged, the applicable agreed rate and the invoiced amount. This fee does not automatically apply to damage invoices.",
+        "Either party may terminate for a serious breach by the other party or on grounds permitted by the agreement or law. The terminating party must notify the other of the reason and effective date. Both parties coordinate removal of goods, handover and settlement of outstanding amounts.",
+        "Daily late fees may apply. Access is suspended from the day after the due date until payment is settled.",
+        "Contact the facility after an overdue notice to settle the balance and arrange collection. Termination and handling of remaining property follow the notices and signed agreement."
+      ]
+    },
+    {
+      "key": "refunds",
+      "title": "Refunds",
+      "paragraphs": [
+        "Track refunds under Payments & returns. Provide accurate bank details when requested. Move-out deposit refunds require manager approval.",
+        "For a missing or incorrect refund, contact support with the booking and transaction references."
+      ]
+    },
+    {
+      "key": "commitment",
+      "title": "Acknowledgements",
+      "paragraphs": [
+        "I agree to care for the unit, compensate actual damage I cause and pay any shortfall under Move-out & settlement (Article 10), excluding normal wear and applicable exemptions.",
+        "For disputes, the lessee may send the agreement number, details and evidence through Support or contact the facility. GoBox reviews the records and responds for negotiation. Both parties retain the right to seek resolution by a competent authority under applicable law.",
+        "I confirm my details and receipts are accurate. I will not store prohibited, smuggled, flammable, explosive or toxic goods.",
+        "I have read and accept the GoBox rental, goods protection and property handling terms."
+      ]
+    }
+  ]
+}

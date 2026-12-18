@@ -1426,6 +1426,7 @@ public class CustomerPaymentService : ICustomerPaymentService
                         CreatedAt = now,
                         UpdatedAt = now
                     };
+                    await RentalContractSnapshot.CaptureAsync(_dbContext, createdAgreement, now, null, cancellationToken);
                     _dbContext.RentalAgreements.Add(createdAgreement);
                     await _dbContext.SaveChangesAsync(cancellationToken);
 

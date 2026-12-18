@@ -32,6 +32,9 @@ public partial class RentalAgreement
 
     public string Status { get; set; } = null!;
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ContractSnapshotJson { get; set; }
+
     public DateTimeOffset? SignedAt { get; set; }
 
     public DateTimeOffset? CheckedInAt { get; set; }

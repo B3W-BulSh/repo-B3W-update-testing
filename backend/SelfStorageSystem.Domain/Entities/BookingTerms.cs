@@ -9,6 +9,8 @@ public sealed class BookingTerms
     [Key, Column("reservation_id"), DatabaseGenerated(DatabaseGeneratedOption.None)]
     public long ReservationId { get; set; }
     public Reservation Reservation { get; set; } = null!;
+    [Column("accepted_terms_json"), System.Text.Json.Serialization.JsonIgnore]
+    public string? AcceptedTermsJson { get; set; }
     [Column("months")] public int Months { get; set; }
     [Column("rent_discount_percent")] public int RentDiscountPercent { get; set; }
     [Column("vat_percent", TypeName="decimal(9,4)")] public decimal VatPercent { get; set; }

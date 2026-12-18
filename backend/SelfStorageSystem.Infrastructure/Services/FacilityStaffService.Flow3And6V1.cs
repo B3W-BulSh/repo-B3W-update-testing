@@ -259,6 +259,23 @@ public partial class FacilityStaffService
         return new StaffLockAccessResponseDto(agreement.Id, creds.Count, now);
     }
 
+    private static string SettlementMetadata(RentalAgreement agreement, Inspection inspection, decimal damage,
+        decimal deposit, IEnumerable<string?>? photos)
+    {
+        var evidence = photos?.OfType<string>().Where(p => p.Length <= 255 && !p.Contains("..") &&
+            System.Text.RegularExpressions.Regex.IsMatch(p, @"^(?:https?://[^/]+)?/uploads/[a-zA-Z0-9_./-]+$"))
+            .Distinct().ToArray() ?? [];
+        if (agreement.ContractSnapshotJson != null &&
+            (string.IsNullOrWhiteSpace(inspection.Summary) || evidence.Length == 0))
+            throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation("Inspection.MissingEvidence",
+                "Vui lòng bổ sung biên bản và ảnh hư hại / Provide the inspection summary and photo evidence."));
+        return JsonSerializer.Serialize(new { inspectionId = inspection.Id, summary = inspection.Summary, damage, deposit, photos = evidence });
+    }
+
+    // FR-3-13a: publish inspection, charges and the invoice in one transaction.
+    internal static DateOnly MoveOutPaymentDueDate(DateTimeOffset publishedAt) =>
+        BusinessDate.FromInstant(publishedAt).AddDays(7);
+
     private async Task<InspectMoveOutResultDto> InspectMoveOutV1InternalAsync(
         long employeeUserId,
         long moveOutId,
@@ -526,7 +543,7 @@ public partial class FacilityStaffService
                     CustomerId = agreement.CustomerId,
                     BillingPeriod = $"PEN-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
                     IssueDate = BusinessDate.FromInstant(now),
-                    DueDate = BusinessDate.FromInstant(now),
+                    DueDate = MoveOutPaymentDueDate(now),
                     Currency = PaymentConstants.CurrencyVnd,
                     SubtotalAmount = extraPenalty,
                     TaxAmount = 0m,
@@ -547,11 +564,11 @@ public partial class FacilityStaffService
                     Quantity = 1,
                     UnitPrice = extraPenalty,
                     LineAmount = extraPenalty,
-                    Metadata = "{}"
+                    Metadata = SettlementMetadata(agreement, inspection, totalDamage, deposit, request.DamageItems?.Select(x => x.PhotoUrl))
                 });
                 await _dbContext.SaveChangesAsync(cancellationToken);
 
-                // #164: trg_invoice_status_transition only allows draft -> open/voided. The invoice is due today, so it
+                // #164: trg_invoice_status_transition only allows draft -> open/voided. The invoice starts
                 // is open; the lifecycle worker marks it overdue after the due date (draft -> overdue threw SQL 51053).
                 penInv.Status = InvoiceStatusConstants.Open;
                 penInv.UpdatedAt = now;
@@ -573,7 +590,8 @@ public partial class FacilityStaffService
                         negativeDepositBalance = agreement.DepositBalance,
                         deficitAmount = extraPenalty,
                         invoiceId = penInv.Id,
-                        invoiceNo = penInv.InvoiceNo
+                        invoiceNo = penInv.InvoiceNo,
+                        dueDate = penInv.DueDate.ToString("yyyy-MM-dd")
                     }),
                     Status = "sent",
                     ScheduledAt = now,
@@ -653,7 +671,7 @@ public partial class FacilityStaffService
                     refundAmount > 0
                         ? $"Kho đã được nghiệm thu. Số tiền hoàn cọc dự kiến: {refundAmount:N0} đ."
                         : (extraPenalty > 0
-                            ? $"[CẢNH BÁO CÔNG NỢ] Phí hư hại vượt tiền cọc {extraPenalty:N0} đ. Vui lòng thanh toán ngay trên hệ thống."
+                            ? $"[CẢNH BÁO CÔNG NỢ] Phí hư hại vượt tiền cọc {extraPenalty:N0} đ. Vui lòng thanh toán trước hoặc trong ngày {MoveOutPaymentDueDate(now):dd/MM/yyyy}."
                             : "Kho đã được nghiệm thu trả kho hoàn tất."),
                     new { moveOutId = moveOut.Id, agreementId = agreement.Id, refundId, refundAmount, penaltyInvoiceId, negativeDepositBalance = agreement.DepositBalance });
             }
@@ -667,7 +685,7 @@ public partial class FacilityStaffService
                         $"[Self-Storage] CẢNH BÁO CÔNG NỢ TRẢ KHO - Hợp đồng #{agreement.AgreementNo}",
                         $"<h3>Kính gửi {agreement.Customer.FullName},</h3>" +
                         $"<p>Biên bản nghiệm thu trả kho cho hợp đồng <strong>{agreement.AgreementNo}</strong> (Ô kho <strong>{unit.UnitCode}</strong>) đã ghi nhận chi phí thiệt hại vượt quá số dư tiền cọc.</p>" +
-                        $"<p><strong>Số tiền nợ thiếu hụt cần thanh toán ngay: {extraPenalty:N0} VND</strong> (Số dư tiền cọc hiện tại: {agreement.DepositBalance:N0} VND).</p>" +
+                        $"<p><strong>Số tiền còn thiếu (hạn thanh toán {MoveOutPaymentDueDate(now):dd/MM/yyyy}): {extraPenalty:N0} VND</strong> (Số dư tiền cọc hiện tại: {agreement.DepositBalance:N0} VND).</p>" +
                         $"<p>Vui lòng đăng nhập vào hệ thống và quét mã VietQR trên thanh cảnh báo đỏ để tất toán công nợ.</p>",
                         cancellationToken);
                 }

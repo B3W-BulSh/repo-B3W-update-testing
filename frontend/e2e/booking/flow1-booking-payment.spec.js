@@ -35,6 +35,8 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await expect(contract).toContainText("Số: AGR-");
     await expect(page.getByTestId("contract-seal")).toBeVisible();
     await expect(contract).toContainText("Nguyễn Ngọc Thạch");
+    await expect(contract).toContainText("Điều 10. Trả kho & tất toán");
+    await expect(contract).toContainText("Tiền cọc ban đầu");
     await page.getByTestId("btn-close-contract").click();
     await expect(contract).toHaveCount(0);
 

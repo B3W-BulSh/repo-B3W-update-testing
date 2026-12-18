@@ -85,6 +85,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 ? TimeZoneHelper.ResolveTimeZone(fac.Timezone, _rentalSettings.DefaultTimezone)
                 : defaultTz;
             var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+            if (inv.InvoiceNo.StartsWith("INV-PEN-", StringComparison.OrdinalIgnoreCase))
+                localToday = BusinessDate.FromInstant(now);
             if (inv.DueDate < localToday)
             {
                 inv.Status = InvoiceStatusConstants.Overdue;
@@ -687,7 +689,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .FirstOrDefault();
     }
 
-    private static decimal ComputeDailyLateFee(FeeRule? rule, decimal monthlyRate)
+    internal static decimal ComputeDailyLateFee(FeeRule? rule, decimal monthlyRate)
     {
         if (rule == null)
             return 0m;

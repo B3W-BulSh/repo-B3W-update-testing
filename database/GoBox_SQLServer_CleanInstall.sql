@@ -13,8 +13,7 @@
      3) Reservation hold <= 15 minutes; rental term 1..12 months.
      4) One active voucher per reservation/invoice.
      5) Overdue starts N+1; access is suspended from N+1; default after >30 days.
-     6) Late-fee seed represents 150% of listed daily rent (calculation completed
-        by service/scheduler using fee_rules.conditions base=daily_rent).
+     6) No SQL late fee. The lifecycle service uses configured fee rules only.
      7) Missing cross-table validation triggers from PostgreSQL are restored.
 
    Run through scripts/setup-local.ps1 -InitializeDatabase only.
@@ -483,6 +482,7 @@ CREATE TABLE [core].rental_agreements (
             'terminated', 'completed', 'closed', 'cancelled'
         )),
     signed_at datetimeoffset(7),
+    contract_snapshot_json nvarchar(max) NULL CHECK (ISJSON(contract_snapshot_json) = 1),
     checked_in_at datetimeoffset(7),
     checked_out_at datetimeoffset(7),
     actual_end_date date,
@@ -2499,22 +2499,7 @@ BEGIN
 
     DECLARE @today date=CONVERT(date, SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time');
 
-    -- BR-REN-02: one late-fee line per overdue calendar day.
-    -- Daily listed rent is represented by monthly_rate_snapshot / 30.
-    INSERT INTO [core].[invoice_lines](invoice_id,line_type,description,quantity,unit_price,metadata)
-    SELECT i.id,'late_fee',N'Late fee '+CONVERT(nvarchar(10),@today,23),1,
-           ROUND(a.monthly_rate_snapshot/30.0*1.5,2),
-           N'{"rule":"BR-REN-02","rate":1.5,"base":"daily_rent"}'
-    FROM [core].[invoices] i
-    JOIN [core].[rental_agreements] a ON a.id=i.agreement_id
-    WHERE i.status IN ('open','partially_paid','overdue')
-      AND i.due_date<@today AND i.paid_amount<i.total_amount
-      AND NOT EXISTS (
-          SELECT 1 FROM [core].[invoice_lines] il
-          WHERE il.invoice_id=i.id AND il.line_type='late_fee'
-            AND il.description=N'Late fee '+CONVERT(nvarchar(10),@today,23)
-      );
-
+    -- No SQL surcharge. Leave historical fees intact and skip zero-value lines.
     UPDATE [core].[invoices]
        SET status='overdue',updated_at=SYSUTCDATETIME()
     WHERE status IN ('open','partially_paid')
@@ -2736,6 +2721,7 @@ BEGIN
         declared_value decimal(15,0) NULL,
         coverage_cap decimal(15,0) NULL,
         premium decimal(14,0) NOT NULL,
+        accepted_terms_json nvarchar(max) NULL CHECK (ISJSON(accepted_terms_json) = 1),
         evidence_json varchar(max) NOT NULL CHECK (ISJSON(evidence_json)=1)
     );
 END;

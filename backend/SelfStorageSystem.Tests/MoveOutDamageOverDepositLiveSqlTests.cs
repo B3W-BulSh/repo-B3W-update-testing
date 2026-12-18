@@ -12,6 +12,7 @@ using SelfStorageSystem.Contracts.Customer.Reservations;
 using SelfStorageSystem.Contracts.Staff;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Infrastructure.Common;
+using SelfStorageSystem.Infrastructure.Services;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Tests;
@@ -32,10 +33,24 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
     {
         await using var factory = new SqlServerWebFactory(_fixture.ConnectionString);
 
+        var tz = TimeZoneHelper.ResolveTimeZone("Asia/Ho_Chi_Minh");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
+        CreateReservationRequest.ReviewedPrices prices;
+        List<CreateReservationRequest.AcceptedPlan> plans;
         using (var seedScope = factory.Services.CreateScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
             await DbSeeder.SeedAsync(db);
+            plans = (await BookingPolicy.ResolvePlansAsync(db, BusinessDate.FromInstant(DateTimeOffset.UtcNow), default))
+                .OrderBy(p => p.Limit).Select(p => new CreateReservationRequest.AcceptedPlan(p.Code, p.Label, p.MonthlyFee, p.Limit)).ToList();
+            var quote = await new PricingEngine(db).CalculateQuoteAsync(new()
+                { FacilityId = 1, UnitTypeId = 1, StartDate = today, DurationMonths = 1 });
+            prices = new(quote.BaseMonthlyRate, quote.DepositAmount, quote.InsuranceAmount, quote.DailyLateFee, quote.FirstPaymentAmount);
+            await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppConflictException>(() =>
+                RentalContractSnapshot.AcceptAsync(db, new() { AcceptedTermsVersion = "2026-12-18.3", AcceptedPlans = plans,
+                    AcceptedContract = prices with { Deposit = prices.Deposit + 1 } }, DateTimeOffset.UtcNow, default, quote));
+            await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppConflictException>(() =>
+                RentalContractSnapshot.AcceptAsync(db, new() { AcceptedTermsVersion = "obsolete", AcceptedPlans = plans, AcceptedContract = prices }, DateTimeOffset.UtcNow, default, quote));
         }
 
         async Task<HttpClient> ClientForAsync(string email)
@@ -51,12 +66,10 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         var cust = await ClientForAsync("customer.one@example.test");
         var staff = await ClientForAsync("staff.hcm@example.test");
 
-        var tz = TimeZoneHelper.ResolveTimeZone("Asia/Ho_Chi_Minh");
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
-
         // Reserve, pay by SePay webhook, check in -> active agreement
         var rsvResp = await cust.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            AcceptedTermsVersion = "2026-12-18.3", AcceptedPlans = plans, AcceptedContract = prices,
             GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
@@ -84,6 +97,19 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         });
         hookRes.EnsureSuccessStatusCode();
 
+        string original;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var signed = await db.RentalAgreements.SingleAsync(a => a.ReservationId == rsv.ReservationId);
+            Assert.NotNull(signed.SignedAt);
+            original = Assert.IsType<string>(signed.ContractSnapshotJson);
+            Assert.DoesNotContain("identityNumber", original);
+            using var snapshot = JsonDocument.Parse(original);
+            var text = snapshot.RootElement.GetProperty("terms").GetProperty("text");
+            Assert.Equal(10, text.GetProperty("vi").GetArrayLength());
+            Assert.Equal(10, text.GetProperty("en").GetArrayLength());
+        }
         await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
         factory.Desk.Set(today, 11);
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -134,7 +160,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
             Summary: "Door broken",
             DamageItems:
             [
-                new StaffInspectionDamageItemDto { ItemName = "Door", Condition = "damaged", ChargeAmount = charge }
+                new StaffInspectionDamageItemDto { ItemName = "Door", Condition = "damaged", ChargeAmount = charge, PhotoUrl = "/uploads/media/u3/test/door.jpg" }
             ]
         );
 
@@ -158,6 +184,10 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         using var manager = await ClientForAsync("manager.hcm@example.test");
         var assigned = await manager.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/assign-inspection", new { employeeId = 3 });
         assigned.EnsureSuccessStatusCode();
+        var missingEvidence = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{mo.Id}/inspect",
+            new InspectMoveOutRequest(OverallCondition: "damaged", Summary: "Door broken",
+                DamageItems: [new StaffInspectionDamageItemDto { ItemName = "Door", Condition = "damaged", ChargeAmount = charge }]));
+        Assert.Contains("Inspection.MissingEvidence", await missingEvidence.Content.ReadAsStringAsync());
         var inspResp = await staff.PostAsJsonAsync($"/api/v1/staff/move-outs/{mo.Id}/inspect", report);
         var body = await inspResp.Content.ReadAsStringAsync();
         Assert.True(inspResp.StatusCode == HttpStatusCode.OK, $"Expected 200 but got {(int)inspResp.StatusCode}: {body}");
@@ -173,14 +203,31 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
             var inv = await db.Invoices.AsNoTracking().Include(i => i.InvoiceLines)
                 .FirstAsync(i => i.Id == result.PenaltyInvoiceId!.Value);
             Assert.Equal(InvoiceStatusConstants.Open, inv.Status);
+            Assert.Equal(inv.IssueDate.AddDays(7), inv.DueDate);
             Assert.Equal(charge - deposit, inv.TotalAmount);
             var line = Assert.Single(inv.InvoiceLines, l => l.LineType == InvoiceLineTypeConstants.Damage);
             Assert.Equal(charge - deposit, line.LineAmount);
 
             var agr = await db.RentalAgreements.AsNoTracking().FirstAsync(a => a.Id == agrId);
             Assert.Equal(deposit - charge, agr.DepositBalance);
+            Assert.Equal(original, agr.ContractSnapshotJson);
+            Assert.Contains("door.jpg", line.Metadata);
 
             Assert.Equal(refundsBefore, await db.Refunds.CountAsync(r => r.AgreementId == agrId));
         }
+        var list = await cust.GetFromJsonAsync<ApiResponse<List<RentalSummaryDto>>>("/api/v1/rentals/my?status=all", JsonOpts);
+        var row = Assert.Single(list!.Data!, r => r.AgreementId == agrId);
+        Assert.NotNull(row.PenaltyDueDate);
+        Assert.Equal("Door broken", row.SettlementReport!.Value.GetProperty("summary").GetString());
+        var detail = await cust.GetFromJsonAsync<ApiResponse<RentalDetailDto>>($"/api/v1/rentals/{agrId}", JsonOpts);
+        Assert.Equal(deposit, detail!.Data!.ContractSnapshot!.Value.GetProperty("rental").GetProperty("depositSnapshot").GetDecimal());
+    }
+
+    [Fact]
+    public void SettlementDeadline_UsesVietnamMidnight()
+    {
+        var midnight = new DateTimeOffset(2028, 2, 22, 17, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateOnly(2028, 2, 29), FacilityStaffService.MoveOutPaymentDueDate(midnight.AddSeconds(-1)));
+        Assert.Equal(new DateOnly(2028, 3, 1), FacilityStaffService.MoveOutPaymentDueDate(midnight));
     }
 }

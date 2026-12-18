@@ -207,7 +207,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
             var penaltyInvoice = r.Invoices?
-                .Where(i => (i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.Overdue) &&
+                .Where(i => (i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.Overdue ||
+                             i.Status == InvoiceStatusConstants.PartiallyPaid) &&
                             (i.InvoiceNo.StartsWith("INV-PEN-", StringComparison.OrdinalIgnoreCase) ||
                              i.InvoiceLines.Any(l => string.Equals(l.LineType, "damage", StringComparison.OrdinalIgnoreCase) ||
                                                      string.Equals(l.LineType, "penalty", StringComparison.OrdinalIgnoreCase))))
@@ -219,6 +220,15 @@ public partial class CustomerRentalService : ICustomerRentalService
                 .OrderByDescending(i => i.CreatedAt)
                 .FirstOrDefault();
 
+            var metadata = penaltyInvoice?.InvoiceLines.FirstOrDefault(l => l.LineType == InvoiceLineTypeConstants.Damage)?.Metadata;
+            JsonElement? report = null;
+            if (!string.IsNullOrWhiteSpace(metadata))
+            {
+                using var document = JsonDocument.Parse(metadata);
+                var root = document.RootElement;
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("inspectionId", out _))
+                    report = root.Clone();
+            }
             return new RentalSummaryDto
             {
                 AgreementId = r.Id,
@@ -255,6 +265,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 ImageUrl = !string.IsNullOrWhiteSpace(unit?.Notes) && System.Text.RegularExpressions.Regex.Match(unit.Notes, @"\[IMG:([^\]]+)\]").Success
                     ? System.Text.RegularExpressions.Regex.Match(unit.Notes, @"\[IMG:([^\]]+)\]").Groups[1].Value.Trim()
                     : null,
+                PenaltyDueDate = penaltyInvoice?.DueDate,
+                SettlementReport = report,
                 PenaltyInvoiceId = penaltyInvoice?.Id,
                 PenaltyInvoiceNo = penaltyInvoice?.InvoiceNo,
                 PenaltyAmount = penaltyAmount,
