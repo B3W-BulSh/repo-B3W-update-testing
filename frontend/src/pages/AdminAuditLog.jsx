@@ -62,6 +62,7 @@ function formatActorRole(role, lang) {
       return en ? "Facility Manager (FM)" : "Quản lý cơ sở (FM)";
     case "facility_staff":
       return en ? "Facility Staff" : "Nhân viên cơ sở";
+    case "storage_customer":
     case "customer":
       return en ? "Customer" : "Khách hàng";
     default:

@@ -106,4 +106,61 @@ public class IssueFixes289_309_310Tests
 
         Assert.Equal(TicketErrors.AgreementStatusInvalid.Code, ex.Error.Code);
     }
+
+    [Fact]
+    public async Task CreateTicket_WhenDescriptionOver1000Chars_ThrowsInvalidDescription()
+    {
+        await using var db = CreateDb();
+        db.Facilities.Add(new Facility
+        {
+            Id = 1, Code = "FAC-01", Name = "Facility 1", AddressLine = "123 Street",
+            City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = FacilityStatusConstants.Active
+        });
+        await db.SaveChangesAsync();
+
+        var service = new CustomerSupportTicketService(db);
+        var ex = await Assert.ThrowsAsync<AppValidationException>(() => service.CreateTicketAsync(100,
+            new CreateSupportTicketRequest(1, null, null, TicketCategoryConstants.Access, TicketPriorityConstants.Normal, "Help", new string('a', 1001))));
+
+        Assert.Equal(TicketErrors.InvalidDescription.Code, ex.Error.Code);
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_RecordsActorRoleForTimelineUpdateAndCreation()
+    {
+        await using var db = CreateDb();
+        db.Roles.Add(new Role { Id = 1, Code = RoleConstants.SystemAdministrator, DisplayName = "Admin" });
+        db.Roles.Add(new Role { Id = 2, Code = RoleConstants.BusinessOperationsManager, DisplayName = "BOM" });
+        db.Users.Add(new User { Id = 10, Email = "bom-admin@example.test", PasswordHash = "hash", Status = UserStatusConstants.Active });
+        db.UserRoles.Add(new UserRole { UserId = 10, RoleId = 1 });
+        db.UserRoles.Add(new UserRole { UserId = 10, RoleId = 2 });
+
+        var today = PolicyVersionHelper.GetBusinessToday();
+        db.PolicyVersions.Add(new PolicyVersion
+        {
+            Id = 1,
+            PolicyType = "deposit",
+            Version = "v1",
+            Content = "{\"months\":1}",
+            ValidFrom = today.AddDays(-5),
+            ValidTo = null,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-5)
+        });
+        await db.SaveChangesAsync();
+
+        var service = new BusinessOperationsService(db);
+        await service.CreatePolicyVersionAsync(
+            new OperationsCreatePolicyVersionRequest
+            {
+                PolicyType = "deposit",
+                Version = "v2",
+                Content = "{\"months\":2}",
+                ValidFrom = today
+            },
+            actorUserId: 10);
+
+        var logs = await db.AuditLogs.OrderBy(a => a.Id).ToListAsync();
+        Assert.Equal(2, logs.Count);
+        Assert.All(logs, log => Assert.Equal(RoleConstants.BusinessOperationsManager, log.ActorRole));
+    }
 }

@@ -524,8 +524,8 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
 
         string[] priority =
         [
-            RoleConstants.SystemAdministrator,
             RoleConstants.BusinessOperationsManager,
+            RoleConstants.SystemAdministrator,
             RoleConstants.FacilityManager,
             RoleConstants.FacilityStaff,
             RoleConstants.Customer
