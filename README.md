@@ -66,6 +66,25 @@ dotnet run --project .\backend\SelfStorageSystem --launch-profile http
 - Swagger (Development): `http://localhost:51283/swagger`
 - Chạy unit/integration test: `dotnet test .\backend\SelfStorageSystem.sln`
 
+### Gửi mail qua SMTP (tùy chọn)
+
+`setup-local.ps1` chép khối `MailSettings` từ [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) với giá trị mẫu `<email-gui>`, `<app-password>`. Khi còn giá trị mẫu hoặc để trống, API chạy ở Development không gửi mail:
+
+- OTP đăng ký ghi ra log backend, dòng bắt đầu bằng `[DEV OTP]`.
+- Để trống `Username` và `Password` thì API đăng ký trả thêm `devOtpCode` để giao diện hiện sẵn mã. Với giá trị mẫu `<...>` thì API chưa trả mã này ([#213](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/213)).
+
+Muốn gửi mail thật:
+
+1. Dùng tài khoản gửi mail chung của nhóm, không dùng email cá nhân. Với Gmail: bật xác minh 2 bước (Google Account → Security → 2-Step Verification), rồi vào **App Passwords** tạo mật khẩu ứng dụng cho app `GoBox SMTP`. Có thể thay bằng dịch vụ SMTP có gói miễn phí.
+2. Trong `backend/SelfStorageSystem/appsettings.json` của máy mình, sửa khối `MailSettings`:
+   - `SenderEmail`, `Username`: địa chỉ gửi;
+   - `Password`: App Password;
+   - `Host`: `smtp.gmail.com`;
+   - `Port`: `587` (StartTLS) hoặc `465` (SSL ngay khi kết nối, API chọn theo cổng).
+3. Chạy lại API.
+
+Thông tin đăng nhập SMTP gửi trong nhóm qua kênh riêng. Không đưa lên GitHub, issue hay PR.
+
 ## Frontend
 
 ```powershell
