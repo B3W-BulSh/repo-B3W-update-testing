@@ -1,4 +1,4 @@
-export const TERMS_VERSION = "2026-12-18.3";
+export const TERMS_VERSION = "2026-12-18.4";
 
 const section = (key, title, ...paragraphs) => ({ key, title, paragraphs });
 
@@ -43,8 +43,8 @@ export function rentalTermSections(t, money, plans = []) {
       t("Bên thuê có quyền yêu cầu giải trình, đối chiếu chứng từ và khiếu nại về kết quả nghiệm thu hoặc số tiền phải trả. Nếu quá hạn mà Bên thuê chưa thanh toán đủ, GoBox có quyền yêu cầu thanh toán và khởi kiện tại Tòa án có thẩm quyền theo quy định pháp luật.",
         "The lessee may request an explanation, review the supporting documents and dispute the inspection findings or the amount due. If any amount remains unpaid after the deadline, GoBox may demand payment and bring a civil claim before a court of competent jurisdiction under applicable law.")),
     section("overdue", t("Quá hạn & xử lý tài sản","Overdue rent & remaining goods"),
-      t("Mức phí chậm trả tiền thuê theo ngày tại thời điểm báo giá được ghi ở Điều 2. Khi tiền thuê quá hạn 1 ngày, GoBox thông báo số ngày tính phí, mức áp dụng theo thỏa thuận và số tiền trên hóa đơn. Phí này không tự động áp dụng cho hóa đơn bồi thường.",
-        "Article 2 shows the daily late rent fee at quotation. When rent is 1 day overdue, GoBox notifies the lessee of the days charged, the applicable agreed rate and the invoiced amount. This fee does not automatically apply to damage invoices."),
+      t("Mức phí chậm trả tiền thuê theo ngày tại thời điểm báo giá được ghi ở Điều 2. Từ ngày đầu tiên tiền thuê quá hạn (1 ngày sau hạn thanh toán), GoBox thông báo số ngày quá hạn, việc tạm khóa mã PIN và cách khôi phục quyền truy cập. Phí này không tự động áp dụng cho hóa đơn bồi thường.",
+        "Article 2 shows the daily late rent fee at quotation. Starting 1 day after rent is due, GoBox notifies the lessee of the number of days overdue, the temporary PIN suspension and how to restore access. This fee does not automatically apply to damage invoices."),
       t("Mỗi bên có thể đơn phương chấm dứt khi bên kia vi phạm nghiêm trọng nghĩa vụ hoặc khi có căn cứ theo thỏa thuận hoặc pháp luật. Bên chấm dứt phải thông báo cho bên kia về lý do và thời điểm chấm dứt. Hai bên phối hợp thu hồi hàng, bàn giao ô kho và quyết toán các khoản còn lại.",
         "Either party may terminate for a serious breach by the other party or on grounds permitted by the agreement or law. The terminating party must notify the other of the reason and effective date. Both parties coordinate removal of goods, handover and settlement of outstanding amounts."),
       t("Chậm thanh toán có thể phát sinh phí theo ngày. Quyền ra vào bị tạm ngưng từ ngày sau hạn thanh toán cho đến khi thanh toán đủ.","Daily late fees may apply. Access is suspended from the day after the due date until payment is settled."),

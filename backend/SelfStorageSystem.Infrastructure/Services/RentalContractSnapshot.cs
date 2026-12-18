@@ -56,6 +56,15 @@ internal static class RentalContractSnapshot
         var accepted = await db.BookingTerms.AsNoTracking().Where(t => t.ReservationId == reservationId)
             .Select(t => t.AcceptedTermsJson).SingleOrDefaultAsync(ct);
         if (accepted == null) return;
+        static Exception MissingUnit() => AppException.FromError(Error.Conflict("Reservation.MissingUnit",
+            "Chưa có ô kho hợp lệ để lập hợp đồng / A valid unit assignment is required for the contract."));
+        unitId ??= await db.UnitAllocations.AsNoTracking().Where(a => a.ReservationId == reservationId)
+            .OrderByDescending(a => a.Id).Select(a => (long?)a.StorageUnitId).FirstOrDefaultAsync(ct);
+        if (unitId == null)
+            throw MissingUnit();
+        var unit = await db.StorageUnits.AsNoTracking().Include(u => u.UnitType)
+            .SingleOrDefaultAsync(u => u.Id == unitId && u.FacilityId == agreement.FacilityId, ct)
+            ?? throw MissingUnit();
         var terms = JsonSerializer.Deserialize<JsonElement>(accepted);
         if (terms.GetProperty("policyId") is { ValueKind: JsonValueKind.Number } id && id.TryGetInt64(out var policyId))
             agreement.PolicyVersionId = policyId;
@@ -65,10 +74,6 @@ internal static class RentalContractSnapshot
             ?? await db.CustomerProfiles.AsNoTracking().Where(c => c.UserId == agreement.CustomerId)
                 .Select(c => new { c.FullName, c.User.Email, c.User.PhoneNumber, c.Address }).SingleAsync(ct);
         var facility = await db.Facilities.AsNoTracking().SingleAsync(f => f.Id == agreement.FacilityId, ct);
-        unitId ??= await db.UnitAllocations.AsNoTracking().Where(a => a.ReservationId == reservationId)
-            .OrderByDescending(a => a.Id).Select(a => (long?)a.StorageUnitId).FirstOrDefaultAsync(ct);
-        var unit = await db.StorageUnits.AsNoTracking().Include(u => u.UnitType)
-            .SingleAsync(u => u.Id == unitId && u.FacilityId == facility.Id, ct);
         var type = unit.UnitType;
         agreement.SignedAt = signedAt;
         agreement.ContractSnapshotJson = JsonSerializer.Serialize(new

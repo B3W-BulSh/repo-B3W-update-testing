@@ -42,7 +42,7 @@ Người nhận chia theo phần code mỗi người đã làm (theo bảng phâ
 | E-20 | [#31](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/31) | BE/Docs | `scripts/setup-local.ps1` trên `feat/postgres` vẫn dựng SQL Server | Tester |
 | 2.1 | [#32](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/32) | QA | Chưa có sandbox hoặc quy trình giả lập thanh toán, không test trọn được Flow 2, 3, 6, 7 | Tester |
 
-Mục mức Cao **chưa** có issue: 4.8 (5 test `Quarantine` nhóm C), 4.9 và 4.10 (chỉ còn trên `dev`, sẽ hết khi PR #1 `feat/postgres` merge).
+Mục mức Cao **chưa** có issue: 4.8 (6 test `Quarantine` nhóm C), 4.9 và 4.10 (chỉ còn trên `dev`, sẽ hết khi PR #1 `feat/postgres` merge).
 
 ## 1. Thiếu sót so với yêu cầu của giảng viên
 
@@ -86,7 +86,7 @@ Mục mức Cao **chưa** có issue: 4.8 (5 test `Quarantine` nhóm C), 4.9 và 
 | 4.5 | **Thông báo lỗi trộn tiếng Việt và tiếng Anh.** | `Domain/Errors/AuthErrors`, `RentalErrors`, `ManagerErrors`, `StaffErrors` | Thấp | **Mở** |
 | 4.6 | **Cảnh báo CS8602** khi build. | `FacilityManagerService.Agreements.cs:211` | Thấp | **Mở** (cả hai nhánh) |
 | 4.7 | **Log SQL quá nhiều khi chạy Development**: thiếu mục `Logging` trong file example. | `backend/SelfStorageSystem/appsettings.example.json` | Thấp | **Mở** (cả hai nhánh) |
-| 4.8 | **13 test tự động fail** (01/12). Chi tiết bên dưới. | `backend/SelfStorageSystem.Tests` | Cao | **Một phần**: nhóm B đã sửa; nhóm A bị loại khỏi CI (`LiveSql`); 5 test nhóm C còn trong `Quarantine` trên nhánh hiện tại |
+| 4.8 | **13 test tự động fail** (01/12). Chi tiết bên dưới. | `backend/SelfStorageSystem.Tests` | Cao | **Một phần**: nhóm B đã sửa; nhóm A bị loại khỏi CI (`LiveSql`); 6 test nhóm C vẫn fail, đang cách ly bằng `Quarantine` |
 | 4.9 | **Model EF và migration lệch nhau.** | `Infrastructure/Persistence/Migrations` | Cao | **dev: Mở** (`has-pending-model-changes` báo có thay đổi; snapshot thiếu `PricingConfig`). **pg: Đã sửa** ("No changes have been made"). CI chưa có bước kiểm tra (E-22) |
 | 4.10 | **35 trigger chỉ có trong script SQL, không có trong migration EF.** | `database/GoBox_SQLServer_CleanInstall.sql` | Cao | **dev: Mở. pg: Đã sửa**: migration `20261202091815_AddBusinessTriggers` + `Migrations/Sql` (37 trigger PL/pgSQL) |
 | 4.11 | **.NET 8 hết hỗ trợ** từ 10/11/2026. | `backend/*/*.csproj` | Thấp | **Mở**: cả 6 csproj vẫn `net8.0` |
@@ -99,15 +99,16 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 
 **Nhóm B: 4 test cũ theo mô hình 3 vai trò.** Trạng thái: **Đã sửa** (commit `3e6b0c6`, test đã đổi tên và cập nhật cho 4 vai trò).
 
-**Nhóm C: còn 5 test cách ly.** Trong 6 test ban đầu, `FacilityManagerServiceTests.GetFacilityStaffsAsync_IncludesInactiveStaff_WithUserStatusInactive` đã đạt và quay lại bộ kiểm thử chính. Bốn test nghiệp vụ và một test tích hợp có bước gọi webhook SePay vẫn mang `[Trait("Category","Quarantine")]`.
+**Nhóm C: 6 test cần xác định code sai hay test sai.** Trạng thái: **Mở**. Đang mang `[Trait("Category","Quarantine")]`; chạy `--filter Category=Quarantine` trên `feat/postgres` vẫn fail 6/6.
 
 | Test | Lỗi | Vị trí trait |
 |---|---|---|
-| `FacilityStaffServiceTests.SubmitInspectionReport_WhenDamageExceedsDeposit_ZerosOutAgreementDepositBalance` | Số dư cọc `-500000`, mong `0`. Đối chiếu số dư âm theo `DB_SCHEMA.md` và BR-FIN-02. | `FacilityStaffServiceTests.cs:992` |
-| `Cum1E2ETests.Cum1_FullFlow_RegisterProfile_ReservePay_CheckInSwapCccd_Pin_AutoTransfer_MoveOutNegativeDebt` | Webhook SePay trả `401` trong môi trường QA. Kiểm tra xác thực của test riêng với [cấu hình máy demo](qa/real-payment-demo.md#3-việc-phải-làm-trước-khi-demo). | `Cum1E2ETests.cs:35` |
-| `CustomerRentalServiceTests.ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid` | Mong `"pending"`, nhận `"synced"` | `CustomerRentalServiceTests.cs:919` |
-| `FacilityStaffServiceTests.LookupReservationsAndGetMoveOuts_FiltersByStaffFacilityAndBlocksCrossFacility` | Danh sách rỗng | `FacilityStaffServiceTests.cs:935` |
-| `FacilityStaffServiceTests.ProcessCounterCashPayout_WithMoveOutRequestIdFallback_Succeeds` | Danh sách rỗng | `FacilityStaffServiceTests.cs:1580` |
+| `FacilityStaffServiceTests.SubmitInspectionReport_WhenDamageExceedsDeposit_ZerosOutAgreementDepositBalance` | Số dư cọc `-500000`, mong `0`. Có thể là lỗi nghiệp vụ thật | `FacilityStaffServiceTests.cs:985` |
+| `Cum1E2ETests.Cum1_FullFlow_RegisterProfile_ReservePay_CheckInSwapCccd_Pin_AutoTransfer_MoveOutNegativeDebt` | API trả `500` | `Cum1E2ETests.cs:33` |
+| `CustomerRentalServiceTests.ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid` | Mong `"pending"`, nhận `"synced"` | `CustomerRentalServiceTests.cs:703` |
+| `FacilityManagerServiceTests.GetFacilityStaffsAsync_IncludesInactiveStaff_WithUserStatusInactive` | Mong 3 staff, nhận 2 | `FacilityManagerServiceTests.cs:1642` |
+| `FacilityStaffServiceTests.LookupReservationsAndGetMoveOuts_FiltersByStaffFacilityAndBlocksCrossFacility` | Danh sách rỗng | `FacilityStaffServiceTests.cs:933` |
+| `FacilityStaffServiceTests.ProcessCounterCashPayout_WithMoveOutRequestIdFallback_Succeeds` | Danh sách rỗng | `FacilityStaffServiceTests.cs:1569` |
 
 ## 5. Lỗi phát hiện từ đợt rà soát 02–03/12/2026
 

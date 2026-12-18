@@ -309,7 +309,8 @@
     - Ngay sau khi hoàn tất Check-in (`status == 'active'` và `checkedInAt != null`): **luôn hiển thị khung Mã PIN hiện tại (`keypadPin`) + nút Đổi mã PIN (`Change PIN`) ** (không còn nút QR, D16 #52)!
 - **Endpoints:**
   - `GET /api/v1/rentals/{agreementId}` chỉ trả `contractSnapshot` cho khách sở hữu hợp đồng. Schema 1 chứa `signedAt`, `signedDate`, `terms` (thời điểm, chính sách, nội dung VI/EN và bảng phí), `customer`, `lessor`, `rental`. Khi giá trị là null, chỉ hiển thị bản tra cứu lịch sử. Không lấy thông tin hồ sơ hiện tại thay cho bản gốc.
-  - `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (`inspectionId`, `summary`, `damage`, `deposit`, `photos`) cho hóa đơn bồi thường chưa tất toán. Dữ liệu cũ có thể thiếu biên bản.
+  - Khi lập hợp đồng có điều khoản đã xác nhận, nếu thiếu phân bổ ô hoặc ô không thuộc cơ sở, dịch vụ báo lỗi 409 `Reservation.MissingUnit` để tránh ghi bản lưu sai.
+  - `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (`inspectionId`, `summary`, `damage`, `deposit`, `photos`) cho hóa đơn bồi thường chưa tất toán. Nếu metadata cũ không phải JSON hợp lệ, `settlementReport` là null và thông tin công nợ vẫn được trả về.
   - `GET /api/v1/rentals/my` (`[Authorize(Roles = "Customer")]`) -> `RentalSummaryDto[]` (kèm `depositBalance`, `hasNegativeDepositDebt`, `isExpiringSoon`, `checkedInAt`).
   - `GET /api/v1/rentals/{agreementId:long}/access-credentials` (`[Authorize(Roles = "Customer")]`):
     - Chỉ cho phép khi `agreement.Status == "active"` và `agreement.CheckedInAt != null` (nếu chưa check-in trả `409 Rental.CheckInRequired`).

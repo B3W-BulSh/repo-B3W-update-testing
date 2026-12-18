@@ -387,6 +387,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                             && i.DueDate < localToday
                             && (i.TotalAmount - i.PaidAmount) > 0
                             && (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix, StringComparison.OrdinalIgnoreCase))
+                            && !i.InvoiceNo.StartsWith("INV-PEN-", StringComparison.OrdinalIgnoreCase)
                             && !i.InvoiceNo.StartsWith(TransferConstants.InvoicePrefix, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(i => i.DueDate)
                 .ThenBy(i => i.Id)

@@ -224,10 +224,18 @@ public partial class CustomerRentalService : ICustomerRentalService
             JsonElement? report = null;
             if (!string.IsNullOrWhiteSpace(metadata))
             {
-                using var document = JsonDocument.Parse(metadata);
-                var root = document.RootElement;
-                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("inspectionId", out _))
-                    report = root.Clone();
+                try
+                {
+                    using var document = JsonDocument.Parse(metadata);
+                    var root = document.RootElement;
+                    if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("inspectionId", out _))
+                        report = root.Clone();
+                }
+                catch (JsonException)
+                {
+                    // Legacy damage lines may contain free text. Keep the debt visible without a report.
+                    _logger.LogWarning("Invalid settlement metadata for invoice {InvoiceId}", penaltyInvoice?.Id);
+                }
             }
             return new RentalSummaryDto
             {

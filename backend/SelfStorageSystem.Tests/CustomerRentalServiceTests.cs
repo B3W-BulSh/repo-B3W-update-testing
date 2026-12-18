@@ -215,6 +215,13 @@ public class CustomerRentalServiceTests
         await dbContext.StorageUnits.AddRangeAsync(unit1, unit2, unit3);
         await dbContext.RentalAgreements.AddRangeAsync(activeAgreement, expiringAgreement, terminatedAgreement, otherAgreement);
         await dbContext.UnitAllocations.AddRangeAsync(alloc1, alloc2);
+        dbContext.Invoices.Add(new Invoice
+        {
+            AgreementId = activeAgreement.Id, CustomerId = customerId, InvoiceNo = "INV-PEN-legacy",
+            Currency = "VND", Status = InvoiceStatusConstants.Open, TotalAmount = 500000m,
+            InvoiceLines = { new InvoiceLine { LineType = InvoiceLineTypeConstants.Damage,
+                Description = "Door", Metadata = "legacy text" } }
+        });
         await dbContext.SaveChangesAsync();
 
         var service = CreateService(dbContext);
@@ -226,6 +233,24 @@ public class CustomerRentalServiceTests
         Assert.Contains(result, r => r.AgreementNo == "AGR-002" && r.Status == RentalAgreementStatusConstants.ExpiringSoon);
         Assert.DoesNotContain(result, r => r.AgreementNo == "AGR-003");
         Assert.DoesNotContain(result, r => r.AgreementNo == "AGR-004");
+        var legacy = Assert.Single(result, r => r.AgreementId == activeAgreement.Id);
+        Assert.Null(legacy.SettlementReport);
+        Assert.Equal(500000m, legacy.PenaltyAmount);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(999L)]
+    public async Task ContractSnapshot_RejectsMissingOrUnknownUnit(long? unitId)
+    {
+        using var db = CreateInMemoryDbContext();
+        db.BookingTerms.Add(new BookingTerms { ReservationId = 123, AcceptedTermsJson = "{}" });
+        await db.SaveChangesAsync();
+        var agreement = new RentalAgreement { ReservationId = 123, FacilityId = 1 };
+        var ex = await Assert.ThrowsAsync<AppConflictException>(() =>
+            RentalContractSnapshot.CaptureAsync(db, agreement, DateTimeOffset.UtcNow, unitId, default));
+        Assert.Equal("Reservation.MissingUnit", ex.Error.Code);
+        Assert.Null(agreement.ContractSnapshotJson);
     }
 
     [Fact]
