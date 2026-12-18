@@ -475,6 +475,7 @@
 
 - `GET /api/v1/manager/pricing/fees` và `GET /api/admin/pricing/fees` trả danh sách phân trang. Có `facilityId` thì lấy phí của cơ sở đó cùng phí toàn hệ thống. Không truyền bộ lọc phạm vi thì lấy mọi phạm vi. Khi chưa chọn cơ sở, giao diện gửi `globalOnly=true` để chỉ lấy phí toàn hệ thống. Không gửi đồng thời `globalOnly=true` và `facilityId`.
 - `PUT /api/v1/manager/pricing/fees` yêu cầu quyền BOM. Admin đơn vai trò chỉ được xem. Tài khoản kiêm BOM và Admin có thể chỉnh tại `/ops/pricing`, còn `/admin/pricing` chỉ hiển thị thông tin.
+- `PUT /api/admin/pricing/fees` nhận cùng request, trả cùng kết quả và mã lỗi như `PUT /api/v1/manager/pricing/fees`, cũng yêu cầu vai trò BOM: Admin đơn vai trò nhận 403. Giao diện không gọi route này.
 - Tạo mới bằng `createOnly: true` và bỏ `id`. Khi bỏ `createOnly` hoặc gửi `false`, API tìm theo `id` nếu có, nếu không thì theo `facilityId`, `code` chuẩn hóa và `validFrom`. Bản ghi khớp được cập nhật. Không có `id` và không khớp thì tạo mới. `facilityId: null` là phạm vi toàn hệ thống.
 - Khi chỉnh hoặc bật/tắt, gửi `id` cùng đầy đủ trường ghi. Khi chỉ đổi `isActive`, giữ nguyên giá trị và điều kiện, bỏ các trường chỉ đọc như `facilityName` và `createdAt`.
 
