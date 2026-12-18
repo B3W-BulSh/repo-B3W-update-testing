@@ -6,10 +6,10 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.14 |
-| Date | 18/12/2026 |
+| Document version | 1.15 |
+| Date | 19/12/2026 |
 | Status | Draft for review |
-| Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
+| Baseline code | branch `dev` of the monorepo (commit `c7011e0`) |
 
 ### Revision history
 
@@ -30,6 +30,7 @@
 | 1.12 | 18/12/2026 | #294. Added FR-1-16: the customer views and prints the rental agreement as a formal document, with the lessor seal shown only for paid reservations. |
 | 1.13 | 18/12/2026 | Added original agreement snapshots and historical extracts (FR-1-16a). Clarified damage liability, settlement evidence, payment deadline and civil remedies in booking section 7 and rental agreement Article 10 (FR-3-13a). |
 | 1.14 | 18/12/2026 | FR-1-16b and FR-1-16c. Added pre-payment agreement review, pricing confirmation, protection details and shared bilingual clauses. FR-4-08 and BR-REN-02 clarify zero fees without an applicable rule and remove the separate SQL surcharge. |
+| 1.15 | 19/12/2026 | #298. Updated Baseline code and section 11 traceability against `dev` (`c7011e0`): expected arrival time at booking and SePay dev simulation E2E (FR-2-01), shift UI removal (#184, FR-5-16), `/health` endpoint (NFR-24), and locked-account JWT validation (FR-8-06). |
 
 ---
 
@@ -939,21 +940,21 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). Version 1.6 updates the map and expected arrival findings against the local GoBox build on 14/12/2026. The 17/12/2026 review updates roles, pricing, vouchers and revenue for #246 with dev `095803f`. The rows Flow 4, Flow 5, Flow 7 and Non-functional were checked again on `dev` (commit `206fe44`) on 14/12/2026. ✅ done · 🟡 partial · ❌ missing. Details in [BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md) and [TESTING.md](qa/TESTING.md).
+Status of the current code (branch `dev`, commit `c7011e0`, checked 19/12/2026). ✅ done · 🟡 partial · ❌ missing. Details in [BUSINESS_RULES_ROADMAP.md](BUSINESS_RULES_ROADMAP.md) and [TESTING.md](qa/TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
 | Actors | 5 actors | ✅ | BOM is a separate role (`business_operations_manager`) with cross-facility scope. Admin reviews facility rates. Only BOM changes rates, price ranges or vouchers. |
 | Common | Account functions | 🟡 | Register + OTP, login, Google Sign-In, profile and change password exist. **Forgot/reset password (FR-C-04) is missing**: no API endpoint, and the "Forgot password?" button on the login page does nothing. |
-| Flow 1 | Reservation | 🟡 | Expected arrival time at booking is pending (FR-2-01). Works up to payment; end-to-end test blocked until a SePay sandbox / test webhook exists. Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
+| Flow 1 | Reservation | 🟡 | Expected arrival time at booking is implemented (FR-2-01, `#booking-arrival-time`). Payment works with SePay QR and is covered end-to-end via the Development-only SePay simulate endpoint (`flow1-booking-payment.spec.js`). Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
 | Flow 2 | Check-in & handover | 🟡 | Local change #215 replaces check-in QR with a short-lived code and manual fallback. Staff still verify the original document and inspect the unit. Expected arrival is advisory. Local change #211 checks current staff eligibility at assignment and handover, preserving the original expected arrival time. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, fee catalog (late fee defaults to zero without a rule), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). See FR-4-02, FR-4-12 and FR-4-15 to FR-4-16 for the remaining scope. Revenue is partially implemented (FR-4-10, #167). Compensation payouts are pending FR-7-16. Revenue filters and the 12-month trend are available (FR-4-11). |
-| Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Shift screens still exist and must be removed (FR-5-16); automatic tasks, the 21:00 due time and the 30-day assignment window are missing (FR-5-09, FR-5-10, FR-5-15). The FM assigns check-ins and move-outs (FR-5-14). The FM has read-only access to facility rates (FR-5-05). Missing: unit schedule (FR-5-18), affected bookings when a unit goes to maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). Staff daily list is not filtered by day (FR-5-13). |
+| Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard exist. Manager and staff shift routes and roster UI were removed (#184, FR-5-16); the staff weekly schedule shows tasks, while historical shift records remain in DB/code. Persistent auto-created tasks, the +24h fallback on legacy ticket assignment, the 30-day assignment window and a dedicated my-tasks filter remain open (FR-5-09, FR-5-10, FR-5-13, FR-5-15). The FM assigns check-ins and move-outs (FR-5-14) and has read-only access to facility rates (FR-5-05). Missing/partial: unit schedule (FR-5-18), affected future bookings/transfers on maintenance (FR-5-19), facility report and export (FR-5-20), staff deactivation guard (FR-5-21). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. The booking premium and its cancellation refund are implemented (BR-INS-06). Compensation claims remain planned (FR-7-12 to FR-7-18). |
-| Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22. Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL), NFR-24 (no health endpoint). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |
-| Admin | Accounts, roles, logs | 🟡 | Users, roles, facility assignment, audit logs, login history exist. **Locked accounts keep working sessions (FR-8-06)**: JWT validation does not check user status, so a locked user's existing token stays valid until it expires (up to 8 hours). |
+| Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-21, NFR-22, NFR-24 (`/health` in `Program.cs`). Not met: NFR-15 (no login attempt limit), NFR-20 (uploaded files public by URL). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |
+| Admin | Accounts, roles, logs | ✅ | Users, roles, facility assignment, audit logs, login history exist. Locked accounts are rejected on login and on existing JWTs via `OnTokenValidated` in `Program.cs` (FR-8-06). |
 
 ---
 
