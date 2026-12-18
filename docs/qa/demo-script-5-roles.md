@@ -1,16 +1,18 @@
-# Kịch bản Demo 5 Vai Trò & Câu Trả Lời Hội Đồng (#244)
+# Kịch bản Demo 5 Vai Trò & Câu Trả Lời Hội Đồng
 
-**Liên kết tài liệu:** [SRS.md](../SRS.md) · [database/README.md](../../database/README.md) · [real-payment-demo.md](../qa/real-payment-demo.md)
+**Liên kết tài liệu:** [SRS.md](../SRS.md) · [database/README.md](../../database/README.md) · [real-payment-demo.md](real-payment-demo.md)
 
 ---
 
 ## 1. Chuẩn bị môi trường & Khớp cụm cơ sở (`FB14`)
 
-Trước khi chạy demo, chạy script đồng bộ database chuẩn của nhóm:
+Trước khi chạy demo, dựng database demo riêng có dữ liệu vận hành mẫu. Không chạy `-SeedOperationalFlows` trên `GoBox` vì script ghi đè trạng thái ô ([database/README.md](../../database/README.md), [AGENTS.md](../../AGENTS.md) mục 1):
 
 ```powershell
-.\scripts\sync-team-db.ps1 -SeedOperationalFlows
+.\scripts\sync-team-db.ps1 -DatabaseName GoBox_Demo -Fresh -SeedOperationalFlows
 ```
+
+Sau đó trỏ `DefaultConnection` của máy demo sang `GoBox_Demo`.
 
 Để tránh lệch dữ liệu khi chuyển màn hình giữa Customer, Staff và Facility Manager (`FB14`), toàn bộ phần demo live Flow 1–3 chạy thống nhất trên **cùng cụm cơ sở `HCM-TD` (`Kho Lê Lợi - Chi nhánh Thủ Đức`)**:
 
