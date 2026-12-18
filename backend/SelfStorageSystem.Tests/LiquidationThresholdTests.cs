@@ -350,7 +350,7 @@ public class LiquidationConcurrencyTests(SqlServerCleanInstallFixture fixture) :
                 VALUES(@code,@customer,@agreement,@start,@due,900000,900000,'overdue');
                 """);
             db.ChangeTracker.Clear();
-            await new StorageLifecycleService(db).RunCycleAsync();
+            await new StorageLifecycleService(db, clock: app.Desk).RunCycleAsync();
             db.ChangeTracker.Clear();
             var agreement = await db.RentalAgreements.AsNoTracking().SingleAsync(x => x.AgreementNo == key);
             Assert.Equal("defaulted", agreement.Status);
