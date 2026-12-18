@@ -3,7 +3,7 @@ import { GoodsSummary } from "../components/BookingGoods";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Printer, RefreshCw, Clock, User, Building2, Boxes, Receipt } from "lucide-react";
+import { ArrowLeft, Eye, RefreshCw, Clock, User, Building2, Boxes, Receipt } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { formatVnd } from "../lib/utils";
 
@@ -67,7 +67,7 @@ export default function ManagerAgreementDetailPage() {
   const navigate = useNavigate();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
-  const [showContract, setShowContract] = useState(true);
+  const [showContract, setShowContract] = useState(false);
   const loading = result?.id !== id || result?.attempt !== attempt;
   const agreement = result?.agreement;
   const error = result?.error;
@@ -116,7 +116,7 @@ export default function ManagerAgreementDetailPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
 
       {/* Top Action Bar (Screen Only) */}
-      <div className="screen-only flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
           <Link
             to="/manager/agreements"
@@ -160,8 +160,8 @@ export default function ManagerAgreementDetailPage() {
             onClick={() => setShowContract(true)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
           >
-            <Printer size={15} />
-            <span>{lang === "vi" ? "Xem và in hợp đồng" : "View and print agreement"}</span>
+            <Eye size={15} />
+            <span>{lang === "vi" ? "Xem hợp đồng" : "View agreement"}</span>
           </button>
         </div>
       </div>
@@ -172,7 +172,7 @@ export default function ManagerAgreementDetailPage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-8">
         <h2>{lang === "vi" ? "Thông tin vận hành hiện tại" : "Current operational details"}</h2>
         {/* 1. Mốc thời gian & Ngày giờ chi tiết (Milestones & Timestamps) */}
-        <section className="page-break-inside-avoid">
+        <section>
           <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <Clock size={16} className="text-blue-600" />
             <span>{t("fm.agreement_dates_and_term")}</span>
@@ -226,7 +226,7 @@ export default function ManagerAgreementDetailPage() {
         <GoodsSummary categories={agreement.goodsCategories} description={agreement.goodsDescription} />
 
         {/* 2. Điều I: Thông tin các bên ký kết (Hai bên tham gia hợp đồng) */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               01
@@ -317,7 +317,7 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 3. Điều II: Quy cách Ô kho thuê & Thông số kỹ thuật */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               02
@@ -371,7 +371,7 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 4. Điều III: Điều khoản tài chính, Tiền cọc & Lịch sử hóa đơn */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               03
@@ -467,7 +467,7 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 5. Điều IV: Danh mục hàng hóa ký gửi & Tài sản lưu kho */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               04

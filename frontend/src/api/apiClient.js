@@ -55,6 +55,7 @@ apiClient.interceptors.response.use(
         errorMessage = apiResponse?.title || error.message || "An unexpected error occurred.";
       }
 
+      const failure = { status, message: errorMessage, raw: response.data };
       // A 401 from login/register/OTP means "wrong credentials", not "session expired":
       // let the caller show the message instead of clearing the session and redirecting.
       const isAuthEndpoint = /\/v1\/auth\/(login|register|verify-otp|resend-otp|google-login)/.test(error.config?.url || "");
@@ -63,7 +64,7 @@ apiClient.interceptors.response.use(
         // Ignore late responses from requests belonging to a previous session.
         const token = sessionStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) || localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
         const sent = error.config?.headers?.Authorization;
-        if (sent && sent !== `Bearer ${token}`) return Promise.reject(error);
+        if (sent && sent !== `Bearer ${token}`) return Promise.reject(failure);
         const previousUser = sessionStorage.getItem(STORAGE_KEYS.CURRENT_USER) || localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
         sessionStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
         sessionStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
@@ -90,11 +91,7 @@ apiClient.interceptors.response.use(
         console.warn("Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau giây lát (429 Rate Limit).");
       }
 
-      return Promise.reject({
-        status,
-        message: errorMessage,
-        raw: response.data,
-      });
+      return Promise.reject(failure);
     }
 
     return Promise.reject({

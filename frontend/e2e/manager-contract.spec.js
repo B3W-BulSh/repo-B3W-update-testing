@@ -21,6 +21,10 @@ test("Manager prints archived clauses and sees a historical extract for legacy r
   }}}));
   await signInViaApi(page, request, manager.email, "/manager/agreements/98765");
   const paper = page.getByTestId("rental-contract");
+  const open = page.getByRole("button", {name: /Xem hợp đồng|View agreement/});
+  await expect(open).toBeVisible();
+  await expect(paper).toHaveCount(0);
+  await open.click();
   await expect(paper).toContainText("Nội dung lưu tại thời điểm ký");
   await expect(paper).toContainText("Khách lúc ký");
   await expect(paper.locator(".rc-seal")).toBeVisible();
@@ -30,6 +34,7 @@ test("Manager prints archived clauses and sees a historical extract for legacy r
   await page.emulateMedia({media:"screen"});
   legacy = true;
   await page.reload();
+  await open.click();
   await expect(paper).toContainText("Bản tra cứu hợp đồng cũ");
   await expect(paper).toContainText("1.000.000 đồng");
   await expect(paper).not.toContainText("Nội dung lưu tại thời điểm ký");

@@ -157,8 +157,11 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
               setFilter(next);
               if (next && !slice.some(u => u.physicalStatus === next)) {
                 const match = fixed.find(u => u.physicalStatus === next);
-                setPage(match ? Math.floor(match.mapSlot / capacity)
-                  : fixedPages + Math.floor(sorted.findIndex(u => u.physicalStatus === next) / capacity));
+                if (match) setPage(Math.floor(match.mapSlot / capacity));
+                else {
+                  const idx = sorted.findIndex(u => u.physicalStatus === next);
+                  if (idx >= 0) setPage(fixedPages + Math.floor(idx / capacity));
+                }
               }
             }}>
             <i style={{ background: color(key) }} />

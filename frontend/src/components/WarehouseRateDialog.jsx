@@ -4,6 +4,7 @@ import { buildReplaceRatePayload, findEffectivePriceRange, rateErrorText } from 
 
 export default function WarehouseRateDialog({ facility, type, today, lang, l, money, onClose, onSaved }) {
   const dialog = useRef(null);
+  const [loadError, setLoadError] = useState(null);
   const [ranges, setRanges] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -13,9 +14,9 @@ export default function WarehouseRateDialog({ facility, type, today, lang, l, mo
     let active = true;
     managerService.getPriceRanges().then(data => {
       if (active) setRanges(data);
-    }).catch(e => { if (active) setError(rateErrorText(e, undefined, lang)); });
+    }).catch(e => { if (active) setLoadError(e); });
     return () => { active = false; el.close(); };
-  }, [lang]);
+  }, []);
   const range = findEffectivePriceRange(ranges, type.id, today);
   async function submit(e) {
     e.preventDefault();
@@ -44,6 +45,7 @@ export default function WarehouseRateDialog({ facility, type, today, lang, l, mo
       <label>{l("Tiền thuê / tháng (₫)","Monthly rent (VND)")}<input name="monthlyRate" type="number" min="1" required /></label>
       <label>{l("Tiền cọc (₫)","Deposit (VND)")}<input name="depositAmount" type="number" min="0" placeholder={l("Theo chính sách cọc","Use deposit policy")} /></label>
       <label>{l("Phí đặt chỗ (₫)","Booking fee (VND)")}<input name="bookingFee" type="number" min="0" defaultValue="0" /></label>
+      {loadError && <p role="alert">{rateErrorText(loadError, undefined, lang)}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="wb-actions">
         <button type="button" disabled={saving} onClick={onClose}>{l("Hủy","Cancel")}</button>

@@ -20,13 +20,30 @@ internal record WarehouseLayout(long?[][] Published, long?[][]? Draft, Guid Vers
 {
     internal const string Key = "GB3D-PLAN-V1";
     internal const int Capacity = 12;
+    internal const int MaxZones = 2;
 
     internal static async Task<WarehouseLayout?> FindAsync(SelfStorageDbContext db, long id, CancellationToken ct)
     {
         var json = await db.FacilityAreas.AsNoTracking()
             .Where(a => a.FacilityId == id && a.Code == Key && a.AreaType == "section")
             .Select(a => a.MapMetadata).SingleOrDefaultAsync(ct);
-        return json == null ? null : JsonSerializer.Deserialize<WarehouseLayout>(json);
+        if (json is null) return null;
+        try
+        {
+            var layout = JsonSerializer.Deserialize<WarehouseLayout>(json);
+            if (layout?.Published is null ||
+                layout.Published.Any(zone => zone is not { Length: Capacity }) ||
+                layout.Draft?.Any(zone => zone is not { Length: Capacity }) == true)
+                throw new JsonException();
+            var ids = layout.Published.SelectMany(zone => zone).OfType<long>();
+            if (ids.Distinct().Count() != ids.Count()) throw new JsonException();
+            return layout;
+        }
+        catch (JsonException)
+        {
+            throw AppException.FromError(Error.Conflict("Layout.InvalidMetadata",
+                "Dữ liệu mặt bằng không hợp lệ. Vui lòng liên hệ quản trị viên để kiểm tra."));
+        }
     }
 
     internal Dictionary<long, int> Positions() => Published.SelectMany(z => z)
@@ -80,6 +97,9 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
 
     public async Task<WarehousePlan> SaveAsync(long facilityId, WarehouseEdit edit, long actor, bool publish, CancellationToken ct)
     {
+        if (edit.Zones is { Length: > WarehouseLayout.MaxZones })
+            throw Invalid($"Mỗi cơ sở có tối đa {WarehouseLayout.MaxZones} khu, kể cả khu nháp.");
+
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         // Serialize edits to one facility before reading its revision.

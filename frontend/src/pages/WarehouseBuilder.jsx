@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { Boxes, Check, Copy, Eraser, LockKeyhole, Plus, RotateCcw, Save, WandSparkles } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
@@ -69,6 +69,8 @@ export default function WarehouseBuilder({ readOnly = false, staffFacility }) {
   </section>;
 }
 
+const MAX_ZONES = 2;
+
 function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setBusy }) {
   const [history, setHistory] = useState([]);
   const [rateType, setRateType] = useState(null);
@@ -116,18 +118,20 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
     setError("");
     go(previous.z);
   }
+  const undoFromKeyboard = useEffectEvent(undo);
+  const canUndo = !!previous && !busy && !readOnly && !rateType;
   useEffect(() => {
-    if (!previous || busy || readOnly || rateType) return;
+    if (!canUndo) return;
     const keydown = e => {
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
           e.key.toLowerCase() !== "z" || e.target.isContentEditable ||
           e.target.closest?.("input,textarea,select,dialog")) return;
       e.preventDefault();
-      undo();
+      undoFromKeyboard();
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  });
+  }, [canUndo]);
 
   if (!plan) return error ? <p role="alert">{error}</p> : <p>{l("Đang tải mặt bằng…","Loading layout…")}</p>;
   if (!zones.length) return <p>{l("Chưa có khu đã xuất bản.","No published zones yet.")}</p>;
@@ -225,7 +229,10 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
     <div className="wb-bar">
       <div className="wb-zones">
         {zones.map((row,i) => <button key={i} aria-pressed={z===i} onClick={() => go(i)}>{zoneName(i)} · {row.filter(Boolean).length}/12</button>)}
-        {!readOnly && <button onClick={() => { edit([...zones,blankZone()]); go(zones.length); }}><Plus/>{l("Thêm khu","Add zone")}</button>}
+        {!readOnly && <button disabled={zones.length >= MAX_ZONES || busy}
+          onClick={() => { edit([...zones,blankZone()]); go(zones.length); }}>
+          <Plus/>{zones.length >= MAX_ZONES ? l("Tối đa 2 khu","2-zone limit") : l("Thêm khu","Add zone")}
+        </button>}
       </div>
       {!readOnly && <div className="wb-actions">
         <button title="Ctrl+Z" disabled={!previous} onClick={undo}><RotateCcw/>{l("Hoàn tác","Undo")}</button>
@@ -252,7 +259,7 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
           {[["manual",l("Từng ô","Manual"),Boxes],["quick",l("Tạo nhanh","Generate"),WandSparkles],["copy",l("Sao chép","Copy"),Copy]].map(([key,text,Icon]) =>
             <button key={key} aria-pressed={mode===key} onClick={() => setMode(key)}><Icon/>{text}</button>)}
         </div>
-        {!free ? <p><LockKeyhole/> {l("Khu đã đủ 12 ô. Thêm khu để mở rộng.","All slots are published. Add a zone to expand.")}</p> : mode === "copy" ? <>
+        {!free ? <p><LockKeyhole/> {zones.length >= MAX_ZONES ? l("Khu đã đủ 12 ô. Mỗi cơ sở tối đa 2 khu.","All slots are published. Maximum 2 zones per facility.") : l("Khu đã đủ 12 ô. Thêm khu để mở rộng.","All slots are published. Add a zone to expand.")}</p> : mode === "copy" ? <>
           <label>{l("Cơ sở nguồn","Source facility")}
             <select value={source} onChange={e => {setSource(e.target.value); setSourceZ(0); setCopyData(null);}}>
               {facilities.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}

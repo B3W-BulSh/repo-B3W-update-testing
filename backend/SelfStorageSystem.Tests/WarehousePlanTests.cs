@@ -55,6 +55,19 @@ public class WarehousePlanTests
         zone[11] = null;
         await Assert.ThrowsAsync<AppValidationException>(() =>
             service.SaveAsync(1, new(expanded.Revision, [zone]), 10, true, default));
+        zone[11] = 1;
+        foreach (var publish in new[] { false, true })
+            await Assert.ThrowsAsync<AppValidationException>(() =>
+                service.SaveAsync(1, new(expanded.Revision, [zone, zone, zone]), 10, publish, default));
         Assert.Equal(2, await db.StorageUnits.CountAsync());
+        var two = await service.SaveAsync(1, new(expanded.Revision, [zone, zone]), 10, true, default);
+        Assert.Equal(2, two.Published.Length);
+        var section = await db.FacilityAreas.SingleAsync(a => a.Code == "GB3D-PLAN-V1");
+        foreach (var invalid in new[] { "{", "null", "{}", "{\"Published\":[null]}" })
+        {
+            section.MapMetadata = invalid;
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<AppConflictException>(() => service.ReadAsync(1, true, default));
+        }
     }
 }

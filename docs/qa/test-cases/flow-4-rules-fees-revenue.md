@@ -29,7 +29,7 @@
 
 | ID | Tình huống | Thao tác và kết quả mong đợi |
 |---|---|---|
-| TC-F4-13 | Thủ công và hoàn tác | Thêm khu 12 vị trí. Đặt, thay, gỡ loại kho. Ctrl+Z khôi phục từng bước. Ô đã công bố giữ nguyên. |
+| TC-F4-13 | Thủ công và hoàn tác | Thêm khu thứ hai với 12 vị trí. Nút thêm bị khóa. Gửi 3 khu qua API lưu nháp và xuất bản đều bị từ chối, dữ liệu cũ giữ nguyên. Đặt, thay, gỡ loại kho. Ctrl+Z khôi phục từng bước. Ô đã công bố giữ nguyên. |
 | TC-F4-14 | Tạo nhanh và sao chép | Tạo theo số lượng tối đa bằng số vị trí còn trống. Chép sang khu mới chỉ giữ loại và vị trí, dùng mã và giá cơ sở đích. |
 | TC-F4-15 | Giá còn thiếu | Thử xuất bản khi chưa có giá, đặt giá ngoài khung rồi giá hợp lệ. Chỉ giá hợp lệ được lưu. Kiểm tra doanh thu cập nhật, không ghi đè giá do phiên khác vừa tạo. |
 | TC-F4-16 | Xóa bản nháp | Lưu nháp và tải lại. Hủy xác nhận phải giữ bản nháp. Xác nhận xóa rồi tải lại, đối chiếu giá và ô đã công bố. Phiên cũ nhận 409. |

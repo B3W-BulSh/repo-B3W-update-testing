@@ -35,6 +35,7 @@ test("BOM sets a missing rate, undoes edits and discards only draft units", asyn
   await publish.click();
   await expect(slot).toHaveAttribute("data-live", "true");
   await board.locator(".wb-zones button").last().click();
+  await expect(board.getByRole("button", {name: /Tối đa 2 khu|2-zone limit/})).toBeDisabled();
   await board.locator(".wb-modes button").last().click();
   await board.locator("aside .wb-primary").click();
   await expect(slot).toContainText("STD-S");
