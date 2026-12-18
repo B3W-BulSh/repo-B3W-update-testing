@@ -1,3 +1,4 @@
+import os from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 import { SITE_URL } from "./e2e/fixtures/env.js";
 
@@ -7,13 +8,17 @@ import { SITE_URL } from "./e2e/fixtures/env.js";
 const API_TESTS = /[\\/]api[\\/].*\.spec\.js$/;
 const argv = process.argv.join(" ");
 const apiOnly = /--project[= ]api(\s|$)/.test(argv);
+// Local runs: half the logical CPUs, at most 4. On a cold Vite, 16 workers (32-thread machine) made a
+// different test time out on each run (#269); 4 workers passed. A small machine keeps its lower default.
+const cpuCount = typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length;
+const LOCAL_WORKERS = Math.min(4, Math.max(1, Math.floor(cpuCount / 2)));
 
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : 4,
+  workers: process.env.CI ? 1 : LOCAL_WORKERS,
   reporter: [["html", { open: "never" }], ["list"]],
   globalSetup: "./e2e/global-setup.js",
   use: {
