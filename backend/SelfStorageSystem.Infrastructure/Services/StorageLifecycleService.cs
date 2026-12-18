@@ -369,7 +369,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .Include(a => a.MoveOutRequest)
             .Where(a => a.Status == RentalAgreementStatusConstants.Active
                         || a.Status == RentalAgreementStatusConstants.ExpiringSoon
-                        || a.Status == RentalAgreementStatusConstants.Overdue)
+                        || a.Status == RentalAgreementStatusConstants.Overdue
+                        || a.Status == "defaulted")
             .OrderBy(a => a.EndDate)
             .ThenBy(a => a.Id)
             .Take(100)
@@ -454,7 +455,37 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
 
             if (unpaidPastDue.Count == 0)
+            {
+                if (ag.Status is RentalAgreementStatusConstants.Overdue or "defaulted")
+                {
+                    var hasAnyUnpaidDebt = ag.Invoices.Any(i =>
+                        i.Status is InvoiceStatusConstants.Open or InvoiceStatusConstants.PartiallyPaid or InvoiceStatusConstants.Overdue
+                        && (i.TotalAmount - i.PaidAmount) > 0m);
+
+                    if (!hasAnyUnpaidDebt)
+                    {
+                        ag.Status = ag.EndDate >= localToday && ag.EndDate <= localToday.AddDays(7)
+                            ? RentalAgreementStatusConstants.ExpiringSoon
+                            : RentalAgreementStatusConstants.Active;
+                        ag.UpdatedAt = now;
+
+                        foreach (var openCase in ag.DelinquencyCases.Where(c => c.ResolvedAt == null))
+                        {
+                            openCase.Status = DelinquencyCaseStatusConstants.Cured;
+                            openCase.ResolvedAt = now;
+                        }
+
+                        foreach (var cred in ag.AccessCredentials.Where(c => c.Status == CredentialStatusConstants.Suspended))
+                        {
+                            cred.Status = CredentialStatusConstants.Active;
+                            cred.RevokedAt = null;
+                        }
+
+                        await _db.SaveChangesAsync(cancellationToken);
+                    }
+                }
                 continue;
+            }
 
             foreach (var inv in unpaidPastDue.Where(i => i.Status == InvoiceStatusConstants.Open && i.DueDate < localToday))
             {
@@ -593,9 +624,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            // > 30 days overdue -> transition to defaulted + termination_started
-            var overdueFromEndDays = Math.Max(daysPastDue, localToday.DayNumber - ag.EndDate.DayNumber);
-            if (overdueFromEndDays > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
+            // > default_after_days (default 30) overdue -> transition to defaulted + termination_started
+            if (daysPastDue > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
             {
                 ag.Status = "defaulted";
                 ag.UpdatedAt = now;
@@ -607,7 +637,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     ActionType = DelinquencyActionTypeConstants.TerminationStarted,
                     Details = JsonSerializer.Serialize(new
                     {
-                        note = $"Agreement transitioned to defaulted after {overdueFromEndDays} days overdue.",
+                        note = $"Agreement transitioned to defaulted after {daysPastDue} days overdue.",
                         system = true
                     }),
                     PerformedBy = null,

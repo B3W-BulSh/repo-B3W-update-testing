@@ -1141,6 +1141,14 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             .Include(d => d.Agreement)
 
+                .ThenInclude(a => a.Facility)
+
+            .Include(d => d.Agreement)
+
+                .ThenInclude(a => a.Invoices)
+
+            .Include(d => d.Agreement)
+
                 .ThenInclude(a => a.Customer)
 
                     .ThenInclude(c => c.User)
@@ -1164,6 +1172,23 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
         var now = DateTimeOffset.UtcNow;
+        var facilityTz = TimeZoneHelper.ResolveTimeZone(cases.FirstOrDefault()?.Agreement.Facility?.Timezone);
+        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, facilityTz).DateTime);
+        var (_, defaultAfterDays) = await LiquidationEligibilityHelper.LoadOverduePolicyAsync(
+            _dbContext, localToday, cancellationToken);
+
+        var customerIds = cases.Select(c => c.Agreement.CustomerId).Distinct().ToList();
+        var overdueNotices = customerIds.Count == 0
+            ? new List<Notification>()
+            : await _dbContext.Notifications
+                .AsNoTracking()
+                .Where(n => customerIds.Contains(n.UserId)
+                            && n.TemplateCode == LiquidationEligibilityHelper.OverdueNoticeTemplateCode
+                            && n.Status == "sent"
+                            && n.SentAt != null
+                            && n.DeduplicationKey != null
+                            && n.DeduplicationKey.StartsWith("overdue-cust-"))
+                .ToListAsync(cancellationToken);
 
         var result = cases.Select(d =>
         {
@@ -1172,6 +1197,12 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ?? d.Agreement.UnitAllocations.OrderByDescending(u => u.Id).FirstOrDefault();
             var isResolved = string.Equals(d.Status, DelinquencyCaseStatusConstants.Cured, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(d.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase);
+            var canLiquidate = !isResolved && LiquidationEligibilityHelper.IsEligible(
+                d.Agreement,
+                localToday,
+                facilityTz,
+                defaultAfterDays,
+                overdueNotices);
 
             return new ManagerDelinquencyCaseDto
             {
@@ -1194,6 +1225,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ResolvedAt = d.ResolvedAt,
 
                 Notes = d.Notes,
+                CanLiquidate = canLiquidate,
 
                 Actions = d.DelinquencyActions
 

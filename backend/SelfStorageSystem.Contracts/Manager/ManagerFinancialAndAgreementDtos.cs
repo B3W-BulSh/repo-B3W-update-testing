@@ -223,6 +223,7 @@ public class ManagerDelinquencyCaseDto
     public DateTimeOffset GraceEndsAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
     public string? Notes { get; set; }
+    public bool CanLiquidate { get; set; }
     public List<ManagerDelinquencyActionDto> Actions { get; set; } = new();
 }
 

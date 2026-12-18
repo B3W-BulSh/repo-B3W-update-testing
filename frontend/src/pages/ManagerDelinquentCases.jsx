@@ -404,7 +404,7 @@ function ManagerDelinquentCases() {
                 </span>
               </button>
 
-              {item.status !== "cured" && item.status !== "waived" && (
+              {Boolean(item.canLiquidate) && (
                 <button
                   type="button"
                   onClick={() => {
