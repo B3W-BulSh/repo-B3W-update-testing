@@ -232,4 +232,21 @@ public class Flow4VoucherTests
         Assert.Equal("CG_3M_20", quote.AppliedPromotionCode);
         Assert.Equal(200_000m, quote.DiscountAmount);
     }
+
+    [Fact]
+    public async Task GetPromotionsAsync_HugePageNumber_ClampsWithoutOverflow()
+    {
+        await using var db = CreateDbContext();
+        var sut = new BusinessOperationsService(db);
+
+        var result = await sut.GetPromotionsAsync(new OperationsPromotionQueryParameters
+        {
+            PageNumber = int.MaxValue,
+            PageSize = 20
+        });
+
+        Assert.Equal(int.MaxValue / 20, result.PageNumber);
+        Assert.Equal(20, result.PageSize);
+        Assert.Empty(result.Items);
+    }
 }

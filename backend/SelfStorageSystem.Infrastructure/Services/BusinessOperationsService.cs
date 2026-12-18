@@ -307,10 +307,13 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (query.EffectiveAt.HasValue)
             rows = rows.Where(p => p.ValidFrom <= query.EffectiveAt && p.ValidTo >= query.EffectiveAt);
         var ordered = rows.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id);
-        var pageNumber = query.PageNumber <= 0 ? OperationsConstants.DefaultPageNumber : query.PageNumber;
         var pageSize = query.PageSize <= 0
             ? OperationsConstants.DefaultPageSize
             : Math.Min(query.PageSize, OperationsConstants.MaxPageSize);
+        var pageNumber = Math.Clamp(
+            query.PageNumber <= 0 ? OperationsConstants.DefaultPageNumber : query.PageNumber,
+            1,
+            int.MaxValue / pageSize);
         var totalCount = await ordered.CountAsync(ct);
         var entities = await ordered.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var promoIds = entities.Select(p => p.Id).ToList();
