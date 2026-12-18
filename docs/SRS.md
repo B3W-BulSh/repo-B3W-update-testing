@@ -545,7 +545,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 | ID | Requirement | Code |
 |---|---|---|
-| FR-7-01 | The customer shall create a support ticket for one of their own agreements that is active, overdue or waiting for move-out. General questions go to the hotline. The description has 10–1000 characters; photos can be attached. | ◐ `CreateTicketAsync` exists. Agreement status check and length limits not verified |
+| FR-7-01 | The customer shall create a support ticket for one of their own agreements that is active, overdue or waiting for move-out. General questions go to the hotline. The description has 10–1000 characters; photos can be attached. | ✅ `CreateTicketAsync` validates description length (10–1000) and allowed agreement statuses |
 | FR-7-02 | Ticket categories: lock or access problem, security, facility damage, cleaning, goods damage, goods loss, payment, other. Lock, security, goods damage and goods loss are **urgent**. An urgent ticket creates an urgent support task that is shown first to staff. | ○ Categories and urgent task to be confirmed |
 | FR-7-03 | Staff and the FM shall create tickets for problems found on site (lost key, broken lock, damaged unit, security incident, problem at check-in). | ✅ `facilities/{id}/tickets`, `CreateCheckInIncidentTicketAsync` |
 | FR-7-04 | The FM shall assign a ticket to a staff member. Staff may also take an open ticket of their facility. | ✅ `tickets/{id}/assign-staff`, `AssignTicketToMeAsync` |
@@ -765,7 +765,7 @@ Other status sets: **invoice** `draft, open, partially_paid, paid, overdue, void
 
 ## 7. Data requirements
 
-Main entities (the code has 59 entity classes, see [DB_SCHEMA.md](DB_SCHEMA.md); the 59th, `AuthorizedAccessMember`, is left over from the removed unit-sharing feature and is not used by any requirement):
+Main entities (the code has 62 entity classes across 61 core tables, see [DB_SCHEMA.md](DB_SCHEMA.md); `AuthorizedAccessMember` is left over from the removed unit-sharing feature and is not used by any requirement):
 
 | Group | Entities |
 |---|---|
