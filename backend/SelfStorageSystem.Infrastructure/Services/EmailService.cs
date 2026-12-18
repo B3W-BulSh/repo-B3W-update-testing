@@ -23,23 +23,6 @@ public class EmailService : IEmailService
         _environment = environment;
     }
 
-    private static bool IsConfiguredValue(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return false;
-        var trimmed = value.Trim();
-        if (trimmed.StartsWith('<') && trimmed.EndsWith('>')) return false;
-        if (trimmed.Contains("__SET_", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Contains("GENERATED_BY_SETUP_SCRIPT", StringComparison.OrdinalIgnoreCase))
-            return false;
-        return true;
-    }
-
-    private bool HasSmtpCredentials =>
-        IsConfiguredValue(_mailSettings.Host) &&
-        IsConfiguredValue(_mailSettings.Username) &&
-        IsConfiguredValue(_mailSettings.Password);
-
     public async Task SendOtpEmailAsync(
         string toEmail,
         string fullName,
@@ -47,7 +30,7 @@ public class EmailService : IEmailService
         int expiryMinutes,
         CancellationToken cancellationToken = default)
     {
-        if (!HasSmtpCredentials)
+        if (!_mailSettings.HasSmtpCredentials())
         {
             if (_environment?.IsDevelopment() == true)
             {
@@ -144,7 +127,7 @@ public class EmailService : IEmailService
         string htmlBody,
         CancellationToken cancellationToken = default)
     {
-        if (!HasSmtpCredentials)
+        if (!_mailSettings.HasSmtpCredentials())
         {
             _logger.LogWarning("[DEV EMAIL] SMTP is not configured; skipped sending '{Subject}' to {Email}.", subject, toEmail);
             return;

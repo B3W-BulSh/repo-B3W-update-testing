@@ -39,7 +39,7 @@ public class AuthController : ControllerBase
 
     private string? GetDevOtpIfSmtpMissing(string email)
     {
-        var smtpMissing = string.IsNullOrWhiteSpace(_mailSettings.Username) || string.IsNullOrWhiteSpace(_mailSettings.Password);
+        var smtpMissing = !_mailSettings.HasSmtpCredentials();
         return _hostEnvironment?.IsDevelopment() == true && smtpMissing ? _otpService?.PeekOtp(email) : null;
     }
 
