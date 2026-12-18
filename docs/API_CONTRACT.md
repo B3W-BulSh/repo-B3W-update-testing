@@ -120,13 +120,23 @@
     "discountAmount": 150000,
     "vatRatePercent": 10,
     "taxAmount": 140000,
+    "dailyLateFee": 0,
     "firstPaymentAmount": 3040000,
     "totalContractAmount": 6040000,
     "appliedPromotionCode": "WELCOME10"
   }
   ```
 
+- `dailyLateFee` là phí chậm trả tiền thuê mỗi ngày theo biểu phí của cơ sở tại ngày báo giá. Giá trị bằng 0 khi không có quy tắc áp dụng.
+
 ### `3.4` `POST /api/v1/reservations` — `[Authorize(Roles = "Customer")]`
+
+- Khi xác nhận bản xem trước, gửi cả ba trường sau trong `POST /api/v1/reservations`.
+  - `acceptedTermsVersion` là phiên bản nội dung đã đọc (tối đa 50 ký tự).
+  - `acceptedContract` chứa `monthlyRate`, `deposit`, `premium`, `dailyLateFee`, `firstPayment`, tương ứng với `baseMonthlyRate`, `depositAmount`, `insuranceAmount`, `dailyLateFee`, `firstPaymentAmount` của báo giá.
+  - `acceptedPlans` là toàn bộ danh mục gói bảo hiểm đã hiển thị, sắp theo hạn mức tăng dần. Mỗi phần tử có `code`, `label`, `fee`, `limit`.
+- Nếu chỉ gửi một phần hoặc dữ liệu không khớp khi máy chủ đối chiếu, API trả 409 `Reservation.TermsChanged`. Tải lại báo giá, danh mục và điều khoản để khách xác nhận lại. Nếu cả ba trường đều thiếu hoặc null, máy khách cũ vẫn đặt được nhưng không có bản lưu xác nhận.
+
 - **Request (`CreateReservationRequest`):**
   ```json
   {
@@ -298,6 +308,9 @@
     - Khi hợp đồng chưa Check-in (`status == 'draft'` hoặc `checkedInAt == null`): hiển thị thông báo *"Chờ Check-in tại quầy để kích hoạt mã PIN"* (khách chưa xem/đổi được PIN).
     - Ngay sau khi hoàn tất Check-in (`status == 'active'` và `checkedInAt != null`): **luôn hiển thị khung Mã PIN hiện tại (`keypadPin`) + nút Đổi mã PIN (`Change PIN`) ** (không còn nút QR, D16 #52)!
 - **Endpoints:**
+  - `GET /api/v1/rentals/{agreementId}` chỉ trả `contractSnapshot` cho khách sở hữu hợp đồng. Schema 1 chứa `signedAt`, `signedDate`, `terms` (thời điểm, chính sách, nội dung VI/EN và bảng phí), `customer`, `lessor`, `rental`. Khi giá trị là null, chỉ hiển thị bản tra cứu lịch sử. Không lấy thông tin hồ sơ hiện tại thay cho bản gốc.
+  - Khi lập hợp đồng có điều khoản đã xác nhận, nếu thiếu phân bổ ô hoặc ô không thuộc cơ sở, dịch vụ báo lỗi 409 `Reservation.MissingUnit` để tránh ghi bản lưu sai.
+  - `GET /api/v1/rentals/my?status=all` bao gồm hợp đồng đã trả kho và bổ sung `penaltyDueDate` và `settlementReport` (`inspectionId`, `summary`, `damage`, `deposit`, `photos`) cho hóa đơn bồi thường chưa tất toán. Nếu metadata cũ không phải JSON hợp lệ, `settlementReport` là null và thông tin công nợ vẫn được trả về.
   - `GET /api/v1/rentals/my` (`[Authorize(Roles = "Customer")]`) -> `RentalSummaryDto[]` (kèm `depositBalance`, `hasNegativeDepositDebt`, `isExpiringSoon`, `checkedInAt`).
   - `GET /api/v1/rentals/{agreementId:long}/access-credentials` (`[Authorize(Roles = "Customer")]`):
     - Chỉ cho phép khi `agreement.Status == "active"` và `agreement.CheckedInAt != null` (nếu chưa check-in trả `409 Rental.CheckInRequired`).
@@ -404,7 +417,7 @@
        - **Kịch bản 2 (`newDepositBalance == 0`):** Không phát sinh hoàn tiền cũng không nợ thêm.
        - **Kịch bản 3 (`newDepositBalance < 0` — Tiền thiệt hại vượt quá tiền cọc, số dư cọc bị ÂM):**
          1. Giữ `agreement.DepositBalance = newDepositBalance` (ví dụ `-350000`).
-         2. Tự động phát hành `Invoice` công nợ bồi thường thiếu hụt (`total_amount = abs(newDepositBalance)`, `status = 'overdue'`, `line_type = 'damage'`).
+         2. Tự động phát hành `Invoice` công nợ bồi thường thiếu hụt (`total_amount = abs(newDepositBalance)`, `status = 'open'`, `line_type = 'damage'`). Cả hai luồng nghiệm thu tính `dueDate = issueDate + 7` ngày lịch theo giờ Việt Nam. Hợp đồng có bản lưu yêu cầu tóm tắt và ảnh khi thiệt hại vượt cọc, thiếu sẽ báo `Inspection.MissingEvidence`.
          3. **Kích hoạt chế độ cảnh báo nợ âm liên tục:**
             - Ghi `Notification` khẩn cấp trong ứng dụng.
             - Gửi ngay **Email cảnh báo công nợ âm** kèm link thanh toán VietQR.
@@ -525,3 +538,7 @@ Ví dụ tạo phí quá hạn toàn hệ thống. Trường `conditions` là ch
 
 - `PUT /api/admin/users/{id}/roles` nhận danh sách vai trò, ví dụ `{"roles":["system_administrator","business_operations_manager"]}`.
 - `GET /api/admin/login-histories` yêu cầu System Administrator. Lọc theo `userId`, `attemptedEmail`, `result`, `isSuspiciousOnly`, `fromDate`, `toDate`. Mặc định `pageNumber=1`, `pageSize=20`. Kết quả gồm `data.histories` phân trang và `data.summary` tổng hợp số lượt đăng nhập, thành công, thất bại, bị khóa, bị chặn và đáng ngờ.
+
+### Kiểm tra môi trường Playwright (chỉ Development)
+
+`GET /api/qa/e2e-target` không yêu cầu đăng nhập. Với database tạm có tên `GoBox_QA_` kèm GUID dạng 32 chữ số hex, trả 200 với `{"instance":"<mã ngẫu nhiên của tiến trình API>"}`. Không trả tên hay chuỗi kết nối database. Database khác trả 404. Ngoài Development không đăng ký route này. Playwright kiểm tra trước khi đăng nhập và đối chiếu mã qua Vite khi chạy test trình duyệt. Xem [hướng dẫn E2E](../frontend/e2e/README.md).

@@ -495,7 +495,7 @@ BEGIN
         VALUES (N'TKT-DEMO-004', @Cust4Id, @FacHnId, @Agr2Lookup, @UnitHnA1, N'unit', N'urgent', N'Khóa cơ dự phòng bị kẹt', N'Tôi cần nhân viên kiểm tra lại ổ khóa dự phòng và xác nhận lịch mở kho.', N'waiting_for_customer', DATEADD(day, -2, @Now), @Now);
 END
 
--- 10. Flow 4: 3 Unit Transfer Request cases (pending, approved, completed)
+-- 10. Flow 3 (unit transfer): 3 Unit Transfer Request cases (pending, approved, completed)
 DECLARE @Agr1Lookup bigint = (SELECT TOP 1 id FROM core.rental_agreements WHERE agreement_no = N'AGR-DEMO-001');
 DECLARE @Agr5Lookup bigint = (SELECT TOP 1 id FROM core.rental_agreements WHERE agreement_no = N'AGR-DEMO-005');
 DECLARE @Agr6Lookup bigint = (SELECT TOP 1 id FROM core.rental_agreements WHERE agreement_no = N'AGR-DEMO-006');
@@ -663,7 +663,7 @@ BEGIN
     VALUES (@Agr9Id, @Cust2Id, @Today, @Appt9Id, N'ACB', N'0900000002', N'CUSTOMER TWO', @Now, 0, 0, N'scheduled', N'Đã phân công nghiệm thu trả kho lạnh', @Now, @Now);
 END
 
--- 14. Flow 7: Delinquency Cases (Khóa kho / Đang ân hạn / Đã giải quyết)
+-- 14. Flow 6 (overdue): Delinquency Cases (Khóa kho / Đang ân hạn / Đã giải quyết)
 IF NOT EXISTS (SELECT 1 FROM core.rental_agreements WHERE agreement_no = N'AGR-DEMO-010')
 BEGIN
     DECLARE @Res15Created datetimeoffset = DATEADD(day, -65, @Now);

@@ -133,8 +133,13 @@ public sealed class PricingEngine(
         var firstPaymentAmount = firstBill - discountAmount + premium;
         var totalContractAmount = rentSubtotal - termDiscount + depositAmount + bookingFee + totalTaxAmount - discountAmount + premium;
 
+        var lateRules = await db.FeeRules.AsNoTracking()
+            .Where(f => f.IsActive && f.FeeType == "late_fee" && (f.FacilityId == null || f.FacilityId == facility.Id))
+            .ToListAsync(cancellationToken);
+        var lateRule = StorageLifecycleService.ResolveLateFeeRule(lateRules, facility.Id, facilityToday);
         return new PricingQuoteDto
         {
+            DailyLateFee = StorageLifecycleService.ComputeDailyLateFee(lateRule, baseMonthlyRate),
             TermDiscountPercent = percent,
             MonthlyDiscount = monthlyDiscount,
             TermDiscountAmount = termDiscount,

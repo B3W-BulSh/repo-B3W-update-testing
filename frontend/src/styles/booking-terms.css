@@ -50,6 +50,7 @@ dialog.booking-terms {
 .bt-heading[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
 .bt-section ul {color:var(--ct-text);font-weight:500;list-style:disc;padding:14px 18px 16px 36px}
 .bt-section li+li {margin-top:8px}
+dialog.booking-terms .bt-section li strong {font-weight: 800;}
 .booking-terms footer {border-top:1px solid var(--ct-line);justify-content:flex-end}
 .booking-terms footer span {margin-right:auto}
 .booking-terms footer button {display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px}

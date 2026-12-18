@@ -1,21 +1,11 @@
-import { useLanguage } from "../context/LanguageContext";
+import { useAdminUserLabels } from "../hooks/useAdminUserLabels";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import adminUserService from "../api/adminUserService";
-import { ROLE_OPTIONS as roleOptions } from "../constants/roles";
-
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" });
-const formatDate = (value) => {
-  if (!value) return "—";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : dateFormat.format(parsed);
-};
 
 export default function AdminUserRolesForm({
  user, disabled, onSavingChange, onUpdated }) {
-  const { t, lang } = useLanguage();
-  const label = (vi, en) => lang === "vi" ? vi : en;
+  const { t, label, roles: roleOptions, formatDate } = useAdminUserLabels();
   const original = (user.roles || []).map((role) => role.code);
   const [selected, setSelected] = useState(original);
   const [saving, setSaving] = useState(false);
@@ -46,7 +36,7 @@ export default function AdminUserRolesForm({
       await adminUserService.updateRoles(user.id, selected);
     } catch (err) {
       if (mounted.current)
-        setError(err.status === 404 ? "User not found." : err.message || "Failed to update roles.");
+        setError(err.status === 404 ? "missing" : "update");
       return;
     } finally {
       submitting.current = false;
@@ -75,14 +65,14 @@ export default function AdminUserRolesForm({
           <AlertTriangle size={18} />
           <div>
             <strong>{label("Không thể cập nhật vai trò", "Role update error")}</strong>
-            <p>{error}</p>
+            <p>{error === "missing" ? label("Không tìm thấy tài khoản.", "User not found.") : label("Không thể cập nhật vai trò.", "Failed to update roles.")}</p>
           </div>
         </div>
       )}
 
       <form onSubmit={submit} aria-busy={saving}>
         <fieldset disabled={saving || disabled} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-          <legend className="sr-only">User Roles</legend>
+          <legend className="sr-only">{label("Vai trò tài khoản", "User Roles")}</legend>
           {options.map(([code, roleName]) => {
             const isSelected = selected.includes(code);
             const assignedRole = (user.roles || []).find((r) => r.code === code);
@@ -105,7 +95,7 @@ export default function AdminUserRolesForm({
                   className="mt-0.5 h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="block text-xs font-bold text-slate-900">{roleName}</span>
                     {isSelected && (
                       <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700">
@@ -113,10 +103,9 @@ export default function AdminUserRolesForm({
                       </span>
                     )}
                   </div>
-                  <span className="block font-mono text-[10px] text-slate-500 mt-0.5">{code}</span>
                   {assignedRole && (
                     <span className="block text-[10px] text-emerald-700 font-medium mt-1.5">
-                      {label("Đã cấp", "Granted")} · {formatDate(assignedRole.grantedAt)} · {assignedRole.grantedByEmail || assignedRole.grantedBy || "administrator"}
+                      {label("Đã cấp", "Granted")} · {formatDate(assignedRole.grantedAt)} · {assignedRole.grantedByEmail || assignedRole.grantedBy || label("Quản trị viên", "Administrator")}
                     </span>
                   )}
                 </div>

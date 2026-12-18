@@ -888,7 +888,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 "Biên bản nghiệm thu này đã được hoàn tất trước đó, không thể xuất lại hóa đơn phạt."));
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var isTerminated = string.Equals(agreement.Status, RentalAgreementStatusConstants.Terminated, StringComparison.OrdinalIgnoreCase);
         var deposit = isTerminated ? 0m : Math.Max(0m, agreement.DepositBalance);
         var damage = Math.Max(0m, request.DamageCost);
@@ -930,6 +930,21 @@ public partial class FacilityStaffService : IFacilityStaffService
                     Notes = request.Summary,
                     PhotoUrl = photo,
                     ChargeAmount = damage / Math.Max(1, request.DamageItemNames.Count)
+                });
+            }
+        }
+
+        // Link also the additional photos (or a manual total without line items) to the inspection
+        // so the existing protected media endpoint can authorize the agreement owner.
+        if (damage > 0 && request.PhotoUrls != null)
+        {
+            var hasItems = request.DamageItems?.Count > 0 || request.DamageItemNames?.Count > 0;
+            foreach (var photo in request.PhotoUrls.Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().Skip(hasItems ? 1 : 0))
+            {
+                _dbContext.InspectionItems.Add(new InspectionItem
+                {
+                    InspectionId = inspection.Id, ItemName = "Ảnh nghiệm thu",
+                    Condition = InspectionItemConditionConstants.Damaged, PhotoUrl = photo, ChargeAmount = 0m
                 });
             }
         }
@@ -1175,8 +1190,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 AgreementId = agreement.Id,
                 CustomerId = agreement.CustomerId,
                 BillingPeriod = $"PEN-{now:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}",
-                IssueDate = DateOnly.FromDateTime(now.DateTime),
-                DueDate = DateOnly.FromDateTime(now.AddDays(7).DateTime),
+                IssueDate = BusinessDate.FromInstant(now),
+                DueDate = MoveOutPaymentDueDate(now),
                 Currency = PaymentConstants.CurrencyVnd,
                 SubtotalAmount = extraPenalty,
                 TaxAmount = 0m,
@@ -1197,7 +1212,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 Quantity = 1,
                 UnitPrice = extraPenalty,
                 LineAmount = extraPenalty,
-                Metadata = "{}"
+                Metadata = SettlementMetadata(agreement, inspection, damage, deposit, request.PhotoUrls)
             });
             await _dbContext.SaveChangesAsync(cancellationToken);
 

@@ -81,6 +81,8 @@ CREATE UNIQUE INDEX customer_profiles_identity_number_uidx
   - Lưu bằng chứng xác thực kép tại quầy ở Flow 2: `reservation_id`, `verified_by` (`Staff`), `verification_method = 'government_id'`, `document_fingerprint` (số CCCD đã đối chiếu khớp `customer_profiles.identity_number`), `result = 'verified'`, `verified_at`.
 
 ### 3.3. `[core].[rental_agreements]` (Flow 2, Flow 3, Flow 6)
+
+FR-1-16a lưu điều khoản đã xác nhận ở `core.booking_terms.accepted_terms_json` (nvarchar(max), JSON, cho phép NULL). Khi lập hợp đồng, sao chép nội dung này và dữ liệu lúc ký vào `contract_snapshot_json`. Không cập nhật lại theo hồ sơ hay số dư. NULL nghĩa là không có bản lưu, không tự điền dữ liệu cũ. Dòng hóa đơn bồi thường lưu biên bản trong `invoice_lines.metadata`, hạn thanh toán là ngày phát hành cộng 7 ngày lịch theo giờ Việt Nam.
 ```sql
 CREATE TABLE [core].[rental_agreements] (
     id bigint IDENTITY(1,1) PRIMARY KEY,
@@ -93,6 +95,7 @@ CREATE TABLE [core].[rental_agreements] (
     end_date date NOT NULL,
     monthly_rate_snapshot numeric(14, 2) NOT NULL,
     deposit_snapshot numeric(14, 2) NOT NULL,
+    contract_snapshot_json nvarchar(max) NULL CHECK (ISJSON(contract_snapshot_json) = 1),
     deposit_balance numeric(14, 2) NOT NULL, -- Cho phép < 0 khi chi phí hư hại/quá hạn vượt quá tiền cọc!
     status nvarchar(255) NOT NULL DEFAULT 'draft'
         CONSTRAINT CK_rental_agreements_status CHECK (status IN (

@@ -25,7 +25,8 @@ export function CustomerActivityProvider({ children }) {
     function update(part) {
       if (active) setSnapshot(old => ({ ...(old?.owner === owner ? old : {}), owner, ...part }));
     }
-    rentalsApi.getMyRentals().then(rentals => update({ rentals, rentalError: false }))
+    // A completed move-out can still have an unpaid damage invoice.
+    rentalsApi.getMyRentals("all").then(rentals => update({ rentals, rentalError: false }))
       .catch(() => update({ rentals: null, rentalError: true }));
     rentalsApi.getPendingBankInfoRefunds(true).then(refunds => update({ refunds, refundError: false }))
       .catch(() => update({ refunds: null, refundError: true }));

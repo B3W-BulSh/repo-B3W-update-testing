@@ -34,6 +34,8 @@ public class RentalSummaryDto
     public string? Image => ImageUrl;
 
     public long? PenaltyInvoiceId { get; set; }
+    public DateOnly? PenaltyDueDate { get; set; }
+    public System.Text.Json.JsonElement? SettlementReport { get; set; }
     public string? PenaltyInvoiceNo { get; set; }
     public decimal PenaltyAmount { get; set; }
     public string? LatestInspectionSummary { get; set; }

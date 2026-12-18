@@ -510,6 +510,7 @@ public partial class FacilityStaffService
                     CreatedAt = now,
                     UpdatedAt = now
                 };
+                await RentalContractSnapshot.CaptureAsync(_dbContext, agreement, now, unit.Id, cancellationToken);
                 _dbContext.RentalAgreements.Add(agreement);
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }

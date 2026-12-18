@@ -8,7 +8,8 @@ import { USER_ROLES } from "../constants/roles";
 
 export default function AdminStaffAssignmentForm({
   employee, userRoles, user, disabled, onSavingChange, onCreated, onClose }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const label = (vi, en) => lang === "vi" ? vi : en;
   const [facilityId, setFacilityId] = useState("");
   const [facilities, setFacilities] = useState([]);
   const [loadingFacilities, setLoadingFacilities] = useState(false);
@@ -48,7 +49,7 @@ export default function AdminStaffAssignmentForm({
     setError("");
     const parsedFacilityId = Number(facilityId);
     if (!Number.isSafeInteger(parsedFacilityId) || parsedFacilityId <= 0) {
-      setError("Please select a valid facility.");
+      setError("facility");
       return;
     }
 
@@ -72,8 +73,8 @@ export default function AdminStaffAssignmentForm({
         startsAt: new Date().toISOString(),
         endsAt: null,
       });
-    } catch (err) {
-      if (mounted.current) setError(err.message || "Failed to create facility assignment.");
+    } catch {
+      if (mounted.current) setError("assign");
       return;
     } finally {
       submitting.current = false;
@@ -110,14 +111,14 @@ export default function AdminStaffAssignmentForm({
       {error && (
         <div role="alert" className="reference-error mb-3 !p-2.5">
           <AlertTriangle size={15} className="shrink-0" />
-          <p className="text-xs">{error}</p>
+          <p className="text-xs">{error === "facility" ? label("Vui lòng chọn cơ sở hợp lệ.", "Please select a valid facility.") : label("Không thể phân công cơ sở.", "Failed to create facility assignment.")}</p>
         </div>
       )}
 
       <form onSubmit={submit} className="flex flex-col sm:flex-row items-end gap-3">
         <div className="flex-1 w-full">
           <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-            Select Facility *
+            {label("Chọn cơ sở", "Select Facility")} *
           </label>
           <SelectDropdown
             value={facilityId}
@@ -141,7 +142,7 @@ export default function AdminStaffAssignmentForm({
               onClick={onClose}
               className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 transition"
             >
-              Cancel
+              {label("Hủy", "Cancel")}
             </button>
           )}
           <button
@@ -150,7 +151,7 @@ export default function AdminStaffAssignmentForm({
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition cursor-pointer"
           >
             <Plus size={14} />
-            {saving ? "Assigning..." : "Confirm Assignment"}
+            {saving ? label("Đang phân công...", "Assigning...") : label("Xác nhận phân công", "Confirm Assignment")}
           </button>
         </div>
       </form>

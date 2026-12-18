@@ -14,7 +14,7 @@ export class BookingPage {
   constructor(page) {
     this.page = page;
     this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán", exact: true });
-    this.payButton = page.getByRole("button", { name: "Thanh toán", exact: true });
+    this.payButton = page.getByRole("button", { name: "Xem trước hợp đồng", exact: true });
   }
 
   async open() {
@@ -138,6 +138,21 @@ export class BookingPage {
   async payByQr(createdReservations, email) {
     const response = this.page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/v1/reservations"));
     await this.payButton.click();
+    const preview = this.page.getByTestId("rental-contract");
+    await expect(preview).toContainText("BẢN XEM TRƯỚC");
+    await expect(preview).toContainText("Điều 14. Hiệu lực của hợp đồng");
+    await expect(preview).toContainText("Gói bảo hiểm đã chọn");
+    await expect(preview).toContainText("Chờ thanh toán");
+    await expect(this.page.getByTestId("contract-seal")).toHaveCount(0);
+    const confirm = this.page.getByTestId("confirm-contract");
+    await expect(confirm).toBeDisabled();
+    const accept = this.page.getByRole("checkbox", { name: /đồng ý với hợp đồng thuê kho/ });
+    await accept.check();
+    await this.page.getByTestId("btn-close-contract").click();
+    await this.payButton.click();
+    await expect(confirm).toBeDisabled();
+    await accept.check();
+    await confirm.click();
     const reservation = (await (await response).json()).data;
     createdReservations.push({ id: reservation.reservationId, email });
     await expect(this.page).toHaveURL(appUrl("/customer/qr-payment"));

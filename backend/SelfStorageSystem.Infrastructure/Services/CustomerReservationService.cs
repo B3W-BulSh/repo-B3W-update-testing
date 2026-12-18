@@ -184,6 +184,7 @@ public class CustomerReservationService : ICustomerReservationService
             var plan = await BookingPolicy.ResolvePlanAsync(_dbContext, request.InsurancePlan, PolicyVersionHelper.GetBusinessToday(), cancellationToken);
             _dbContext.BookingTerms.Add(new BookingTerms
             {
+                AcceptedTermsJson = await RentalContractSnapshot.AcceptAsync(_dbContext, request, nowOffset, cancellationToken, quote),
                 ReservationId = reservation.Id, Months = request.DurationMonths,
                 RentDiscountPercent = quote.TermDiscountPercent, VatPercent = quote.VatRatePercent,
                 PlanCode = request.InsurancePlan, DeclaredValue = request.DeclaredValue,

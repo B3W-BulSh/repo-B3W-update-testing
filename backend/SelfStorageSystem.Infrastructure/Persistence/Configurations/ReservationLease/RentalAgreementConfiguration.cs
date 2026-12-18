@@ -43,6 +43,8 @@ public sealed class RentalAgreementConfiguration : IEntityTypeConfiguration<Rent
         entity.Property(e => e.OverdueBankReminderSentAt).HasColumnName("overdue_bank_reminder_sent_at");
         entity.Property(e => e.PolicyVersionId).HasColumnName("policy_version_id");
         entity.Property(e => e.ReservationId).HasColumnName("reservation_id");
+        entity.Property(e => e.ContractSnapshotJson).HasColumnName("contract_snapshot_json")
+            .Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Throw);
         entity.Property(e => e.SignedAt).HasColumnName("signed_at");
         entity.Property(e => e.StartDate).HasColumnName("start_date");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("draft").HasColumnName("status");

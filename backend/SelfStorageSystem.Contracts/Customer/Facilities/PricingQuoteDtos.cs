@@ -12,6 +12,7 @@ public class PricingQuoteRequest
 
 public class PricingQuoteDto
 {
+    public decimal DailyLateFee { get; set; }
     public int TermDiscountPercent { get; set; }
     public decimal MonthlyDiscount { get; set; }
     public decimal TermDiscountAmount { get; set; }

@@ -572,6 +572,13 @@ public class Phase3Group2Flow3And6HttpTests
             db.Invoices.AddRange(
                 new Invoice
                 {
+                    Id = 7010, InvoiceNo = "inv-pen-7010", AgreementId = agrT7Id, CustomerId = 10,
+                    IssueDate = today.AddDays(-10), DueDate = today.AddDays(-2), Currency = "VND",
+                    SubtotalAmount = 500000m, TotalAmount = 500000m,
+                    Status = InvoiceStatusConstants.Open, CreatedAt = now.AddDays(-10), UpdatedAt = now
+                },
+                new Invoice
+                {
                     Id = invOvdId, InvoiceNo = "INV-OVD-7020", AgreementId = agrOvdId, CustomerId = 10, BillingPeriod = "2026-10",
                     IssueDate = today.AddDays(-10), DueDate = today.AddDays(-2), Currency = "VND",
                     SubtotalAmount = 1_000_000m, TotalAmount = 1_000_000m, PaidAmount = 0m,
@@ -604,6 +611,10 @@ public class Phase3Group2Flow3And6HttpTests
 
             var agrT7 = await db.RentalAgreements.FindAsync(agrT7Id);
             Assert.Equal(RentalAgreementStatusConstants.ExpiringSoon, agrT7!.Status);
+            var penalty = await db.Invoices.Include(i => i.InvoiceLines).SingleAsync(i => i.Id == 7010);
+            Assert.Equal(InvoiceStatusConstants.Overdue, penalty.Status);
+            Assert.DoesNotContain(penalty.InvoiceLines, l => l.LineType == InvoiceLineTypeConstants.LateFee);
+            Assert.False(await db.DelinquencyCases.AnyAsync(c => c.AgreementId == agrT7Id));
             Assert.Single(await db.Notifications.Where(n => n.UserId == 10 && n.TemplateCode == "RENTAL_EXPIRY_T7").ToListAsync());
 
             var agrOvd = await db.RentalAgreements.FindAsync(agrOvdId);

@@ -13,6 +13,12 @@ public sealed class BookingContactRequest
 
 public class CreateReservationRequest
 {
+    [MaxLength(50)] public string? AcceptedTermsVersion { get; set; }
+    public sealed record ReviewedPrices(decimal MonthlyRate, decimal Deposit, decimal Premium, decimal DailyLateFee, decimal FirstPayment);
+    public ReviewedPrices? AcceptedContract { get; set; }
+    public List<AcceptedPlan>? AcceptedPlans { get; set; }
+    public sealed record AcceptedPlan(string Code, string Label, decimal Fee, decimal Limit);
+
     public BookingContactRequest? Contact { get; set; }
     [Required(ErrorMessage = "Facility ID (facilityId) is required.")]
     public long FacilityId { get; set; }

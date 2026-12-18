@@ -329,6 +329,22 @@ if (app.Environment.IsDevelopment())
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "Self-Storage System API v1");
     });
     app.MapGet("/", () => Results.Redirect("/swagger"));
+
+    // Only disposable databases created by qa-pr.ps1 may receive Playwright test data.
+    // A per-process marker lets the runner verify that Vite proxies to the same API.
+    var qaInstance = Guid.NewGuid().ToString("N");
+    app.MapGet("/api/qa/e2e-target", (SelfStorageDbContext db) =>
+    {
+        if (!db.Database.IsSqlServer()) return Results.NotFound();
+        var database = db.Database.GetDbConnection().Database;
+        const string prefix = "GoBox_QA_";
+        if (!database.StartsWith(prefix, StringComparison.Ordinal) ||
+            database.Length != prefix.Length + 32 ||
+            !Guid.TryParseExact(database[prefix.Length..], "N", out _))
+            return Results.NotFound();
+
+        return Results.Ok(new { instance = qaInstance });
+    }).AllowAnonymous().ExcludeFromDescription();
 }
 
 app.UseCors(CorsSettings.PolicyName);

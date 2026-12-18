@@ -173,6 +173,8 @@ public partial class CustomerRentalService
 
         return new RentalDetailDto
         {
+            ContractSnapshot = agreement.ContractSnapshotJson is { } json
+                ? JsonSerializer.Deserialize<JsonElement>(json) : null,
             AgreementId = agreement.Id,
             AgreementNo = agreement.AgreementNo,
             ReservationId = agreement.ReservationId,

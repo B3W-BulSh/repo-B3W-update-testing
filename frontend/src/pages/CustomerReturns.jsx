@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext";
 import { useCustomerActivity } from "../context/CustomerActivityContext";
+import ProtectedImage from "../components/ProtectedImage";
 import PendingRefundBankInfo from "../components/PendingRefundBankInfo";
 
 import "../styles/customer-portal.css";
@@ -49,7 +50,18 @@ export default function CustomerReturns({ onChange }) {
         <h2 className="font-semibold">{r.unitCode || r.agreementNo} · {r.facilityName}</h2>
         {r.penaltyAmount > 0 ? <>
           <p>{text("Phí bồi thường còn phải thanh toán", "Outstanding damage charge")} · {formatCurrency(r.penaltyAmount)}</p>
-          <p>{r.latestInspectionSummary}</p>
+          {r.penaltyDueDate && <p>{text("Hạn thanh toán", "Pay by")} · {r.penaltyDueDate.split("-").reverse().join("/")}</p>}
+          <p>{r.settlementReport?.summary || r.latestInspectionSummary}</p>
+          {r.settlementReport && <details>
+            <summary>{text("Biên bản nghiệm thu", "Inspection report")} #{r.settlementReport.inspectionId}</summary>
+            <p>{text("Thiệt hại", "Damage")} · {formatCurrency(r.settlementReport.damage)}</p>
+            <p>{text("Cọc đã trừ", "Deposit applied")} · {formatCurrency(r.settlementReport.deposit)}</p>
+            {r.settlementReport.photos.map(url => {
+              const path = url.match(/^(?:https?:\/\/[^/]+)?(\/uploads\/[\w./-]+)$/i)?.[1];
+              return path && !path.includes("..") && <ProtectedImage key={url} src={path}
+                alt={text("Ảnh nghiệm thu", "Inspection evidence")} className="max-w-full" />;
+            })}
+          </details>}
           <Link className="underline" to="/customer/checkout" state={{ invoiceId: r.penaltyInvoiceId }}>{text("Thanh toán bằng VietQR", "Pay with VietQR")}</Link>
         </> : <p>{r.status === "move_out_scheduled" ? text("Đã lên lịch trả kho", "Move-out scheduled") : text("Đang xử lý trả kho và đối soát cọc", "Processing move-out and deposit settlement")}</p>}
       </article>)}
