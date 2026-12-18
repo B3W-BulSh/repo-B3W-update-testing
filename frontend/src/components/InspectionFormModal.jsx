@@ -58,7 +58,8 @@ const DEFAULT_DAMAGE_ITEMS = [
 ];
 
 export default function InspectionFormModal({ inspection, isOpen, onClose, onSuccess }) {
-  const { t, formatCurrency } = useLanguage();
+  const { t, lang, formatCurrency } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
   // #72: tiền thuê chưa trả được trừ vào cọc trước khi trừ hư hại (cùng công thức với backend).
   const { originalDeposit, debtDeduction, depositAfterDebt: deposit } = settleDepositWithUnpaidRent(
     inspection?.depositAmount ??
@@ -294,17 +295,24 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
         {((inspection.checkInPhotoUrls?.length > 0) || (inspection.storedItemPhotoUrls?.length > 0)) && (
           <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
             <div className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              Ảnh đối chiếu trước khi trả kho
+              {L("Ảnh đối chiếu trước khi trả kho", "Reference photos before move-out")}
             </div>
             {inspection.checkInPhotoUrls?.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold text-slate-600">
-                  Ảnh hiện trạng ô kho lúc nhận kho ({inspection.checkInPhotoUrls.length})
+                  {L(
+                    `Ảnh hiện trạng ô kho lúc nhận kho (${inspection.checkInPhotoUrls.length})`,
+                    `Unit condition photos at check-in (${inspection.checkInPhotoUrls.length})`
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {inspection.checkInPhotoUrls.map((url, idx) => (
                     <div key={`ci-${url}-${idx}`} className="h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <ProtectedImage src={url} alt={`Nhận kho ${idx + 1}`} className="h-full w-full object-cover" />
+                      <ProtectedImage
+                        src={url}
+                        alt={L(`Nhận kho ${idx + 1}`, `Check-in ${idx + 1}`)}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
                   ))}
                 </div>
@@ -313,12 +321,19 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
             {inspection.storedItemPhotoUrls?.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold text-slate-600">
-                  Ảnh đồ vật khách đã khai báo gửi kho ({inspection.storedItemPhotoUrls.length})
+                  {L(
+                    `Ảnh đồ vật khách đã khai báo gửi kho (${inspection.storedItemPhotoUrls.length})`,
+                    `Customer declared item photos (${inspection.storedItemPhotoUrls.length})`
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {inspection.storedItemPhotoUrls.map((url, idx) => (
                     <div key={`si-${url}-${idx}`} className="h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <ProtectedImage src={url} alt={`Đồ khách gửi ${idx + 1}`} className="h-full w-full object-cover" />
+                      <ProtectedImage
+                        src={url}
+                        alt={L(`Đồ khách gửi ${idx + 1}`, `Stored item ${idx + 1}`)}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
                   ))}
                 </div>

@@ -2,10 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using SelfStorageSystem.Application.Validators;
 using SelfStorageSystem.Contracts.Auth;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Staff;
+using SelfStorageSystem.Domain.Constants;
+using SelfStorageSystem.Domain.Entities;
+using SelfStorageSystem.Infrastructure.Persistence;
+using SelfStorageSystem.Infrastructure.Services;
 using Xunit;
 
 namespace SelfStorageSystem.Tests;
@@ -112,5 +117,99 @@ public class CheckInInspectionValidationTests
         noPhotoReq.Inspection.Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = null }];
         var noPhotoResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", noPhotoReq);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, noPhotoResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAssignedInspectionsAsync_ReturnsDeduplicatedCheckInAndStoredItemPhotosScopedByAgreement()
+    {
+        var options = new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase($"MoveOutRefPhotos_{Guid.NewGuid():N}")
+            .Options;
+        await using var db = new SelfStorageDbContext(options);
+
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.Date);
+
+        db.Facilities.Add(new Facility
+        {
+            Id = 1, Code = "HCM-TD", Name = "Gobox 1", AddressLine = "123 Main", City = "HCMC",
+            Timezone = "Asia/Ho_Chi_Minh", Status = FacilityStatusConstants.Active
+        });
+        db.UnitTypes.Add(new UnitType
+        {
+            Id = 1, Code = "STD-S", Name = "Standard S", WidthM = 2, LengthM = 2, HeightM = 2, IsActive = true
+        });
+        db.StorageUnits.AddRange(
+            new StorageUnit { Id = 10, FacilityId = 1, UnitTypeId = 1, UnitCode = "A-01", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = true },
+            new StorageUnit { Id = 11, FacilityId = 1, UnitTypeId = 1, UnitCode = "A-02", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = true });
+
+        db.Users.AddRange(
+            new User { Id = 1, Email = "cust@example.test", PasswordHash = "h", Status = UserStatusConstants.Active },
+            new User { Id = 2, Email = "staff@example.test", PasswordHash = "h", Status = UserStatusConstants.Active });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 1, FullName = "Customer One" });
+        db.EmployeeProfiles.Add(new EmployeeProfile { UserId = 2, EmployeeCode = "EMP-01", FullName = "Staff One", HireDate = today, EmploymentStatus = "active" });
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
+        {
+            Id = 1, EmployeeId = 2, FacilityId = 1, AssignmentRole = "facility_staff", StartsAt = now.AddDays(-1)
+        });
+
+        db.RentalAgreements.AddRange(
+            new RentalAgreement { Id = 100, AgreementNo = "AGR-100", ReservationId = 100, CustomerId = 1, FacilityId = 1, PolicyVersionId = 1, StartDate = today.AddDays(-10), EndDate = today.AddDays(20), DepositBalance = 100_000m, DepositSnapshot = 100_000m, Status = RentalAgreementStatusConstants.Active },
+            new RentalAgreement { Id = 200, AgreementNo = "AGR-200", ReservationId = 200, CustomerId = 1, FacilityId = 1, PolicyVersionId = 1, StartDate = today.AddDays(-10), EndDate = today.AddDays(20), DepositBalance = 100_000m, DepositSnapshot = 100_000m, Status = RentalAgreementStatusConstants.Active });
+
+        db.MoveOutRequests.Add(new MoveOutRequest
+        {
+            Id = 50, AgreementId = 100, RequestedBy = 1, RequestedMoveOutDate = today, Status = "inspection_scheduled", CreatedAt = now.AddMinutes(-5)
+        });
+
+        // Check-in inspections with duplicate + cross-agreement photos
+        db.Inspections.AddRange(
+            new Inspection
+            {
+                Id = 1000, FacilityId = 1, StorageUnitId = 10, AgreementId = 100, InspectedBy = 2,
+                InspectionType = "check_in", Status = InspectionStatusConstants.Completed, OverallCondition = "good", CreatedAt = now.AddDays(-10),
+                InspectionItems =
+                [
+                    new InspectionItem { Id = 1, ItemName = "Door", Condition = "good", PhotoUrl = "/uploads/media/ci-100-a.jpg" },
+                    new InspectionItem { Id = 2, ItemName = "Floor", Condition = "good", PhotoUrl = "/uploads/media/ci-100-a.jpg" }, // duplicate
+                    new InspectionItem { Id = 3, ItemName = "Extra", Condition = "good", PhotoUrl = "/uploads/media/ci-100-b.jpg" }
+                ]
+            },
+            new Inspection
+            {
+                Id = 2000, FacilityId = 1, StorageUnitId = 11, AgreementId = 200, InspectedBy = 2,
+                InspectionType = "check_in", Status = InspectionStatusConstants.Completed, OverallCondition = "good", CreatedAt = now.AddDays(-10),
+                InspectionItems =
+                [
+                    new InspectionItem { Id = 4, ItemName = "Door", Condition = "good", PhotoUrl = "/uploads/media/ci-200-other.jpg" }
+                ]
+            },
+            new Inspection
+            {
+                Id = 3000, FacilityId = 1, StorageUnitId = 10, AgreementId = 100, InspectedBy = 2,
+                InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft, OverallCondition = "acceptable", CreatedAt = now
+            });
+
+        // Stored items with duplicate + cross-agreement photos
+        db.StoredItems.AddRange(
+            new StoredItem { Id = 1, AgreementId = 100, ItemName = "Sofa", Quantity = 1, RiskClassification = "standard", PhotoUrl = "/uploads/media/item-100-a.jpg" },
+            new StoredItem { Id = 2, AgreementId = 100, ItemName = "Lamp", Quantity = 1, RiskClassification = "standard", PhotoUrl = "/uploads/media/item-100-a.jpg" }, // duplicate
+            new StoredItem { Id = 3, AgreementId = 200, ItemName = "Other", Quantity = 1, RiskClassification = "standard", PhotoUrl = "/uploads/media/item-200-other.jpg" });
+
+        await db.SaveChangesAsync();
+
+        var service = new FacilityStaffService(db);
+        var assigned = await service.GetAssignedInspectionsAsync(employeeUserId: 2, facilityId: 1);
+
+        var dto = Assert.Single(assigned);
+        Assert.Equal(100L, dto.AgreementId);
+        Assert.Equal(2, dto.CheckInPhotoUrls.Count);
+        Assert.Contains("/uploads/media/ci-100-a.jpg", dto.CheckInPhotoUrls);
+        Assert.Contains("/uploads/media/ci-100-b.jpg", dto.CheckInPhotoUrls);
+        Assert.DoesNotContain("/uploads/media/ci-200-other.jpg", dto.CheckInPhotoUrls);
+
+        Assert.Single(dto.StoredItemPhotoUrls);
+        Assert.Contains("/uploads/media/item-100-a.jpg", dto.StoredItemPhotoUrls);
+        Assert.DoesNotContain("/uploads/media/item-200-other.jpg", dto.StoredItemPhotoUrls);
     }
 }

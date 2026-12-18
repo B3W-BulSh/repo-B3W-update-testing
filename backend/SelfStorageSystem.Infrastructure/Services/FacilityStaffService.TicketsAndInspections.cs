@@ -672,7 +672,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .AsNoTracking()
                 .Where(i => i.AgreementId.HasValue
                          && agreementIds.Contains(i.AgreementId.Value)
-                         && i.InspectionType.ToLower() == "check_in")
+                         && i.InspectionType == "check_in")
                 .SelectMany(i => i.InspectionItems
                     .Where(it => it.PhotoUrl != null && it.PhotoUrl != "")
                     .Select(it => new { AgreementId = i.AgreementId!.Value, PhotoUrl = it.PhotoUrl! }))

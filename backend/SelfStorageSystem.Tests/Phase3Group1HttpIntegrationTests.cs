@@ -602,7 +602,11 @@ public class Phase3Group1HttpIntegrationTests
         {
             ReservationId = rsv.ReservationId,
             IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200008901", FullNameMatched = false },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+            Inspection = new CheckInInspectionInput
+            {
+                OverallCondition = "good",
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
+            }
         });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, badKycResp.StatusCode);
 
@@ -631,7 +635,11 @@ public class Phase3Group1HttpIntegrationTests
         {
             ReservationId = rsv.ReservationId,
             IdentityVerification = new IdentityVerificationInput { VerificationToken = new string('0', 64), FullNameMatched = true },
-            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+            Inspection = new CheckInInspectionInput
+            {
+                OverallCondition = "good",
+                Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "/uploads/media/checkin-door.jpg" }]
+            }
         });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, forged.StatusCode);
         // Atomic check-in confirm succeeds
