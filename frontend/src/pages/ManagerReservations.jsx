@@ -26,10 +26,10 @@ const english = {
 const date = value => value?.slice(0,10).split("-").reverse().join("/") || "—";
 const localDate = value => value ? new Date(value + "T00:00:00") : undefined;
 const dateKey = day => day?.toLocaleDateString("sv-SE") || "";
-const stamp = value => value ? new Date(value).toLocaleString("en-GB", {
+const stamp = (value, lang = "vi") => value ? new Date(value).toLocaleString(lang === "en" ? "en-GB" : "vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
 }) : "—";
-const money = n => n == null ? "—" : Number(n).toLocaleString("vi-VN") + " ₫";
+const money = (n, lang = "vi") => n == null ? "—" : Number(n).toLocaleString(lang === "en" ? "en-GB" : "vi-VN") + " ₫";
 
 function Modal({ title, close, children }) {
   const ref = useRef(null);
@@ -76,23 +76,31 @@ function Status({ item, en }) {
 function Payment({ item }) {
   const { lang } = useLanguage();
   const { tone, label } = reservationPaymentSummary(item);
-  const description = !item.invoiceId ? "No invoice" : item.invoiceStatus === "voided" ? "Voided" :
-    tone === "emerald" ? "Paid " + money(item.paidAmount) : "Due " + money(item.amountDue);
-  return <span data-tone={tone}>{lang === "en" ? description : label}</span>;
+  const enDesc = !item.invoiceId
+    ? "No invoice"
+    : item.invoiceStatus === "voided"
+    ? "Voided"
+    : tone === "emerald"
+    ? "Paid " + money(item.paidAmount, "en")
+    : item.paidAmount > 0
+    ? `Paid ${money(item.paidAmount, "en")} / ${money(item.invoiceTotal ?? item.quotedTotal, "en")} · Due ${money(item.amountDue, "en")}`
+    : "Due " + money(item.amountDue, "en");
+  return <span data-tone={tone}>{lang === "en" ? enDesc : label}</span>;
 }
 
 function Details({ item, close, en, t, assign }) {
   const confirmed = item.status === "confirmed";
+  const l = en ? "en" : "vi";
   return <Modal title={t("fm.ui_reservation_details")} close={close}>
     <div className="rs-code"><strong>{item.reservationCode}</strong><Status item={item} en={en}/></div>
-    <p>{t("fm.ui_created")} {stamp(item.createdAt)}</p>
+    <p>{t("fm.ui_created")} {stamp(item.createdAt, l)}</p>
     <div className="fm-unit-summary">
       <img src={models[rentalModelCode(item)].image} alt=""/>
-      <div><h3>{item.unitCode || t("fm.ui_unassigned")} · {managerUnitType(item.unitTypeName, en ? "en" : "vi")}</h3>
+      <div><h3>{item.unitCode || t("fm.ui_unassigned")} · {managerUnitType(item.unitTypeName, l)}</h3>
         <p>{date(item.startDate)} – {date(item.endDate)}</p></div>
     </div>
     <dl>
-      {item.confirmedAt && <><dt>{t("fm.ui_confirmed")}</dt><dd>{stamp(item.confirmedAt)}</dd></>}
+      {item.confirmedAt && <><dt>{t("fm.ui_confirmed")}</dt><dd>{stamp(item.confirmedAt, l)}</dd></>}
       {item.holdUntil && ["pending","awaiting_deposit","expired"].includes(item.status) &&
         <><dt>{t("fm.ui_hold_until")}</dt><dd>{stamp(item.holdUntil)}</dd></>}
       {item.cancelledAt && <><dt>{t("fm.ui_cancelled")}</dt><dd>{stamp(item.cancelledAt)}</dd></>}
@@ -168,11 +176,11 @@ export default function ManagerReservations() {
     setModal(null);
     setError("");
     if (!facilityId) return;
-    const query = buildReservationQuery({status,search:q,startFrom,startTo,pageNumber,pageSize:PAGE_SIZE});
+    const query = buildReservationQuery({status,search:q,startFrom,startTo,pageNumber,pageSize:PAGE_SIZE,lang:en ? "en" : "vi"});
     if (query.error) { setError(query.error); return; }
     managerService.getReservations(facilityId,query.params).then(result=>{
       if (active) setPage({...result,updatedAt:new Date()});
-    }).catch(err=>{if(active) setError(err.message || "API error");});
+    }).catch(err=>{if(active) setError(err.message || (en ? "API error" : "Lỗi kết nối máy chủ"));});
     return ()=>{active=false;};
   },[facilityId,status,q,startFrom,startTo,pageNumber,refresh]);
   const loading = facilityLoading || (!!facilityId && !page && !error);
