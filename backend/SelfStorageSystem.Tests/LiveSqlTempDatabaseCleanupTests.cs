@@ -7,7 +7,7 @@ namespace SelfStorageSystem.Tests;
 [Trait("Category", "LiveSql")]
 public class LiveSqlTempDatabaseCleanupTests
 {
-    private const string Master = "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True;";
+    private static string Master => SqlServerCleanInstallFixture.BuildConnectionString("master");
 
     // Current prefix (shared with scripts/test-core-demo.ps1) and the pre-#191 one.
     [Theory]

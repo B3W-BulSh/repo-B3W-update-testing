@@ -160,7 +160,7 @@ Mã thoát:
 
 **Cần có:** git, .NET 8 SDK, Node 22.12+, SQL Server với Windows authentication và `sqlcmd`, trình duyệt Playwright (`npx playwright install chromium`) hoặc biến `PW_CHROMIUM_PATH`.
 
-Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), bất kể `-SqlServer`. Máy chạy QA cần SQL Server ở `localhost`.
+Test LiveSql mặc định kết nối `Server=localhost` bằng Windows authentication; có thể đổi qua các biến môi trường `LIVESQL_SERVER`, `LIVESQL_USER`, `LIVESQL_PASSWORD` (ví dụ trên CI Linux với SQL Server container). Máy chạy QA ở local cần SQL Server ở `localhost`.
 
 **Biến môi trường tuỳ chọn:**
 
@@ -231,14 +231,18 @@ Test LiveSql luôn kết nối `Server=localhost` (viết cứng trong test), b�
 
 ## 9. Giới hạn hiện tại
 
+CI hiện đã chạy:
+
+- cài mới `database/` (`sync-team-db.ps1 -Fresh`), chạy lại lần hai (idempotency) và test LiveSql (`db-check`);
+- API smoke `npm run test:api` trên DB tạm `GoBox_QA_*` (`api-smoke`).
+
 CI chưa chạy:
 
-- script `database/`;
-- test LiveSql;
-- e2e và API smoke.
+- nâng cấp từ `dev`;
+- e2e giao diện (Playwright `chromium`);
+- kiểm tra Markdown và link cho PR mức D.
 
-Vì vậy các phần này dựa vào bước QA (mục 5). Hướng bổ sung sau (#265):
+Các phần còn lại dựa vào bước QA (mục 5). Hướng bổ sung tiếp (#265):
 
-- job CI dựng SQL Server container để chạy `sync-team-db.ps1 -Fresh`, chạy lại lần hai và test LiveSql (cần kiểm chứng runner có `pwsh` và `sqlcmd`);
-- job chạy `npm run test:api`;
-- job kiểm Markdown và link cho PR mức D.
+- thêm `db-check` và `api-smoke` vào required checks của `dev` sau khi chạy ổn định;
+- bổ sung kiểm tra nâng cấp từ `dev`, e2e giao diện và kiểm Markdown/link.
