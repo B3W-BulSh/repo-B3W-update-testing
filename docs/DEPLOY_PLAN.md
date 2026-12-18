@@ -20,7 +20,7 @@ Tiêu chí chọn host lấy từ chính code, không phải từ sở thích. �
 | # | Yêu cầu | Lấy từ đâu trong code | Cách đáp ứng |
 |---|---|---|---|
 | R1 | **Chạy liên tục, không "ngủ"** | 3 tác vụ nền chạy chung tiến trình với API: `ReservationHoldExpiryWorker`, `TransferExpiryWorker`, `StorageLifecycleBackgroundService` | Render gói trả phí (gói free ngủ sau ~15 phút không có truy cập) |
-| R2 | **Chỉ chạy 1 bản backend** | Tác vụ nền không có khóa phân tán ([TECH_STACK_ASSESSMENT.md](TECH_STACK_ASSESSMENT.md) mục 2) | Render 1 instance, không bật autoscale |
+| R2 | **Chỉ chạy 1 bản backend** | Tác vụ nền không có khóa phân tán (xem [TECH_STACK_ASSESSMENT.md, lưu trữ](https://github.com/ThachTheStone/repo-B3W-update-testing/blob/9111bd767297b387c611ac9d4b1d3f97ff979373/docs/TECH_STACK_ASSESSMENT.md) mục 2) | Render 1 instance, không bật autoscale |
 | R3 | **WebSockets** | SignalR `/hubs/notifications` | Render hỗ trợ sẵn |
 | R4 | **Nơi lưu ảnh bền vững** | `MediaService` ghi ảnh vào ổ đĩa (`wwwroot/uploads/media`); ổ đĩa container Render bị xóa mỗi lần deploy | Supabase Storage (GĐ8) |
 | R5 | **Chạy .NET 8** | 6 project `net8.0` | Render không có runtime .NET sẵn → đóng gói bằng [`backend/Dockerfile`](../backend/Dockerfile) |
@@ -87,7 +87,7 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 ## Phase 3: Kiểm thử và chuyển hẳn (10–12/12)
 
 - [x] GĐ6: CI chạy test PostgreSQL bằng Testcontainers (không cần service `postgres:16`), xanh trên PR #1.
-- [ ] Test tay Flow 1–7 theo [TESTING.md](TESTING.md) với các tài khoản test.
+- [ ] Test tay Flow 1–7 theo [TESTING.md](qa/TESTING.md) với các tài khoản test.
 - [ ] GĐ7: chạy migration và seed lên Supabase staging trước, merge `feat/postgres` vào `dev`, test trên staging, rồi release `dev` → `main` và chạy migration lên Supabase production.
 - [ ] Cấu hình dịch vụ bên ngoài:
   - Webhook SePay trỏ về `https://<service>.onrender.com/api/v1/webhooks/sepay`
@@ -226,7 +226,7 @@ Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến 
 - [ ] Trỏ webhook SePay về URL API thật.
 - [ ] Kiểm tra SignalR kết nối được (thông báo realtime hiện lên).
 - [ ] Upload thử một ảnh, deploy lại, kiểm tra ảnh vẫn còn và link là `https://`.
-- [ ] Chạy smoke test trong [TESTING.md](TESTING.md) trên bản đã deploy và ghi kết quả.
+- [ ] Chạy smoke test trong [TESTING.md](qa/TESTING.md) trên bản đã deploy và ghi kết quả.
 
 ---
 

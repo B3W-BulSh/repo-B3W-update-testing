@@ -1,5 +1,5 @@
 name: Báo lỗi
-description: Lỗi trong code, test, CI, deploy hoặc tài liệu (WORKFLOW.md mục 4.4)
+description: Lỗi trong code, test, CI, deploy hoặc tài liệu (WORKFLOW.md mục 6)
 labels: ["bug"]
 body:
   - type: markdown

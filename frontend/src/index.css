@@ -872,8 +872,11 @@ html.lenis, html.lenis body { height: auto; }
   --color-zinc-950: #000f22;
 }
 
-/* Design-system tokens from docs/trello.com-DESIGN.md (bg-ds-primary, text-ds-muted, ...).
-   The matching look lives in styles/trello-ui.css. */
+/* Legacy "ds-" design-system tokens (bg-ds-primary, text-ds-muted, ...). They came from a
+   Trello-inspired style guide that docs/design/HOME_CORE.md replaced on 09/12/2026; that guide
+   was removed on 18/12/2026 (git history: docs/design/trello.com-DESIGN.md at 9111bd7).
+   Names are kept for compatibility; ds-primary now maps to Home Core colors.
+   The matching legacy look lives in styles/trello-ui.css. */
 @theme {
   --font-display: "Inter Tight", "Inter", sans-serif;
   --color-ds-primary: var(--gb-brick);

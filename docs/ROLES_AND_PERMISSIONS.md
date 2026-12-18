@@ -85,7 +85,7 @@
 
 ## 3. Ma trận quyền hạn chi tiết (Capabilities Matrix)
 
-Hệ thống định danh quyền hạn chi tiết thông qua dịch vụ Backend [`CapabilitiesService.cs`](../../backend/SelfStorageSystem.Infrastructure/Services/CapabilitiesService.cs) và Frontend [`roles.js`](../../frontend/src/constants/roles.js):
+Hệ thống định danh quyền hạn chi tiết thông qua dịch vụ Backend [`CapabilitiesService.cs`](../backend/SelfStorageSystem.Infrastructure/Services/CapabilitiesService.cs) và Frontend [`roles.js`](../frontend/src/constants/roles.js):
 
 | Nhóm nghiệp vụ | Mã quyền (Capability) | Customer | Staff | Manager | Admin | Mô tả chi tiết quyền hạn |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |

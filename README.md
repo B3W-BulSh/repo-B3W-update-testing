@@ -1,10 +1,10 @@
 # SWP391 — Self Storage
 
-> **Chuẩn UI hiện hành: [GoBox Home Core](docs/design/HOME_CORE.md)** (09/12/2026). Home là thiết kế chủ đạo thay thế Genesis/Trello; Customer và Staff áp dụng cùng phong cách. Manager/Admin tạm giữ UI, chỉ đồng bộ logo. Xem [phạm vi kiểm chứng](docs/design/HOME_CORE_VALIDATION.md).
+> **Chuẩn UI hiện hành: [GoBox Home Core](docs/design/HOME_CORE.md)** (09/12/2026). Home là thiết kế chủ đạo thay thế Genesis/Trello; Customer và Staff áp dụng cùng phong cách. Manager/Admin tạm giữ UI, chỉ đồng bộ logo.
 
 Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tailwind CSS) của hệ thống Self Storage.
 
-> **Trước khi commit hoặc push**, đọc [WORKFLOW.md](WORKFLOW.md): quy trình làm việc giữa repo này (toàn bộ code) và repo nộp theo ngày `SWP_BL3W_FULL`.
+> **Mỗi phiên làm việc** theo checklist ở [AGENTS.md](AGENTS.md): pull `dev`, đồng bộ database, graphify, test trước khi push. Quy trình đầy đủ (PR, review, issue, repo nộp theo ngày `SWP_BL3W_FULL`): [WORKFLOW.md](WORKFLOW.md).
 
 ## Cấu trúc
 
@@ -19,10 +19,14 @@ Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tai
 │   └── SelfStorageSystem.Tests/           Unit + HTTP integration + E2E tests
 ├── frontend/         React 19 + Vite ("vaultspace-fe")
 ├── database/         SQL Server scripts
-├── docs/             SRS, ROADMAP, TESTING, BASELINE_VERIFICATION, ERROR_STATUS, TECH_STACK_ASSESSMENT, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN
-│   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
-├── scripts/          setup-local.ps1
-└── WORKFLOW.md       Quy trình làm việc với 2 repository (dành cho thành viên và AI agent)
+├── docs/             Mục lục: docs/README.md. SRS, API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS, ROADMAP, DEPLOY_PLAN…
+│   ├── design/       HOME_CORE (chuẩn UI)
+│   ├── qa/           TESTING, pr-quality-gate, real-payment-demo, test-cases/
+│   └── srs/          Quyết định nghiệp vụ (brainstorm)
+├── scripts/          setup-local.ps1, sync-team-db.ps1, qa/ (qa-pr.ps1, qa-cleanup.ps1)
+├── AGENTS.md         Checklist mỗi phiên cho người và AI agent
+├── SOUL.md           Ràng buộc cho AI agent
+└── WORKFLOW.md       Quy trình nhóm: nhánh, PR, review, issue, release, repo B
 ```
 
 ## Yêu cầu
@@ -81,4 +85,4 @@ Mở trình duyệt tại `http://localhost:5173` (cổng `5173` khớp cấu h�
 
 - File `backend/SelfStorageSystem/appsettings.json` và `.env*` được `.gitignore` bỏ qua (chứa connection string, JWT secret, webhook key). Không commit secrets thật lên Git.
 - CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`; bản preview dùng `CorsSettings.AllowedOriginPatterns` (ví dụ `https://selfstorage-*.vercel.app`). Ở môi trường Development, `localhost` và `127.0.0.1` cổng bất kỳ luôn được phép; ngoài Development thì không.
-- Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/TESTING.md](docs/TESTING.md).
+- Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/qa/TESTING.md](docs/qa/TESTING.md).

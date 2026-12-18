@@ -1,8 +1,6 @@
 # Hướng dẫn cho Claude Code
 
-Đọc và tuân theo hai file sau trước khi làm việc:
-
+@AGENTS.md
 @SOUL.md
-@WORKFLOW.md
 
-Lỗi phát hiện được mở thành GitHub Issue trên repo A (xem SOUL.md mục 3, WORKFLOW.md mục 4.4). `docs/ERROR_STATUS.md` chỉ còn là lưu trữ.
+`WORKFLOW.md` là quy trình chi tiết cho người. Chỉ mở mục cần dùng, không nạp cả file.
