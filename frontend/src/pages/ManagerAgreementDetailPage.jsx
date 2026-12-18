@@ -29,18 +29,19 @@ import {
 import managerService from "../api/managerCoreService";
 import { formatVnd } from "../lib/utils";
 
-function formatDateTime(value) {
+function formatDateTime(value, lang = "vi") {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const time = date.toLocaleTimeString("vi-VN", {
+  const locale = lang === "en" ? "en-GB" : "vi-VN";
+  const time = date.toLocaleTimeString(locale, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
     timeZone: "Asia/Ho_Chi_Minh",
   });
-  const d = date.toLocaleDateString("vi-VN", {
+  const d = date.toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -49,11 +50,11 @@ function formatDateTime(value) {
   return `${time} · ${d}`;
 }
 
-function formatDateOnly(value) {
+function formatDateOnly(value, lang = "vi") {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("vi-VN", {
+  return date.toLocaleDateString(lang === "en" ? "en-GB" : "vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -196,7 +197,7 @@ export default function ManagerAgreementDetailPage() {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              {t("fm.created_at")} {formatDateTime(agreement.createdAt)} {t("fm.vietnam_time_utc_7")}
+              {t("fm.created_at")} {formatDateTime(agreement.createdAt, lang)} {t("fm.vietnam_time_utc_7")}
             </p>
           </div>
         </div>
@@ -276,7 +277,7 @@ export default function ManagerAgreementDetailPage() {
                 {t("fm.created")}
               </span>
               <div className="font-semibold text-slate-800">
-                {formatDateTime(agreement.createdAt)}
+                {formatDateTime(agreement.createdAt, lang)}
               </div>
             </div>
 
@@ -285,7 +286,7 @@ export default function ManagerAgreementDetailPage() {
                 {t("fm.signed")}
               </span>
               <div className="font-semibold text-slate-800">
-                {formatDateTime(agreement.signedAt)}
+                {formatDateTime(agreement.signedAt, lang)}
               </div>
             </div>
 
@@ -294,10 +295,10 @@ export default function ManagerAgreementDetailPage() {
                 {t("fm.rental_start")}
               </span>
               <div className="font-bold text-blue-700">
-                {formatDateOnly(agreement.startDate)}
+                {formatDateOnly(agreement.startDate, lang)}
               </div>
               <div className="text-[10px] text-slate-400">
-                Check-in: {agreement.checkedInAt ? formatDateTime(agreement.checkedInAt) : "00:00"}
+                Check-in: {agreement.checkedInAt ? formatDateTime(agreement.checkedInAt, lang) : "00:00"}
               </div>
             </div>
 
@@ -306,7 +307,7 @@ export default function ManagerAgreementDetailPage() {
                 {t("fm.rental_end")}
               </span>
               <div className="font-bold text-slate-900">
-                {formatDateOnly(agreement.endDate)}
+                {formatDateOnly(agreement.endDate, lang)}
               </div>
               <div className="text-[10px] text-slate-400">
                 {t("fm.term")} {calculateDuration(agreement.startDate, agreement.endDate, lang)}
@@ -435,7 +436,9 @@ export default function ManagerAgreementDetailPage() {
                 {agreement.unitTypeName || "—"}
               </div>
               <div className="text-[10px] text-slate-500">
-                {agreement.climateControlled ? "Có điều hòa & hút ẩm 24/7" : "Kho thoáng khí tự nhiên"}
+                {agreement.climateControlled
+                  ? (lang === "en" ? "24/7 AC & humidity control" : "Có điều hòa & hút ẩm 24/7")
+                  : (lang === "en" ? "Natural ventilation" : "Kho thoáng khí tự nhiên")}
               </div>
             </div>
 
@@ -500,7 +503,9 @@ export default function ManagerAgreementDetailPage() {
                 {formatVnd(agreement.totalDebt || 0)}
               </div>
               <div className="text-[10px] text-slate-500">
-                {agreement.totalDebt > 0 ? "Có hóa đơn quá hạn cần thanh toán" : "Đã thanh toán đầy đủ các kỳ"}
+                {agreement.totalDebt > 0
+                  ? (lang === "en" ? "Overdue invoice(s) pending payment" : "Có hóa đơn quá hạn cần thanh toán")
+                  : (lang === "en" ? "All periods paid in full" : "Đã thanh toán đầy đủ các kỳ")}
               </div>
             </div>
           </div>
@@ -536,8 +541,8 @@ export default function ManagerAgreementDetailPage() {
                     {agreement.invoices.map((inv) => (
                       <tr key={inv.id} className="hover:bg-slate-50/60">
                         <td className="px-3 py-2.5 font-mono font-bold text-slate-900">{inv.invoiceNo}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{formatDateOnly(inv.issueDate)}</td>
-                        <td className="px-3 py-2.5 text-slate-700 font-medium">{formatDateOnly(inv.dueDate)}</td>
+                        <td className="px-3 py-2.5 text-slate-500">{formatDateOnly(inv.issueDate, lang)}</td>
+                        <td className="px-3 py-2.5 text-slate-700 font-medium">{formatDateOnly(inv.dueDate, lang)}</td>
                         <td className="px-3 py-2.5 text-right font-medium text-emerald-700">{formatVnd(inv.paidAmount)}</td>
                         <td className="px-3 py-2.5 text-right font-bold text-slate-900">{formatVnd(inv.totalAmount)}</td>
                         <td className="px-3 py-2.5 text-center">
@@ -601,7 +606,7 @@ export default function ManagerAgreementDetailPage() {
                         <td className="px-3 py-2 text-slate-400">{idx + 1}</td>
                         <td className="px-3 py-2 font-semibold text-slate-800">{item.itemName}</td>
                         <td className="px-3 py-2 font-bold text-slate-900">×{item.quantity}</td>
-                        <td className="px-3 py-2 text-slate-600">{item.category || "Chung"}</td>
+                        <td className="px-3 py-2 text-slate-600">{item.category || (lang === "en" ? "General" : "Chung")}</td>
                         <td className="px-3 py-2">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${
                             String(item.riskClassification || "").toLowerCase() === "high" ? "bg-rose-100 text-rose-800" :
