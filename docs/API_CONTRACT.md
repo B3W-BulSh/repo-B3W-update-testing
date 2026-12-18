@@ -249,7 +249,9 @@
 ### `4.4` `POST /api/v1/staff/check-ins/confirm` — `[Authorize(Roles = "Staff,Manager")]`
 - **Nghiệp vụ (Xác thực kép bắt buộc + Kiểm tra thực tế + Chốt bàn giao & Kích hoạt PIN):**
   1. **Kiểm tra Xác thực kép:** Bắt buộc `identityVerification.documentNumber` (số CCCD Staff nhập tại quầy) phải **khớp chính xác** với `customer_profiles.identity_number` của khách hàng đã đăng ký (nếu lệch trả `422 Staff.IdentityNumberMismatch`: `"Số CCCD nhập tại quầy không khớp với CCCD đăng ký của khách hàng."`).
-  2. **Kiểm tra thực tế & Bàn giao:** Lưu `IdentityVerification(verified)`, `Inspection(check_in, completed)`, `InspectionItems` và `HandoverRecord(check_in)`.
+  2. **Kiểm tra thực tế & Bàn giao (`BR-OPS-02`, `FR-2-07`):** Lưu `IdentityVerification(verified)`, `Inspection(check_in, completed)`, `InspectionItems` và `HandoverRecord(check_in)`.
+     - `inspection.items` **bắt buộc có ít nhất 1 hạng mục**; thiếu/rỗng trả `422 Validation.Failed` (`"At least one inspection item is required."`).
+     - Phải có **ít nhất 1 ảnh hiện trạng** (`photoUrl` hợp lệ dưới `/uploads/`); không có ảnh trả `422 Validation.Failed` (`"At least one inspection photo is required."`). Nếu `photoUrl` khác rỗng nhưng không bắt đầu bằng `/uploads/` trả `422` (`"Photo URL must be a valid uploaded media path under /uploads/."`).
   3. **Chuyển trạng thái & Kích hoạt mã PIN:**
      - Chuyển `Reservation -> checked_in` (hoặc `converted`), `RentalAgreement -> active` (`checked_in_at = now`, `signed_at = now`).
      - Chuyển `UnitAllocation (reservation_hold -> consumed)` và tạo `UnitAllocation (rental, active)`.
@@ -270,7 +272,8 @@
       "overallCondition": "good",
       "summary": "Ô kho sạch sẽ, khóa điện tử hoạt động tốt",
       "items": [
-        { "itemName": "Cửa & Khóa điện tử", "condition": "good", "notes": "", "photoUrl": null }
+        { "itemName": "Cửa & Khóa điện tử", "condition": "good", "notes": "", "photoUrl": null },
+        { "itemName": "Ảnh hiện trạng #1", "condition": "good", "notes": "", "photoUrl": "/uploads/media/checkin-105-01.jpg" }
       ]
     },
     "customerSignatureRef": "sig_customer_checked",
@@ -532,7 +535,9 @@ Ví dụ tạo phí quá hạn toàn hệ thống. Trường `conditions` là ch
 
 ### Đơn trả kho của Staff
 
-`GET /api/staff/move-outs` và `GET /api/v1/staff/move-outs` nhận `facilityId` và `date` tùy chọn. Với Staff, hệ thống chọn lần phân công nghiệm thu trả kho mới nhất của từng hợp đồng theo `createdAt`, sau đó theo `id` lớn nhất nếu trùng thời điểm. Chỉ trả đơn nếu lần đó thuộc nhân viên đang đăng nhập và không ở trạng thái thất bại. Đơn chưa giao hoặc đã giao lại cho người khác không xuất hiện. Không quay lại lần phân công cũ khi lần mới nhất thất bại.
+`GET /api/staff/move-outs` và `GET /api/v1/staff/move-outs` nhận `facilityId` và `date` tùy chọn. Với Staff, hệ thống chọn lần phân công nghiệm thu trả kho mới nhất của từng hợp đồng theo `createdAt`, sau đó theo `id` lớn nhất nếu trùng thời điểm. Chỉ trả đơn nếu lần đó thuộc nhân viên đang đăng nhập và không ở trạng thái thất bại. Đơn chưa giao hoặc đã giao lại cho người khác không xuất hiện. Không quay lại lần phân công cũ khi lần mới nhất thất bại. Cả `GET /api/v1/staff/inspections` và `GET /api/v1/staff/move-outs` đều trả thêm hai mảng đối chiếu theo hợp đồng (đã khử trùng lặp):
+- `checkInPhotoUrls`: danh sách đường dẫn ảnh hiện trạng chụp lúc bàn giao nhận kho (`inspection_type = check_in`).
+- `storedItemPhotoUrls`: danh sách đường dẫn ảnh đồ đạc khách đã khai báo gửi trong hợp đồng (`stored_items.photo_url`).
 
 ### Phân quyền và lịch sử đăng nhập Admin
 

@@ -73,6 +73,25 @@ public class CheckInInspectionValidationTests
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("At least one inspection photo", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("x")]
+    [InlineData("https://example.com/photo.jpg")]
+    [InlineData("/uploads/")]
+    [InlineData("/uploads/../secret.jpg")]
+    public void Validator_RejectsNonUploadPhotoUrl(string invalidUrl)
+    {
+        var req = BuildValidRequest();
+        req.Inspection.Items =
+        [
+            new CheckInInspectionItemInput { ItemName = "Door and lock", Condition = "good", PhotoUrl = invalidUrl }
+        ];
+
+        var result = _validator.Validate(req);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("/uploads/", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void Validator_AcceptsInspectionWithItemAndAtLeastOnePhoto()
     {
@@ -117,6 +136,12 @@ public class CheckInInspectionValidationTests
         noPhotoReq.Inspection.Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = null }];
         var noPhotoResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", noPhotoReq);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, noPhotoResp.StatusCode);
+
+        // 3. Arbitrary non-/uploads/ photoUrl -> 422
+        var badPhotoReq = BuildValidRequest();
+        badPhotoReq.Inspection.Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "x" }];
+        var badPhotoResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", badPhotoReq);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, badPhotoResp.StatusCode);
     }
 
     [Fact]
@@ -152,6 +177,10 @@ public class CheckInInspectionValidationTests
         {
             Id = 1, EmployeeId = 2, FacilityId = 1, AssignmentRole = "facility_staff", StartsAt = now.AddDays(-1)
         });
+
+        db.Reservations.AddRange(
+            new Reservation { Id = 100, ReservationCode = "RSV-100", CustomerId = 1, FacilityId = 1, UnitTypeId = 1, StartDate = today.AddDays(-10), EndDate = today.AddDays(20), QuotedTotal = 200_000m, Status = ReservationStatusConstants.CheckedIn, CreatedAt = now.AddDays(-10), UpdatedAt = now.AddDays(-10) },
+            new Reservation { Id = 200, ReservationCode = "RSV-200", CustomerId = 1, FacilityId = 1, UnitTypeId = 1, StartDate = today.AddDays(-10), EndDate = today.AddDays(20), QuotedTotal = 200_000m, Status = ReservationStatusConstants.CheckedIn, CreatedAt = now.AddDays(-10), UpdatedAt = now.AddDays(-10) });
 
         db.RentalAgreements.AddRange(
             new RentalAgreement { Id = 100, AgreementNo = "AGR-100", ReservationId = 100, CustomerId = 1, FacilityId = 1, PolicyVersionId = 1, StartDate = today.AddDays(-10), EndDate = today.AddDays(20), DepositBalance = 100_000m, DepositSnapshot = 100_000m, Status = RentalAgreementStatusConstants.Active },
@@ -211,5 +240,20 @@ public class CheckInInspectionValidationTests
         Assert.Single(dto.StoredItemPhotoUrls);
         Assert.Contains("/uploads/media/item-100-a.jpg", dto.StoredItemPhotoUrls);
         Assert.DoesNotContain("/uploads/media/item-200-other.jpg", dto.StoredItemPhotoUrls);
+
+        // GET /v1/staff/move-outs (dashboard tab) must expose the exact same deduplicated, agreement-scoped photos.
+        var moveOuts = await service.GetMoveOutsAsync(employeeUserId: 2, facilityId: 1);
+        var moveOutDto = Assert.Single(moveOuts);
+        Assert.Equal(100L, moveOutDto.AgreementId);
+        Assert.NotNull(moveOutDto.CheckInPhotoUrls);
+        Assert.Equal(2, moveOutDto.CheckInPhotoUrls!.Count);
+        Assert.Contains("/uploads/media/ci-100-a.jpg", moveOutDto.CheckInPhotoUrls);
+        Assert.Contains("/uploads/media/ci-100-b.jpg", moveOutDto.CheckInPhotoUrls);
+        Assert.DoesNotContain("/uploads/media/ci-200-other.jpg", moveOutDto.CheckInPhotoUrls);
+
+        Assert.NotNull(moveOutDto.StoredItemPhotoUrls);
+        Assert.Single(moveOutDto.StoredItemPhotoUrls!);
+        Assert.Contains("/uploads/media/item-100-a.jpg", moveOutDto.StoredItemPhotoUrls);
+        Assert.DoesNotContain("/uploads/media/item-200-other.jpg", moveOutDto.StoredItemPhotoUrls);
     }
 }

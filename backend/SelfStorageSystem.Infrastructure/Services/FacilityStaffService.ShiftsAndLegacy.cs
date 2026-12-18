@@ -412,6 +412,9 @@ public partial class FacilityStaffService : IFacilityStaffService
             .GroupBy(r => r.AgreementId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
 
+        var (checkInPhotosByAgreement, storedItemPhotosByAgreement) =
+            await LoadMoveOutReferencePhotosAsync(agreementIds, cancellationToken);
+
         var result = list.Select(m =>
         {
             var alloc = m.Agreement.UnitAllocations
@@ -422,6 +425,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                 ?? m.Agreement.Reservation?.UnitAllocation?.StorageUnit?.UnitCode
                 ?? "N/A";
             refundByAgreement.TryGetValue(m.AgreementId, out var refItem);
+            checkInPhotosByAgreement.TryGetValue(m.AgreementId, out var checkInPhotos);
+            storedItemPhotosByAgreement.TryGetValue(m.AgreementId, out var storedItemPhotos);
 
             var deposit = m.Agreement.DepositSnapshot > 0 ? m.Agreement.DepositSnapshot : m.Agreement.DepositBalance;
             var extraPenalty = m.Agreement.DepositBalance < 0 ? Math.Abs(m.Agreement.DepositBalance) : 0m;
@@ -449,7 +454,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                 refItem?.Status,
                 deposit,
                 extraPenalty,
-                m.DamageDeductionAmount
+                m.DamageDeductionAmount,
+                checkInPhotos ?? [],
+                storedItemPhotos ?? []
             );
         }).ToList();
 
@@ -474,6 +481,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .GroupBy(r => r.AgreementId!.Value)
                 .ToDictionary(g => g.Key, g => g.First());
 
+            var (extraCheckInPhotos, extraStoredItemPhotos) =
+                await LoadMoveOutReferencePhotosAsync(extraAgreementIds, cancellationToken);
+
             var latestInspPerAgreement = standaloneInspections
                 .GroupBy(i => i.AgreementId!.Value)
                 .Select(g => g.First());
@@ -489,6 +499,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                     .FirstOrDefault();
                 var unitCode = insp.StorageUnit?.UnitCode ?? alloc?.StorageUnit?.UnitCode ?? "N/A";
                 extraRefundByAgreement.TryGetValue(agr.Id, out var refItem);
+                extraCheckInPhotos.TryGetValue(agr.Id, out var checkInPhotos);
+                extraStoredItemPhotos.TryGetValue(agr.Id, out var storedItemPhotos);
 
                 var deposit = agr.DepositSnapshot > 0 ? agr.DepositSnapshot : agr.DepositBalance;
                 var extraPenalty = agr.DepositBalance < 0 ? Math.Abs(agr.DepositBalance) : 0m;
@@ -519,7 +531,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                     refItem?.Status,
                     deposit,
                     extraPenalty,
-                    0m
+                    0m,
+                    checkInPhotos ?? [],
+                    storedItemPhotos ?? []
                 ));
             }
         }

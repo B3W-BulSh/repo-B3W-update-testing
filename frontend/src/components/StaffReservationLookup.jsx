@@ -279,19 +279,17 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setSubmittingCheckIn(true);
     setError("");
     try {
-      // Preserve every uploaded photo: attach 1:1 to checklist items, and append extra photo items for 3rd+ photos.
-      const itemsWithPhotos = checklistItems.map((item, idx) => ({
-        ...item,
-        photoUrl: handoverPhotos[idx] || undefined,
-      }));
-      for (let i = checklistItems.length; i < handoverPhotos.length; i += 1) {
-        itemsWithPhotos.push({
-          itemName: L(`Ảnh hiện trạng bổ sung #${i + 1}`, `Additional condition photo #${i + 1}`),
-          condition: overallCondition === "unsafe" ? "damaged" : overallCondition,
+      // Save uploaded handover photos as dedicated condition-photo items rather than mapping them by index onto checklist rows.
+      const photoCondition = overallCondition === "unsafe" ? "damaged" : overallCondition;
+      const itemsWithPhotos = [
+        ...checklistItems.map((item) => ({ ...item })),
+        ...handoverPhotos.map((photoUrl, idx) => ({
+          itemName: L(`Ảnh hiện trạng #${idx + 1}`, `Condition photo #${idx + 1}`),
+          condition: photoCondition,
           notes: "",
-          photoUrl: handoverPhotos[i],
-        });
-      }
+          photoUrl,
+        })),
+      ];
       const res = await staffCheckInApi.confirmCheckIn({
         reservationId: Number(checkInTarget.reservationId),
         overrideUnitId: null,

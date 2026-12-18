@@ -387,7 +387,9 @@ public record StaffMoveOutSummaryDto(
     string? PayoutStatus = null,
     decimal DepositAmount = 0m,
     decimal ExtraPenaltyAmount = 0m,
-    decimal DamageDeductionAmount = 0m
+    decimal DamageDeductionAmount = 0m,
+    List<string>? CheckInPhotoUrls = null,
+    List<string>? StoredItemPhotoUrls = null
 );
 
 public record InspectMoveOutRequest(

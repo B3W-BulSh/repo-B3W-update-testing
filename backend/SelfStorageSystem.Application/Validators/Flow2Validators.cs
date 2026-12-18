@@ -39,6 +39,19 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
         "good", "acceptable", "damaged", "missing", "not_applicable"
     };
 
+    private static bool IsValidUploadPhotoUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        var trimmed = url.Trim();
+        if (trimmed.Contains("..", StringComparison.Ordinal))
+            return false;
+
+        return trimmed.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)
+               && trimmed.Length > "/uploads/".Length;
+    }
+
     public ConfirmCheckInRequestValidator()
     {
         RuleFor(x => x.ReservationId).GreaterThan(0).WithMessage("Reservation ID must be greater than 0.");
@@ -75,12 +88,12 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
             RuleFor(x => x.Inspection.Summary)
                 .MaximumLength(255);
 
-            // #308 (BR-OPS-02, FR-2-07): check-in inspection must have at least one item and at least one photo.
+            // #308 (BR-OPS-02, FR-2-07): check-in inspection must have at least one item and at least one valid uploaded photo.
             RuleFor(x => x.Inspection.Items)
                 .NotNull().WithMessage("At least one inspection item is required.")
                 .Must(items => items != null && items.Count > 0)
                 .WithMessage("At least one inspection item is required.")
-                .Must(items => items != null && items.Any(i => i != null && !string.IsNullOrWhiteSpace(i.PhotoUrl)))
+                .Must(items => items != null && items.Any(i => i != null && IsValidUploadPhotoUrl(i.PhotoUrl)))
                 .WithMessage("At least one inspection photo is required.");
 
             RuleForEach(x => x.Inspection.Items).ChildRules(item =>
@@ -91,7 +104,10 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
                     .Must(c => AllowedItemConditions.Contains(c.Trim()))
                     .WithMessage("Item condition must be good, acceptable, damaged, missing, or not_applicable.");
                 item.RuleFor(i => i.Notes).MaximumLength(255);
-                item.RuleFor(i => i.PhotoUrl).MaximumLength(255);
+                item.RuleFor(i => i.PhotoUrl)
+                    .MaximumLength(255)
+                    .Must(url => string.IsNullOrWhiteSpace(url) || IsValidUploadPhotoUrl(url))
+                    .WithMessage("Photo URL must be a valid uploaded media path under /uploads/.");
             });
         });
 
