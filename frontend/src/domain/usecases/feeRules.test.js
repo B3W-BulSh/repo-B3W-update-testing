@@ -42,3 +42,12 @@ test("validation combines nested field errors", () => {
   assert.match(feeErrorText(error, "vi"), /Ngày kết thúc.*Số tiền/);
   assert.match(feeErrorText(error, "en"), /End date.*VND/);
 });
+
+test("status update only sends writable fields and preserves stored terms", () => {
+  const stored = { id: 8, facilityId: null, code: "Late", feeType: "late_fee",
+    calculationMethod: "percentage", amount: null, ratePercent: 150, graceDays: 0,
+    conditions: '{"base":"daily_rent","start_day":1,"extra":true}',
+    validFrom: "2026-12-01", validTo: null, isActive: true };
+  const dto = { ...stored, facilityName: null, createdAt: "2026-12-01", createOnly: false };
+  assert.deepEqual(feePayload(dto, { toggle: true }), { ...stored, isActive: false });
+});

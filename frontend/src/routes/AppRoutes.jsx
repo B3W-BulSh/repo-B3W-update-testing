@@ -266,7 +266,7 @@ function AppRoutes() {
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />
               <Route path="/admin/login-history" element={<AdminLoginHistory />} />
               <Route path="/admin/audit-log" element={<AdminAuditLog />} />
-              <Route path="/admin/pricing" element={<ManagerPricing />} />
+              <Route path="/admin/pricing" element={<ManagerPricing readOnly />} />
               <Route path="/admin/policies" element={<AdminPoliciesPage />} />
             </Route>
           </Route>

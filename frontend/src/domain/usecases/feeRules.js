@@ -29,7 +29,14 @@ export function feeErrorText(error, lang, action = "save") {
   return (Object.hasOwn(messages, raw?.errorCode) ? messages[raw.errorCode] : messages[action])[index];
 }
 
-export function feePayload(rule) {
+export function feePayload(rule, { toggle = false } = {}) {
+  if (toggle) {
+    // Changing status must preserve the stored terms, including custom conditions.
+    const { id, facilityId, code, feeType, calculationMethod, amount, ratePercent,
+      graceDays, conditions, validFrom, validTo, isActive } = rule;
+    return { id, facilityId, code, feeType, calculationMethod, amount, ratePercent,
+      graceDays, conditions, validFrom, validTo, isActive: !isActive };
+  }
   const late = rule.feeType === "late_fee";
   const method = late ? "percentage" : rule.calculationMethod;
   return {

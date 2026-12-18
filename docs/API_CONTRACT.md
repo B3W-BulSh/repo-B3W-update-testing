@@ -454,7 +454,7 @@
 - **Flow 4 (`Manager` — Toàn quyền hệ thống, không giới hạn chi nhánh):**
   - `/api/v1/manager/pricing/price-ranges` (`GET`, `PUT`)
   - `/api/v1/manager/pricing/rates` (`GET`, `PUT`, `POST /bulk-sync`)
-  - `/api/v1/manager/pricing/fees` (`GET`, `PUT`)
+  - `/api/v1/manager/pricing/fees` (`GET`, `PUT`). Khi chưa có cơ sở, BOM dùng `GET ?globalOnly=true` để xem phí toàn hệ thống. Không gửi đồng thời `globalOnly=true` và `facilityId`. Khi bật/tắt, chỉ gửi các trường ghi của quy tắc, giữ nguyên điều kiện và thời hạn. Tài khoản kiêm Admin chỉnh sửa tại `/ops/pricing` và chỉ xem tại `/admin/pricing`.
   - `/api/v1/manager/policies` (`GET`, `PUT`)
   - `/api/v1/manager/promotions` (`GET`, `POST`, `PATCH /{id}/status`)
   - `/api/v1/manager/reports/revenue` (`GET`) & `/api/v1/manager/reports/export` (`GET` CSV/Excel toàn hệ thống hoặc theo từng chi nhánh)

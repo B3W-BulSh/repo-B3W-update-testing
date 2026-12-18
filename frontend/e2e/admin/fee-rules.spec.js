@@ -45,3 +45,46 @@ test("Admin sees fees without write controls", async ({ page, request }) => {
   await expect(panel.locator("form, article button")).toHaveCount(0);
   await expect(panel.getByText("Tạo biểu phí")).toHaveCount(0);
 });
+
+test("BOM pricing fits mobile and desktop with the fee editor open", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 844 });
+  await pricing(page, request, "ops");
+  for (const [lang, create] of [["vi", "Tạo biểu phí"], ["en", "Create fee"]]) {
+    await page.evaluate(value => localStorage.setItem("app_language", value), lang);
+    await page.reload();
+    await page.getByRole("button", { name: create, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+test("BOM can manage global fees without an available facility", async ({ page, request }) => {
+  await page.route("**/manager/my-facilities*", route => route.fulfill({ json: { success: true, data: [] } }));
+  await page.route("**/admin/facilities*", route => route.fulfill({ json: { success: true, data: { items: [] } } }));
+  const loaded = page.waitForResponse(r => r.url().includes("/manager/pricing/fees?"));
+  const panel = await pricing(page, request, "ops");
+  const response = await loaded;
+  expect(response.ok()).toBeTruthy();
+  expect(new URL(response.url()).searchParams.get("globalOnly")).toBe("true");
+  await panel.getByRole("button", { name: "Tạo biểu phí" }).click();
+  await expect(panel.getByLabel("Phạm vi").locator("option")).toHaveCount(1);
+});
+
+test("mixed role UI uses BOM controls only on the operations route", async ({ page, request }) => {
+  await signInViaApi(page, request, "operations@example.test", "/ops/dashboard");
+  const user = await page.evaluate(() => JSON.parse(localStorage.getItem("currentUser")));
+  user.roles.push("system_administrator");
+  await page.route("**/auth/me", route => route.fulfill({ json: { success: true, data: user } }));
+  await page.addInitScript(data => {
+    for (const store of [localStorage, sessionStorage]) store.setItem("currentUser", JSON.stringify(data));
+  }, user);
+  await page.goto(appUrl("/ops/pricing"));
+  const create = page.getByRole("button", { name: "Tạo biểu phí" });
+  await expect(create).toBeVisible();
+  await page.goto(appUrl("/admin/pricing"));
+  await expect(page.getByRole("region", { name: "Biểu phí" })).toBeVisible();
+  await expect(create).toHaveCount(0);
+});

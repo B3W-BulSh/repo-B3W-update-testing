@@ -7,16 +7,16 @@ import adminOps from "../api/adminOpsExtrasService";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
-import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
+import { BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
 import FacilityRatesPanel from "../components/FacilityRatesPanel";
 import { voucherErrorText } from "../domain/usecases/voucherErrors";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
-export default function ManagerPricing() {
+export default function ManagerPricing({ readOnly = false }) {
   const { user } = useAuth();
   const { facilityId } = useManagerFacility();
-  if (hasAnyRole(user?.roles || [], ADMIN_ROLES)) {
+  if (readOnly || !hasAnyRole(user?.roles || [], BUSINESS_OPERATIONS_ROLES)) {
     return <div className="space-y-4">
       <FacilityRatesPanel facilityId={facilityId} canEdit={false} readService={adminOps} />
       <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={false} />
@@ -193,7 +193,7 @@ function OperationsPricing() {
     <div className="space-y-4">
       {/* #157: facility rates used by booking quotes (BOM sets a new price from a date). */}
       <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
-      {!loadingFacilities && facilityId && <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} refreshKey={ratesReloadKey} />}
+      {!loadingFacilities && <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} refreshKey={ratesReloadKey} />}
 
       {/* Top Facility Bar Action: Refresh button placed in FacilitySwitcher */}
       <FacilityBarActions>

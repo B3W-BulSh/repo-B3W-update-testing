@@ -30,7 +30,8 @@ export default function FeeRulesPanel({ facilityId, canEdit, refreshKey }) {
   useEffect(() => {
     let active = true;
     const service = canEdit ? managerService : adminOps;
-    service.getPricingFees({ facilityId: facilityId || undefined, pageNumber: page, pageSize: 10 })
+    const scope = facilityId ? { facilityId } : { globalOnly: true };
+    service.getPricingFees({ ...scope, pageNumber: page, pageSize: 10 })
       .then(result => {
         if (!active) return;
         setData(result);
@@ -52,7 +53,7 @@ export default function FeeRulesPanel({ facilityId, canEdit, refreshKey }) {
     setFailure(null);
     setSaved("");
     try {
-      const payload = toggle ? { ...rule, isActive: !rule.isActive } : feePayload(rule);
+      const payload = feePayload(rule, { toggle });
       await managerService.updatePricingFee(payload);
       setDraft(null);
       setSaved(payload.code);
