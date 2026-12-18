@@ -11,6 +11,7 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 | Quyết định nghiệp vụ D1–D16 (06/12) | [srs/brainstorm/2026-12-06-demo-prd-design.md](srs/brainstorm/2026-12-06-demo-prd-design.md) |
 | Kỳ thuê, bảo hiểm hàng hoá, cách tính tiền đặt kho | [BOOKING_TERMS_AND_COVERAGE.md](BOOKING_TERMS_AND_COVERAGE.md) |
 | Trang thanh toán và trả kho của khách | [CUSTOMER_BILLING_OVERVIEW.md](CUSTOMER_BILLING_OVERVIEW.md) |
+| Bộ tài liệu nộp (Word) theo mẫu SWP391 FA25: 01 Business Rules, 04 NFR, 05 Architecture, 06 Data Model, 07 API, 08 OpenAPI (YAML), 10 SRS; sinh từ markdown, SQL và code | [deliverables/](deliverables/) (sinh lại: `python scripts/docs/build_docx.py`; kiểm tra còn khớp nguồn: `--check`; xuất lại OpenAPI: `python scripts/docs/export_openapi.py`) |
 
 ## Xây dựng thế nào
 

@@ -33,3 +33,7 @@ frontend/dist/
 
 # graphify: graph dựng riêng trên từng máy (graphify update .), không commit
 graphify-out/
+
+# Python caches (scripts/docs generator)
+__pycache__/
+*.pyc
