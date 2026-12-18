@@ -530,3 +530,7 @@ Ví dụ tạo phí quá hạn toàn hệ thống. Trường `conditions` là ch
 
 - `PUT /api/admin/users/{id}/roles` nhận danh sách vai trò, ví dụ `{"roles":["system_administrator","business_operations_manager"]}`.
 - `GET /api/admin/login-histories` yêu cầu System Administrator. Lọc theo `userId`, `attemptedEmail`, `result`, `isSuspiciousOnly`, `fromDate`, `toDate`. Mặc định `pageNumber=1`, `pageSize=20`. Kết quả gồm `data.histories` phân trang và `data.summary` tổng hợp số lượt đăng nhập, thành công, thất bại, bị khóa, bị chặn và đáng ngờ.
+
+### Kiểm tra môi trường Playwright (chỉ Development)
+
+`GET /api/qa/e2e-target` không yêu cầu đăng nhập. Với database tạm có tên `GoBox_QA_` kèm GUID dạng 32 chữ số hex, trả 200 với `{"instance":"<mã ngẫu nhiên của tiến trình API>"}`. Không trả tên hay chuỗi kết nối database. Database khác trả 404. Ngoài Development không đăng ký route này. Playwright kiểm tra trước khi đăng nhập và đối chiếu mã qua Vite khi chạy test trình duyệt. Xem [hướng dẫn E2E](../frontend/e2e/README.md).

@@ -1,4 +1,4 @@
-import { useLanguage } from "../context/LanguageContext";
+import { useAdminUserLabels } from "../hooks/useAdminUserLabels";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -21,19 +21,8 @@ import AdminUserRolesForm from "../components/AdminUserRolesForm";
 import AdminStaffAssignmentForm from "../components/AdminStaffAssignmentForm";
 import adminStaffAssignmentService from "../api/adminStaffAssignmentService";
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" });
-const date = (value) => {
-  if (!value) return "—";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : dateFormat.format(parsed);
-};
-
-const statusLabel = (value) =>
-  ({ active: "Active", disabled: "Disabled", locked: "Locked" }[value] || value);
-
 export default function AdminUserDetail() {
-  const { t, translateStatus } = useLanguage();
+  const { t, label, roleLabel, statusLabel, formatDate: date } = useAdminUserLabels();
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState("overview"); // "overview" | "logins"
   const [attempt, setAttempt] = useState(0);
@@ -58,7 +47,7 @@ export default function AdminUserDetail() {
   const [roleNotice, setRoleNotice] = useState(null);
   const validId = /^[1-9]\d*$/.test(id || "");
   const loading = validId && (result?.id !== id || result?.attempt !== attempt);
-  const error = !validId ? "Invalid user ID." : loading ? "" : result?.error;
+  const error = !validId ? "invalid" : loading ? "" : result?.error;
   const user = !loading && !error ? result?.data : null;
 
   useEffect(() => {
@@ -73,7 +62,7 @@ export default function AdminUserDetail() {
           setResult({
             id,
             attempt,
-            error: err.status === 404 ? "User account not found." : err.message || "Failed to load user information.",
+            error: err.status === 404 ? "missing" : "load",
           });
       }
     );
@@ -99,7 +88,7 @@ export default function AdminUserDetail() {
     if (deletePending.current || savingStatus || savingRoles || savingAssignment) return;
     if (
       !window.confirm(
-        `Remove facility assignment for ${assignment.facilityName || assignment.facilityCode || assignment.facilityId}?`
+        `${label("Gỡ phân công tại", "Remove facility assignment for")} ${assignment.facilityName || assignment.facilityCode || assignment.facilityId}?`
       )
     )
       return;
@@ -113,7 +102,7 @@ export default function AdminUserDetail() {
         setDeleteMessage({
           id,
           error: true,
-          text: err.status === 404 ? "Assignment no longer exists. Please refresh." : err.message || "Failed to remove assignment.",
+          missing: err.status === 404,
         });
       return;
     } finally {
@@ -138,7 +127,7 @@ export default function AdminUserDetail() {
           }
         : current
     );
-    setDeleteMessage({ id, error: false, text: "Facility assignment removed successfully." });
+    setDeleteMessage({ id, error: false });
     setTimeout(() => setDeleteMessage(null), 3500);
   }
 
@@ -219,7 +208,7 @@ export default function AdminUserDetail() {
 
       {roleNotice === id && (
         <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 border border-emerald-200">
-          <span>Role updated successfully. User must sign in again to receive new permissions.</span>
+          <span>{label("Đã cập nhật vai trò. Người dùng cần đăng nhập lại để nhận quyền mới.", "Role updated successfully. User must sign in again to receive new permissions.")}</span>
         </div>
       )}
 
@@ -230,7 +219,9 @@ export default function AdminUserDetail() {
           <AlertTriangle size={20} />
           <div>
             <strong>{t("common.error", "Lỗi tải thông tin")}</strong>
-            <p>{error}</p>
+            <p>{error === "invalid" ? label("Mã tài khoản không hợp lệ.", "Invalid user ID.")
+              : error === "missing" ? label("Không tìm thấy tài khoản.", "User account not found.")
+              : label("Không tải được thông tin tài khoản.", "Failed to load user information.")}</p>
           </div>
         </div>
       )}
@@ -248,10 +239,10 @@ export default function AdminUserDetail() {
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      {isFacilityStaffOrManager ? (employee?.fullName || customer?.fullName || "Account Profile") : (customer?.fullName || employee?.fullName || "Account Profile")}
+                      {isFacilityStaffOrManager ? (employee?.fullName || customer?.fullName || label("Hồ sơ tài khoản", "Account Profile")) : (customer?.fullName || employee?.fullName || label("Hồ sơ tài khoản", "Account Profile"))}
                     </h2>
                     <p className="text-xs text-slate-500 font-mono">
-                      User ID: #{user.id} · Created {date(user.createdAt)}
+                      {label("Mã tài khoản", "User ID")}: #{user.id} · {label("Ngày tạo", "Created")} {date(user.createdAt)}
                     </p>
                   </div>
                 </div>
@@ -259,14 +250,14 @@ export default function AdminUserDetail() {
                 <div className="grid gap-3 sm:grid-cols-2 text-xs">
                   <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                     <span className="text-[11px] font-semibold text-slate-400 block mb-0.5 flex items-center gap-1">
-                      <Mail size={12} /> Email Address
+                      <Mail size={12} /> {label("Địa chỉ email", "Email Address")}
                     </span>
                     <strong className="text-slate-800 font-semibold break-all">{user.email}</strong>
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                     <span className="text-[11px] font-semibold text-slate-400 block mb-0.5 flex items-center gap-1">
-                      <Phone size={12} /> Phone Number
+                      <Phone size={12} /> {label("Số điện thoại", "Phone Number")}
                     </span>
                     <strong className="text-slate-800 font-semibold">{user.phoneNumber || "—"}</strong>
                   </div>
@@ -275,14 +266,14 @@ export default function AdminUserDetail() {
                     <>
                       <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                         <span className="text-[11px] font-semibold text-slate-400 block mb-0.5 flex items-center gap-1">
-                          <Briefcase size={12} /> Employee Code
+                          <Briefcase size={12} /> {label("Mã nhân viên", "Employee Code")}
                         </span>
                         <strong className="text-slate-800 font-semibold font-mono">{employee.employeeCode}</strong>
                       </div>
 
                       <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                         <span className="text-[11px] font-semibold text-slate-400 block mb-0.5 flex items-center gap-1">
-                          <Calendar size={12} /> Hire Date
+                          <Calendar size={12} /> {label("Ngày vào làm", "Hire Date")}
                         </span>
                         <strong className="text-slate-800 font-semibold">{date(employee.hireDate)}</strong>
                       </div>
@@ -293,14 +284,14 @@ export default function AdminUserDetail() {
                     <>
                       <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                         <span className="text-[11px] font-semibold text-slate-400 block mb-0.5">
-                          National ID / Passport
+                          {label("CCCD / Hộ chiếu", "National ID / Passport")}
                         </span>
                         <strong className="text-slate-800 font-semibold font-mono">{customer?.identityNumber || "—"}</strong>
                       </div>
 
                       <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                         <span className="text-[11px] font-semibold text-slate-400 block mb-0.5">
-                          Residential Address
+                          {label("Địa chỉ cư trú", "Residential Address")}
                         </span>
                         <strong className="text-slate-800 font-semibold truncate block">{customer?.address || "—"}</strong>
                       </div>
@@ -308,7 +299,7 @@ export default function AdminUserDetail() {
                       {customer?.emergencyContactName && (
                         <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100 sm:col-span-2">
                           <span className="text-[11px] font-semibold text-slate-400 block mb-0.5">
-                            Emergency Contact
+                            {label("Liên hệ khẩn cấp", "Emergency Contact")}
                           </span>
                           <strong className="text-slate-800 font-semibold">
                             {customer.emergencyContactName} ({customer.emergencyContactPhone || "—"})
@@ -320,19 +311,19 @@ export default function AdminUserDetail() {
 
                   <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                     <span className="text-[11px] font-semibold text-slate-400 block mb-0.5 flex items-center gap-1">
-                      <Clock size={12} /> Last Login
+                      <Clock size={12} /> {label("Đăng nhập gần nhất", "Last Login")}
                     </span>
                     <strong className="text-slate-800 font-semibold">{date(user.lastLoginAt)}</strong>
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
                     <span className="text-[11px] font-semibold text-slate-400 block mb-0.5">
-                      Roles Assigned
+                      {label("Vai trò đã cấp", "Roles Assigned")}
                     </span>
                     <div className="flex flex-wrap gap-1 mt-0.5">
                       {(user.roles || []).map((r) => (
                         <span key={r.roleId || r.code} className="reference-pill !py-0 !px-1.5 !text-[10px]">
-                          {r.displayName || r.code}
+                          {roleLabel(r.code) || r.displayName}
                         </span>
                       ))}
                     </div>
@@ -388,8 +379,8 @@ export default function AdminUserDetail() {
                     <Building2 size={16} />
                   </span>
                   <div>
-                    <h2>Facility Branch Assignments</h2>
-                    <p className="reference-muted text-[11px]">Branches and operational roles assigned to this staff member.</p>
+                    <h2>{label("Phân công cơ sở", "Facility Branch Assignments")}</h2>
+                    <p className="reference-muted text-[11px]">{label("Các cơ sở và vai trò được giao cho nhân viên này.", "Branches and operational roles assigned to this staff member.")}</p>
                   </div>
                 </div>
                 <button
@@ -398,7 +389,7 @@ export default function AdminUserDetail() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
                 >
                   <Plus size={13} />
-                  <span>{showAssignForm ? "Hide Form" : "Assign Branch"}</span>
+                  <span>{showAssignForm ? label("Ẩn biểu mẫu", "Hide Form") : label("Phân công cơ sở", "Assign Branch")}</span>
                 </button>
               </div>
 
@@ -448,21 +439,23 @@ export default function AdminUserDetail() {
                       : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                   }`}
                 >
-                  <span>{deleteMessage.text}</span>
+                  <span>{deleteMessage.missing ? label("Phân công không còn tồn tại. Vui lòng tải lại.", "Assignment no longer exists. Please refresh.")
+                    : deleteMessage.error ? label("Không thể gỡ phân công.", "Failed to remove assignment.")
+                    : label("Đã gỡ phân công.", "Facility assignment removed successfully.")}</span>
                 </div>
               )}
 
               {(!employee.facilityAssignments || employee.facilityAssignments.length === 0) ? (
-                <p className="py-8 text-center text-xs text-slate-400">No facility branch assignments recorded for this employee.</p>
+                <p className="py-8 text-center text-xs text-slate-400">{label("Nhân viên chưa được phân công cơ sở.", "No facility branch assignments recorded for this employee.")}</p>
               ) : (
                 <div className="reference-table-scroll">
                   <table className="reference-table">
                     <thead>
                       <tr>
-                        <th scope="col">Facility Name</th>
-                        <th scope="col">Code</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" className="text-right pr-5">Actions</th>
+                        <th scope="col">{label("Tên cơ sở", "Facility Name")}</th>
+                        <th scope="col">{label("Mã", "Code")}</th>
+                        <th scope="col">{label("Trạng thái", "Status")}</th>
+                        <th scope="col" className="text-right pr-5">{label("Thao tác", "Actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -476,7 +469,7 @@ export default function AdminUserDetail() {
                           </td>
                           <td>
                             <span className={`reference-status ${r.isActive ? "active" : "inactive"}`}>
-                              {r.isActive ? "Active Duty" : "Ended"}
+                              {r.isActive ? label("Đang làm việc", "Active Duty") : label("Đã kết thúc", "Ended")}
                             </span>
                           </td>
                           <td className="text-right pr-5">
@@ -486,7 +479,7 @@ export default function AdminUserDetail() {
                               onClick={() => removeAssignment(r)}
                               className="reference-button-danger !py-1 !px-2.5 !text-[11px]"
                             >
-                              <Trash2 size={12} /> {deletingAssignment === r.id ? "Removing..." : "Remove"}
+                              <Trash2 size={12} /> {deletingAssignment === r.id ? label("Đang gỡ...", "Removing...") : label("Gỡ", "Remove")}
                             </button>
                           </td>
                         </tr>
@@ -506,24 +499,24 @@ export default function AdminUserDetail() {
           <div className="reference-card-heading">
             <div className="flex items-center gap-2">
               <Calendar size={16} className="text-blue-600" />
-              <h2>Recent Login History</h2>
+              <h2>{label("Lịch sử đăng nhập gần đây", "Recent Login History")}</h2>
             </div>
             <span className="reference-pill">{loginCount} records</span>
           </div>
 
           {!user.recentLoginHistories?.length ? (
-            <p className="py-12 text-center text-xs text-slate-400">No recent login history recorded for this user.</p>
+            <p className="py-12 text-center text-xs text-slate-400">{label("Chưa có lịch sử đăng nhập gần đây.", "No recent login history recorded for this user.")}</p>
           ) : (
             <div className="reference-table-scroll">
               <table className="reference-table">
                 <thead>
                   <tr>
-                    <th scope="col">Timestamp</th>
-                    <th scope="col">Attempted Email</th>
-                    <th scope="col">Result</th>
-                    <th scope="col">IP Address</th>
-                    <th scope="col">Security Flag</th>
-                    <th scope="col">Flag Reason</th>
+                    <th scope="col">{label("Thời gian", "Timestamp")}</th>
+                    <th scope="col">{label("Email đăng nhập", "Attempted Email")}</th>
+                    <th scope="col">{label("Kết quả", "Result")}</th>
+                    <th scope="col">{label("Địa chỉ IP", "IP Address")}</th>
+                    <th scope="col">{label("Cảnh báo bảo mật", "Security Flag")}</th>
+                    <th scope="col">{label("Lý do cảnh báo", "Flag Reason")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -537,7 +530,8 @@ export default function AdminUserDetail() {
                             r.result === "succeeded" ? "active" : "maintenance"
                           }`}
                         >
-                          {r.result}
+                          {{ succeeded: label("Thành công", "Succeeded"), failed: label("Thất bại", "Failed"),
+                            locked: label("Đã khóa", "Locked"), blocked: label("Bị chặn", "Blocked") }[r.result] || r.result}
                         </span>
                       </td>
                       <td><span className="font-mono text-xs text-slate-500">{r.ipAddress}</span></td>
@@ -547,7 +541,7 @@ export default function AdminUserDetail() {
                             r.isSuspicious ? "red" : "gray"
                           }`}
                         >
-                          {r.isSuspicious ? "Suspicious" : "Normal"}
+                          {r.isSuspicious ? label("Đáng ngờ", "Suspicious") : label("Bình thường", "Normal")}
                         </span>
                       </td>
                       <td className="text-xs text-slate-500">{r.suspiciousReason || "—"}</td>

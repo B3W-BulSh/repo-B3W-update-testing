@@ -7,7 +7,7 @@ const admin = ROLE_ACCOUNTS.find(account => account.dashboard === "/admin/dashbo
 test("Admin filters BOM and submits multiple roles without changing a real account", async ({ page, request }) => {
   await signInViaApi(page, request, admin.email, "/admin/users");
   const filtered = page.waitForResponse(r => r.url().includes("/admin/users?") && r.url().includes("business_operations_manager"));
-  await page.getByRole("button", { name: "Business Operations Manager" }).click();
+  await page.getByRole("button", { name: "Quản lý vận hành kinh doanh" }).click();
   expect((await filtered).ok()).toBeTruthy();
   await page.locator('tbody a[href^="/admin/users/"]').first().click();
   const bom = page.locator('input[type="checkbox"][value="business_operations_manager"]');
@@ -43,3 +43,34 @@ test("Admin opens login history and filters by account, result and suspicious ac
   expect((await filtered).ok()).toBeTruthy();
   await expect(table).toBeVisible();
 });
+
+for (const width of [375, 1440]) {
+  test(`Admin user list and forms switch between Vietnamese and English at ${width}px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signInViaApi(page, request, admin.email, "/admin/users");
+    const row = page.locator("tbody tr").filter({ hasText: admin.email });
+    const checkWidth = async () => {
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    };
+    await page.getByRole("button", { name: "Thêm tài khoản" }).click();
+    await expect(page.getByText("Mật khẩu ban đầu", { exact: false })).toBeVisible();
+    await expect(row).toContainText("Quản trị viên hệ thống");
+    await expect(row).toContainText("Hoạt động");
+    await expect(page.getByRole("columnheader", { name: "Đăng nhập gần nhất" })).toBeVisible();
+    await checkWidth();
+    await page.getByText("ENG", { exact: true }).click();
+    await expect(page.getByText("Initial Password", { exact: false })).toBeVisible();
+    await expect(row).toContainText("System Administrator");
+    await expect(row).toContainText("Active");
+    await expect(page.getByRole("columnheader", { name: "Last Login" })).toBeVisible();
+    await checkWidth();
+    await row.getByRole("link", { name: "Details" }).click();
+    await expect(page.getByRole("group", { name: "User Roles" })).toBeVisible();
+    await checkWidth();
+    await page.getByText("VIE", { exact: true }).click();
+    await expect(page.getByRole("group", { name: "Vai trò tài khoản" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lưu vai trò" })).toBeVisible();
+    await checkWidth();
+  });
+}

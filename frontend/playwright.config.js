@@ -7,7 +7,7 @@ import { SITE_URL } from "./e2e/fixtures/env.js";
 // The "api" project (e2e/api/) calls the API only, so `--project=api` does not start Vite.
 const API_TESTS = /[\\/]api[\\/].*\.spec\.js$/;
 const argv = process.argv.join(" ");
-const apiOnly = /--project[= ]api(\s|$)/.test(argv);
+const apiOnly = /--project[= ]api(?= --|$)/.test(argv) && argv.split("--project").length === 2;
 // Local runs: half the logical CPUs, at most 4. On a cold Vite, 16 workers (32-thread machine) made a
 // different test time out on each run (#269); 4 workers passed. A small machine keeps its lower default.
 const cpuCount = typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length;
@@ -15,6 +15,7 @@ const LOCAL_WORKERS = Math.min(4, Math.max(1, Math.floor(cpuCount / 2)));
 
 export default defineConfig({
   testDir: "./e2e",
+  metadata: { apiOnly },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

@@ -26,6 +26,8 @@ Quyết định này thay đổi D4 trong [docs/srs/brainstorm/2026-12-06-demo-p
 
 ## 3. Việc phải làm trước khi demo
 
+**Kiểm tra theo máy chạy backend.** Nhóm dự kiến demo trên máy Thạch. Cấu hình SePay trong `appsettings.json` là cấu hình riêng từng máy, không commit file này hoặc API key. Khi đổi máy, cấu hình lại tài khoản nhận tiền, API key và URL webhook theo tunnel của máy đó, rồi diễn tập theo mục 3.4. Lỗi 401 ở test tự động cần kiểm tra cả header xác thực của request và khóa trong môi trường test. Kết quả này chưa xác định được tình trạng webhook trên máy demo.
+
 ### 3.1. Số tiền của đơn phải đúng bằng số tiền chuyển
 
 Đơn đầu tiên gồm: tiền thuê tháng đầu + tiền cọc + phí đặt chỗ. Với seed local hiện tại (`database/Local_Storage_Model_V2_Seed.sql`), kho thường nhỏ (`STD-S`) là 100.000 + 100.000 + 50.000 = **250.000 đ**.

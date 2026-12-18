@@ -12,24 +12,37 @@ Test chạy trên app thật: Vite dev server + API .NET + SQL Server đã seed.
 
 Fixture dùng chung ở `fixtures/`: `customerPage` (khách đã đăng nhập), `bookingPage` (page object `BookingPage` cho `/customer/booking`, file `fixtures/booking.js`), `createdReservations` (tự hủy đơn đã tạo sau test). Danh sách cơ sở seed ở `FACILITIES`.
 
-## Chuẩn bị (một lần)
+## Chỉ chạy trên database tạm
 
-1. SQL Server local đã đồng bộ bằng `scripts/sync-team-db.ps1` (máy mới: `scripts/setup-local.ps1 -InitializeDatabase`, xem [database/README.md](../../database/README.md)). Script đã gồm `Local_Test_Accounts.sql` và `Local_Storage_Model_V2_Seed.sql`.
-2. API chạy ở môi trường Development (cần endpoint giả lập SePay):
-   `dotnet run --project backend/SelfStorageSystem --launch-profile http` → `http://localhost:51283`.
-3. Trong `frontend/`: `npm ci` rồi `npx playwright install chromium`.
+Không chạy Playwright trên `GoBox`, database demo, staging hoặc production. Test biểu phí tạo mã `A<timestamp>` rồi tạm ngưng. Dòng này vẫn tồn tại cho tới khi xóa database tạm. Không đổi luật kiểm tra trùng phí để dọn dữ liệu test.
 
-## Chạy
+Cài SQL Server local, .NET, Node và Chromium (trong `frontend/` chạy `npx playwright install chromium`). Từ thư mục gốc, thay số PR bằng PR cần kiểm tra.
 
-```bash
-cd frontend
-npm run test:e2e              # tự mở Vite ở cổng 5173 nếu chưa chạy
-npm run test:e2e:ui           # chế độ UI để xem từng bước
-npx playwright show-report    # xem báo cáo HTML
-npm run test:api              # chỉ smoke test API (project "api"), không mở Vite, không cần trình duyệt
+```powershell
+$pr = Read-Host 'Nhập số PR có bản sửa #291'
+./scripts/qa/qa-pr.ps1 -Pr $pr -Scope All
 ```
 
-Smoke test API chỉ gửi GET và đăng nhập. Nó không tạo, sửa hay xóa dữ liệu nghiệp vụ; mỗi lần đăng nhập chỉ thêm một dòng lịch sử đăng nhập. Vì vậy chạy lại bao nhiêu lần cũng được. Muốn chạy vào API khác thì đặt `E2E_API_URL`.
+Script dựng API Development, Vite và database `GoBox_QA_<GUID 32 ký tự>`, chạy kiểm thử rồi dọn môi trường. Với smoke test API, dùng `-Scope Api`. Trước khi đăng nhập, Playwright kiểm tra API local có dùng đúng dạng database tạm. Khi chạy trình duyệt, proxy Vite phải trỏ đến cùng tiến trình API.
+
+### Chạy riêng một ca hoặc mở giao diện Playwright
+
+Giữ môi trường tạm rồi chạy test trong đúng worktree QA. Ví dụ dưới đây dùng các cổng mặc định của script.
+
+```powershell
+$pr = Read-Host 'Nhập số PR có bản sửa #291'
+./scripts/qa/qa-pr.ps1 -Pr $pr -Scope All -Name feecheck -KeepEnv
+$env:E2E_BASE_URL = "http://localhost:5181"
+$env:E2E_API_URL = "http://localhost:51393/api"
+Push-Location ../qa-feecheck-wt/frontend
+try {
+    npx playwright test admin/fee-rules.spec.js --workers=1
+    # Hoặc npm run test:e2e:ui
+} finally {
+    Pop-Location
+    ./scripts/qa/qa-cleanup.ps1 -Name feecheck
+}
+```
 
 Ca trong nhóm "Lỗi đã biết" dùng `test.fail`. Khi lỗi còn, ca đó báo đạt. Khi lỗi đã sửa, ca đó báo *expected to fail* thành lỗi; lúc đó xóa dòng `test.fail` và đóng issue.
 
@@ -46,7 +59,7 @@ Biến môi trường (không bắt buộc):
 
 ## Dữ liệu
 
-- Seed local chỉ có 2 ô mỗi loại ở mỗi cơ sở. Test thanh toán tự **hủy reservation đã tạo** sau khi chạy (fixture `createdReservations`), nên chạy lại nhiều lần không làm hết ô. Nếu test dừng giữa chừng và ô "Kho Nhỏ" ở Thu Duc hoặc Cầu Giấy hết chỗ, chạy lại `Local_Storage_Model_V2_Seed.sql`.
+- Seed local chỉ có 2 ô mỗi loại ở mỗi cơ sở. Test thanh toán tự **hủy reservation đã tạo** sau khi chạy (fixture `createdReservations`), nên chạy lại nhiều lần không làm hết ô. Nếu test bị gián đoạn, dọn môi trường tạm và dựng lại bằng script QA.
 - Seed đã có FM/Staff cho Cầu Giấy (`manager.hn`, `staff.hn`, `staff.hn2`; #92, PR #100), nhưng chưa có spec Flow 2 cho đơn ở Cầu Giấy.
 - Test chỉ dùng tài khoản giả `@example.test`. Không trỏ test vào staging hay production.
 

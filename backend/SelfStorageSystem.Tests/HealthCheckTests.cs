@@ -17,6 +17,38 @@ public class HealthCheckTests : IClassFixture<Phase3Group1WebFactory>
         _factory = factory;
     }
 
+    // #291: inspect the configured catalog without connecting to a real database.
+    [Theory]
+    [InlineData("Development", "GoBox", HttpStatusCode.NotFound)]
+    [InlineData("Development", "GoBox_Demo", HttpStatusCode.NotFound)]
+    [InlineData("Development", "GoBox_QA_shared", HttpStatusCode.NotFound)]
+    [InlineData("Development", "GoBox_QA_0123456789abcdef0123456789abcdef", HttpStatusCode.OK)]
+    [InlineData("Production", "GoBox_QA_0123456789abcdef0123456789abcdef", HttpStatusCode.NotFound)]
+    public async Task E2eTarget_OnlyIdentifiesDisposableDevelopmentDatabases(
+        string environment, string database, HttpStatusCode expected)
+    {
+        await using var factory = new Phase3Group1WebFactory { EnvironmentName = environment };
+        await using var configured = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<SelfStorageDbContext>>();
+                services.RemoveAll<SelfStorageDbContext>();
+                services.AddDbContext<SelfStorageDbContext>(options =>
+                    options.UseSqlServer($"Server=127.0.0.1,1;Database={database};Connect Timeout=1"));
+            }));
+        using var client = configured.CreateClient();
+        using var response = await client.GetAsync("/api/qa/e2e-target");
+        Assert.Equal(expected, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(database, body);
+        if (expected == HttpStatusCode.OK)
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            Assert.True(Guid.TryParseExact(json.RootElement.GetProperty("instance").GetString(), "N", out _));
+            Assert.Equal(body, await client.GetStringAsync("/api/qa/e2e-target"));
+        }
+    }
+
     [Fact]
     public async Task HealthEndpoint_ReturnsOk_WhenDatabaseIsReachable()
     {

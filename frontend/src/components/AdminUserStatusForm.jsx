@@ -1,17 +1,11 @@
-import { useLanguage } from "../context/LanguageContext";
+import { useAdminUserLabels } from "../hooks/useAdminUserLabels";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, AlertTriangle, ShieldAlert } from "lucide-react";
 import adminUserService from "../api/adminUserService";
 
-const statuses = [
-  ["active", "Active"],
-  ["disabled", "Disabled"],
-  ["locked", "Locked"],
-];
-
 export default function AdminUserStatusForm({
  user, onUpdated, onSavingChange, disabled = false, compact = false }) {
-  const { t, translateStatus } = useLanguage();
+  const { t, label, statuses } = useAdminUserLabels();
   const [status, setStatus] = useState(user.status);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -44,7 +38,7 @@ export default function AdminUserStatusForm({
       updated = await adminUserService.updateStatus(user.id, { status, reason: reason.trim() });
     } catch (err) {
       if (mounted.current)
-        setError(err.status === 404 ? "User not found." : err.message || "Failed to update user status.");
+        setError(err.status === 404 ? "missing" : "update");
       return;
     } finally {
       submitting.current = false;
@@ -57,7 +51,7 @@ export default function AdminUserStatusForm({
     if (mounted.current) {
       setStatus(updated.status);
       setReason("");
-      setNotice("User status updated successfully.");
+      setNotice(true);
       setTimeout(() => setNotice(""), 3500);
       onUpdated(updated);
     }
@@ -75,7 +69,7 @@ export default function AdminUserStatusForm({
       {notice && (
         <div role="status" className="mb-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 border border-emerald-200">
           <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-          <span>{notice}</span>
+          <span>{label("Đã cập nhật trạng thái tài khoản.", "User status updated successfully.")}</span>
         </div>
       )}
 
@@ -83,8 +77,8 @@ export default function AdminUserStatusForm({
         <div role="alert" className="reference-error mb-3 !p-3">
           <AlertTriangle size={16} className="shrink-0" />
           <div>
-            <strong className="text-xs">Status Update Error</strong>
-            <p className="text-xs">{error}</p>
+            <strong className="text-xs">{label("Lỗi cập nhật trạng thái", "Status Update Error")}</strong>
+            <p className="text-xs">{error === "missing" ? label("Không tìm thấy tài khoản.", "User not found.") : label("Không thể cập nhật trạng thái.", "Failed to update user status.")}</p>
           </div>
         </div>
       )}
@@ -122,14 +116,14 @@ export default function AdminUserStatusForm({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Reason / Audit Note {isChanged && <span className="text-blue-600">*</span>}
+            {label("Lý do / Ghi chú", "Reason / Audit Note")} {isChanged && <span className="text-blue-600">*</span>}
           </label>
           <input
             type="text"
             value={reason}
             disabled={disabled || saving}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Security verification, customer request..."
+            placeholder={label("Ví dụ: Xác minh bảo mật, yêu cầu của khách...", "e.g. Security verification, customer request...")}
             className="reference-input"
           />
         </div>
@@ -144,7 +138,7 @@ export default function AdminUserStatusForm({
                 : "bg-slate-100 text-slate-400 cursor-not-allowed"
             }`}
           >
-            {saving ? "Saving..." : "Save Status"}
+            {saving ? label("Đang lưu...", "Saving...") : label("Lưu trạng thái", "Save Status")}
           </button>
         </div>
       </form>
