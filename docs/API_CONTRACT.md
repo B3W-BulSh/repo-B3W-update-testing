@@ -46,8 +46,10 @@
     - `identityNumber`: required, `9..12` chữ số (`^\d{9,12}$`), duy nhất trong `customer_profiles.identity_number`.
     - `email`: required, email hợp lệ, duy nhất trong `users.email`.
     - `password`: required, tối thiểu 6 ký tự.
-- **Response `200 OK`:** `{ "email": "minhanh@example.com", "otpCooldownSeconds": 60, "message": "OTP sent to email." }`
+- **Response `200 OK`:** `ApiResponse` có `message`, `data` = `null`.
+  - Ở Development, khi `MailSettings` chưa cấu hình SMTP (trống hoặc còn giá trị mẫu như `<email-gui>`, theo `MailSettings.HasSmtpCredentials()`), `data` = `{ "devOtpCode": "123456" }` để giao diện điền sẵn OTP. Môi trường khác không trả `devOtpCode`.
 - **Codes:** `200`, `409` (`Auth.EmailAlreadyInUse`, `Auth.IdentityNumberAlreadyInUse`), `422`, `429`.
+- **`POST /api/v1/auth/resend-otp`** (`{ "email": "..." }`): `data` = `{ "cooldownSeconds": 60, "devOtpCode": null }`. `cooldownSeconds` lấy từ `OtpSettings:ResendCooldownSeconds` (mặc định 60). `devOtpCode` theo cùng quy tắc với `register`.
 
 ### `2.2` `POST /api/v1/auth/verify-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
 - `GET /api/v1/auth/me` (`[Authorize]`): trả thông tin user + `profile` + trạng thái cảnh báo nợ cọc âm (`hasNegativeDepositDebt`, `totalNegativeDebtAmount`, `pendingOverdueBankPrompts[]`) để Frontend tự động bật **Banner cảnh báo đỏ cố định** hoặc **Popup nhập STK hoàn cọc quá hạn 10 ngày** ngay khi đăng nhập!
