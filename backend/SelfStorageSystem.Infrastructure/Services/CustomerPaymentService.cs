@@ -997,7 +997,13 @@ public class CustomerPaymentService : ICustomerPaymentService
             && (settledInvoice.BillingPeriod.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
                 || settledInvoice.BillingPeriod.StartsWith("AUTO-OVD-", StringComparison.OrdinalIgnoreCase));
 
-        if (isAutoRenewalPaid)
+        var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone, _rentalSettings.DefaultTimezone);
+        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+
+        // FR-6-03/FR-6-10: AUTO-RNW/AUTO-OVD paid after EndDate only settles debt, no extension
+        if (isAutoRenewalPaid
+            && localToday <= agreement.EndDate
+            && !string.Equals(agreement.Status, "defaulted", StringComparison.OrdinalIgnoreCase))
         {
             agreement.EndDate = agreement.EndDate.AddMonths(1);
             agreement.UpdatedAt = now;
@@ -1010,9 +1016,6 @@ public class CustomerPaymentService : ICustomerPaymentService
                 alloc.AllocationEndDate = agreement.EndDate;
             }
         }
-
-        var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone, _rentalSettings.DefaultTimezone);
-        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
 
         var hasRemainingDebt = agreement.Invoices.Any(i =>
             (i.Status == InvoiceStatusConstants.Overdue || ((i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.PartiallyPaid) && i.DueDate < localToday))
@@ -1067,6 +1070,15 @@ public class CustomerPaymentService : ICustomerPaymentService
         {
             agreement.Status = "expired";
             agreement.UpdatedAt = now;
+
+            var activeCreds = await _dbContext.AccessCredentials
+                .Where(ac => ac.AgreementId == agreementId && ac.Status == CredentialStatusConstants.Active)
+                .ToListAsync(ct);
+
+            foreach (var cred in activeCreds)
+            {
+                cred.Status = CredentialStatusConstants.Suspended;
+            }
         }
 
         if (agreement.DepositBalance < 0)
