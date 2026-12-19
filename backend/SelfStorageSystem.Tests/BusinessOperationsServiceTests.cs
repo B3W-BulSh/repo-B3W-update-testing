@@ -16,6 +16,46 @@ public class BusinessOperationsServiceTests
     private const long ActorId = 99;
 
     [Fact]
+    public async Task WaiveLateFee_RecordsSqlCompatibleAction_AndRejectsRepeatForSameCase()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        var overdueCase = new DelinquencyCase
+        {
+            Agreement = new RentalAgreement
+            {
+                AgreementNo = "AGR-WAIVER",
+                FacilityId = 1,
+                Customer = new CustomerProfile { UserId = 10, FullName = "Test Customer" },
+                Status = RentalAgreementStatusConstants.Active
+            },
+            Status = DelinquencyCaseStatusConstants.Grace,
+            OpenedAt = DateTimeOffset.UtcNow.AddDays(-2),
+            OutstandingSnapshot = 3000m
+        };
+        db.DelinquencyCases.Add(overdueCase);
+        await db.SaveChangesAsync();
+
+        var service = new BusinessOperationsService(db);
+        var request = new OperationsWaiveLateFeeRequest { Reason = "Cho miễn phí" };
+        var result = await service.WaiveLateFeeAsync(overdueCase.AgreementId, request, ActorId);
+
+        Assert.True(result.IsWaived);
+        Assert.Equal(DelinquencyCaseStatusConstants.Waived, overdueCase.Status);
+        var action = Assert.Single(await db.DelinquencyActions.ToListAsync());
+        Assert.Equal("waived", action.ActionType); // SQL CHECK on core.delinquency_actions
+        Assert.Equal(overdueCase.Id, action.DelinquencyCaseId);
+        Assert.Equal(ActorId, action.PerformedBy);
+
+        // The recorded action must still prevent a second waiver after a status change.
+        overdueCase.Status = DelinquencyCaseStatusConstants.Delinquent;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<AppConflictException>(() =>
+            service.WaiveLateFeeAsync(overdueCase.AgreementId, request, ActorId));
+        Assert.Single(await db.DelinquencyActions.ToListAsync());
+    }
+
+    [Fact]
     public async Task UpsertRate_RepeatingNaturalKey_PreservesOneRateAndDefaultsDepositToMonthlyRent()
     {
         await using var db = CreateDbContext();

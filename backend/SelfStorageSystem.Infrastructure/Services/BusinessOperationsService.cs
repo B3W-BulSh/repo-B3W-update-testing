@@ -1317,11 +1317,10 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             .FirstOrDefaultAsync(d => d.AgreementId == agreementId, cancellationToken)
             ?? throw AppException.FromError(OperationsErrors.DelinquencyCaseNotFound);
 
-        const string waivedActionType = "late_fee_waived";
         if (string.Equals(dc.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase) ||
             await db.DelinquencyActions.AnyAsync(a =>
                 a.DelinquencyCaseId == dc.Id &&
-                a.ActionType == waivedActionType, cancellationToken))
+                a.ActionType == DelinquencyActionTypeConstants.Waived, cancellationToken))
         {
             throw AppException.FromError(OperationsErrors.Conflict);
         }
@@ -1334,7 +1333,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         db.DelinquencyActions.Add(new DelinquencyAction
         {
             DelinquencyCaseId = dc.Id,
-            ActionType = waivedActionType,
+            ActionType = DelinquencyActionTypeConstants.Waived,
             Details = JsonSerializer.Serialize(new { reason, waivedBy = actorUserId }),
             PerformedBy = actorUserId,
             OccurredAt = now
