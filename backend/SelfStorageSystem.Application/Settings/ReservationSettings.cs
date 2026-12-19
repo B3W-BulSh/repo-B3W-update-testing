@@ -20,6 +20,11 @@ public class ReservationSettings
     public int MaxDurationMonths { get; set; } = 12;
 
     /// <summary>
+    /// Maximum number of days in advance a customer can book a reservation start date.
+    /// </summary>
+    public int MaxAdvanceBookingDays { get; set; } = 30;
+
+    /// <summary>
     /// Buffer grace period in minutes to prevent race conditions during late payments around the 15-minute mark.
     /// </summary>
     public int HoldGracePeriodMinutes { get; set; } = 0;

@@ -39,6 +39,10 @@ public static class ReservationErrors
     public static readonly Error StartDateInPast =
         Error.Validation("Reservation.StartDateInPast", "Rental start date cannot be in the past.");
 
+    public static Error StartDateTooFarInAdvance(int maxDays) =>
+        Error.Validation("Reservation.StartDateTooFarInAdvance",
+            $"Rental start date cannot be more than {maxDays} days in advance.");
+
     public static readonly Error NoPublishedRate =
         Error.Failure("Reservation.NoPublishedRate", "No published price rate found for this unit type at the selected facility.");
 

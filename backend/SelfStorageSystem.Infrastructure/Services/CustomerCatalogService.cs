@@ -78,6 +78,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
             return Array.Empty<FacilitySummaryDto>();
 
         var facilityIds = facilities.Select(f => f.Id).ToList();
+        var today = GetBusinessDate(TimezoneConstants.DefaultVietnam, now);
         var unitRows = await ListedUnits()
             .Where(u => facilityIds.Contains(u.FacilityId))
             .Select(u => new
@@ -86,6 +87,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 u.PhysicalStatus,
                 IsBlocked = u.UnitAllocations.Any(a =>
                     a.Status == AllocationStatusConstants.Active &&
+                    a.AllocationStartDate <= today && a.AllocationEndDate >= today &&
                     (a.AgreementId != null ||
                      (a.Reservation != null && (
                          a.Reservation.Status == ReservationStatusConstants.Confirmed ||
@@ -159,6 +161,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 u.UnitType,
                 IsBlocked = u.UnitAllocations.Any(a =>
                     a.Status == AllocationStatusConstants.Active &&
+                    a.AllocationStartDate <= today && a.AllocationEndDate >= today &&
                     (a.AgreementId != null ||
                      (a.Reservation != null && (
                          a.Reservation.Status == ReservationStatusConstants.Confirmed ||

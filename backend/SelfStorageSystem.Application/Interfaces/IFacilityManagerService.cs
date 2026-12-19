@@ -350,4 +350,11 @@ public interface IFacilityManagerService
         long currentUserId,
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
+
+    Task<ManagerRescheduleCheckInResponse> RescheduleCheckInAsync(
+        long reservationId,
+        ManagerRescheduleCheckInRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
 }

@@ -50,6 +50,9 @@ public sealed class PricingEngine(
         if (request.StartDate < facilityToday)
             throw AppException.FromError(ReservationErrors.StartDateInPast);
 
+        if (request.StartDate > facilityToday.AddDays(_settings.MaxAdvanceBookingDays))
+            throw AppException.FromError(ReservationErrors.StartDateTooFarInAdvance(_settings.MaxAdvanceBookingDays));
+
         var rate = await db.FacilityRates
             .AsNoTracking()
             .Where(fr => fr.FacilityId == request.FacilityId

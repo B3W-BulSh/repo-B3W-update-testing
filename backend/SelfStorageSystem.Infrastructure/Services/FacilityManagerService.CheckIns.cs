@@ -43,7 +43,19 @@ public partial class FacilityManagerService
             q = q.Where(r => r.Status.ToLower() == normalizedStatus);
 
         if (date.HasValue)
-            q = q.Where(r => r.StartDate == date.Value);
+        {
+            var dayStart = new DateTimeOffset(date.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
+            var dayEnd = dayStart.AddDays(1);
+            q = q.Where(r =>
+                r.Appointments.Any(a =>
+                    a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn &&
+                    a.Status == CheckInAppointmentHelper.StatusScheduled &&
+                    a.StartsAt >= dayStart && a.StartsAt < dayEnd)
+                || (!r.Appointments.Any(a =>
+                    a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn &&
+                    a.Status == CheckInAppointmentHelper.StatusScheduled)
+                    && r.StartDate == date.Value));
+        }
 
         var list = await q
             .OrderBy(r => r.StartDate)
@@ -446,5 +458,145 @@ public partial class FacilityManagerService
         {
             if (transaction != null) await transaction.DisposeAsync();
         }
+    }
+
+    public async Task<ManagerRescheduleCheckInResponse> RescheduleCheckInAsync(
+        long reservationId,
+        ManagerRescheduleCheckInRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var reservation = await _dbContext.Reservations
+            .Include(r => r.Facility)
+            .Include(r => r.Customer).ThenInclude(c => c.User)
+            .Include(r => r.Appointments)
+            .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
+            ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
+
+        await EnsureFacilityAccessAsync(reservation.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+        if (!string.Equals(reservation.Status, ReservationStatusConstants.Confirmed, StringComparison.OrdinalIgnoreCase))
+            throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
+
+        TimeZoneInfo tz;
+        try
+        {
+            tz = TimeZoneInfo.FindSystemTimeZoneById(
+                string.IsNullOrWhiteSpace(reservation.Facility?.Timezone)
+                    ? TimezoneConstants.DefaultVietnam
+                    : reservation.Facility.Timezone);
+        }
+        catch
+        {
+            tz = TimeZoneInfo.FindSystemTimeZoneById(TimezoneConstants.DefaultVietnam);
+        }
+        var localStartsAt = TimeZoneInfo.ConvertTime(request.StartsAt, tz);
+        var newDate = DateOnly.FromDateTime(localStartsAt.DateTime);
+        var newTime = TimeOnly.FromDateTime(localStartsAt.DateTime);
+
+        const int defaultCheckInGraceDays = 3;
+        var maxDate = reservation.StartDate.AddDays(defaultCheckInGraceDays);
+        if (newDate < reservation.StartDate || newDate > maxDate || newDate >= reservation.EndDate)
+            throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation(
+                "CheckIn.RescheduleDateOutOfRange",
+                $"Ngày hẹn nhận kho phải nằm trong khoảng {reservation.StartDate:dd/MM/yyyy} - {(maxDate < reservation.EndDate ? maxDate : reservation.EndDate.AddDays(-1)):dd/MM/yyyy}."));
+
+        if (newTime < CheckInAppointmentHelper.DefaultOpeningTime || newTime >= CheckInAppointmentHelper.DefaultClosingTime)
+            throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation(
+                "CheckIn.RescheduleTimeOutsideOpeningHours",
+                $"Giờ hẹn nhận kho phải nằm trong giờ mở cửa cơ sở ({CheckInAppointmentHelper.DefaultOpeningTime:HH\\:mm} - {CheckInAppointmentHelper.DefaultClosingTime:HH\\:mm})."));
+
+        var now = DateTimeOffset.UtcNow;
+        var appointment = reservation.Appointments
+            .Where(a => a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                && a.Status == CheckInAppointmentHelper.StatusScheduled)
+            .OrderByDescending(a => a.CreatedAt)
+            .FirstOrDefault();
+
+        var newEndsAt = request.StartsAt.AddHours(1);
+        if (appointment == null)
+        {
+            appointment = new Appointment
+            {
+                ReservationId = reservation.Id,
+                FacilityId = reservation.FacilityId,
+                AssignedStaffId = reservation.AssignedStaffId,
+                AppointmentType = CheckInAppointmentHelper.AppointmentTypeCheckIn,
+                Status = CheckInAppointmentHelper.StatusScheduled,
+                StartsAt = request.StartsAt,
+                EndsAt = newEndsAt,
+                Notes = request.Reason?.Trim(),
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Appointments.Add(appointment);
+        }
+        else
+        {
+            appointment.StartsAt = request.StartsAt;
+            appointment.EndsAt = newEndsAt;
+            if (!string.IsNullOrWhiteSpace(request.Reason))
+                appointment.Notes = request.Reason.Trim();
+            appointment.UpdatedAt = now;
+        }
+
+        reservation.UpdatedAt = now;
+
+        _dbContext.Notifications.Add(new Notification
+        {
+            UserId = reservation.Customer.UserId,
+            Channel = NotificationChannel.InApp.ToDbValue(),
+            TemplateCode = "checkin_rescheduled",
+            Subject = $"Cập nhật lịch hẹn nhận kho: {reservation.ReservationCode}",
+            Payload = JsonSerializer.Serialize(new
+            {
+                reservationId = reservation.Id,
+                reservationCode = reservation.ReservationCode,
+                startsAt = request.StartsAt,
+                reason = request.Reason?.Trim()
+            }),
+            Status = NotificationStatus.Sent.ToDbValue(),
+            ScheduledAt = now,
+            SentAt = now,
+            Attempts = 1,
+            DeduplicationKey = $"checkin-reschedule-{reservation.Id}-{now.ToUnixTimeSeconds()}",
+            CreatedAt = now
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var customerNotifiedByEmail = false;
+        var customerEmail = reservation.Customer.User?.Email;
+        if (_emailService != null && !string.IsNullOrWhiteSpace(customerEmail))
+        {
+            try
+            {
+                var subject = $"[SelfStorage] Cập nhật lịch hẹn nhận kho - {reservation.ReservationCode}";
+                var body = $@"
+                    <p>Xin chào <strong>{System.Net.WebUtility.HtmlEncode(reservation.Customer.FullName)}</strong>,</p>
+                    <p>Quản lý cơ sở <strong>{System.Net.WebUtility.HtmlEncode(reservation.Facility?.Name ?? "")}</strong> đã dời lịch hẹn nhận kho cho đơn <strong>{reservation.ReservationCode}</strong>:</p>
+                    <ul>
+                        <li><strong>Thời gian mới:</strong> {localStartsAt:dd/MM/yyyy HH:mm}</li>
+                        {(string.IsNullOrWhiteSpace(request.Reason) ? string.Empty : $"<li><strong>Lý do:</strong> {System.Net.WebUtility.HtmlEncode(request.Reason.Trim())}</li>")}
+                    </ul>
+                    <p>Thời hạn hợp đồng gốc ({reservation.StartDate:dd/MM/yyyy} - {reservation.EndDate:dd/MM/yyyy}) vẫn được giữ nguyên.</p>";
+                await _emailService.SendEmailAsync(customerEmail, subject, body, cancellationToken);
+                customerNotifiedByEmail = true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send reschedule email to {Email} for reservation {Code}.", customerEmail, reservation.ReservationCode);
+            }
+        }
+
+        return new ManagerRescheduleCheckInResponse(
+            reservation.Id,
+            reservation.ReservationCode,
+            appointment.Id,
+            appointment.StartsAt,
+            appointment.EndsAt,
+            newTime.ToString("HH:mm"),
+            customerNotifiedByEmail);
     }
 }

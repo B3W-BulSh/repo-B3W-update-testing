@@ -59,3 +59,18 @@ public sealed record ManagerAssignReservationUnitResponse(
     string UnitStatus,
     bool CustomerNotifiedByEmail
 );
+
+public sealed record ManagerRescheduleCheckInRequest(
+    DateTimeOffset StartsAt,
+    string? Reason = null
+);
+
+public sealed record ManagerRescheduleCheckInResponse(
+    long ReservationId,
+    string ReservationCode,
+    long AppointmentId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    string? ExpectedArrivalTime,
+    bool CustomerNotifiedByEmail
+);

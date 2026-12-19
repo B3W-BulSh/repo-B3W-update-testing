@@ -216,7 +216,8 @@ public class CustomerReservationService : ICustomerReservationService
                 UpdatedAt = nowOffset
             });
 
-            if (!string.Equals(selectedUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
+            if (request.StartDate <= PolicyVersionHelper.GetBusinessToday() &&
+                !string.Equals(selectedUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
             {
                 var oldStatus = selectedUnit.PhysicalStatus;
                 selectedUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;

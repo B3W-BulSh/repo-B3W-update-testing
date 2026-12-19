@@ -652,6 +652,138 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 }
             }
         }
+
+        // 6. FR-2-11: Mark confirmed reservations past grace window as no_show
+        await ProcessNoShowReservationsAsync(now, defaultTz, facilitiesById, cancellationToken);
+    }
+
+    private async Task ProcessNoShowReservationsAsync(
+        DateTimeOffset now,
+        TimeZoneInfo defaultTz,
+        Dictionary<long, Facility> facilitiesById,
+        CancellationToken cancellationToken)
+    {
+        const int checkInGraceDays = 3;
+
+        var candidates = await _db.Reservations
+            .Include(r => r.Appointments)
+            .Include(r => r.RentalAgreement)
+            .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .Include(r => r.Customer)
+            .Where(r => r.Status == ReservationStatusConstants.Confirmed)
+            .OrderBy(r => r.StartDate)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        foreach (var r in candidates)
+        {
+            var tz = facilitiesById.TryGetValue(r.FacilityId, out var fac)
+                ? TimeZoneHelper.ResolveTimeZone(fac.Timezone, _rentalSettings.DefaultTimezone)
+                : defaultTz;
+            var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+
+            var scheduledAppt = r.Appointments
+                .Where(a => a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
+                    && a.Status == CheckInAppointmentHelper.StatusScheduled)
+                .OrderByDescending(a => a.CreatedAt)
+                .FirstOrDefault();
+
+            var effectiveCheckInDate = scheduledAppt != null
+                ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(scheduledAppt.StartsAt, tz).DateTime)
+                : r.StartDate;
+
+            var anchorDate = r.StartDate > effectiveCheckInDate ? r.StartDate : effectiveCheckInDate;
+            if (localToday <= anchorDate.AddDays(checkInGraceDays))
+                continue;
+
+            r.Status = ReservationStatusConstants.NoShow;
+            r.UpdatedAt = now;
+
+            if (r.RentalAgreement != null && r.RentalAgreement.Status == RentalAgreementStatusConstants.Draft)
+            {
+                r.RentalAgreement.Status = RentalAgreementStatusConstants.Cancelled;
+                r.RentalAgreement.UpdatedAt = now;
+            }
+
+            if (scheduledAppt != null)
+            {
+                scheduledAppt.Status = CheckInAppointmentHelper.StatusCancelled;
+                scheduledAppt.UpdatedAt = now;
+            }
+
+            if (r.UnitAllocation != null)
+            {
+                var unit = r.UnitAllocation.StorageUnit;
+                if (unit != null && unit.PhysicalStatus == StorageUnitStatusConstants.Reserved)
+                {
+                    unit.PhysicalStatus = StorageUnitStatusConstants.Available;
+                    unit.UpdatedAt = now;
+                }
+                _db.UnitAllocations.Remove(r.UnitAllocation);
+            }
+
+            if (r.RentalAgreement != null)
+            {
+                var pendingPins = await _db.AccessCredentials
+                    .Where(c => c.AgreementId == r.RentalAgreement.Id && c.Status != "revoked")
+                    .ToListAsync(cancellationToken);
+                foreach (var pin in pendingPins)
+                {
+                    pin.Status = "revoked";
+                    pin.RevokedAt = now;
+                }
+            }
+
+            // BR-RSV-05 / BR-INS-06: refund 100% deposit + 100% insurance (0% rent, keep booking fee)
+            var refundAmount = Math.Max(0m, r.DepositSnapshot);
+            if (refundAmount > 0 && r.RentalAgreement != null)
+            {
+                var existingRefund = await _db.Refunds.AnyAsync(rf =>
+                    rf.AgreementId == r.RentalAgreement.Id && rf.Reason == "no_show",
+                    cancellationToken);
+                if (!existingRefund)
+                {
+                    var agreementInvoiceIds = _db.Invoices
+                        .AsNoTracking()
+                        .Where(i => i.AgreementId == r.RentalAgreement.Id)
+                        .Select(i => i.Id);
+                    var latestPayment = await _db.Payments
+                        .AsNoTracking()
+                        .Where(p => agreementInvoiceIds.Contains(p.TargetInvoiceId) && p.Status == "succeeded")
+                        .OrderByDescending(p => p.PaidAt ?? p.CreatedAt)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (latestPayment != null)
+                    {
+                        _db.Refunds.Add(new Refund
+                        {
+                            PaymentId = latestPayment.Id,
+                            AgreementId = r.RentalAgreement.Id,
+                            Amount = refundAmount,
+                            Currency = latestPayment.Currency ?? "VND",
+                            Reason = "no_show",
+                            Provider = latestPayment.Provider ?? "bank_transfer",
+                            IdempotencyKey = $"no-show-refund-{r.Id}-{r.RentalAgreement.Id}",
+                            Status = "pending",
+                            CreatedAt = now,
+                            UpdatedAt = now
+                        });
+                    }
+                }
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+
+            await AddNotificationSafeAsync(
+                r.Customer.UserId,
+                "RESERVATION_NO_SHOW",
+                $"Đơn đặt chỗ {r.ReservationCode} đã quá hạn nhận kho",
+                $"Đơn đặt chỗ {r.ReservationCode} đã được chuyển sang trạng thái không đến nhận kho (no-show). Khoản tiền cọc sẽ được xử lý hoàn trả theo chính sách.",
+                $"no-show-cust-{r.Id}",
+                new { reservationId = r.Id, reservationCode = r.ReservationCode, facilityId = r.FacilityId },
+                now,
+                cancellationToken);
+        }
     }
 
     private async Task<(int GraceDays, int DefaultAfterDays)> LoadOverduePolicyAsync(CancellationToken cancellationToken)

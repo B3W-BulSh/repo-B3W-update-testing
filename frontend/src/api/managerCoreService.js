@@ -262,6 +262,11 @@ export const managerCoreService = {
     return res?.data;
   },
 
+  async rescheduleCheckIn(reservationId, payload) {
+    const res = await apiClient.post(`/v1/manager/reservations/${encodeURIComponent(reservationId)}/reschedule-check-in`, payload);
+    return res?.data;
+  },
+
   // --- Assigned Facilities Scope ---
   async getMyFacilities() {
     const res = await apiClient.get("/v1/manager/my-facilities");
