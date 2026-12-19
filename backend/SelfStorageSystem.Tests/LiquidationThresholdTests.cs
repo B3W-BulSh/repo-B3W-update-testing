@@ -46,7 +46,9 @@ public class LiquidationThresholdTests
         int? overduePolicyDays = 4,
         string initialStatus = RentalAgreementStatusConstants.Active,
         bool seedOtherActiveOwner = false,
-        bool releaseAllocation = false)
+        bool releaseAllocation = false,
+        string? moveOutStatus = null,
+        int moveOutDateOffsetFromEndDate = 0)
     {
         var today = GetFacilityToday();
         var now = DateTimeOffset.UtcNow;
@@ -182,6 +184,20 @@ public class LiquidationThresholdTests
                 OpenedAt = now.AddDays(-Math.Max(1, daysPastEndDate)),
                 GraceEndsAt = now.AddDays(-Math.Max(1, daysPastEndDate)),
                 OutstandingSnapshot = 1_000_000m
+            });
+        }
+
+        if (moveOutStatus != null)
+        {
+            db.MoveOutRequests.Add(new MoveOutRequest
+            {
+                AgreementId = agrId,
+                RequestedBy = 10,
+                RequestedMoveOutDate = endDate.AddDays(moveOutDateOffsetFromEndDate),
+                Status = moveOutStatus,
+                Reason = "seeded move-out",
+                CreatedAt = now.AddDays(-daysPastEndDate - 1),
+                UpdatedAt = now.AddDays(-daysPastEndDate - 1)
             });
         }
 
@@ -326,6 +342,136 @@ public class LiquidationThresholdTests
         Assert.Equal(0m, agr.DepositBalance);
         Assert.Equal(StorageUnitStatusConstants.PendingInspection, unit.PhysicalStatus);
         Assert.True(await db.Notifications.AnyAsync(n => n.DeduplicationKey == $"liquidated-cust-{agrId}" && n.TemplateCode == "AGREEMENT_LIQUIDATED"));
+    }
+
+    private static async Task<bool> ListCanLiquidateAsync(HttpClient mgr, long agrId)
+    {
+        var listResp = await mgr.GetAsync("/api/v1/manager/facilities/1/delinquency-cases");
+        listResp.EnsureSuccessStatusCode();
+        var cases = (await listResp.Content.ReadFromJsonAsync<ApiResponse<List<ManagerDelinquencyCaseDto>>>(JsonOpts))!.Data!;
+        return cases.Single(c => c.AgreementId == agrId).CanLiquidate;
+    }
+
+    [Fact]
+    public async Task OnTimeMoveOutPending_PaidUp_Day5_StaysActive_NoAutoOvdNoCallTicket_Liquidate409()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var (agrId, _, unitId, credId) = await SeedAgreementAsync(
+            factory, daysPastEndDate: 5, paidInitialInvoice: true,
+            moveOutStatus: MoveOutStatusConstants.Requested, moveOutDateOffsetFromEndDate: 0);
+
+        await RunLifecycleAsync(factory);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            Assert.False(await db.Invoices.AnyAsync(i => i.AgreementId == agrId && i.BillingPeriod!.StartsWith("AUTO-OVD-")));
+            Assert.False(await db.SupportTickets.AnyAsync(t => t.AgreementId == agrId));
+        }
+
+        var mgr = await CreateClientForAsync(factory, "mgr1@test.local", "Pass@123");
+        var liqResp = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/liquidate", new ManagerLiquidateAgreementRequest
+        {
+            Reason = "On-time move-out pending",
+            DeductDeposit = false
+        });
+        Assert.Equal(HttpStatusCode.Conflict, liqResp.StatusCode);
+
+        await AssertUnchangedAfterRejectedLiquidationAsync(
+            factory, agrId, unitId, credId, RentalAgreementStatusConstants.Active, CredentialStatusConstants.Active);
+    }
+
+    [Fact]
+    public async Task OnTimeMoveOutPending_UnpaidDebt_Day5_OverdueNotDefaulted_CanLiquidateFalse_Liquidate409()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var (agrId, _, unitId, credId) = await SeedAgreementAsync(
+            factory, daysPastEndDate: 5, paidInitialInvoice: false,
+            moveOutStatus: MoveOutStatusConstants.Scheduled, moveOutDateOffsetFromEndDate: -1);
+
+        await RunLifecycleAsync(factory);
+
+        var mgr = await CreateClientForAsync(factory, "mgr1@test.local", "Pass@123");
+        Assert.False(await ListCanLiquidateAsync(mgr, agrId));
+
+        var liqResp = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/liquidate", new ManagerLiquidateAgreementRequest
+        {
+            Reason = "On-time move-out with debt",
+            DeductDeposit = false
+        });
+        Assert.Equal(HttpStatusCode.Conflict, liqResp.StatusCode);
+
+        await AssertUnchangedAfterRejectedLiquidationAsync(
+            factory, agrId, unitId, credId, RentalAgreementStatusConstants.Overdue, CredentialStatusConstants.Suspended);
+    }
+
+    [Fact]
+    public async Task OnTimeMoveOutPending_AlreadyDefaulted_CanLiquidateFalse_Liquidate409()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var (agrId, _, unitId, credId) = await SeedAgreementAsync(
+            factory, daysPastEndDate: 6, paidInitialInvoice: false, initialStatus: "defaulted",
+            moveOutStatus: MoveOutStatusConstants.InspectionPending, moveOutDateOffsetFromEndDate: 0);
+
+        await RunLifecycleAsync(factory);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            Assert.True(await db.Notifications.AnyAsync(n =>
+                n.TemplateCode == "AGREEMENT_OVERDUE"
+                && n.Status == "sent"
+                && n.DeduplicationKey!.StartsWith($"overdue-cust-{agrId}-")));
+        }
+
+        var mgr = await CreateClientForAsync(factory, "mgr1@test.local", "Pass@123");
+        Assert.False(await ListCanLiquidateAsync(mgr, agrId));
+
+        var liqResp = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/liquidate", new ManagerLiquidateAgreementRequest
+        {
+            Reason = "On-time move-out already defaulted",
+            DeductDeposit = false
+        });
+        Assert.Equal(HttpStatusCode.Conflict, liqResp.StatusCode);
+
+        await AssertUnchangedAfterRejectedLiquidationAsync(
+            factory, agrId, unitId, credId, "defaulted", CredentialStatusConstants.Suspended);
+    }
+
+    [Theory]
+    [InlineData(MoveOutStatusConstants.Requested, 1)]
+    [InlineData(MoveOutStatusConstants.Cancelled, 0)]
+    public async Task NotOnTimeMoveOut_Day5_StillDefaultsAndCanLiquidate(string moveOutStatus, int moveOutDateOffsetFromEndDate)
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var (agrId, _, _, _) = await SeedAgreementAsync(
+            factory, daysPastEndDate: 5, paidInitialInvoice: false,
+            moveOutStatus: moveOutStatus, moveOutDateOffsetFromEndDate: moveOutDateOffsetFromEndDate);
+
+        await RunLifecycleAsync(factory);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var agr = await db.RentalAgreements.AsNoTracking().SingleAsync(a => a.Id == agrId);
+            Assert.Equal("defaulted", agr.Status);
+        }
+
+        var mgr = await CreateClientForAsync(factory, "mgr1@test.local", "Pass@123");
+        Assert.True(await ListCanLiquidateAsync(mgr, agrId));
+
+        var liqResp = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{agrId}/liquidate", new ManagerLiquidateAgreementRequest
+        {
+            Reason = "Not on-time move-out",
+            DeductDeposit = false
+        });
+        Assert.Equal(HttpStatusCode.OK, liqResp.StatusCode);
+        var liq = (await liqResp.Content.ReadFromJsonAsync<ApiResponse<ManagerLiquidateAgreementResultDto>>(JsonOpts))!.Data!;
+        Assert.Equal(1_000_000m, liq.DeductedDepositAmount);
     }
 
     [Fact]

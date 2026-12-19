@@ -106,6 +106,17 @@ internal static class LiquidationEligibilityHelper
         return false;
     }
 
+    // A move-out the customer requested on time (RequestMoveOutAsync only accepts dates up to EndDate for
+    // non-expired agreements) and that the facility has not finished. The delay is the facility's, so the
+    // agreement is not treated as holding the unit past EndDate.
+    public static bool HasOnTimeMoveOutInProgress(RentalAgreement agreement)
+    {
+        var request = agreement.MoveOutRequest;
+        return request != null
+            && request.Status is not (MoveOutStatusConstants.Completed or MoveOutStatusConstants.Cancelled)
+            && request.RequestedMoveOutDate <= agreement.EndDate;
+    }
+
     public static bool IsEligible(
         RentalAgreement agreement,
         DateOnly localToday,
@@ -115,6 +126,9 @@ internal static class LiquidationEligibilityHelper
         bool hasOtherActiveOwner = false)
     {
         if (!string.Equals(agreement.Status, "defaulted", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (HasOnTimeMoveOutInProgress(agreement))
             return false;
 
         var daysPastEndDate = localToday.DayNumber - agreement.EndDate.DayNumber;

@@ -390,10 +390,12 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
             var activeAlloc = ag.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
             var daysFromEnd = localToday.DayNumber - ag.EndDate.DayNumber;
+            var onTimeMoveOut = LiquidationEligibilityHelper.HasOnTimeMoveOutInProgress(ag);
 
-            // 3a. Auto-create daily SupportTicket for FM -> Staff phone call during 5-day window (EndDate .. EndDate + defaultAfterDays)
+            // 3a. Auto-create daily SupportTicket for FM -> Staff phone call during 5-day window (EndDate .. EndDate + defaultAfterDays), unless an on-time move-out is in progress
             if (ag.Status is RentalAgreementStatusConstants.Active or RentalAgreementStatusConstants.ExpiringSoon or "extended" or RentalAgreementStatusConstants.Overdue
                 && ag.MoveOutRequest?.Status != MoveOutStatusConstants.Completed
+                && !onTimeMoveOut
                 && activeAlloc != null
                 && daysFromEnd >= 0
                 && daysFromEnd <= policyDefaultAfterDays)
@@ -454,9 +456,10 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             var hasActiveAlloc = activeAlloc != null;
             var expiredWithoutMoveOut = ag.EndDate < localToday
                 && hasActiveAlloc
-                && ag.MoveOutRequest?.Status != MoveOutStatusConstants.Completed;
+                && ag.MoveOutRequest?.Status != MoveOutStatusConstants.Completed
+                && !onTimeMoveOut;
 
-            // Ensure overdue invoice exists if agreement is strictly past EndDate with active allocation and no completed move-out
+            // Ensure overdue invoice exists if agreement is strictly past EndDate with active allocation and no completed move-out (unless an on-time move-out is in progress)
             if (unpaidPastDue.Count == 0 && expiredWithoutMoveOut && ag.MonthlyRateSnapshot > 0
                 && ag.Status is RentalAgreementStatusConstants.Active or RentalAgreementStatusConstants.ExpiringSoon or "extended" or RentalAgreementStatusConstants.Overdue)
             {
@@ -694,9 +697,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            // > default_after_days (default 4) past EndDate -> transition to defaulted + termination_started
+            // > default_after_days (default 4) past EndDate -> transition to defaulted + termination_started (unless an on-time move-out is in progress)
             var daysPastEndDate = localToday.DayNumber - ag.EndDate.DayNumber;
-            if (daysPastEndDate > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
+            if (daysPastEndDate > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue && !onTimeMoveOut)
             {
                 ag.Status = "defaulted";
                 ag.UpdatedAt = now;
