@@ -150,8 +150,8 @@ export default function CustomerReservationDetail() {
               </section>
             )}
             {detail.status?.toLowerCase() === "confirmed" && (
-              <section className="flex items-center justify-between gap-4 rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-4">
-                <div>
+              <section className="flex flex-col gap-4 rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
                   <h2 className="font-bold">{lang === "en" ? "Check-in code" : "Mã Check-in"}</h2>
                   <p className="mt-1 text-sm text-[#4f627f]">
                     {lang === "en"
@@ -159,17 +159,19 @@ export default function CustomerReservationDetail() {
                       : "Tạo mã 8 ký tự dùng một lần để đưa cho nhân viên khi nhận kho."}
                   </p>
                 </div>
-                <CheckInPass
-                  rental={{
-                    checkInReservationId: detail.id,
-                    checkInReservationCode: detail.reservationCode,
-                    facilityName: detail.facilityName,
-                    unitCode: detail.unitCode || detail.assignedUnitCode || "",
-                  }}
-                  date={detail.startDate || ""}
-                  text={(vi, en) => (lang === "en" ? en : vi)}
-                  onRefresh={() => {}}
-                />
+                <div className="shrink-0 sm:w-56">
+                  <CheckInPass
+                    rental={{
+                      checkInReservationId: detail.id,
+                      checkInReservationCode: detail.reservationCode,
+                      facilityName: detail.facilityName,
+                      unitCode: detail.unitCode || detail.assignedUnitCode || "",
+                    }}
+                    date={detail.startDate || ""}
+                    text={(vi, en) => (lang === "en" ? en : vi)}
+                    onRefresh={() => {}}
+                  />
+                </div>
               </section>
             )}
             {detail.checkInQrToken && (
