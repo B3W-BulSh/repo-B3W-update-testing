@@ -21,3 +21,29 @@ export function getInspectionPayoutBadgeKind(item) {
   }
   return null;
 }
+
+// #330: Shared bilingual summary text for both toast and inspection card so intact units
+// with unpaid rent debt never claim "100% deposit refund".
+export function formatInspectionSummaryText({
+  refundAmount = 0,
+  penaltyAmount = 0,
+  hasDamage = false,
+  unpaidRentDebt = 0,
+  formatCurrency = (v) => String(v),
+  t = (_key, fallback) => fallback,
+}) {
+  const penalty = Math.max(0, Number(penaltyAmount) || 0);
+  const refund = Math.max(0, Number(refundAmount) || 0);
+  const debt = Math.max(0, Number(unpaidRentDebt) || 0);
+
+  if (penalty > 0) {
+    return `${t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} ${formatCurrency(penalty)}`;
+  }
+  if (hasDamage) {
+    return `${t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} ${formatCurrency(refund)}`;
+  }
+  if (debt > 0) {
+    return `${t("staff_inspections.intact_refund_after_debt", "Kho nguyên vẹn: Hoàn lại")} ${formatCurrency(refund)} (${t("staff_inspections.deducted_unpaid_rent", "đã trừ")} ${formatCurrency(debt)} ${t("staff_inspections.unpaid_rent_suffix", "tiền thuê chưa trả")})`;
+  }
+  return t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc");
+}
