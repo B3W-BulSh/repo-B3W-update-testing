@@ -76,6 +76,16 @@ test("english model uses english title and omits missing city prefix", () => {
 });
 
 for (const en of [false, true]) {
+  test(`lessee contact address is printed exactly as entered (${en ? "EN" : "VI"})`, () => {
+    for (const address of ["12 Ngõ 5, Ha Noi", "Số 3 Hà Nội", "01 Vo Van Ngan, Ho Chi Minh City"]) {
+      const model = buildRentalContract({ rental, customer: { ...customer, address }, approved: true, en });
+      const row = model.lessee.rows.find(([label]) => label === (en ? "Contact address" : "Địa chỉ liên hệ"));
+      assert.equal(row?.[1], address);
+    }
+  });
+}
+
+for (const en of [false, true]) {
   test(`article 10 matches the move-out terms shown at booking (${en ? "EN" : "VI"})`, () => {
     const sections = rentalTermSections((vi, english) => en ? english : vi, String);
     const terms = sections.find(section => section.key === "moveout");

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { translations } from "../locales/translations";
-import { takeLanguageFromUrl, withLanguage } from "../domain/usecases/languageHandoff";
+import { takeLanguageFromUrl } from "../domain/usecases/languageHandoff";
+import { withPortalLanguage } from "../config/portals";
 
 const LanguageContext = createContext({
   lang: "vi",
@@ -49,7 +50,7 @@ export function LanguageProvider({ children }) {
     const carry = (event) => {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!link) return;
-      const next = withLanguage(link.href, lang, window.location.origin);
+      const next = withPortalLanguage(link.href, lang);
       if (next !== link.href) link.href = next;
     };
     document.addEventListener("click", carry, true);

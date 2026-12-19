@@ -3,9 +3,10 @@
 export const LANG_PARAM = "lang";
 const LANGS = ["vi", "en"];
 
-// Adds the current language to a URL that leaves the current origin. Same-origin and
-// non-http URLs (mailto:, tel:) are returned unchanged.
-export function withLanguage(href, lang, currentOrigin) {
+// Adds the current language to a URL that moves to the other GoBox origin (site <-> app).
+// `portalOrigins` lists those origins; any other URL (same origin, third-party sites such as
+// Zalo or Google Maps, the API, mailto:, tel:) is returned unchanged.
+export function withLanguage(href, lang, currentOrigin, portalOrigins = []) {
   if (!href || !LANGS.includes(lang)) return href;
   let url;
   try {
@@ -14,6 +15,7 @@ export function withLanguage(href, lang, currentOrigin) {
     return href;
   }
   if (!/^https?:$/.test(url.protocol) || url.origin === currentOrigin) return href;
+  if (!portalOrigins.includes(url.origin)) return href;
   url.searchParams.set(LANG_PARAM, lang);
   return url.toString();
 }

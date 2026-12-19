@@ -35,7 +35,8 @@ export function buildRentalContract({ rental, customer, approved, en, signer = C
     [t("Họ và tên", "Full name"), c.fullName || DASH],
     ["Email", c.email],
     [t("Điện thoại", "Phone"), c.phoneNumber],
-    [t("Địa chỉ liên hệ", "Contact address"), c.address && placeText(c.address, lang)],
+    // The lessee's own declaration: printed exactly as entered, never translated.
+    [t("Địa chỉ liên hệ", "Contact address"), c.address],
   ].filter(([, value], index) => index === 0 || value);
 
   const unitLine = [r.unitCode];
