@@ -66,7 +66,7 @@
 - **Điều phối nhân sự:** Theo dõi bảng việc và giao nhiệm vụ tác nghiệp cho Facility Staff (`facility:staff_tasks`, `facility:staff_list`).
 - **Quản lý hợp đồng & Ô kho:**
   - Quản lý danh mục hợp đồng thuê đang hoạt động tại cơ sở (`facility:rentals`).
-  - Cập nhật ảnh và ghi chú ô kho, xem mặt bằng đã xuất bản (`facility:units`, `facility:map_layout`).
+  - Cập nhật ảnh và ghi chú ô kho, xem mặt bằng đã xuất bản (`facility:units`, `facility:map_layout`). Manager không có quyền thêm, xóa ô hay ghi bố cục qua UI hoặc API, kể cả khi chưa có mặt bằng.
 - **Phê duyệt nghiệp vụ:**
   - Phê duyệt hoặc từ chối yêu cầu chuyển kho / đổi cơ sở của khách hàng (`facility:transfer_requests`).
   - Phê duyệt hoặc điều chỉnh đề xuất phụ phí phạt hư hại / dọn dẹp từ Staff (`facility:charge_proposals`).

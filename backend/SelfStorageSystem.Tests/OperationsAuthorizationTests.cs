@@ -211,6 +211,42 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         Assert.Equal(showTasks ? 1 : 0, data.GetProperty("dailySchedule").GetProperty("workItems").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("POST", "facilities/1/units")]
+    [InlineData("DELETE", "units/1")]
+    [InlineData("PUT", "facilities/1/map-layout")]
+    public async Task ManagerInventoryWriteRoutesAreRemoved(string method, string route)
+    {
+        foreach (var prefix in new[] { "/api/manager/", "/api/v1/manager/" })
+        {
+            using var response = await SendAsync(method, prefix + route, "{}", RoleConstants.FacilityManager);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("PUT", "draft", false)]
+    [InlineData("POST", "publish", true)]
+    public async Task OnlyBomCanWriteWarehousePlans(string method, string action, bool publish)
+    {
+        var path = $"/api/v1/warehouse-plans/1/{action}";
+        const string body = """{"revision":"r","zones":[[1,null,null,null,null,null,null,null,null,null,null,null]]}""";
+        using var anonymous = await SendAsync(method, path, body, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        foreach (var role in new[] { RoleConstants.FacilityManager, RoleConstants.SystemAdministrator,
+                     RoleConstants.FacilityStaff, RoleConstants.Customer })
+        {
+            using var denied = await SendAsync(method, path, body, role);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+
+        _fixture.Plans.Setup(p => p.SaveAsync(1, It.IsAny<WarehouseEdit>(), OperationsAuthorizationFixture.UserId,
+                publish, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WarehousePlan("next", [], null, [], new DateOnly(2026, 1, 1), null));
+        using var allowed = await SendAsync(method, path, body, RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
     private async Task<HttpResponseMessage> SendAsync(
         string method, string path, string body, string? role)
     {
@@ -258,6 +294,7 @@ public sealed class OperationsAuthorizationFixture : IDisposable
     public Mock<IBusinessOperationsService> Service { get; } = new(MockBehavior.Strict);
     public Mock<IFacilityManagerService> ManagerService { get; } = new(MockBehavior.Strict);
     public Mock<IAdminManagementService> AdminService { get; } = new(MockBehavior.Strict);
+    public Mock<IWarehousePlanService> Plans { get; } = new(MockBehavior.Strict);
     public HttpClient Client { get; }
 
     public OperationsAuthorizationFixture()
@@ -293,6 +330,7 @@ public sealed class OperationsAuthorizationFixture : IDisposable
             .ConfigureServices(services =>
             {
                 services.AddLogging();
+                services.AddSingleton(Plans.Object);
                 services.AddSingleton(Service.Object);
                 services.AddSingleton(ManagerService.Object);
                 services.AddSingleton(AdminService.Object);
@@ -302,6 +340,7 @@ public sealed class OperationsAuthorizationFixture : IDisposable
                 services.AddControllers().ConfigureApplicationPartManager(parts =>
                 {
                     parts.ApplicationParts.Clear();
+                    parts.ApplicationParts.Add(new ControllerPart(typeof(WarehousePlansController)));
                     parts.ApplicationParts.Add(new ControllerPart(typeof(ManagerController)));
                     parts.ApplicationParts.Add(new ControllerPart(typeof(AdminController)));
                 });

@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Link } from "react-router-dom";
-import { Boxes, Check, Copy, Eraser, LockKeyhole, Plus, RotateCcw, Save, WandSparkles } from "lucide-react";
+import { Link, useBlocker } from "react-router-dom";
+import { Boxes, Check, Copy, Eraser, LockKeyhole, Plus, RotateCcw, RotateCw, Minus, Save, WandSparkles } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import WarehouseRateDialog from "../components/WarehouseRateDialog";
 import { discardDraft, getPlan, listWarehouses, savePlan } from "../api/warehousePlanService";
 import { blankZone, copyZone, generateZone, slotCode, summarize, typesOf } from "../domain/usecases/warehousePlan";
 import { buildIllustrativeSlots } from "../domain/usecases/unitLocationMap";
+import FacilityIsometricMap from "../components/FacilityIsometricMap";
 import WarehouseOrbit from "../components/WarehouseOrbit";
 import "../styles/warehouse-builder.css";
 
@@ -32,25 +33,23 @@ export default function WarehouseBuilder({ readOnly = false, staffFacility }) {
     return () => { active = false; };
   }, [staffFacility]);
 
+  // Router navigation includes browser Back/Forward and programmatic redirects.
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (window.confirm(lang === "vi" ? "Rời trang và bỏ thay đổi chưa lưu?" : "Discard unsaved changes and leave?")) {
+      blocker.proceed();
+    } else {
+      blocker.reset();
+    }
+  }, [blocker, lang]);
+
   useEffect(() => {
     if (!dirty) return;
     const warn = e => { e.preventDefault(); e.returnValue = true; };
-    const checkLink = e => {
-      const link = e.target.closest?.("a[href]");
-      if (!link || link.target === "_blank" || e.ctrlKey || e.metaKey || e.shiftKey ||
-          e.button !== 0 || link.href === window.location.href) return;
-      if (!window.confirm(lang === "vi" ? "Rời trang và bỏ thay đổi chưa lưu?" : "Discard unsaved changes and leave?")) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
     window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", checkLink, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", checkLink, true);
-    };
-  }, [dirty, lang]);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   return <section className="wb">
     {!staffFacility && <header>
@@ -88,6 +87,9 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
   const [zoom, setZoom] = useState(1);
   const [reset, setReset] = useState(0);
   const [flat, setFlat] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [turns, setTurns] = useState(0);
+  const isFlat = flat || webglUnavailable;
   const [selected, setSelected] = useState(null);
   useEffect(() => {
     let active = true;
@@ -152,14 +154,17 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
     return { unitId: i + 1, unitCode: fixed[i]?.code || slotCode(id,z,i),
       unitTypeCode: type?.code, unitTypeName: type?.name, areaM2: type?.areaM2,
       isCustomerUnit: selected === i };
-  }), 0, true).map((s,i) => ({
+  }), isFlat ? turns : 0, true).map((s,i) => ({
     ...s, empty: !zone[i], model: zone[i] ? s.model : "empty",
     shortName: zone[i] ? number(i+1) : "+ " + number(i+1),
     statusColor: fixed[i] ? "#295f56" : zone[i] ? "#b23c2d" : null,
     label: s.unitCode,
   }));
+  function resetView() {
+    setTurns(0); setZoom(1); setReset(n => n+1);
+  }
   function go(index) {
-    setZ(index); setSelected(null); setCounts({}); setNotice(""); setZoom(1); setReset(n => n+1);
+    setZ(index); setSelected(null); setCounts({}); setNotice(""); resetView();
   }
   function edit(next) {
     setHistory(items => [...items.slice(-49), { zones, z, dirty }]);
@@ -296,10 +301,25 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
         <div className="wb-bar">
           <strong>{zoneName(z)} · {zone.filter(Boolean).length}/12</strong>
           <span>{readOnly ? l("Chỉ xem","View only") : dirty ? l("Chưa lưu","Unsaved") : !readOnly && (plan.draft || !published.length) ? l("Bản nháp","Draft") : l("Đã xuất bản","Published")}</span>
-          <button onClick={() => {setZoom(1); setReset(n=>n+1);}}><RotateCcw/>{l("Góc nhìn","Reset view")}</button>
+          <div className="wb-actions">
+            {isFlat && <>
+              <button aria-label={l("Xoay trái","Rotate left")} onClick={() => setTurns(n => (n+3)%4)}><RotateCcw/></button>
+              <button aria-label={l("Xoay phải","Rotate right")} onClick={() => setTurns(n => (n+1)%4)}><RotateCw/></button>
+              <button aria-label={l("Thu nhỏ","Zoom out")} disabled={zoom <= 1} onClick={() => setZoom(n => n-0.25)}><Minus/></button>
+              <button aria-label={l("Phóng to","Zoom in")} disabled={zoom >= 3} onClick={() => setZoom(n => n+0.25)}><Plus/></button>
+            </>}
+            <button onClick={resetView}>{l("Đặt lại góc nhìn","Reset view")}</button>
+            {!webglUnavailable && <button onClick={() => {setFlat(!flat); resetView();}}>{flat ? "3D" : "2.5D"}</button>}
+          </div>
         </div>
-        {!flat && <div className="wb-scene">
-          <WarehouseOrbit {...{slots,lang,zoom,setZoom,reset}} turns={0} onSelect={pick} fallback={() => setFlat(true)}/>
+        {isFlat ? <div className="wb-scene wb-flat" key={reset}>
+          <div style={{width: zoom * 100 + "%", minWidth: 520 * zoom}}>
+            <FacilityIsometricMap facilityTitle={zoneName(z)} tooltipText={l("Chọn vị trí","Select a slot")}
+              {...{slots, lang, turns}} onSelect={pick} scaledWidth="100%" scaledHeight="auto" />
+          </div>
+        </div> : <div className="wb-scene">
+          <WarehouseOrbit {...{slots,lang,zoom,setZoom,reset}} turns={0} onSelect={pick}
+            fallback={() => {setWebglUnavailable(true); resetView();}}/>
         </div>}
         <div className="wb-grid">
           {slots.map((s,i) => <button key={i} title={s.unitCode} data-live={!!fixed[i]} aria-pressed={selected===i} onClick={() => pick(i+1)}>

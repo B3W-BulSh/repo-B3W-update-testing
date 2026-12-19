@@ -57,27 +57,6 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Thêm mới ô kho vào hệ thống.
-    /// </summary>
-    [Authorize(Roles = RoleConstants.FacilityManager)]
-    [HttpPost("facilities/{facilityId:long}/units")]
-    [HttpPost("~/api/v1/manager/facilities/{facilityId:long}/units")]
-    [ProducesResponseType(typeof(ApiResponse<ManagerStorageUnitDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CreateUnit(
-        [FromRoute] long facilityId,
-        [FromBody] ManagerCreateStorageUnitRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _managerService.CreateUnitAsync(
-            facilityId, request, userId, isSystemAdmin, cancellationToken);
-
-        return Ok(ApiResponse<ManagerStorageUnitDto>.Ok(result, "Storage unit created successfully."));
-    }
-
-    /// <summary>
     /// Cập nhật ảnh, ghi chú, người phụ trách lượt thuê hoặc trạng thái vận hành của ô kho.
     /// </summary>
     [Authorize(Roles = RoleConstants.FacilityManager)]
@@ -98,26 +77,6 @@ public class ManagerController : ControllerBase
         return Ok(ApiResponse<ManagerStorageUnitDto>.Ok(result, "Storage unit updated successfully."));
     }
 
-    /// <summary>
-    /// Xóa ô kho khỏi hệ thống.
-    /// </summary>
-    [Authorize(Roles = RoleConstants.FacilityManager)]
-    [HttpDelete("units/{unitId:long}")]
-    [HttpDelete("~/api/v1/manager/units/{unitId:long}")]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteUnit(
-        [FromRoute] long unitId,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        await _managerService.DeleteUnitAsync(unitId, userId, isSystemAdmin, cancellationToken);
-        return Ok(ApiResponse<object>.Ok(new { unitId }, "Storage unit deleted successfully."));
-    }
-
     [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/map-layout")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/map-layout")]
@@ -133,27 +92,6 @@ public class ManagerController : ControllerBase
             facilityId, userId, isSystemAdmin, cancellationToken);
 
         return Ok(ApiResponse<ManagerMapLayoutDto>.Ok(result, "Retrieved facility map layout successfully."));
-    }
-
-    /// <summary>
-    /// Cập nhật tọa độ sơ đồ bản đồ kho.
-    /// </summary>
-    [Authorize(Roles = RoleConstants.FacilityManager)]
-    [HttpPut("facilities/{facilityId:long}/map-layout")]
-    [HttpPut("~/api/v1/manager/facilities/{facilityId:long}/map-layout")]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateMapLayout(
-        [FromRoute] long facilityId,
-        [FromBody] ManagerUpdateMapLayoutRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var updatedCount = await _managerService.UpdateMapLayoutAsync(
-            facilityId, request, userId, isSystemAdmin, cancellationToken);
-
-        return Ok(ApiResponse<object>.Ok(new { updatedCount }, "Facility map layout updated successfully."));
     }
 
     /// <summary>

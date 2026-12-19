@@ -29,6 +29,9 @@
 .wb p[role] { padding:10px 13px; background:#e5f1ea; color:var(--pine); border-radius:10px; margin-top:12px; }
 .wb p[role=alert] { background:#fbe6dd; color:#902c24; }
 .wb a { text-decoration:underline; }
+.wb .wb-flat { overflow:auto; min-height:0; max-height:65vh; }
+.wb .wb-flat svg { display:block; width:100%; height:auto; }
+.wb .wb-flat [role=button] { cursor:pointer; }
 .wb .wb-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .wb .wb-grid button { font-size:13px; padding:5px 2px; min-height:32px; }
 .wb .wb-grid svg { width:13px; }

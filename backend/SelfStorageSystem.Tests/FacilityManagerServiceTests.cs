@@ -186,11 +186,15 @@ public class FacilityManagerServiceTests
             new FacilityRate { Id = 2, FacilityId = 1, UnitTypeId = 1, ValidFrom = new DateOnly(2099, 1, 1), MonthlyRate = 9000 });
         await db.SaveChangesAsync();
 
-        var created = await service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
+        var created = new StorageUnit
         {
-            UnitCode = "A1", UnitTypeId = 1, IsListed = true, CustomMonthlyRate = 400
-        }, 10, false);
-        Assert.Equal(2000m, created.MonthlyRate);
+            FacilityId = 1, UnitCode = "A1", UnitTypeId = 1, IsListed = true,
+            PhysicalStatus = StorageUnitStatusConstants.Available, CustomMonthlyRate = 400
+        };
+        db.StorageUnits.Add(created);
+        await db.SaveChangesAsync();
+        var listed = await service.GetUnitsAsync(1, null, null, null, 1, 10, 10, false);
+        Assert.Equal(2000m, Assert.Single(listed.Items).MonthlyRate);
         await Assert.ThrowsAsync<AppValidationException>(() => service.UpdateUnitAsync(created.Id, new ManagerUpdateStorageUnitRequest
         {
             CustomWidthM = 5, CustomLengthM = 4
@@ -234,130 +238,21 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
-    public async Task CreateUnitAsync_WithDuplicateUnitCode_ThrowsConflictException()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var unitType = new UnitType
-        {
-            Id = 1,
-            Code = "SMALL",
-            Name = "Small Unit",
-            WidthM = 2,
-            LengthM = 2,
-            HeightM = 2,
-            AreaM2 = 4,
-            VolumeM3 = 8,
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.UnitTypes.Add(unitType);
-
-        var existingUnit = new StorageUnit
-        {
-            Id = 1,
-            FacilityId = 1,
-            UnitTypeId = 1,
-            UnitCode = "U-101",
-            PhysicalStatus = StorageUnitStatusConstants.Available,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.StorageUnits.Add(existingUnit);
-        await db.SaveChangesAsync();
-
-        // Act & Assert
-        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
-            {
-                UnitCode = "U-101",
-                UnitTypeId = 1
-            }, 10, false));
-
-        var hasError = Assert.IsAssignableFrom<IHasAppError>(ex);
-        Assert.Equal(ManagerErrors.UnitCodeAlreadyExists.Code, hasError.Error.Code);
-    }
-
-    [Fact]
-    public async Task CreateUnitAsync_CountsHiddenUnitsAndRejectsLegacyOverflow()
+    public async Task WarehousePlan_LegacyOverflowIncludesHiddenUnitsWithoutTruncation()
     {
         await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
         await SeedFacilityAndManagerAsync(db, 1, 10);
         db.UnitTypes.Add(new UnitType { Id = 1, Code = "MED", Name = "Medium", IsActive = true });
-        db.StorageUnits.AddRange(Enumerable.Range(1, 23).Select(i => new StorageUnit
+        db.StorageUnits.AddRange(Enumerable.Range(1, 25).Select(i => new StorageUnit
         {
             FacilityId = 1, UnitTypeId = 1, UnitCode = $"L-{i:D2}",
             IsListed = i != 5, PhysicalStatus = StorageUnitStatusConstants.Available
         }));
         await db.SaveChangesAsync();
-
-        Task Create(string code) => service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
-            { UnitCode = code, UnitTypeId = 1, IsListed = true }, 10, false);
-        await Create("L-24");
-        var limit = await Assert.ThrowsAsync<AppConflictException>(() => Create("L-25"));
-        Assert.Equal("Manager.UnitLimitReached", Assert.IsAssignableFrom<IHasAppError>(limit).Error.Code);
-        Assert.Equal(24, await db.StorageUnits.CountAsync());
-
-        db.StorageUnits.Add(new StorageUnit { FacilityId = 1, UnitTypeId = 1, UnitCode = "L-25",
-            IsListed = true, PhysicalStatus = StorageUnitStatusConstants.Available });
-        await db.SaveChangesAsync();
         var overflow = await Assert.ThrowsAsync<AppConflictException>(() =>
             new WarehousePlanService(db).ReadAsync(1, true, default));
         Assert.Equal("Layout.CapacityExceeded", Assert.IsAssignableFrom<IHasAppError>(overflow).Error.Code);
         Assert.Equal(25, await db.StorageUnits.CountAsync());
-    }
-
-    [Fact]
-    public async Task CreateUnitAsync_Success_ReturnsNewUnit()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var unitType = new UnitType
-        {
-            Id = 1,
-            Code = "MED",
-            Name = "Medium Unit",
-            WidthM = 3,
-            LengthM = 3,
-            HeightM = 2.5m,
-            AreaM2 = 9,
-            VolumeM3 = 22.5m,
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.UnitTypes.Add(unitType);
-        await db.SaveChangesAsync();
-
-        // Act
-        var result = await service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
-        {
-            UnitCode = "U-201",
-            UnitTypeId = 1,
-            FloorLabel = "Floor 2",
-            ZoneLabel = "Zone B",
-            PhysicalStatus = StorageUnitStatusConstants.Available,
-            IsListed = true
-        }, 10, false);
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal("U-201", result.UnitCode);
-        Assert.Equal("MED", result.UnitTypeCode);
-        Assert.Equal(9m, result.AreaM2);
-        Assert.Equal(22.5m, result.VolumeM3);
-
-        var saved = await db.StorageUnits.FirstOrDefaultAsync(u => u.UnitCode == "U-201");
-        Assert.NotNull(saved);
-        Assert.Equal("Floor 2", saved.FloorLabel);
     }
 
     [Fact]
@@ -409,7 +304,7 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
-    public async Task MapLayout_GetAndUpdate_SavesPositions()
+    public async Task MapLayout_ReadsExistingPositions()
     {
         // Arrange
         await using var db = CreateInMemoryDbContext();
@@ -455,26 +350,12 @@ public class FacilityManagerServiceTests
         db.StorageUnits.Add(unit);
         await db.SaveChangesAsync();
 
-        // Act - Update layout
-        var count = await service.UpdateMapLayoutAsync(1, new ManagerUpdateMapLayoutRequest
+        db.UnitMapPositions.Add(new UnitMapPosition
         {
-            Positions = new List<ManagerUnitMapPositionDto>
-            {
-                new ManagerUnitMapPositionDto
-                {
-                    UnitId = 10,
-                    AreaId = 1,
-                    X = 15.5m,
-                    Y = 20.0m,
-                    Width = 50.0m,
-                    Height = 60.0m,
-                    RotationDegrees = 90
-                }
-            }
-        }, 10, false);
-
-        // Assert
-        Assert.Equal(1, count);
+            UnitId = 10, AreaId = 1, X = 15.5m, Y = 20m, Width = 50m, Height = 60m,
+            RotationDegrees = 90, Metadata = "{}"
+        });
+        await db.SaveChangesAsync();
         var layout = await service.GetMapLayoutAsync(1, 10, false);
         Assert.NotNull(layout);
         Assert.Single(layout.UnitPositions);
@@ -1429,99 +1310,6 @@ public class FacilityManagerServiceTests
         Assert.NotNull(userRole);
         Assert.Equal(staffRole.Id, userRole.RoleId);
         Assert.Equal(10, userRole.GrantedBy);
-    }
-
-    [Fact]
-    public async Task DeleteUnitAsync_WithHistoricalSupportTickets_ThrowsUnitCannotDeleteHasHistory()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var unit = new StorageUnit
-        {
-            Id = 201,
-            FacilityId = 1,
-            UnitTypeId = 1,
-            UnitCode = "TEST-DEL-01",
-            PhysicalStatus = StorageUnitStatusConstants.Available,
-            IsListed = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.StorageUnits.Add(unit);
-
-        var ticket = new SupportTicket
-        {
-            Id = 501,
-            TicketNo = "TCK-DEL-01",
-            FacilityId = 1,
-            CustomerId = 1,
-            StorageUnitId = 201,
-            Category = "unit",
-            Priority = "normal",
-            Subject = "Test Subject",
-            Description = "Test Desc",
-            Status = "closed",
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.SupportTickets.Add(ticket);
-        await db.SaveChangesAsync();
-
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-
-        // Act & Assert
-        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.DeleteUnitAsync(201, currentUserId: 10, isSystemAdmin: false));
-        var hasError = Assert.IsAssignableFrom<IHasAppError>(ex);
-        Assert.Equal(ManagerErrors.UnitCannotDeleteHasHistory.Code, hasError.Error.Code);
-    }
-
-    [Fact]
-    public async Task DeleteUnitAsync_CleanUnit_DeletesSuccessfully()
-    {
-        // Arrange
-        await using var db = CreateInMemoryDbContext();
-        await SeedFacilityAndManagerAsync(db, 1, 10);
-
-        var unit = new StorageUnit
-        {
-            Id = 202,
-            FacilityId = 1,
-            UnitTypeId = 1,
-            UnitCode = "TEST-DEL-CLEAN",
-            PhysicalStatus = StorageUnitStatusConstants.Available,
-            IsListed = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.StorageUnits.Add(unit);
-
-        var mapPos = new UnitMapPosition
-        {
-            UnitId = 202,
-            AreaId = 1,
-            X = 10,
-            Y = 20,
-            Width = 2,
-            Height = 2.5m,
-            RotationDegrees = 0,
-            Metadata = "{}"
-        };
-        db.UnitMapPositions.Add(mapPos);
-        await db.SaveChangesAsync();
-
-        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
-
-        // Act
-        await service.DeleteUnitAsync(202, currentUserId: 10, isSystemAdmin: false);
-
-        // Assert
-        var deletedUnit = await db.StorageUnits.FindAsync(202L);
-        Assert.Null(deletedUnit);
-        var deletedMap = await db.UnitMapPositions.FindAsync(202L);
-        Assert.Null(deletedMap);
     }
 
     [Fact]

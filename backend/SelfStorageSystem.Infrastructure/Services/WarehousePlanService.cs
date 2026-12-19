@@ -23,7 +23,7 @@ internal record WarehouseLayout(long?[][] Published, long?[][]? Draft, Guid Vers
     internal const int MaxZones = 2;
     internal const int MaxUnits = Capacity * MaxZones;
 
-    // Both legacy creation and publishing take this lock inside their transaction.
+    // Serialize draft and publication changes before checking the revision.
     internal static async Task LockFacilityAsync(SelfStorageDbContext db, long facilityId, CancellationToken ct)
     {
         if (db.Database.IsSqlServer())

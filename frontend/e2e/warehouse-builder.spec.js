@@ -51,3 +51,55 @@ test("BOM sets a missing rate, undoes edits and discards only draft units", asyn
   expect(plan.published[0].filter(Boolean)).toHaveLength(1);
   expect(plan.types.find(t => t.code === "STD-S").rate).toBe(3000);
 });
+
+test("BOM preserves unsaved slots on cancelled Back and Forward, including without WebGL", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const bom = ROLE_ACCOUNTS.find(a => a.role === "Business Operations Manager");
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type.startsWith("webgl") ? null : getContext.call(this, type, ...args);
+    };
+  });
+  await page.route("**/api/v1/warehouse-plans**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path.endsWith("warehouse-plans") ? [{ id: 1, name: "Demo" }] : {
+      revision: "r1", published: [], draft: null, today: "2026-12-19",
+      types: [{ id: 1, code: "STD-S", name: "Small", areaM2: 4, rate: 2500, bookable: true }],
+    };
+    return route.fulfill({ json: { success: true, data } });
+  });
+  await signInViaApi(page, request, bom.email, "/ops/facilities");
+  await page.locator('a[href="/ops/warehouse-builder"]').first().click();
+  const board = page.locator(".wb");
+  const map = board.locator(".wb-flat");
+  const slot = map.locator('[data-unit-id="1"]');
+  await expect(map.locator("[data-unit-id]")).toHaveCount(12);
+  // Navigate out while clean so the editor has history in both directions.
+  const facilities = page.locator('a[href="/ops/facilities"]').first();
+  await facilities.click();
+  await expect(page).toHaveURL(/\/ops\/facilities$/);
+  await page.goBack();
+  await slot.click();
+  const cell = board.locator(".wb-grid button").first();
+  await expect(cell).toContainText("STD-S");
+  await board.getByRole("button", { name: /Xoay phải|Rotate right/ }).click();
+  await expect(slot).toHaveAttribute("aria-pressed", "true");
+  await expect(slot).toContainText("01");
+  const width = await map.locator("svg").first().evaluate(el => el.getBoundingClientRect().width);
+  await board.getByRole("button", { name: /Phóng to|Zoom in/ }).click();
+  await expect.poll(() => map.locator("svg").first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width);
+  await board.getByRole("button", { name: /Đặt lại góc nhìn|Reset view/ }).click();
+  for (const leave of [() => page.goBack(), () => page.goForward(), () => facilities.click()]) {
+    const confirmation = page.waitForEvent("dialog").then(async dialog => {
+      expect(dialog.type()).toBe("confirm");
+      await dialog.dismiss();
+    });
+    await Promise.all([leave(), confirmation]);
+    await expect(page).toHaveURL(/\/ops\/warehouse-builder$/);
+    await expect(cell).toContainText("STD-S");
+  }
+  page.once("dialog", dialog => dialog.accept());
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ops\/facilities$/);
+});

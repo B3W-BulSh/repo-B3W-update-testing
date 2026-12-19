@@ -28,7 +28,7 @@
 - **Flow 2 (`FR-2-02`, `FR-2-11`, `BR-OPS-02`):** Mã check-in 8 ký tự thay mã QR (`#215`); giờ đến dự kiến đã có; hạn task check-in theo giờ đóng cửa mới làm một phần. No-show chưa có code (`#161` đã đóng; `TC-F2-11`). Biên bản bàn giao chưa bắt buộc hạng mục và ảnh (`#308`; `TC-F2-09`).
 - **Flow 3 (`FR-3-15`, `FR-3-16`):** Thu hồi PIN sau trả kho đã sửa (`#71`, `#131`). Ô về `available` ngay sau kiểm tra sạch, bỏ qua `cleaning`; trạng thái khi khách yêu cầu trả kho lệch SRS §6.1, §6.3 (`#321`; `TC-F3-13`, `TC-F3-17`, `TC-F3-19`). Guard chuyển trạng thái ô còn lỏng.
 - **Flow 4 (`FR-4-02`):** `storage-categories` đã gỡ (`#252`); loại kho quản lý qua `api/admin/unit-types` (`TC-F4-02`). Khung giá `FR-4-03` và chính sách `move_out`: chưa kiểm lại trong đợt này.
-- **Flow 5 (`FR-5-02`, `FR-5-05`, `FR-5-16`):** FM chỉ xem bảng giá, đúng SRS. Đã gỡ màn hình ca (`#184`). FM chỉ sửa ảnh, ghi chú, nhân viên phụ trách của ô; API cũ tạo ô và sửa bố cục vẫn còn.
+- **Flow 5 (`FR-5-02`, `FR-5-05`, `FR-5-16`):** FM chỉ xem bảng giá, đúng SRS. Đã gỡ màn hình ca (`#184`). FM quản lý vận hành ô. Đã gỡ API tạo, xóa ô và ghi bố cục của FM. Chỉ BOM thiết kế và mở rộng kho.
 - **Flow 6 (`BR-REN-02`, `BR-REN-04`):** Phí trễ hạn tính trên giá tháng (`#306`, PR `#316` chưa merge). Thanh lý không kiểm ngưỡng 30 ngày (`#307`; `TC-F6-10`).
 - **Flow 7 (`FR-7-01`):** Tạo ticket không kiểm độ dài mô tả và trạng thái hợp đồng (`#309`; `TC-F7-03`).
 - **Flow 8 (`FR-8-06`):** Đã sửa: token của tài khoản bị khóa bị từ chối ở request kế tiếp (`TC-F8-03`).
