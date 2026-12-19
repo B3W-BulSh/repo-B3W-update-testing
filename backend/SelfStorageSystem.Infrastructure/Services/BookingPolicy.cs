@@ -12,9 +12,9 @@ public static class BookingPolicy
 
     public static readonly IReadOnlyList<InsurancePlanSpec> DefaultInsurancePlans =
     [
-        new("BASIC", "Cơ bản", 0m, 100_000m),
-        new("ADVANCED", "Nâng cao", 2_000m, 500_000m),
-        new("PREMIUM", "Cao cấp", 5_000m, 1_000_000m)
+        new("BASIC", "Cơ bản", 0m, 2_000_000m),
+        new("ADVANCED", "Nâng cao", 20_000m, 10_000_000m),
+        new("PREMIUM", "Cao cấp", 50_000m, 20_000_000m)
     ];
 
     public static int Discount(int months) => months switch
@@ -29,9 +29,9 @@ public static class BookingPolicy
     public static (decimal MonthlyFee, decimal Limit, string Label) Plan(string? code) => code switch
     {
         null => (0m, 0m, ""),
-        "BASIC" => (0m, 100_000m, "Cơ bản"),
-        "ADVANCED" => (2_000m, 500_000m, "Nâng cao"),
-        "PREMIUM" => (5_000m, 1_000_000m, "Cao cấp"),
+        "BASIC" => (0m, 2_000_000m, "Cơ bản"),
+        "ADVANCED" => (20_000m, 10_000_000m, "Nâng cao"),
+        "PREMIUM" => (50_000m, 20_000_000m, "Cao cấp"),
         _ => throw AppException.FromError(Error.Validation("Booking.Plan", "Gói bảo hiểm không hợp lệ."))
     };
 
