@@ -26,8 +26,10 @@ import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCata
 
 import "../styles/public-pricing.css";
 import { UNIT_TYPE_PHOTOS } from "../constants/unitTypePhotos";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function CardBranches({ facilities, isVi }) {
+  const names = useStorageNames();
   const branches = [...new Map(facilities.filter(f => f?.name).map(f => [f.id ?? f.name, f])).values()];
   const count = branches.length;
   if (!count) return null;
@@ -46,8 +48,8 @@ function CardBranches({ facilities, isVi }) {
             <ul>
               {branches.map(f => (
                 <li key={f.id ?? f.name}>
-                  <strong>{f.name}</strong>
-                  <span>{[f.address || f.addressLine, f.city].filter(Boolean).join(", ")}</span>
+                  <strong>{names.facility(f.name)}</strong>
+                  <span>{names.address(f.address || f.addressLine, f.city)}</span>
                   {f.openingTime && f.closingTime && <span>{f.openingTime.slice(0, 5)} – {f.closingTime.slice(0, 5)}</span>}
                 </li>
               ))}
@@ -117,6 +119,7 @@ function StorageDetailDialog({
   onBookFacility,
   onClose,
 }) {
+  const names = useStorageNames();
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isVi = lang === "vi";
   const dialogRef = useRef(null);
@@ -240,9 +243,9 @@ function StorageDetailDialog({
             return (
               <li key={offer.facility.id} className="pricing-location-row">
                 <div className="pricing-location-meta">
-                  <strong className="pricing-location-name">{offer.facility.name} {offer.facility.city && <small className="pricing-city-tag">{cityTag(offer.facility.city)}</small>}</strong>
+                  <strong className="pricing-location-name">{names.facility(offer.facility.name)} {offer.facility.city && <small className="pricing-city-tag">{cityTag(offer.facility.city)}</small>}</strong>
                   <span className="pricing-location-address">
-                    {[offer.facility.address, offer.facility.city].filter(Boolean).join(", ")}
+                    {names.address(offer.facility.address, offer.facility.city)}
                     {offer.facility.openingTime
                       ? ` · ${offer.facility.openingTime.slice(0, 5)} - ${(offer.facility.closingTime || "").slice(0, 5)}`
                       : ""}

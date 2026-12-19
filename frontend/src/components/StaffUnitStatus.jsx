@@ -4,7 +4,11 @@ import staffFacilityService from "../api/staffFacilityService";
 import { useAuth } from "../context/AuthContext";
 
 export default function StaffUnitStatus({ unit, onUpdated }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
+  const statusName = (status) => ({
+    available: L("Trống", "Available"), cleaning: L("Dọn dẹp", "Cleaning"), maintenance: L("Bảo trì", "Maintenance"),
+  })[status] ?? String(status).toUpperCase();
   const { user } = useAuth();
   const currentStatus = String(unit.physicalStatus || unit.status || "").toLowerCase();
   const isOccupiedOrReserved = currentStatus === "occupied" || currentStatus === "reserved";
@@ -88,10 +92,10 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
 
       setPromptTargetStatus(null);
       setReasonInput("");
-      setNotice(`Đã chuyển trạng thái kho sang ${nextStatus.toUpperCase()} thành công.`);
+      setNotice(lang === "en" ? `Unit status changed to ${statusName(nextStatus)}.` : `Đã chuyển trạng thái kho sang ${statusName(nextStatus)} thành công.`);
       setTimeout(() => setNotice(""), 4000);
     } catch (err) {
-      setError(err?.message || "Không thể cập nhật trạng thái kho.");
+      setError(err?.message || L("Không thể cập nhật trạng thái kho.", "Could not update the unit status."));
     } finally {
       setLoadingAction(null);
     }
@@ -110,7 +114,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
   function handleConfirmPrompt(e) {
     e.preventDefault();
     if (!reasonInput.trim()) {
-      setError("Vui lòng nhập lý do/ghi chú (bắt buộc).");
+      setError(L("Vui lòng nhập lý do/ghi chú (bắt buộc).", "Please enter a reason (required)."));
       return;
     }
     executeStatusChange(promptTargetStatus, reasonInput.trim());
@@ -123,10 +127,10 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
         <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs text-amber-950 space-y-1.5 shadow-2xs">
           <div className="flex items-center gap-1.5 font-bold text-amber-900">
             <span className="material-symbols-outlined text-[18px] text-amber-700">lock</span>
-            <span>Kho đang được thuê/giữ chỗ ({currentStatus === "occupied" ? "Occupied · Đang thuê" : "Reserved · Đã đặt"})</span>
+            <span>{currentStatus === "occupied" ? L("Kho đang được thuê", "This unit is occupied") : L("Kho đang được giữ chỗ", "This unit is reserved")}</span>
           </div>
           <p className="text-amber-800 leading-relaxed">
-            {t("staff.unit_locked_flow", "Kho đang được thuê/giữ chỗ. Vui lòng xử lý qua luồng")} <strong>Check-in</strong> hoặc <strong>Move-out</strong>.
+            {t("staff.unit_locked_flow", "Kho đang được thuê/giữ chỗ. Vui lòng xử lý qua luồng")} <strong>Check-in</strong> {L("hoặc", "or")} <strong>Move-out</strong>.
           </p>
         </div>
       )}
@@ -142,25 +146,27 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                 lock
               </span>
               <span className={isCleaning ? "text-amber-950" : "text-rose-950"}>
-                🔒 Đang xử lý bởi: <strong>{lockOwnerName || "Nhân viên vận hành"}</strong>
+                🔒 {L("Đang xử lý bởi", "Handled by")}: <strong>{lockOwnerName || L("Nhân viên vận hành", "Operations staff")}</strong>
               </span>
             </div>
             <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
               isCleaning ? "bg-amber-200 text-amber-900" : "bg-rose-200 text-rose-900"
             }`}>
-              {isCleaning ? "Cleaning" : "Maintenance"}
+              {isCleaning ? L("Dọn dẹp", "Cleaning") : L("Bảo trì", "Maintenance")}
             </span>
           </div>
 
           <div className="text-slate-700 text-[11px] pt-1 border-t border-slate-200/60">
-            <span className="font-semibold text-slate-800">Lý do:</span>{" "}
-            <span>{lockReason || "Đang bảo trì/vệ sinh theo phân công"}</span>
+            <span className="font-semibold text-slate-800">{L("Lý do", "Reason")}:</span>{" "}
+            <span>{lockReason || L("Đang bảo trì/vệ sinh theo phân công", "Assigned maintenance or cleaning in progress")}</span>
           </div>
 
           {/* Nếu người đang đăng nhập KHÔNG PHẢI là người giữ khóa */}
           {!isOwner && (
             <div className="mt-2 rounded-lg bg-rose-100/80 p-2 text-[11px] font-semibold text-rose-900 border border-rose-200">
-              ⛔ Bạn không phải là người đang phụ trách kho này (và không phải Quản lý). Chỉ người đang giữ khóa ({lockOwnerName}) hoặc Quản lý cơ sở mới có quyền cập nhật trạng thái.
+              ⛔ {lang === "en"
+                ? `You are not handling this unit and are not a manager. Only the staff member holding it (${lockOwnerName}) or the facility manager can update its status.`
+                : `Bạn không phải là người đang phụ trách kho này (và không phải Quản lý). Chỉ người đang giữ khóa (${lockOwnerName}) hoặc Quản lý cơ sở mới có quyền cập nhật trạng thái.`}
             </div>
           )}
         </div>
@@ -173,7 +179,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
           {isAvailable && (
             <div className="space-y-2">
               <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Thao tác chuyển trạng thái (Cần nhập lý do)
+                {L("Thao tác chuyển trạng thái (Cần nhập lý do)", "Change status (reason required)")}
               </span>
               <div className="flex flex-wrap gap-2.5">
                 <button
@@ -183,7 +189,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px] text-amber-700">cleaning_services</span>
-                  <span>🧹 Dọn dẹp ngắn hạn (Cleaning)</span>
+                  <span>🧹 {L("Dọn dẹp ngắn hạn", "Short cleaning")}</span>
                 </button>
 
                 <button
@@ -193,7 +199,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-900 px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px] text-rose-700">build</span>
-                  <span>🔧 Sửa chữa/Bảo trì (Maintenance)</span>
+                  <span>🔧 {L("Sửa chữa/Bảo trì", "Repair / maintenance")}</span>
                 </button>
               </div>
             </div>
@@ -203,7 +209,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
           {isCleaning && isOwner && (
             <div className="space-y-2">
               <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Bước tiếp theo của người phụ trách:
+                {L("Bước tiếp theo của người phụ trách", "Next step for the assignee")}:
               </span>
               <div className="flex flex-wrap gap-2.5">
                 <button
@@ -213,7 +219,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                  <span>✅ Hoàn tất dọn dẹp (Về Available)</span>
+                  <span>✅ {L("Hoàn tất dọn dẹp (về Trống)", "Cleaning done (back to Available)")}</span>
                 </button>
 
                 <button
@@ -223,7 +229,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-900 px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px] text-rose-700">build</span>
-                  <span>🔧 Phát hiện hư hỏng (Chuyển sang Maintenance)</span>
+                  <span>🔧 {L("Phát hiện hư hỏng (chuyển sang Bảo trì)", "Damage found (move to Maintenance)")}</span>
                 </button>
               </div>
             </div>
@@ -233,7 +239,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
           {isMaintenance && isOwner && (
             <div className="space-y-2">
               <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Bước tiếp theo của người phụ trách:
+                {L("Bước tiếp theo của người phụ trách", "Next step for the assignee")}:
               </span>
               <div className="flex flex-wrap gap-2.5">
                 <button
@@ -243,7 +249,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                  <span>✅ Hoàn tất bảo trì (Về Available)</span>
+                  <span>✅ {L("Hoàn tất bảo trì (về Trống)", "Maintenance done (back to Available)")}</span>
                 </button>
 
                 <button
@@ -253,7 +259,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 px-3.5 py-2 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px] text-amber-700">cleaning_services</span>
-                  <span>🧹 Chuyển sang Dọn dẹp (Cleaning)</span>
+                  <span>🧹 {L("Chuyển sang Dọn dẹp", "Move to Cleaning")}</span>
                 </button>
               </div>
             </div>
@@ -268,7 +274,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
             <span className="font-bold text-blue-950 text-xs flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[16px] text-blue-600">edit_note</span>
               <span>
-                Nhập lý do chuyển sang {promptTargetStatus.toUpperCase()} (Bắt buộc):
+                {lang === "en" ? `Reason for moving to ${statusName(promptTargetStatus)} (required):` : `Nhập lý do chuyển sang ${statusName(promptTargetStatus)} (bắt buộc):`}
               </span>
             </span>
             <button
@@ -276,7 +282,7 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
               onClick={() => setPromptTargetStatus(null)}
               className="text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
             >
-              ✕ Hủy
+              ✕ {L("Hủy", "Cancel")}
             </button>
           </div>
 
@@ -287,8 +293,8 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
             onChange={(e) => setReasonInput(e.target.value)}
             placeholder={
               promptTargetStatus === "cleaning"
-                ? "VD: Sàn nhà bị bụi bẩn, có rác thải cần quét dọn..."
-                : "VD: Cửa cuốn bị kẹt, đèn chiếu sáng bị cháy cần thay..."
+                ? L("VD: Sàn nhà bị bụi bẩn, có rác thải cần quét dọn...", "e.g. Dusty floor and rubbish to clear...")
+                : L("VD: Cửa cuốn bị kẹt, đèn chiếu sáng bị cháy cần thay...", "e.g. Roller door stuck, light bulb needs replacing...")
             }
             className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
           />
@@ -299,14 +305,14 @@ export default function StaffUnitStatus({ unit, onUpdated }) {
               onClick={() => setPromptTargetStatus(null)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
-              Hủy bỏ
+              {L("Hủy bỏ", "Cancel")}
             </button>
             <button
               type="submit"
               disabled={loadingAction != null || !reasonInput.trim()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition cursor-pointer disabled:opacity-50"
             >
-              <span>{loadingAction ? "Đang lưu..." : "Xác nhận & Giữ khóa"}</span>
+              <span>{loadingAction ? L("Đang lưu...", "Saving...") : L("Xác nhận & Giữ khóa", "Confirm and keep the unit")}</span>
             </button>
           </div>
         </form>

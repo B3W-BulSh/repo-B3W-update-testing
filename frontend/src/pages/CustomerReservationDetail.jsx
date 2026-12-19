@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import reservationService from "../api/customerReservationService";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { cancellationConfirmText } from "../domain/usecases/cancellationPreview";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -42,6 +43,7 @@ function parseTypeAndSize(unitTypeName) {
 export default function CustomerReservationDetail() {
   const { id } = useParams();
   const { t, lang, translateStatus, formatDate, formatCurrency } = useLanguage();
+  const names = useStorageNames();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -117,7 +119,7 @@ export default function CustomerReservationDetail() {
               {(() => {
                 const { typeLabel, sizeLabel } = parseTypeAndSize(detail.unitTypeName);
                 return [
-                  [t("common.facility", "Facility"), detail.facilityName],
+                  [t("common.facility", "Facility"), names.facility(detail.facilityName)],
                   [t("common.unit", "Unit"), detail.unitCode],
                   [t("home.unit_type", "Loại ô kho"), typeLabel],
                   [t("common.size", "Phân loại kích thước"), sizeLabel],

@@ -18,10 +18,10 @@ export default function HomeAudience({ label }) {
       action: label("Xem bảng giá", "View pricing"), href: "/storage",
     },
     {
-      id: "customer", audience: label("Dành cho khách thuê", "For Customer"), image: dashboard, title: label("Tùy chỉnh kho của bạn", "Custom Your Storage"),
-      copy: label("Tận hưởng những trải nghiệm tuyệt vời trong việc quản lý kho. Bạn có thể kiểm soát kho với sự an toàn và tiện lợi ở mức cao nhất.",
-        "Manage your storage securely and conveniently, wherever you are."),
-      action: label("Quản lý kho ngay", "Manage my storage"), href: appUrl("/customer/dashboard"),
+      id: "customer", audience: label("Dành cho khách thuê", "For Customer"), image: dashboard, title: label("Quản lý kho mọi lúc", "Your storage, anytime"),
+      copy: label("Xem hợp đồng, hóa đơn và mã PIN mở cửa, gia hạn hay báo sự cố ngay trên điện thoại.",
+        "Check your agreement, invoices and access PIN, renew or report an issue right from your phone."),
+      action: label("Vào kho của tôi", "Open my storage"), href: appUrl("/customer/dashboard"),
     },
     {
       id: "business", audience: label("Dành cho doanh nghiệp", "For Business"), image: partnership,

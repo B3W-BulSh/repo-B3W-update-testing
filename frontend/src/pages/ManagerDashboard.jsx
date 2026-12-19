@@ -22,6 +22,7 @@ import {
   TypeFillBars,
 } from "../components/ManagerDashboardCharts";
 import { RowHighlight, useRowHighlight } from "../components/RowHighlight";
+import { useStorageNames } from "../hooks/useStorageNames";
 /**
  * Trang Tổng quan cơ sở cho Facility Manager (giao diện theo Home Core).
  * Mọi số liệu lấy từ API Manager hiện có; khối nào chưa có API thì hiện trạng thái trống.
@@ -120,6 +121,7 @@ const UNIT_STATUS = {
 };
 
 export default function ManagerDashboard() {
+  const names = useStorageNames();
   const { t, lang } = useLanguage();
   const isEn = lang === "en";
   const { facilityId, activeFacility, loading: facilityLoading, transferUnavailable, refreshTransferRequests } = useManagerFacility();
@@ -163,7 +165,7 @@ export default function ManagerDashboard() {
           id: u.id ?? u.unitCode,
           cold: isColdUnit(u),
           code: u.unitCode,
-          name: fixText(u.unitTypeName || u.categoryName) || "—",
+          name: names.unitType(fixText(u.unitTypeName || u.categoryName)) || "—",
           size: area ? `${area} m²` : "—",
           owner: a?.customerName || "",
           from: a?.startDate || null,
@@ -172,7 +174,7 @@ export default function ManagerDashboard() {
         };
       })
       .sort((x, y) => String(x.code).localeCompare(String(y.code), "vi", { numeric: true }));
-  }, [units, agreements, category]);
+  }, [units, agreements, category, names]);
 
   // Tìm theo tên người thuê, mã/tên kho, trạng thái hoặc ngày thuê – trả (vd "12/2026", "15/01")
   const visibleUnitRows = useMemo(() => {
@@ -227,7 +229,7 @@ export default function ManagerDashboard() {
   /* ----- Xuất báo cáo CSV (từ dữ liệu đang hiển thị) ----- */
   const exportCsv = () => {
     const rows = [
-      [t("fm.facility_overview_report"), activeFacility?.name || ""],
+      [t("fm.facility_overview_report"), names.facility(activeFacility?.name) || ""],
       [t("fm.time_169"), new Date().toLocaleString("vi-VN")],
       [],
       [t("fm.metric"), t("fm.value")],
@@ -279,7 +281,7 @@ export default function ManagerDashboard() {
         <div className={`${card} py-16 text-center text-xs text-[#9a9389]`}>{t("common.loading", "Đang tải dữ liệu...")}</div>
       ) : (
         <div className="fm-layout">
-          {!attention && !showDetail && <ManagerOverview facility={activeFacility?.name} stats={stats} items={todayTasks}
+          {!attention && !showDetail && <ManagerOverview facility={names.facility(activeFacility?.name)} stats={stats} items={todayTasks}
             en={isEn} now={now} expiringCount={expiringInfo.soon.length} days={CFG.EXPIRING_SOON_DAYS}
             unavailable={{...state.unavailable, transfers: transferUnavailable}}>
           <div className="fm-actions">
@@ -542,7 +544,7 @@ export default function ManagerDashboard() {
             open={detail === "revenue"}
             onClose={() => setDetail(null)}
             title={t("fm.revenue_stats")}
-            subtitle={activeFacility?.name || t("fm.site")}
+            subtitle={names.facility(activeFacility?.name) || t("fm.site")}
             years={revenueYears}
             year={detailYear}
             onYear={setDetailYear}
@@ -553,7 +555,7 @@ export default function ManagerDashboard() {
             open={detail === "occupancy"}
             onClose={() => setDetail(null)}
             title={t("fm.fill_stats")}
-            subtitle={activeFacility?.name || t("fm.site")}
+            subtitle={names.facility(activeFacility?.name) || t("fm.site")}
             years={occupancyYears}
             year={detailYear}
             onYear={setDetailYear}

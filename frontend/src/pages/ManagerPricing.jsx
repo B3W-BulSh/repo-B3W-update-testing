@@ -1,6 +1,7 @@
 import FeeRulesPanel from "../components/FeeRulesPanel";
 import { operationsError, operationsLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useCallback, useEffect, useState } from "react";
 import catalogApi from "../services/api/catalogApi";
 import adminOps from "../api/adminOpsExtrasService";
@@ -27,6 +28,7 @@ export default function ManagerPricing({ readOnly = false }) {
 
 function OperationsPricing() {
   const { lang } = useLanguage();
+  const names = useStorageNames();
   const label = operationsLabel(lang);
   const { facilityId, facilities, loading: loadingFacilities } = useManagerFacility();
   const { user } = useAuth();
@@ -241,7 +243,7 @@ function OperationsPricing() {
           {promoForm.discountType === "percentage" && <label>{label("Giảm tối đa", "Maximum discount")} (VND)<input {...promoField("maxDiscountAmount")} type="number" min="1" /></label>}
           <label>{label("Loại kho", "Unit type")}<select {...promoField("unitTypeId")}>
             <option value="">{label("Tất cả", "All")}</option>
-            {promoTypes.map(type => <option value={type.id} key={type.id}>{type.name}</option>)}
+            {promoTypes.map(type => <option value={type.id} key={type.id}>{names.unitType(type.name)}</option>)}
           </select></label>
           <label>{label("Số tháng tối thiểu", "Minimum months")}<input {...promoField("minMonths")} type="number" min="1" /></label>
           <label>{label("Tổng lượt dùng", "Total uses")}<input {...promoField("usageLimit")} type="number" min="1" /></label>
@@ -254,7 +256,7 @@ function OperationsPricing() {
           const unitTypeRule = p.rules?.find(r => r.ruleType === "unit_type");
           const minMonthsRule = p.rules?.find(r => r.ruleType === "minimum_months");
           const unitTypeName = unitTypeRule
-            ? (promoTypes.find(t => String(t.id) === String(unitTypeRule.ruleValue))?.name || `#${unitTypeRule.ruleValue}`)
+            ? (promoTypes.find(t => String(t.id) === String(unitTypeRule.ruleValue))?.name ? names.unitType(promoTypes.find(t => String(t.id) === String(unitTypeRule.ruleValue)).name) : `#${unitTypeRule.ruleValue}`)
             : null;
           const validFromText = p.validFrom ? String(p.validFrom).slice(0, 10) : "—";
           const validToText = p.validTo ? String(p.validTo).slice(0, 10) : "—";

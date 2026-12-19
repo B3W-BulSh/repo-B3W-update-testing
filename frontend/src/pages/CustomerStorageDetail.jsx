@@ -10,8 +10,10 @@ import { isStockPhoto } from "../constants/assets";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function CustomerStorageDetail() {
+  const names = useStorageNames();
   const { t, lang, formatCurrency } = useLanguage();
   const isVi = lang === "vi";
   const label = (vi, en) => (isVi ? vi : en);
@@ -137,7 +139,7 @@ export default function CustomerStorageDetail() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-zinc-200">
             <span className="material-symbols-outlined text-[16px] text-blue-600">location_on</span>
-            <span>{unit.facilityName}</span>
+            <span>{names.facility(unit.facilityName)}</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
             <span>{label(`Giữ chỗ ${holdMinutes} phút sau khi xác nhận`, `Hold ${holdMinutes} min upon confirmation`)}</span>
@@ -161,7 +163,7 @@ export default function CustomerStorageDetail() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                    {label("Tầng", "Floor")} {floorName} • {label("Khu", "Zone")} {zoneName} • {unit.facilityName}
+                    {label("Tầng", "Floor")} {floorName} • {label("Khu", "Zone")} {zoneName} • {names.facility(unit.facilityName)}
                   </p>
                 </div>
                 <div className="text-right">

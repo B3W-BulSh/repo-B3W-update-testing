@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { formatVnd } from "../lib/utils";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function formatDateTime(value) {
   if (!value) return "—";
@@ -85,6 +86,9 @@ function getStatusBadgeClass(status) {
 
 export default function ManagerAgreementDetailPage() {
   const { t, translateStatus, lang } = useLanguage();
+  const names = useStorageNames();
+  const isEn = lang === "en";
+  const hhmm = (value) => String(value || "").slice(0, 5);
   const { id } = useParams();
   const navigate = useNavigate();
   const [agreement, setAgreement] = useState(null);
@@ -341,20 +345,20 @@ export default function ManagerAgreementDetailPage() {
                 <div>
                   <span className="text-slate-400 block text-[11px]">{t("fm.storage_facility")}</span>
                   <strong className="text-slate-900">
-                    {agreement.facilityName || (agreement.facilityId ? agreement.facilityId : "—")}
+                    {names.facility(agreement.facilityName) || (agreement.facilityId ? agreement.facilityId : "—")}
                   </strong>
                   {agreement.facilityCode && <span className="ml-1.5 font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{agreement.facilityCode}</span>}
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px]">{t("fm.facility_address")}</span>
                   <span className="text-slate-800">
-                    {[agreement.facilityAddress, agreement.facilityWard, agreement.facilityDistrict, agreement.facilityCity].filter(Boolean).join(", ") || "—"}
+                    {names.address(agreement.facilityAddress, agreement.facilityWard, agreement.facilityDistrict, agreement.facilityCity) || "—"}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px]">{t("fm.opening_hours")}</span>
                   <span className="text-slate-800">
-                    {agreement.facilityOpeningTime && agreement.facilityClosingTime ? `${agreement.facilityOpeningTime} - ${agreement.facilityClosingTime}` : "—"}
+                    {agreement.facilityOpeningTime && agreement.facilityClosingTime ? `${hhmm(agreement.facilityOpeningTime)} – ${hhmm(agreement.facilityClosingTime)}` : "—"}
                   </span>
                 </div>
                 <div>
@@ -395,7 +399,7 @@ export default function ManagerAgreementDetailPage() {
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px]">{t("fm.residential_or_contact_address")}</span>
-                  <span className="text-slate-800">{agreement.customerAddress || "—"}</span>
+                  <span className="text-slate-800">{names.place(agreement.customerAddress) || "—"}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px]">{t("fm.emergency_contact")}</span>
@@ -432,10 +436,12 @@ export default function ManagerAgreementDetailPage() {
                 {t("fm.unit_type")}
               </span>
               <div className="font-bold text-slate-800 mt-0.5">
-                {agreement.unitTypeName || "—"}
+                {names.unitType(agreement.unitTypeName) || "—"}
               </div>
               <div className="text-[10px] text-slate-500">
-                {agreement.climateControlled ? "Có điều hòa & hút ẩm 24/7" : "Kho thoáng khí tự nhiên"}
+                {agreement.climateControlled
+                  ? (isEn ? "Climate and humidity controlled 24/7" : "Có điều hòa & hút ẩm 24/7")
+                  : (isEn ? "Naturally ventilated" : "Kho thoáng khí tự nhiên")}
               </div>
             </div>
 
@@ -500,7 +506,9 @@ export default function ManagerAgreementDetailPage() {
                 {formatVnd(agreement.totalDebt || 0)}
               </div>
               <div className="text-[10px] text-slate-500">
-                {agreement.totalDebt > 0 ? "Có hóa đơn quá hạn cần thanh toán" : "Đã thanh toán đầy đủ các kỳ"}
+                {agreement.totalDebt > 0
+                  ? (isEn ? "Overdue invoices need payment" : "Có hóa đơn quá hạn cần thanh toán")
+                  : (isEn ? "All billing periods paid" : "Đã thanh toán đầy đủ các kỳ")}
               </div>
             </div>
           </div>

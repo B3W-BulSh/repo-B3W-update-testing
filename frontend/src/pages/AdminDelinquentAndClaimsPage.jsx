@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import adminOpsExtrasService from "../api/adminOpsExtrasService";
 import { useLanguage } from "../context/LanguageContext";
 import { operationsLabel } from "../locales/operations";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 
 export default function AdminDelinquentAndClaimsPage({ initialTab = "delinquent" }) {
+  const names = useStorageNames();
   const { lang, translateStatus } = useLanguage();
   const L = operationsLabel(lang);
   const [tab, setTab] = useState(initialTab);
@@ -94,7 +96,7 @@ export default function AdminDelinquentAndClaimsPage({ initialTab = "delinquent"
       {waiveTarget && (
         <form onSubmit={handleWaive} className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
           <div className="text-sm font-semibold">
-            {L("Miễn phí trễ hạn cho hợp đồng", "Waive late fee for agreement")} {waiveTarget.agreementNumber} ({waiveTarget.facilityName})
+            {L("Miễn phí trễ hạn cho hợp đồng", "Waive late fee for agreement")} {waiveTarget.agreementNumber} ({names.facility(waiveTarget.facilityName)})
           </div>
           <textarea
             rows={2}
@@ -138,7 +140,7 @@ export default function AdminDelinquentAndClaimsPage({ initialTab = "delinquent"
                 <tr><td colSpan={7} className="px-4 py-6 text-center text-zinc-500">{L("Không có hợp đồng quá hạn.", "No overdue agreements.")}</td></tr>
               ) : delinquentCases.map((c) => (
                 <tr key={c.delinquencyCaseId} className="border-b border-zinc-100 dark:border-zinc-800">
-                  <td className="px-4 py-3">{c.facilityName}</td>
+                  <td className="px-4 py-3">{names.facility(c.facilityName)}</td>
                   <td className="px-4 py-3 font-mono">{c.agreementNumber}</td>
                   <td className="px-4 py-3">{c.customerName}</td>
                   <td className="px-4 py-3">{c.overdueDays} {L("ngày", "days")}</td>
@@ -180,7 +182,7 @@ export default function AdminDelinquentAndClaimsPage({ initialTab = "delinquent"
               ) : claims.map((cl) => (
                 <tr key={cl.ticketId} className="border-b border-zinc-100 dark:border-zinc-800">
                   <td className="px-4 py-3 font-mono">{cl.ticketCode}</td>
-                  <td className="px-4 py-3">{cl.facilityName}</td>
+                  <td className="px-4 py-3">{names.facility(cl.facilityName)}</td>
                   <td className="px-4 py-3 font-mono">{cl.agreementNumber || "—"}</td>
                   <td className="px-4 py-3">{cl.customerName}</td>
                   <td className="px-4 py-3">{cl.subject}</td>

@@ -1,5 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useEffect, useState } from "react";
 import { TableSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
@@ -46,6 +47,7 @@ function getStatusBadgeClass(status) {
 
 function ManagerAgreements() {
   const { t, formatCurrency, translateStatus } = useLanguage();
+  const names = useStorageNames();
   const { facilityId, loading: facilityLoading } = useManagerFacility();
   const [agreements, setAgreements] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -281,8 +283,8 @@ function ManagerAgreements() {
                     <div className="mt-0.5 font-mono font-black text-slate-900 text-sm">
                       {detail.unitCode ? `Kho ${detail.unitCode}` : t("fm.unassigned")}
                     </div>
-                    <div className="text-[11px] text-slate-600">{detail.unitTypeName || t("fm.standard")}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{detail.facilityName || `${t("fm.branch")} #${detail.facilityId || ""}`}</div>
+                    <div className="text-[11px] text-slate-600">{names.unitType(detail.unitTypeName) || t("fm.standard")}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{names.facility(detail.facilityName) || `${t("fm.branch")} #${detail.facilityId || ""}`}</div>
                   </div>
 
                   <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5">

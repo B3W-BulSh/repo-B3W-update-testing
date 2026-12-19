@@ -1,12 +1,15 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useEffect, useRef, useState } from "react";
 import staffCheckInApi from "../services/api/staffCheckInApi";
 
 export default function StaffAssignUnit({ reservationId, facilityId, unitTypeId, currentUnitCode, onAssigned }) {
   const [storageUnitId, setStorageUnitId] = useState("");
   const [reason, setReason] = useState("");
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const names = useStorageNames();
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const [availableUnits, setAvailableUnits] = useState([]);
   const [unitsLoading, setUnitsLoading] = useState(Boolean(facilityId));
   const [loading, setLoading] = useState(false);
@@ -89,11 +92,11 @@ export default function StaffAssignUnit({ reservationId, facilityId, unitTypeId,
             className="mt-0.5 block w-full rounded-lg border border-[#dfe7f5] bg-white px-3 py-1.5 text-[#0b1c30] outline-none focus:border-zinc-900"
           >
             <option value="">
-              {unitsLoading ? "Đang tải danh sách kho..." : "-- Chọn ô kho tương đương khả dụng --"}
+              {unitsLoading ? L("Đang tải danh sách kho...", "Loading units...") : L("-- Chọn ô kho tương đương khả dụng --", "-- Choose an equivalent available unit --")}
             </option>
             {availableUnits.map((unit) => (
               <option key={unit.unitId} value={unit.unitId}>
-                Kho {unit.unitCode} · {unit.unitTypeName || "Tiêu chuẩn"}
+                {L("Kho", "Unit")} {unit.unitCode} · {names.unitType(unit.unitTypeName) || L("Tiêu chuẩn", "Standard")}
               </option>
             ))}
           </SelectDropdown>

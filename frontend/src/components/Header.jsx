@@ -5,6 +5,7 @@ import { Receipt, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUs
 import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
+import { notificationText } from "../domain/usecases/notificationText";
 import { useSignalR } from "../context/SignalRContext";
 import { appUrl, siteUrl, crossOriginUrl } from "../config/portals";
 import CustomerNavUnderline from "./CustomerNavUnderline";
@@ -501,8 +502,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-amber-600">notifications_active</span>
               <span>
-                <strong className="font-bold">{liveNotice.title}</strong>
-                {liveNotice.message ? ` — ${liveNotice.message}` : ""}
+                <strong className="font-bold">{notificationText(liveNotice.title, lang)}</strong>
+                {liveNotice.message ? ` — ${notificationText(liveNotice.message, lang)}` : ""}
               </span>
             </div>
             <div className="flex items-center gap-2">

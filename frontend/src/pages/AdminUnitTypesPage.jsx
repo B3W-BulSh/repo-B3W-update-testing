@@ -112,7 +112,7 @@ export default function AdminUnitTypesPage() {
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium">{L("Tên loại kho", "Unit type name")} *</label>
-          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={L("Kho thường Cực lớn", "Extra large standard storage")} className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={L("Kho thường Cực lớn", "XL Standard Unit")} className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium">{L("Chế độ", "Mode")}</label>

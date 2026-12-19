@@ -10,9 +10,11 @@ import ManagerFacilityContext from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
 import { TICKET_STATUS_LIST } from "../constants/ticketConstants";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function StaffSupportTickets() {
   const { t, translateStatus, formatDate } = useLanguage();
+  const names = useStorageNames();
   const location = useLocation();
   const isManagerRoute = location.pathname.startsWith("/manager/");
   const managerFacilityContext = useContext(ManagerFacilityContext);
@@ -344,7 +346,7 @@ export default function StaffSupportTickets() {
                           [t("common.customer", "Khách hàng"), ticket.customerName || ticket.customerId],
                           [
                             t("common.facility", "Cơ sở"),
-                            ticket.facilityName || ticket.facilityCode || ticket.facilityId,
+                            names.facility(ticket.facilityName) || ticket.facilityCode || ticket.facilityId,
                           ],
                           [t("common.agreement", "Hợp đồng"), ticket.agreementNo || ticket.agreementId],
                           [t("common.unit", "Ô kho"), ticket.unitCode || ticket.storageUnitId],

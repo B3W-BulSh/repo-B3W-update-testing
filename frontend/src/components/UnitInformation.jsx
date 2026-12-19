@@ -1,4 +1,5 @@
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function getCategoryName(unitTypeName) {
   if (!unitTypeName) return "Kho tiêu chuẩn";
@@ -13,6 +14,7 @@ function getCategoryName(unitTypeName) {
 
 export default function UnitInformation({ rental, className = "" }) {
   const { t, lang, formatDate, formatCurrency, translateStatus } = useLanguage();
+  const names = useStorageNames();
   if (!rental) return null;
 
   const isVi = lang === "vi";
@@ -77,7 +79,7 @@ export default function UnitInformation({ rental, className = "" }) {
       <div className="mt-3.5 rounded-xl bg-slate-50 p-3.5 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-zinc-100">
           <span className="material-symbols-outlined text-[16px] text-slate-500">location_on</span>
-          <span>{rental.facilityName || missing}</span>
+          <span>{names.facility(rental.facilityName) || missing}</span>
         </div>
         <p className="mt-1 pl-6 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
           {address || label("Chưa có địa chỉ cơ sở", "Facility address unavailable")}

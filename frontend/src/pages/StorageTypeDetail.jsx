@@ -9,6 +9,7 @@ import { appUrl, portals, crossOriginUrl } from "../config/portals";
 import { buildBookingSelectionPath } from "../domain/usecases/pricingBookingFlow";
 import { TYPE_INFO, num, useStorageCatalog } from "../data/storageCatalog";
 import { UnitTypeVisual } from "./StorageCatalog";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 // tx("Xem kho") detail: one unit type, its dimensions, where it is free and a booking box that
 // starts at service selection, carrying the chosen facility, type and term.
@@ -18,6 +19,7 @@ const card = "rounded-[6px] border border-ds-hairline bg-white p-6 dark:border-z
 const TERMS = [1, 3, 6, 12];
 
 export default function StorageTypeDetail() {
+  const names = useStorageNames();
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const { user } = useAuth();
   const { unitTypeId } = useParams();
@@ -90,8 +92,8 @@ export default function StorageTypeDetail() {
                   {typeOffers.map((o) => (
                     <li key={o.key} className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ds-hairline px-4 py-3 dark:border-zinc-800">
                       <span>
-                        <span className="block font-semibold">{o.facility.name}</span>
-                        <span className="text-[13px] text-ds-muted dark:text-zinc-400">{[o.facility.address, o.facility.city].filter(Boolean).join(", ")}{o.facility.openingTime ? ` · ${o.facility.openingTime.slice(0, 5)} – ${(o.facility.closingTime || "").slice(0, 5)}` : ""}</span>
+                        <span className="block font-semibold">{names.facility(o.facility.name)}</span>
+                        <span className="text-[13px] text-ds-muted dark:text-zinc-400">{names.address(o.facility.address, o.facility.city)}{o.facility.openingTime ? ` · ${o.facility.openingTime.slice(0, 5)} – ${(o.facility.closingTime || "").slice(0, 5)}` : ""}</span>
                       </span>
                       <span className={`text-[14px] font-semibold ${o.count ? "text-ds-primary-active dark:text-[#85B8FF]" : "text-[#626F86]"}`}>
                         {o.count ? (lang === "en" ? `${o.count} available · from ${localizedMoney(o.fromRate)}/month` : `Còn ${o.count} ô · từ ${localizedMoney(o.fromRate)}/tháng`) : tx("Hết chỗ")}
@@ -108,7 +110,7 @@ export default function StorageTypeDetail() {
                 {typeOffers.map((o) => (
                   <button key={o.key} type="button" disabled={!o.count} aria-pressed={o.facility.id === facId} onClick={() => setFacId(o.facility.id)}
                     className={`block w-full rounded-[6px] px-3.5 py-3 text-left ${focusRing} ${o.facility.id === facId ? "border-2 border-ds-primary bg-ds-primary-soft dark:bg-[#1C2B41]" : "border border-ds-line dark:border-zinc-700"} ${o.count ? "" : "cursor-not-allowed opacity-50"}`}>
-                    <span className="block font-semibold">{o.facility.name}</span>
+                    <span className="block font-semibold">{names.facility(o.facility.name)}</span>
                     <span className="mt-1 flex justify-between text-[13px]">
                       <span className="font-semibold text-ds-primary-active dark:text-[#85B8FF]">{o.count ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx("Hết chỗ")}</span>
                       <span>{o.fromRate ? `${localizedMoney(o.fromRate)}${tx("/tháng")}` : ""}</span>

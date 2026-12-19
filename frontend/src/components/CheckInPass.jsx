@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, TicketCheck, X } from "lucide-react";
 import rentalApi from "../services/api/rentalApi";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function CheckInPass({ rental, date, text, onRefresh }) {
+  const names = useStorageNames();
   const dialog = useRef(null);
   const [copied, setCopied] = useState(0);
   const copyAttempt = useRef(0);
@@ -100,7 +102,7 @@ export default function CheckInPass({ rental, date, text, onRefresh }) {
           {text("Mã này chỉ dùng cho đơn", "This code is only valid for reservation")}{" "}
           <strong className="inline-block text-base">{rental.checkInReservationCode}</strong>
         </p>}
-        <p className="font-semibold">{rental.facilityName} · {rental.unitCode}</p>
+        <p className="font-semibold">{names.facility(rental.facilityName)} · {rental.unitCode}</p>
       </div>
       <p>{text("Ngày nhận kho", "Move-in date")} · {date}</p>
       {busy ? <p role="status">{text("Đang tạo mã…", "Generating…")}</p> :
