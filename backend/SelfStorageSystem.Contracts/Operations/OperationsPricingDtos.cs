@@ -50,6 +50,7 @@ public class OperationsUpsertRateRequest : IValidatableObject
     /// ValidTo must be empty. Omitted (false) keeps the previous behaviour.
     /// </summary>
     public bool ReplaceCurrentRate { get; set; }
+    public bool CreateOnly { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+# Archived Render configuration. GoBox runs locally only since 2026-12-18.
 # Build context: the backend/ folder (Render: Root Directory = backend, Dockerfile Path = ./Dockerfile)
 
 # ---- Build stage ----

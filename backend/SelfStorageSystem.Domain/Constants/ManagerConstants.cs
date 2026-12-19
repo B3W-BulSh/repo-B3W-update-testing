@@ -5,7 +5,6 @@ public static class ManagerConstants
     public const string ManagerOrAdmin = "facility_manager,system_administrator,business_operations_manager,manager,admin";
     public const string ManagerOrOperations = "facility_manager,business_operations_manager,manager";
 
-    public const string DefaultMapMetadata = "{}";
     public const string DefaultActionDetails = "{}";
     public const string DefaultInvoicePrefix = "INV-CHG-";
     public const int DefaultInvoiceDueDays = 3;

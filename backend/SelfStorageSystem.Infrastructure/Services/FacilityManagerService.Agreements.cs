@@ -316,6 +316,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         return new ManagerAgreementDetailDto
         {
+            ContractSnapshot = agreement.ContractSnapshotJson is { } json
+                ? JsonSerializer.Deserialize<JsonElement>(json) : null,
             GoodsCategories = agreement.Reservation?.GoodsCategories ?? Array.Empty<string>(),
             GoodsDescription = agreement.Reservation?.GoodsDescription,
             Id = agreement.Id,

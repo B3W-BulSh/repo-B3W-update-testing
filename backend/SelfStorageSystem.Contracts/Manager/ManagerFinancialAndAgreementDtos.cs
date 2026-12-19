@@ -118,6 +118,7 @@ public class ManagerAgreementInvoiceItemDto
 
 public class ManagerAgreementDetailDto
 {
+    public System.Text.Json.JsonElement? ContractSnapshot { get; set; }
     public string[] GoodsCategories { get; set; } = Array.Empty<string>();
     public string? GoodsDescription { get; set; }
     public long Id { get; set; }

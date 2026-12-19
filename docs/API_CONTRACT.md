@@ -3,7 +3,7 @@
 > **Project:** Self-Storage Management System  
 > **API Version:** `v1` (Base Route: `/api/v1`)  
 > **Status:** **DESIGN FOR APPROVAL — AUTH/PROFILE + FLOW 1, FLOW 2 & FLOW 3 (WITH FLOW 4–7 FRAMEWORK)**  
-> **Roles (4):** `Customer` (`storage_customer`), `Staff` (`facility_staff`), `Manager` (`facility_manager` — Global Authority), `Admin` (`system_administrator`)
+> **Roles (5):** `Customer` (`storage_customer`), `Staff` (`facility_staff`), `Manager` (`facility_manager`), `BOM` (`business_operations_manager`), `Admin` (`system_administrator`).
 
 ---
 
@@ -21,7 +21,10 @@
 }
 ```
 - Lỗi validation (`FluentValidation`) trả `422 Unprocessable Entity` kèm `errors: Record<string, string[]>`.
-- `Manager` có **toàn quyền vận hành trên mọi chi nhánh** (không bị chặn bởi `staff_facility_assignments`).
+- Manager chỉ vận hành cơ sở được phân công. Web `/staff/*` đòi hỏi vai trò Staff, kể cả khi chuyển hướng sau đăng nhập. API dùng chung với Manager vẫn áp dụng theo SRS mục 10.
+- Cả `/api/manager` và `/api/v1/manager` yêu cầu Manager cho tác vụ tại cơ sở, gồm danh sách đơn, nhân viên, khách hàng, bản đồ, giao việc, yêu cầu hỗ trợ, chuyển kho, duyệt phí và hoàn tiền. BOM hoặc Admin đơn vai trò nhận 403. Kiêm nhiệm không mở rộng phạm vi cơ sở khi thực hiện tác vụ này.
+- BOM được xem hợp đồng, trạng thái thanh toán và dashboard tổng hợp liên cơ sở (trường `dailySchedule.workItems` trả về danh sách rỗng nếu thiếu quyền Manager tại cơ sở đó), quản lý chính sách, giá, phí và voucher. Manager đọc giá theo cơ sở qua đường dẫn hoặc `facilityId`, thiếu cơ sở trả 403. Admin dùng các API đọc tại `/api/admin` để giám sát báo cáo, cơ sở, giá, khung giá, phí và chính sách. Chỉ Admin quản trị tài khoản và nhật ký.
+- Danh sách quyền của Admin trả về từng mã cụ thể thay cho `*`. Xem [bảng mã quyền](ROLES_AND_PERMISSIONS.md).
 - `Staff` làm việc theo chi nhánh được phân công (`EnsureStrictFacilityAccessAsync`).
 
 ---
@@ -321,7 +324,10 @@
     - Response `200 OK`: `{ "changedAt": "...", "keypadPin": "739204", "syncStatus": "synced", "message": "Đổi mã PIN thành công." }`.
   - `POST /api/v1/rentals/{agreementId:long}/unlock` & `GET /api/v1/rentals/{agreementId:long}/access-logs`.
 
-### `5.2` Quản Lý Người Ủy Quyền (`AuthorizedAccessMembers`)
+### `5.2` API ủy quyền cũ (`AuthorizedAccessMembers`)
+
+Các endpoint sau còn trong backend và có thể thao tác dữ liệu. SRS đã loại bỏ chia sẻ kho, giao diện hiện tại không dùng các endpoint này.
+
 - `GET /api/v1/rentals/{agreementId:long}/authorized-members` (`[Authorize(Roles = "Customer")]`) -> `AuthorizedMemberDto[]`
 - `POST /api/v1/rentals/{agreementId:long}/authorized-members` (`[Authorize(Roles = "Customer")]`):
   - Request: `{ "fullName": "Nguyễn Minh Tâm", "identityFingerprint": "079200009999", "relationshipToCustomer": "Anh/Em", "validTo": "2027-02-20T00:00:00Z", "issuePin": true }`
@@ -470,10 +476,27 @@
   - `/api/v1/manager/pricing/price-ranges` (`GET`, `POST`, `POST /{id}/close`)
   - `/api/v1/manager/pricing/rates` (`GET`, `PUT`, `POST /bulk-sync`)
   - `/api/v1/manager/pricing/fees` (`GET`, `PUT`). Xem quy tắc ghi và mã lỗi bên dưới.
-  - `/api/admin/policies` (`GET`, `POST`, `PUT /{id}/activate`)
+  - `/api/admin/policies` — BOM và Admin được `GET`. Chỉ BOM được `POST` tạo phiên bản và `PUT /{id}/activate` kích hoạt. Admin không có vai trò BOM nhận 403 ở cả hai thao tác ghi (FR-4-05, FR-8-04b).
   - `/api/v1/manager/promotions` (`GET`, `POST`, `PUT /{id}/status`)
   - `/api/v1/manager/reports/revenue` (`GET`) & `/api/v1/manager/reports/export` (`GET` CSV/Excel toàn hệ thống hoặc theo từng chi nhánh)
-- **Flow 5 (`Manager` toàn hệ thống & `Staff` tại chi nhánh):**
+- **Hợp đồng Manager** — `GET /api/v1/manager/agreements/{id}` kiểm tra phạm vi cơ sở, trả thêm `contractSnapshot` giống chi tiết hợp đồng Customer. Khi không có snapshot, hiển thị bản tra cứu cũ với `depositAmount`, không ghép điều khoản hiện hành.
+- **Thiết kế mặt bằng (FR-4-17–20)** dùng tiền tố `/api/v1/warehouse-plans`.
+  - `GET /` trả danh sách cơ sở. `GET /{facilityId}` trả `revision`, `published`, `draft`, `types`, `today` (ngày tại cơ sở) và `layoutVersion` (phiên bản bố cục, có thể null). BOM xem và sửa, Admin chỉ xem, Staff chỉ xem cơ sở được phân công. Bản nháp chỉ trả cho BOM. Manager dùng API units hiện có với `mapSlot` (chỉ số từ 0, chia nguyên cho 12 ra khu, phần dư là vị trí).
+  - Mỗi ô trong `published` có `isListed`. Ô ẩn vẫn chiếm vị trí và không nhận đặt chỗ. Trước lần xuất bản đầu, xếp theo mã (ordinal) rồi ID. Khi lưu hoặc xuất bản, chỉ trả 409 `Layout.MissingUnit` nếu ID đã công bố không còn tại cơ sở.
+  - Nếu cần hơn 2 khu, đọc mặt bằng trả 409 `Layout.CapacityExceeded`, giữ nguyên dữ liệu. Chỉ BOM tạo ô vật lý qua `POST /api/v1/warehouse-plans/{facilityId}/publish`. Lưu hoặc xóa nháp không tạo hay xóa ô vật lý. Manager, Staff, Admin và Customer không có vai trò BOM gọi lưu nháp hoặc xuất bản nhận 403, chưa đăng nhập nhận 401.
+  - Tạo nhanh là cách duy nhất trên UI. `PUT /{facilityId}/draft` và `POST /{facilityId}/publish` vẫn nhận `{revision,zones}` với 12 ID loại ô hoặc null mỗi khu, tối đa 2 khu. Trả 409 `Layout.Stale` nếu revision cũ, tải lại trước khi ghi tiếp. Ô đã xuất bản phải giữ nguyên loại và vị trí.
+  - `POST /{facilityId}/units/{unitId}/archive` chỉ BOM, body `{"revision":"<revision từ GET>"}`. UI xác nhận theo mã ô và cơ sở. `published[][]` có `canArchive` để hiển thị thao tác, backend kiểm tra lại khi ghi. Thành công 200 trả mặt bằng mới và revision mới, xóa mềm ô khỏi cả mặt bằng và bản nháp, ghi `warehouse.archive`. Không đổi vị trí ô khác. Tạo lại tại vị trí đó sinh ID mới.
+  - Lỗi xóa mềm: 401 chưa đăng nhập, 403 thiếu vai trò BOM, 404 cơ sở không tồn tại, 409 `Layout.Stale` khi phiên bản cũ, 409 `Layout.UnitInUse` nếu ô không thuộc cơ sở, không còn khả dụng hoặc có lịch sử phân bổ, trạng thái, nghiệm thu, chuyển vào/ra, ticket, lệnh hoặc nhiệm vụ bảo trì. Kể cả bản ghi đã kết thúc hoặc bị hủy.
+  - **Manager (FR-5-02)** áp dụng cho cả `/api/manager` và `/api/v1/manager`, kể cả khi chưa xuất bản lần đầu hoặc đang có nháp.
+    - Đã gỡ `POST /facilities/{facilityId}/units`, `DELETE /units/{unitId}`, `PUT /facilities/{facilityId}/map-layout`. Các phương thức này trả 405 vì đường dẫn còn hỗ trợ phương thức khác.
+    - Giữ `GET /facilities/{facilityId}/units`, `GET /facilities/{facilityId}/map-layout` và `PUT /units/{unitId}` trong phạm vi cơ sở được giao. Chỉ cập nhật ảnh, ghi chú, trạng thái vận hành, hiển thị và nhân viên phụ trách. Không đổi mã, loại, kích thước, giá, khu hoặc vị trí.
+    - Nếu BOM xóa mềm ô hoặc trạng thái ô thay đổi sau khi Manager đọc và trước khi ghi, `PUT /units/{unitId}` trả 409 `Manager.UnitChanged`. Tải lại mặt bằng trước khi thao tác tiếp. Ô đã bị xóa trước khi đọc trả 404.
+  - Để xóa nháp, BOM gửi `PUT /{facilityId}/draft` với `{"revision":"<revision từ GET>","zones":[],"discardDraft":true}`. Trả mặt bằng với draft null. Từ chối nếu sai phiên bản, có khu đi kèm hoặc gửi cờ này sang publish. Không thay đổi ô đã xuất bản hoặc giá.
+  - Đặt giá nhanh dùng `PUT /api/v1/manager/facilities/{facilityId}/pricing/rates` với `validFrom=today`, `replaceCurrentRate=false` và `createOnly=true`. Cờ `createOnly` mặc định false. Khi bật, giá cùng ngày đã có hoặc yêu cầu thay thế sẽ trả 409. Đọc lại mặt bằng sau khi lưu giá để cập nhật revision. Hoàn tác chỉ áp dụng cho bố cục chưa lưu.
+  - `PUT /{facilityId}/draft` lưu toàn bộ bản nháp. `POST /{facilityId}/publish` xuất bản toàn bộ cấu hình trong một giao dịch. Chỉ BOM được ghi. Body `{"revision":"<revision từ GET>","zones":[[5,null,null,null,null,null,null,null,null,null,null,null]]}`. Ví dụ dùng ID loại kho 5. Tối đa 2 khu mỗi cơ sở (kể cả khu nháp). Vượt giới hạn trả `Layout.Invalid` trước khi khóa cơ sở. Dữ liệu bố cục lưu sai định dạng trả 409 `Layout.InvalidMetadata`. Mỗi khu là mảng đúng 12 ID loại kho hoặc null, theo thứ tự từ trái sang phải. Gửi lại cả các ô đã công bố. Server tự cấp mã và kiểm tra giá theo ngày của cơ sở.
+  - Trả 403 khi thiếu quyền, 409 nếu dữ liệu đã thay đổi, lỗi validation nếu sai cấu trúc, sửa ô đã xuất bản, thiếu giá khi xuất bản hoặc khu trống khi xuất bản. Cả hai thao tác thành công trả lại mặt bằng và revision mới.
+  - Bản đồ khách hàng trả các ô đã niêm yết trong khu được cấp, giữ `rowIndex` và `colIndex` kể cả khi khu chưa đầy. `expectedUnitCount` là số ô thực trong khu đã công bố. Sơ đồ cũ chưa có cấu hình vẫn dùng mốc 12.
+- **Flow 5 (`Manager` & `Staff` tại chi nhánh được phân công):**
   - `Manager`: `/api/v1/manager/facilities*`, `/api/v1/manager/facilities/{id}/units*`, `/api/v1/manager/facilities/{id}/map-layout`, `/api/v1/manager/facilities/{id}/shifts*`, `/api/v1/manager/facilities/{id}/staff-tasks`
   - `Staff`: `GET /api/v1/staff/daily-queue` (khách nhận kho, trả kho, cần hỗ trợ trong ngày), `PATCH /api/v1/staff/units/{unitId}/physical-status`
 - **Flow 6 (`System`, `Customer`, `Staff`, `Manager`):**

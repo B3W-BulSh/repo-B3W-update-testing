@@ -19,13 +19,7 @@ export default {
       evidenceImageUrls: photos,
       evidenceUrls: photos,
     };
-    try {
-      const response = await apiClient.post(`/staff/tickets/${encodeURIComponent(id)}/report`, payload);
-      if (response?.success === true) return response.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-    const response = await apiClient.post(`/staff/support-tickets/${encodeURIComponent(id)}/report`, payload);
+    const response = await apiClient.post(`/staff/tickets/${encodeURIComponent(id)}/report`, payload);
     if (response?.success !== true) {
       throw new Error(response?.message || response?.errors?.join(", ") || "Unable to submit ticket report.");
     }
@@ -39,14 +33,7 @@ export default {
     const body = {
       resolution: payload.resolution?.trim() || "Work completed",
     };
-    try {
-      const response = await apiClient.put(`/staff/tickets/${encodeURIComponent(id)}/complete`, body);
-      if (response?.success === true) return response.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-    // Fallback to legacy support-tickets resolve
-    const response = await apiClient.put(`/staff/support-tickets/${encodeURIComponent(id)}/resolve`, body);
+    const response = await apiClient.put(`/staff/tickets/${encodeURIComponent(id)}/complete`, body);
     if (response?.success !== true) {
       throw new Error(response?.message || response?.errors?.join(", ") || "Unable to complete this ticket.");
     }
@@ -68,13 +55,7 @@ export default {
       description: description?.trim() || "",
       photoUrl: photoUrl?.trim() || undefined,
     };
-    try {
-      const response = await apiClient.post(`/staff/tickets/${encodeURIComponent(id)}/propose-charge`, payload);
-      if (response?.success === true) return response.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-    const response = await apiClient.post(`/staff/support-tickets/${encodeURIComponent(id)}/propose-charge`, payload);
+    const response = await apiClient.post(`/staff/tickets/${encodeURIComponent(id)}/propose-charge`, payload);
     if (response?.success !== true) {
       throw new Error(response?.message || response?.errors?.join(", ") || "Unable to propose this charge.");
     }
@@ -118,13 +99,7 @@ export default {
    * STT 4: PUT /api/staff/tickets/{id}/assign
    */
   async assignTicket(id) {
-    try {
-      const response = await apiClient.put(`/staff/tickets/${encodeURIComponent(id)}/assign`);
-      if (response?.success === true) return response.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-    const response = await apiClient.put(`/staff/support-tickets/${encodeURIComponent(id)}/assign`);
+    const response = await apiClient.put(`/staff/tickets/${encodeURIComponent(id)}/assign`);
     if (response?.success !== true) {
       throw new Error(response?.message || response?.errors?.join(", ") || "Unable to assign this ticket.");
     }
@@ -142,20 +117,7 @@ export default {
     if (status?.trim()) params.status = status.trim();
     if (onlyAssignedToMe != null && onlyAssignedToMe !== "") params.onlyAssignedToMe = onlyAssignedToMe;
 
-    try {
-      const response = await apiClient.get("/staff/tickets", { params });
-      if (response?.success === true) {
-        const data = response.data;
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data?.items)) return data.items;
-        return [];
-      }
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-
-    // Fallback to /staff/support-tickets if backend has not migrated route yet
-    const response = await apiClient.get("/staff/support-tickets", { params });
+    const response = await apiClient.get("/staff/tickets", { params });
     if (response?.success !== true) {
       throw new Error(response?.message || response?.errors?.join(", ") || "Unable to load support tickets.");
     }

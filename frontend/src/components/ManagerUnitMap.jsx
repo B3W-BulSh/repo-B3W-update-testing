@@ -27,18 +27,24 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
   const [pageIndex, setPage] = useState(0);
   const viewport = useRef(null);
   const { t } = useLanguage();
-  const pages = Math.ceil(units.length / capacity);
+  const fixed = displayUnits.filter(u => Number.isInteger(u.mapSlot));
+  const fixedPages = fixed.length ? 1 + Math.floor(Math.max(...fixed.map(u => u.mapSlot)) / capacity) : 0;
+  const pages = fixedPages + Math.ceil((units.length - fixed.length) / capacity);
   const page = Math.max(0, Math.min(pageIndex, pages - 1));
-  // Same ordinal order as CustomerRentalService. Hidden units follow listed units.
-  const sorted = displayUnits.sort(
+  // Match the legacy warehouse plan. Visibility never changes a physical slot.
+  const sorted = displayUnits.filter(u => !Number.isInteger(u.mapSlot)).sort(
     (a, b) =>
-      Number(b.isListed) - Number(a.isListed) ||
       (a.unitCode < b.unitCode ? -1 : a.unitCode > b.unitCode ? 1 : a.id - b.id),
   );
-  const slice = sorted.slice(page * capacity, (page + 1) * capacity);
+  const start = (page - fixedPages) * capacity;
+  const slice = page < fixedPages
+    ? fixed.filter(u => Math.floor(u.mapSlot / capacity) === page)
+    : sorted.slice(start, start + capacity);
   const slots = buildIllustrativeSlots(
     slice.map((u) => ({
       unitId: u.id,
+      rowIndex: Math.floor((u.mapSlot ?? NaN) % capacity / 4),
+      colIndex: (u.mapSlot ?? NaN) % 4,
       unitCode: u.unitCode,
       unitTypeCode: u.unitTypeCode,
       unitTypeName: u.unitTypeName,
@@ -149,7 +155,12 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
               const next = active === key ? null : key;
               setFilter(next);
               if (next && !slice.some(u => u.physicalStatus === next)) {
-                setPage(Math.floor(sorted.findIndex(u => u.physicalStatus === next) / capacity));
+                const match = fixed.find(u => u.physicalStatus === next);
+                if (match) setPage(Math.floor(match.mapSlot / capacity));
+                else {
+                  const idx = sorted.findIndex(u => u.physicalStatus === next);
+                  if (idx >= 0) setPage(fixedPages + Math.floor(idx / capacity));
+                }
               }
             }}>
             <i style={{ background: color(key) }} />
@@ -168,7 +179,7 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
             >
               <ChevronLeft size={16} />
             </button>
-            {page + 1}/{pages}
+            {lang === "vi" ? "Khu" : "Zone"} {page + 1}/{pages}
             <button
               disabled={page + 1 >= pages}
               aria-label={t("fm.action.next")}

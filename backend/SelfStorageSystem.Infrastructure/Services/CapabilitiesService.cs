@@ -58,6 +58,8 @@ public sealed class CapabilitiesService(SelfStorageDbContext db) : ICapabilities
     {
         "operations:dashboard",
         "operations:facilities",
+        "facilities:manage",
+        "pricing_policy:manage",
         "operations:pricing",
         "operations:policies",
         "operations:reports",
@@ -69,7 +71,16 @@ public sealed class CapabilitiesService(SelfStorageDbContext db) : ICapabilities
 
     private static readonly IReadOnlyList<string> AdminPermissions = new[]
     {
-        "*"
+        "users:manage",
+        "staff_assignment:manage",
+        "audit:view",
+        "login_history:view",
+        "operations:dashboard",
+        "operations:reports",
+        "facilities:view",
+        "pricing:rates_view",
+        "pricing:fees_view",
+        "pricing_policy:view"
     };
 
     public async Task<UserCapabilitiesDto> GetUserCapabilitiesAsync(long userId, CancellationToken cancellationToken = default)

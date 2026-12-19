@@ -10,6 +10,24 @@ namespace SelfStorageSystem.Tests;
 
 public class CapabilitiesServiceTests
 {
+    [Fact]
+    public void AdminHasExplicitOversightAndOnlyGainsPolicyWritesWithBomRole()
+    {
+        var admin = CapabilitiesService.ResolvePermissionsForRoles(new[] { RoleConstants.SystemAdministrator });
+        Assert.Contains("users:manage", admin);
+        Assert.Contains("audit:view", admin);
+        Assert.Contains("pricing_policy:view", admin);
+        Assert.DoesNotContain("*", admin);
+        Assert.DoesNotContain("pricing_policy:manage", admin);
+        Assert.DoesNotContain("facility:staff_tasks", admin);
+
+        var mixed = CapabilitiesService.ResolvePermissionsForRoles(new[]
+            { RoleConstants.SystemAdministrator, RoleConstants.BusinessOperationsManager });
+        Assert.Contains("pricing_policy:manage", mixed);
+        Assert.Contains("users:manage", mixed);
+        Assert.DoesNotContain("facility:staff_tasks", mixed);
+    }
+
     private static SelfStorageDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<SelfStorageDbContext>()

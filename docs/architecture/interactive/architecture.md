@@ -9,7 +9,7 @@ Sơ đồ tương tác: mở [architecture.html](architecture.html) trong trình
 
 | Thành phần | Công nghệ | Local |
 |---|---|---|
-| Web app (5 vai trò) | React + Vite (`Customer`, `Staff`, `FM`, `BOM`, `Admin`) | `:5174` |
+| Web app (5 vai trò) | React + Vite (`Customer`, `Staff`, `FM`, `BOM`, `Admin`) | `:5173` |
 | Web API | ASP.NET Core 8, JWT Bearer, CORS (`CorsOriginPolicy`), FluentValidation | `:51283` |
 | SignalR hub | `/hubs/notifications`, cùng tiến trình API | qua API |
 | Tác vụ nền | 3 `HostedService`: `ReservationHoldExpiryWorker`, `TransferExpiryWorker`, `StorageLifecycleBackgroundService` | cùng tiến trình API |

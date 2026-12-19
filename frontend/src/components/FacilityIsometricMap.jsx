@@ -261,7 +261,15 @@ function IsoStorageBay({
   const plaqueW = Math.max(66, unitCode.length * 5.9 + (isCold ? 20 : 12));
   const plaqueH = 17;
 
-  const content = (
+  const content = slot.empty ? (
+    <>
+      <polygon points={pts([projectIso(u,v,0), projectIso(u+du,v,0), projectIso(u+du,v+dv,0), projectIso(u,v+dv,0)])}
+        fill={highlighted ? "#cce7dd" : "#fffdf6"} stroke="#295f56" strokeDasharray="5 3" />
+      <text x={slot.centerX} y={slot.centerY + dz / 2} fill="#295f56" fontSize="13" fontWeight="600" textAnchor="middle">
+        {unitCode}
+      </text>
+    </>
+  ) : (
     <>
       {/* Ground ambient contact shadow */}
       <polygon

@@ -46,6 +46,10 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (request.Id.HasValue && existing is null)
             throw AppException.FromError(OperationsErrors.RateNotFound);
 
+        // Builder pricing must never edit an existing version with the same start date.
+        if (request.CreateOnly && (existing is not null || request.ReplaceCurrentRate))
+            throw AppException.FromError(OperationsErrors.RateOverlap);
+
         // #151 / BR-FIN-01: without its own deposit, a rate gets monthly rent x deposit months from the
         // deposit policy in effect on the rate's start date. Saved rates keep their amount (FR-4-04).
         var deposit = request.DepositAmount

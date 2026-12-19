@@ -72,10 +72,6 @@ public partial class FacilityManagerService : IFacilityManagerService
                 request.MaintenanceCategory is not ("door" or "lock" or "electrical" or "cooling" or "plumbing" or "fire_safety" or "other") ||
                 request.MaintenanceDescription?.Trim().Length is null or < 10 or > 500)
                 throw AppException.FromError(ManagerErrors.InvalidMaintenanceTask);
-            if (request.MaintenanceUnitId.HasValue)
-                location = await _dbContext.StorageUnits.Where(u => u.Id == request.MaintenanceUnitId && u.FacilityId == facilityId)
-                    .Select(u => u.UnitCode).SingleOrDefaultAsync(cancellationToken)
-                    ?? throw AppException.FromError(ManagerErrors.InvalidMaintenanceTask);
         }
         if (internalOnly)
         {
@@ -151,6 +147,19 @@ public partial class FacilityManagerService : IFacilityManagerService
                     UpdatedAt = existingTask.UpdatedAt
                 };
             }
+        }
+        // Share the builder's lock order. A soft delete keeps the FK valid, so the
+        // active-unit lookup and the task insert must be one operation.
+        var needsUnit = maintenance && request.MaintenanceUnitId.HasValue;
+        await using var unitTransaction = needsUnit && _dbContext.Database.IsRelational()
+            && _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (needsUnit)
+        {
+            await WarehouseLayout.LockFacilityAsync(_dbContext, facilityId, cancellationToken);
+            location = await _dbContext.StorageUnits.Where(u => u.Id == request.MaintenanceUnitId && u.FacilityId == facilityId)
+                .Select(u => u.UnitCode).SingleOrDefaultAsync(cancellationToken)
+                ?? throw AppException.FromError(ManagerErrors.InvalidMaintenanceTask);
         }
         var task = new StaffTask
         {
@@ -244,6 +253,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         _dbContext.StaffTasks.Add(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (unitTransaction != null) await unitTransaction.CommitAsync(cancellationToken);
 
         return new ManagerStaffTaskDto
         {

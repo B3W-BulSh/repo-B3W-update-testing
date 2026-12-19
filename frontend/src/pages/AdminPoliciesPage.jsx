@@ -1,3 +1,5 @@
+import { useAuth } from "../context/AuthContext";
+import { BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
 import { operationsError, operationsLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
@@ -27,6 +29,8 @@ const STATE_BADGE = {
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
 export default function AdminPoliciesPage() {
+  const { user } = useAuth();
+  const canEdit = hasAnyRole(user?.roles ?? [], BUSINESS_OPERATIONS_ROLES);
   const { lang } = useLanguage();
   const label = operationsLabel(lang);
   const typeName = (type) => label(POLICY_TYPE_LABELS[type]?.split(" (")[0], englishTypes[type]) ?? type;
@@ -73,6 +77,7 @@ export default function AdminPoliciesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!canEdit) return;
     const validationError = validatePolicyFormValues(policyType, formValues);
     if (validationError) {
       setError(validationError);
@@ -98,6 +103,7 @@ export default function AdminPoliciesPage() {
   };
 
   const handleActivate = async (id) => {
+    if (!canEdit) return;
     const ok = window.confirm(
       label("Phiên bản này sẽ áp dụng từ hôm nay. Phiên bản đang áp dụng sẽ kết thúc vào hôm qua, và các phiên bản hẹn sau sẽ bị huỷ. Tiếp tục?", "Apply this version today? The current version will end yesterday and later scheduled versions will be cancelled."),
     );
@@ -126,7 +132,8 @@ export default function AdminPoliciesPage() {
         <div>
           <h1 className="text-2xl font-bold">{label("Quản lý phiên bản chính sách thuê", "Rental policy versions")}</h1>
           <p className="text-sm text-zinc-500">
-            {label("Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.\r\n            Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.", "Create and activate policy versions. Existing contracts keep their original terms. The new version replaces versions scheduled from its effective date.")}
+            {canEdit ? label("Tạo và kích hoạt phiên bản chính sách. Hợp đồng cũ giữ nguyên phiên bản đã ký.\r\n            Phiên bản mới áp dụng từ ngày hiệu lực đến khi có phiên bản khác thay thế; các phiên bản hẹn từ ngày đó trở đi sẽ bị huỷ.", "Create and activate policy versions. Existing contracts keep their original terms. The new version replaces versions scheduled from its effective date.")
+              : label("Bạn chỉ có quyền xem. Chỉ BOM được tạo và kích hoạt phiên bản chính sách.", "Read only. Only BOM can create and activate policy versions.")}
           </p>
           <p className="mt-1 text-sm text-zinc-500" data-testid="policy-applied-note">
             {label(
@@ -153,7 +160,7 @@ export default function AdminPoliciesPage() {
         </div>
       )}
 
-      <form onSubmit={handleCreate} className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 md:grid-cols-4">
+      {canEdit && <form onSubmit={handleCreate} className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 md:grid-cols-4">
         <div>
           <label className="mb-1 block text-xs font-medium">{label("Loại chính sách", "Policy type")}</label>
           <select
@@ -470,7 +477,7 @@ export default function AdminPoliciesPage() {
             </pre>
           </details>
         </div>
-      </form>
+      </form>}
 
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
@@ -481,14 +488,14 @@ export default function AdminPoliciesPage() {
               <th className="px-4 py-3">{label("Hiệu lực", "Effective dates")}</th>
               <th className="px-4 py-3">{label("Nội dung", "Content")}</th>
               <th className="px-4 py-3">{label("Trạng thái", "Status")}</th>
-              <th className="px-4 py-3 text-right">{label("Thao tác", "Actions")}</th>
+              {canEdit && <th className="px-4 py-3 text-right">{label("Thao tác", "Actions")}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {loading ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{label("Đang tải...", "Loading...")}</td></tr>
+              <tr><td colSpan={canEdit ? 6 : 5} className="px-4 py-6 text-center text-zinc-500">{label("Đang tải...", "Loading...")}</td></tr>
             ) : policies.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{label("Chưa có phiên bản chính sách nào.", "No policy versions yet.")}</td></tr>
+              <tr><td colSpan={canEdit ? 6 : 5} className="px-4 py-6 text-center text-zinc-500">{label("Chưa có phiên bản chính sách nào.", "No policy versions yet.")}</td></tr>
             ) : (
               policies.map((p) => {
                 const state = policyStateLabel(p);
@@ -523,7 +530,7 @@ export default function AdminPoliciesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    {canEdit && <td className="px-4 py-3 text-right">
                       {canActivatePolicy(p) && (
                         <button
                           type="button"
@@ -542,7 +549,7 @@ export default function AdminPoliciesPage() {
                           {label("Dùng lại nội dung", "Reuse content")}
                         </button>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })
