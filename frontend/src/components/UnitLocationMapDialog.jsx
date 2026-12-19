@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useStat
 import { createPortal } from "react-dom";
 import { RotateCcw, RotateCw, AlertTriangle, Crosshair, MapPin, Maximize2, Minus, Plus, RefreshCw } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useModalDialog } from "../hooks/useModalDialog";
 import rentalService from "../api/customerRentalService";
 import FacilityIsometricMap from "./FacilityIsometricMap";
@@ -34,6 +35,7 @@ export default function UnitLocationMapDialog({
   const viewportRef = useRef(null);
   const titleId = useId();
   const { lang } = useLanguage();
+  const names = useStorageNames();
   const isEn = lang === "en";
   const text = (vi, en) => (isEn ? en : vi);
 
@@ -152,7 +154,7 @@ export default function UnitLocationMapDialog({
     else setFocus(n => n+1);
   };
 
-  const facilityTitle = mapData?.facilityName || fallbackFacilityName || "GoBox";
+  const facilityTitle = names.facility(mapData?.facilityName || fallbackFacilityName) || "GoBox";
   const facilityAddress = mapData?.facilityAddress || "";
   const expectedCount = Number(mapData?.expectedUnitCount) || ILLUSTRATIVE_UNIT_COUNT;
   const actualCount = Number.isFinite(Number(mapData?.actualUnitCount)) ? Number(mapData?.actualUnitCount) : 0;
@@ -368,7 +370,7 @@ export default function UnitLocationMapDialog({
                 </span>
                 <span className="rental-map-legend-item">
                   <span className="rental-map-swatch is-cold" aria-hidden="true" />
-                  {text("Kho đông lạnh", "Cold storage")}
+                  {text("Kho đông lạnh", "Freezer storage")}
                 </span>
               </div>
               <span className="rental-map-illustrative-note">

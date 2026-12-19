@@ -1,4 +1,5 @@
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Upload, Wrench, X, UserRoundCog, LockKeyhole } from "lucide-react";
@@ -47,6 +48,7 @@ function UnitLinks({ unit, t }) {
 
 export default function ManagerUnitDialog({ unit, lang, status, close, saved }) {
   const { t } = useLanguage();
+  const names = useStorageNames();
   const dialog = useRef(null);
   const upload = useRef(null);
   useModalDialog(dialog);
@@ -155,7 +157,7 @@ export default function ManagerUnitDialog({ unit, lang, status, close, saved }) 
       <div>
         <header>
           <div>
-            <small>{unit.unitTypeName}</small>
+            <small>{names.unitType(unit.unitTypeName)}</small>
             <h2 id="unit-code">{unit.unitCode}</h2>
           </div>
           <button type="button" disabled={busy} aria-label={t("fm.action.close")} onClick={close}>

@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Star, CheckCircle2, X } from "lucide-react";
 import supportService from "../api/customerSupportService";
 import { useLanguage } from "../context/LanguageContext";
+import { ticketDescription, ticketSubject } from "../domain/usecases/supportTicketText";
 import ProtectedImage, { openProtectedFile } from "./ProtectedImage";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function Attachments({ items }) {
   if (!items?.length) return null;
@@ -31,6 +33,7 @@ function Attachments({ items }) {
 }
 
 export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated }) {
+  const names = useStorageNames();
   const { t, lang, formatDate, translateStatus } = useLanguage();
   const en = lang === "en";
   const dialogRef = useRef(null);
@@ -173,7 +176,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
           </h2>
           {ticket?.facilityName && (
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {ticket.facilityName} {ticket.unitName ? `• ${ticket.unitName}` : ""}
+              {names.facility(ticket.facilityName)} {ticket.unitName ? `• ${ticket.unitName}` : ""}
             </p>
           )}
         </div>
@@ -246,7 +249,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
           </section>
 
           <div className="space-y-5 min-w-0">
-          <h3 className="break-words text-base font-bold text-zinc-900 dark:text-zinc-100">{ticket.subject}</h3>
+          <h3 className="break-words text-base font-bold text-zinc-900 dark:text-zinc-100">{ticketSubject(ticket.subject, lang)}</h3>
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3.5">
             {[
@@ -255,7 +258,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
               [t("support.category", "Phân loại"), t("support.cat_" + ticket.category, ticket.category || "—")],
               [t("common.created_at", "Thời gian tạo"), ticket.createdAt ? formatDate(ticket.createdAt) : "—"],
               [t("common.unit", "Ô kho"), ticket.unitName || "—"],
-              [t("common.facility", "Cơ sở"), ticket.facilityName || "—"],
+              [t("common.facility", "Cơ sở"), names.facility(ticket.facilityName) || "—"],
             ].map(([label, value]) => (
               <div key={label}>
                 <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{label}</dt>
@@ -269,7 +272,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
               {t("common.details", "Nội dung chi tiết")}
             </h4>
             <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3.5 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
-              <blockquote>“{ticket.description || "—"}”</blockquote>
+              <blockquote>“{ticketDescription(ticket.description, lang) || "—"}”</blockquote>
             </div>
           </section>
 

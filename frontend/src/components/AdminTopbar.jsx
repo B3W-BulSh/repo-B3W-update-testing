@@ -6,7 +6,7 @@ import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { siteUrl } from "../config/portals";
+import { siteUrl, crossOriginUrl } from "../config/portals";
 import ProtectedImage from "./ProtectedImage";
 
 export default function AdminTopbar({
@@ -121,7 +121,7 @@ export default function AdminTopbar({
                 onClick={() => {
                   logout?.();
                   // Signed out: back to the public home page.
-                  window.location.assign(siteUrl("/home"));
+                  window.location.assign(crossOriginUrl(siteUrl("/home")));
                 }}
               >
                 {t("nav.sign_out", "Sign out")}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
 import { compactStorageType } from "../domain/usecases/storageSize.js";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import staffFacilityService from "../api/staffFacilityService";
 import SelectDropdown from "./ui/select-dropdown";
 import StaffUnitStatus from "./StaffUnitStatus";
@@ -57,6 +58,7 @@ function getUnitStatus(unit) {
 
 export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
   const { t, lang } = useLanguage();
+  const names = useStorageNames();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const facilityId = String(initialFacilityId || "1");
   const [units, setUnits] = useState([]);
@@ -257,8 +259,8 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
                     <td className="px-3 py-2.5 whitespace-nowrap font-mono font-bold text-[#1c1b19]">
                       {unit.unitCode || `#${unit.unitId}`}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-[#4e493f]" title={unit.unitTypeName}>
-                      {compactStorageType(unit)}
+                    <td className="px-3 py-2.5 whitespace-nowrap text-[#4e493f]" title={names.unitType(unit.unitTypeName)}>
+                      {compactStorageType(unit, lang)}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       <span
@@ -323,7 +325,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
                   </span>
                 </div>
                 <p className="m-0 mt-1 text-xs text-[#655e54]">
-                  {selectedUnit.unitTypeName || L("Ô kho tiêu chuẩn", "Standard Unit")}
+                  {names.unitType(selectedUnit.unitTypeName) || L("Ô kho tiêu chuẩn", "Standard Unit")}
                   {selectedUnit.customerName ? ` · ${selectedUnit.customerName}` : ""}
                 </p>
               </div>
@@ -340,7 +342,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
             <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e3e0d8] bg-[#faf9f5] p-3.5 text-xs sm:grid-cols-2">
               <div>
                 <span className="text-[11px] text-[#655e54]">{L("Phân loại", "Type")}:</span>
-                <div className="font-semibold text-[#1c1b19]">{compactStorageType(selectedUnit)}</div>
+                <div className="font-semibold text-[#1c1b19]">{compactStorageType(selectedUnit, lang)}</div>
               </div>
               <div>
                 <span className="text-[11px] text-[#655e54]">{L("Khách hàng", "Customer")}:</span>
@@ -356,7 +358,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
                 <div>
                   <span className="text-[11px] text-[#655e54]">{L("Giá thuê/tháng", "Monthly rate")}:</span>
                   <div className="font-semibold text-[#835132]">
-                    {`${new Intl.NumberFormat("vi-VN").format(Number(selectedUnit.currentRate))} đ`}
+                    {lang === "en" ? `${new Intl.NumberFormat("en-US").format(Number(selectedUnit.currentRate))} VND` : `${new Intl.NumberFormat("vi-VN").format(Number(selectedUnit.currentRate))} đ`}
                   </div>
                 </div>
               )}

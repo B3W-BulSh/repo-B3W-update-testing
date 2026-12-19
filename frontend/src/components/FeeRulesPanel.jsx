@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { operationsLabel } from "../locales/operations";
 import managerService from "../api/managerCoreService";
 import adminOps from "../api/adminOpsExtrasService";
@@ -12,6 +13,7 @@ const secondary = "rounded-lg border border-stone-300 px-3 py-2 font-medium disa
 
 export default function FeeRulesPanel({ facilityId, canEdit, refreshKey }) {
   const { lang } = useLanguage();
+  const names = useStorageNames();
   const l = operationsLabel(lang);
   const types = {
     late_fee: l("Trễ hạn", "Late payment"), damage_fee: l("Hư hỏng", "Damage"),
@@ -117,7 +119,7 @@ export default function FeeRulesPanel({ facilityId, canEdit, refreshKey }) {
       <div className="min-w-0 space-y-1 break-words">
         <strong>{rule.code}</strong> · {types[rule.feeType] ?? rule.feeType} · {rule.calculationMethod === "percentage" ? rule.ratePercent + "%" : formatVnd(rule.amount)}
         {rule.calculationMethod === "per_day" && l("/ngày", "/day")}
-        <p className="text-stone-600">{rule.facilityName || global} · {rule.validFrom} → {rule.validTo || l("Không thời hạn", "No end date")}</p>
+        <p className="text-stone-600">{names.facility(rule.facilityName) || global} · {rule.validFrom} → {rule.validTo || l("Không thời hạn", "No end date")}</p>
         <p className={rule.isActive ? "text-emerald-800" : "text-stone-600"}>{rule.isActive ? l("Đang bật", "Enabled") : l("Đã tạm ngưng", "Paused")}</p>
       </div>
       {canEdit && !draft && <div className="flex gap-2">

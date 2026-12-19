@@ -4,8 +4,10 @@ import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
 import { useAccountProfile } from "../hooks/useAccountProfile";
 import { usePasswordChange } from "../hooks/usePasswordChange";
 import ProtectedImage from "./ProtectedImage";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function StaffProfilePanel() {
+  const names = useStorageNames();
   const { lang } = useLanguage();
   const isVi = lang === "vi";
 
@@ -177,7 +179,7 @@ export default function StaffProfilePanel() {
                 {isVi ? "Cơ sở phụ trách" : "Assigned Facility"}
               </span>
               <span className="font-bold text-[#1c1b19] mt-0.5 block truncate">
-                {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa phân công" : "Not assigned")}
+                {names.facility(profile?.assignedFacilityName?.trim()) || (isVi ? "Chưa phân công" : "Not assigned")}
               </span>
             </div>
 

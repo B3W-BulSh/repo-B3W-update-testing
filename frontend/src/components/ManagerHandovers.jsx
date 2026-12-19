@@ -12,6 +12,7 @@ import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { parseStaffSelection } from "../domain/usecases/staffAssignment";
 import { loadFacilityUnits } from "../api/loadFacilityUnits";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const rows = result => result.value?.items ?? result.value ?? [];
 
@@ -80,6 +81,7 @@ function SwapDialog({ item, facility, units, close, busy, error, submit }) {
 }
 
 export default function ManagerHandoverDialog({ reservationId, close, onSaved }) {
+  const names = useStorageNames();
   const dialog = useRef(null);
   useModalDialog(dialog);
   const { facilityId, activeFacility } = useManagerFacility();
@@ -154,7 +156,7 @@ export default function ManagerHandoverDialog({ reservationId, close, onSaved })
         <p>{item.reservationCode}</p></div>
       </div>
       <dl>
-        <dt>{t("work.facility")}</dt><dd>{activeFacility?.name}</dd>
+        <dt>{t("work.facility")}</dt><dd>{names.facility(activeFacility?.name)}</dd>
         <dt>{t("work.unit")}</dt><dd>{item.assignedUnitCode || "—"}</dd>
         <dt>{t("work.owner")}</dt><dd>{item.assignedStaffName || t("work.none")}</dd>
         <dt>{t("fm.ui_customer")}</dt><dd>{item.customerName}</dd>
@@ -173,7 +175,7 @@ export default function ManagerHandoverDialog({ reservationId, close, onSaved })
       </>}
     </div>
   </dialog>
-      {swapping && <SwapDialog item={item} units={data.units} facility={activeFacility?.name}
+      {swapping && <SwapDialog item={item} units={data.units} facility={names.facility(activeFacility?.name)}
         close={()=>{ fail(""); setSwapping(false); }} error={error} busy={busy} submit={onSwap}/>}
   </>;
 }

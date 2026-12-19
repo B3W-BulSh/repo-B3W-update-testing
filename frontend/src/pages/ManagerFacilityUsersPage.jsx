@@ -434,7 +434,12 @@ export default function ManagerFacilityUsersPage() {
 
                         <td className="px-3 py-2.5">
                           <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                            {staff.position || staff.role || t("fm.facility_staff_283")}
+                            {(() => {
+                              const pos = staff.position || staff.role;
+                              const i = STAFF_POSITIONS.indexOf(pos);
+                              if (i >= 0) return t(POSITION_KEYS[i]);
+                              return !pos || pos === "facility_staff" ? t("fm.facility_staff_283") : pos;
+                            })()}
                           </span>
                         </td>
 

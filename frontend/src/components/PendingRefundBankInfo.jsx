@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Landmark, CheckCircle2, AlertTriangle } from "lucide-react";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const BANKS = [
   "Vietcombank (VCB)",
@@ -23,6 +24,7 @@ const BANKS = [
 ];
 
 function RefundBankForm({ refund, onDone }) {
+  const names = useStorageNames();
   const { t, formatCurrency } = useLanguage();
   const [bankName, setBankName] = useState(BANKS[0]);
   const [accountNumber, setAccountNumber] = useState("");
@@ -63,7 +65,7 @@ function RefundBankForm({ refund, onDone }) {
             {refund.agreementNo || `#${refund.refundId}`}
             {refund.unitCode && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">{t("refunds.unit_label", "Kho")} {refund.unitCode}</span>}
           </p>
-          {refund.facilityName && <p className="text-slate-500">{refund.facilityName}</p>}
+          {refund.facilityName && <p className="text-slate-500">{names.facility(refund.facilityName)}</p>}
         </div>
         <span className="font-bold text-amber-700">
           {t("refunds.refund_amount_needed", "Cần hoàn tiền")}: {formatCurrency ? formatCurrency(refund.amount) : `${refund.amount} ₫`}

@@ -4,6 +4,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function cleanCity(city) {
   if (!city) return "Vietnam";
@@ -20,6 +21,7 @@ function cleanCity(city) {
  * Right: Portal destination for page-level actions (e.g. Refresh, tab toggles).
  */
 export function FacilitySwitcher() {
+  const names = useStorageNames();
   const { t, lang } = useLanguage();
   const { facilities, facilityId, setFacilityId, loading, error } = useManagerFacility();
 
@@ -34,7 +36,7 @@ export function FacilitySwitcher() {
         ) : facilities.length === 1 ? (
           <div className="inline-flex items-center gap-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-zinc-200">
             <span>
-              {facilities[0].code} — {facilities[0].name} ({cityLabel(cleanCity(facilities[0].city), lang)})
+              {facilities[0].code} — {names.facility(facilities[0].name)} ({cityLabel(cleanCity(facilities[0].city), lang)})
             </span>
             <span className="rounded bg-slate-200/80 dark:bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-zinc-300">
               {t("common.assigned", "Đã phân công")}
@@ -48,7 +50,7 @@ export function FacilitySwitcher() {
           >
             {facilities.map((facility) => (
               <option key={facility.id} value={facility.id}>
-                {facility.code} — {facility.name} ({cityLabel(cleanCity(facility.city), lang)})
+                {facility.code} — {names.facility(facility.name)} ({cityLabel(cleanCity(facility.city), lang)})
               </option>
             ))}
           </SelectDropdown>

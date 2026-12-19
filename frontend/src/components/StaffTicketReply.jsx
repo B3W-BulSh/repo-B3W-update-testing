@@ -2,11 +2,11 @@ import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState, useId, useRef } from "react";
 import staffSupportService from "../api/staffSupportService";
 
-function formatDate(isoStr) {
+function formatDate(isoStr, lang = "vi") {
   if (!isoStr) return "";
   try {
     const d = new Date(isoStr);
-    return d.toLocaleString("vi-VN", {
+    return d.toLocaleString(lang === "en" ? "en-GB" : "vi-VN", {
       hour: "2-digit",
       minute: "2-digit",
       day: "2-digit",
@@ -19,7 +19,12 @@ function formatDate(isoStr) {
 }
 
 export default function StaffTicketReply({ ticketId, readOnly = false, onMessageSent }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
+  const roleName = (role) => ({
+    staff: L("Nhân viên", "Staff"), manager: L("Quản lý", "Manager"), facility_manager: L("Quản lý cơ sở", "Facility manager"),
+    admin: L("Quản trị", "Admin"), customer: L("Khách hàng", "Customer"),
+  })[String(role).toLowerCase()] ?? role;
   const fieldId = useId();
   const lock = useRef(false);
   const [messages, setMessages] = useState([]);
@@ -55,7 +60,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
 
     const trimmed = body.trim();
     if (!trimmed) {
-      setError("Vui lòng nhập nội dung ghi chú hoặc phản hồi.");
+      setError(L("Vui lòng nhập nội dung ghi chú hoặc phản hồi.", "Please enter a note or reply."));
       return;
     }
 
@@ -69,11 +74,11 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
 
       setMessages((prev) => [...prev, newMsg]);
       setBody("");
-      setSuccessNotice(isInternal ? "Đã lưu ghi chú nội bộ thành công." : "Đã gửi phản hồi đến khách hàng thành công.");
+      setSuccessNotice(isInternal ? L("Đã lưu ghi chú nội bộ thành công.", "Internal note saved.") : L("Đã gửi phản hồi đến khách hàng thành công.", "Reply sent to the customer."));
       setTimeout(() => setSuccessNotice(""), 3500);
       onMessageSent?.(newMsg);
     } catch (err) {
-      setError(err?.message || "Không thể gửi tin nhắn. Vui lòng thử lại.");
+      setError(err?.message || L("Không thể gửi tin nhắn. Vui lòng thử lại.", "Could not send the message. Please try again."));
     } finally {
       lock.current = false;
       setSending(false);
@@ -86,7 +91,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
       <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/80">
         <span className="font-bold text-slate-800 flex items-center gap-1.5">
           <span className="material-symbols-outlined text-[16px] text-zinc-900 dark:text-zinc-100">forum</span>
-          <span>Trao đổi nội bộ &amp; Phản hồi khách ({messages.length})</span>
+          <span>{L("Trao đổi nội bộ & Phản hồi khách", "Internal notes & customer replies")} ({messages.length})</span>
         </span>
         <button
           type="button"
@@ -126,7 +131,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
                   </span>
                   {msg.authorRole && (
                     <span className="rounded bg-slate-200/70 px-1.5 py-0.2 text-[10px] font-semibold text-slate-700">
-                      {msg.authorRole}
+                      {roleName(msg.authorRole)}
                     </span>
                   )}
                   <span
@@ -136,10 +141,10 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
                         : "bg-blue-200/90 text-blue-900"
                     }`}
                   >
-                    {msg.isInternal ? "Ghi chú nội bộ" : "Phản hồi khách"}
+                    {msg.isInternal ? L("Ghi chú nội bộ", "Internal note") : L("Phản hồi khách", "Customer reply")}
                   </span>
                 </div>
-                <span className="text-slate-400 text-[10px]">{formatDate(msg.createdAt)}</span>
+                <span className="text-slate-400 text-[10px]">{formatDate(msg.createdAt, lang)}</span>
               </div>
               <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">{msg.body}</p>
             </div>
@@ -150,13 +155,13 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
       {/* Form nhập tin nhắn hoặc Thông báo Read-Only */}
       {readOnly ? (
         <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-slate-500 text-[11px] text-center italic">
-          🔒 Ticket đã hoàn tất / đóng. Khu vực trao đổi chuyển sang chế độ chỉ đọc.
+          🔒 {L("Ticket đã hoàn tất / đóng. Khu vực trao đổi chuyển sang chế độ chỉ đọc.", "This ticket is resolved or closed. Messages are now read-only.")}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="pt-2 border-t border-slate-200/70 space-y-2">
           {/* Quick Visibility Pill Toggle */}
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-600">Loại tin nhắn:</span>
+            <span className="text-[11px] font-semibold text-slate-600">{L("Loại tin nhắn", "Message type")}:</span>
             <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
               <button
                 type="button"
@@ -167,7 +172,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                🔒 Ghi chú nội bộ
+                🔒 {L("Ghi chú nội bộ", "Internal note")}
               </button>
               <button
                 type="button"
@@ -178,7 +183,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                💬 Phản hồi khách hàng
+                💬 {L("Phản hồi khách hàng", "Reply to customer")}
               </button>
             </div>
           </div>
@@ -196,8 +201,8 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
             className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-zinc-900 dark:border-zinc-100 focus:outline-none shadow-2xs resize-none"
             placeholder={
               isInternal
-                ? "Ghi chú nội bộ cho Staff/Manager (Khách hàng không thấy)..."
-                : "Nhập nội dung phản hồi gửi đến khách hàng..."
+                ? L("Ghi chú nội bộ cho Staff/Manager (Khách hàng không thấy)...", "Internal note for staff and managers (not visible to the customer)...")
+                : L("Nhập nội dung phản hồi gửi đến khách hàng...", "Write a reply to the customer...")
             }
           />
 
@@ -211,7 +216,7 @@ export default function StaffTicketReply({ ticketId, readOnly = false, onMessage
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[15px]">send</span>
-              <span>{sending ? "Đang gửi..." : isInternal ? "Lưu ghi chú nội bộ" : "Gửi phản hồi"}</span>
+              <span>{sending ? L("Đang gửi...", "Sending...") : isInternal ? L("Lưu ghi chú nội bộ", "Save internal note") : L("Gửi phản hồi", "Send reply")}</span>
             </button>
           </div>
         </form>

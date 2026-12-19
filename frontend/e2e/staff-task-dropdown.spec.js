@@ -21,6 +21,9 @@ test("Staff can pick the last task status on short and long lists", async ({page
     if(n===1) expect(await section.evaluate(el=>innerHeight-el.getBoundingClientRect().bottom)).toBeLessThan(50);
     await status.last().click();
     await page.getByRole("option").last().click({timeout:4000});
-    await expect(status.last()).toContainText("Blocked");
+    // Last status is "blocked". The browser runs in vi-VN, so the label must be the Vietnamese one
+    // only (no English, no mixed "Severe / Blocked").
+    await expect(status.last()).toContainText("Hư hỏng nặng - báo Quản lý đổi kho");
+    await expect(status.last()).not.toContainText(/Severe|Blocked/);
   }
 });

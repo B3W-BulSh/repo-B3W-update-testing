@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import staffCheckInApi from "../services/api/staffCheckInApi";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
 
@@ -69,6 +70,7 @@ const DEFAULT_CHECKLIST = [
 
 export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete, bare = false }) {
   const { t, lang } = useLanguage();
+  const names = useStorageNames();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const CHECKLIST_LABEL_EN = { "Cửa và khóa điện tử": "Door and smart lock", "Vệ sinh và độ khô bên trong": "Clean and dry inside" };
   const checklistLabel = (name) => (lang === "en" ? CHECKLIST_LABEL_EN[name] || name : name);
@@ -444,7 +446,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </h2>
               <span className="text-sm text-[#626f86]">
                 {checkInTarget.customerName} · {L("Ô", "Unit")} {checkInTarget.unitCode || L("chưa gán", "unassigned")}
-                {checkInTarget.unitTypeName ? ` (${checkInTarget.unitTypeName})` : ""}
+                {checkInTarget.unitTypeName ? ` (${names.unitType(checkInTarget.unitTypeName)})` : ""}
               </span>
             </div>
             <button
@@ -733,7 +735,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   )}
                 </div>
                 <p className="mt-1 text-xs text-[#655e54]">
-                  {detailTarget.customerName} · {L("Ô kho", "Unit")} <strong>{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({detailTarget.unitTypeName})
+                  {detailTarget.customerName} · {L("Ô kho", "Unit")} <strong>{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({names.unitType(detailTarget.unitTypeName)})
                 </p>
               </div>
               <button

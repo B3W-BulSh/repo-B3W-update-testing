@@ -5,22 +5,23 @@ import { isValidIsoDateString, parseDurationMonths } from "../domain/usecases/pr
 // Shared data for the unified Pricing page and the Booking flow:
 // facilities, unit types and backend availability, grouped as offers (facility x unit type).
 
-// Vietnamese labels and usage hints per unit-type code (the API names are English).
+// Vietnamese and English labels and usage hints per unit-type code. English names follow
+// self-storage wording: a rented space is a "Unit", sub-zero storage is a "Freezer" unit.
 export const TYPE_INFO = {
-  "STD-S": { vi: "Kho thường Nhỏ", shortVi: "Kho Nhỏ", shortEn: "Small", group: "S", fits: "Thùng đồ cá nhân, tài liệu và nội thất nhỏ" },
-  "STD-M": { vi: "Kho thường Vừa", shortVi: "Kho Vừa", shortEn: "Medium", group: "M", fits: "Đồ gia đình, thiết bị và hàng kinh doanh" },
-  "STD-L": { vi: "Kho thường Lớn", shortVi: "Kho Lớn", shortEn: "Large", group: "L", fits: "Lô hàng thương mại và hàng xếp pallet" },
-  "FRZ-S": { vi: "Kho đông lạnh Nhỏ", shortVi: "Kho đông lạnh Nhỏ", shortEn: "Small Frozen", group: "S", fits: "Hàng cần bảo quản đông lạnh" },
-  "FRZ-M": { vi: "Kho đông lạnh Vừa", shortVi: "Kho đông lạnh Vừa", shortEn: "Medium Frozen", group: "M", fits: "Lô hàng cần bảo quản đông lạnh" },
-  "FRZ-L": { vi: "Kho đông lạnh Lớn", shortVi: "Kho đông lạnh Lớn", shortEn: "Large Frozen", group: "L", fits: "Lô hàng đông lạnh lớn; cần xác nhận tải trọng" },
-  "MINI-DRY": { vi: "Tủ khô mini", shortVi: "Tủ mini", shortEn: "Mini", group: "MINI", fits: "Vali, hồ sơ, đồ theo mùa" },
-  "S-DRY": { vi: "Kho khô S", shortVi: "Kho S", shortEn: "Small", group: "S", fits: "Đồ một phòng ngủ nhỏ, xe máy, thùng đồ" },
-  "S-SEAFOOD": { vi: "Kho lạnh S", shortVi: "Kho lạnh S", shortEn: "Small Cold", group: "S", fits: "Hàng thủy hải sản, thực phẩm cần giữ lạnh" },
-  "M-DRY": { vi: "Kho khô M", shortVi: "Kho M", shortEn: "Medium", group: "M", fits: "Đồ căn hộ 1–2 phòng ngủ, hàng khô" },
-  "M-WARM": { vi: "Kho ấm M", shortVi: "Kho ấm M", shortEn: "Medium Warm", group: "M", fits: "Đồ gỗ, nhạc cụ, đồ cần tránh ẩm lạnh" },
-  "M-SEAFOOD": { vi: "Kho đông lạnh M", shortVi: "Kho đông lạnh M", shortEn: "Medium Frozen", group: "M", fits: "Hải sản, thực phẩm đông lạnh" },
-  "L-WARM": { vi: "Kho ấm L", shortVi: "Kho ấm L", shortEn: "Large Warm", group: "L", fits: "Đồ cả căn hộ, hàng kinh doanh" },
-  "XL-CLIMATE": { vi: "Kho điều hòa XL", shortVi: "Kho XL", shortEn: "Extra Large", group: "XL", fits: "Kho doanh nghiệp, hàng cần ổn định nhiệt độ" },
+  "STD-S": { vi: "Kho thường Nhỏ", shortVi: "Kho Nhỏ", en: "Compact Standard Unit", shortEn: "Compact Standard Unit", group: "S", fits: "Thùng đồ cá nhân, tài liệu và nội thất nhỏ" },
+  "STD-M": { vi: "Kho thường Vừa", shortVi: "Kho Vừa", en: "Medium Standard Unit", shortEn: "Medium Standard Unit", group: "M", fits: "Đồ gia đình, thiết bị và hàng kinh doanh" },
+  "STD-L": { vi: "Kho thường Lớn", shortVi: "Kho Lớn", en: "Large Standard Unit", shortEn: "Large Standard Unit", group: "L", fits: "Lô hàng thương mại và hàng xếp pallet" },
+  "FRZ-S": { vi: "Kho đông lạnh Nhỏ", shortVi: "Kho đông lạnh Nhỏ", en: "Compact Freezer Unit", shortEn: "Compact Freezer Unit", group: "S", fits: "Hàng cần bảo quản đông lạnh" },
+  "FRZ-M": { vi: "Kho đông lạnh Vừa", shortVi: "Kho đông lạnh Vừa", en: "Medium Freezer Unit", shortEn: "Medium Freezer Unit", group: "M", fits: "Lô hàng cần bảo quản đông lạnh" },
+  "FRZ-L": { vi: "Kho đông lạnh Lớn", shortVi: "Kho đông lạnh Lớn", en: "Large Freezer Unit", shortEn: "Large Freezer Unit", group: "L", fits: "Lô hàng đông lạnh lớn; cần xác nhận tải trọng" },
+  "MINI-DRY": { vi: "Tủ khô mini", shortVi: "Tủ mini", en: "Mini Dry Locker", shortEn: "Mini Dry Locker", group: "MINI", fits: "Vali, hồ sơ, đồ theo mùa" },
+  "S-DRY": { vi: "Kho khô S", shortVi: "Kho S", en: "Compact Dry Unit", shortEn: "Compact Dry Unit", group: "S", fits: "Đồ một phòng ngủ nhỏ, xe máy, thùng đồ" },
+  "S-SEAFOOD": { vi: "Kho lạnh S", shortVi: "Kho lạnh S", en: "Compact Chilled Unit", shortEn: "Compact Chilled Unit", group: "S", fits: "Hàng thủy hải sản, thực phẩm cần giữ lạnh" },
+  "M-DRY": { vi: "Kho khô M", shortVi: "Kho M", en: "Medium Dry Unit", shortEn: "Medium Dry Unit", group: "M", fits: "Đồ căn hộ 1–2 phòng ngủ, hàng khô" },
+  "M-WARM": { vi: "Kho ấm M", shortVi: "Kho ấm M", en: "Medium Heated Unit", shortEn: "Medium Heated Unit", group: "M", fits: "Đồ gỗ, nhạc cụ, đồ cần tránh ẩm lạnh" },
+  "M-SEAFOOD": { vi: "Kho đông lạnh M", shortVi: "Kho đông lạnh M", en: "Medium Freezer Unit", shortEn: "Medium Freezer Unit", group: "M", fits: "Hải sản, thực phẩm đông lạnh" },
+  "L-WARM": { vi: "Kho ấm L", shortVi: "Kho ấm L", en: "Large Heated Unit", shortEn: "Large Heated Unit", group: "L", fits: "Đồ cả căn hộ, hàng kinh doanh" },
+  "XL-CLIMATE": { vi: "Kho điều hòa XL", shortVi: "Kho XL", en: "XL Climate-Controlled Unit", shortEn: "XL Climate-Controlled Unit", group: "XL", fits: "Kho doanh nghiệp, hàng cần ổn định nhiệt độ" },
 };
 
 export const SIZE_GROUPS = [["S", "Nhỏ · 4 m²"], ["M", "Vừa · 20 m²"], ["L", "Lớn · 120 m²"]];
