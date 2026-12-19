@@ -42,13 +42,6 @@ export const managerCoreService = {
     return res?.data ?? null;
   },
 
-  // STT 14: POST /api/v1/manager/facilities/{facilityId}/units
-  // Khởi tạo ô kho mới tại cơ sở
-  async createUnit(facilityId, payload) {
-    const res = await apiClient.post(`/v1/manager/facilities/${encodeURIComponent(facilityId)}/units`, payload);
-    return res?.data ?? null;
-  },
-
   // STT 15: PUT /api/v1/manager/units/{unitId}
   // Cập nhật thông số kỹ thuật ô kho
   async updateUnit(unitId, payload) {
@@ -56,25 +49,10 @@ export const managerCoreService = {
     return res?.data ?? null;
   },
 
-  // STT 15b: DELETE /api/v1/manager/units/{unitId}
-  // Xóa ô kho khỏi cơ sở
-  async deleteUnit(unitId) {
-    const res = await apiClient.delete(`/v1/manager/units/${encodeURIComponent(unitId)}`);
-    return res?.data ?? null;
-  },
-
   // STT 16: GET /api/v1/manager/facilities/{facilityId}/map-layout
   // Lấy dữ liệu sơ đồ bản đồ kho
   async getMapLayout(facilityId) {
     const res = await apiClient.get(`/v1/manager/facilities/${encodeURIComponent(facilityId)}/map-layout`);
-    return res?.data ?? null;
-  },
-
-  // STT 17: PUT /api/v1/manager/facilities/{facilityId}/map-layout
-  // Cập nhật tọa độ sơ đồ kho
-  async updateMapLayout(facilityId, payloadOrPositions) {
-    const payload = Array.isArray(payloadOrPositions) ? { positions: payloadOrPositions } : payloadOrPositions;
-    const res = await apiClient.put(`/v1/manager/facilities/${encodeURIComponent(facilityId)}/map-layout`, payload);
     return res?.data ?? null;
   },
 

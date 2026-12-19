@@ -14,10 +14,11 @@ const isSessionExpiredRedirect = () => {
 };
 
 export function AuthProvider({ children }) {
-  const expiredOnLoad = isSessionExpiredRedirect();
-  if (expiredOnLoad) {
-    authService.logout();
-  }
+  const [expiredOnLoad] = useState(() => {
+    const expired = isSessionExpiredRedirect();
+    if (expired) authService.logout();
+    return expired;
+  });
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(
     () =>

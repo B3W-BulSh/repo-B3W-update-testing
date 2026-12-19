@@ -111,6 +111,17 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b, gateColor
     const firstBlock = boxes.length;
     const x = (s.colIndex - 1.5) * 12,
       z = (s.rowIndex - 1) * 14 - 1;
+    if (s.empty) {
+      block(x, 0.09, z, 9, 0.16, 9, 0xc5d7cc);
+      const hit = new THREE.Mesh(cube, fanMaterial);
+      hit.scale.set(9, 0.2, 9);
+      hit.position.set(x, 0.1, z);
+      hit.updateMatrixWorld();
+      hit.userData.id = s.unitId;
+      targets.push({ firstBlock, endBlock: boxes.length, hit, bounds: [hit],
+        anchor: new THREE.Vector3(x, 0.5, z), w: 9, d: 9 });
+      continue;
+    }
     const [w, d, h] = types[s.model];
     const cold = s.isCold;
     const frame = cold ? 0x9daebd : 0xc9aa81;
@@ -223,7 +234,7 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b, gateColor
         batch.setColorAt(i, tint);
       }
       batch.instanceColor.needsUpdate = true;
-      target.door.material.color.setScalar(dim ? 0.32 : 1);
+      target.door?.material.color.setScalar(dim ? 0.32 : 1);
     });
     const item = targets.find((t, i) => t.hit.userData.id === id && currentSlots[i].highlightModel !== false);
     outline.visible = !!item;

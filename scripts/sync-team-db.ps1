@@ -119,6 +119,7 @@ IF (SELECT COUNT(*) FROM core.facilities)<>2
     'Migration_Disable_Automatic_Late_Fee.sql',
     'Migration_Add_Refund_Proof_Image_Url.sql',
     'Migration_Staff_Task_Maintenance.sql',
+    'Migration_Warehouse_Archive.sql',
     # Data repairs (#79, #186).
     'Fix_79_Unit_Type_Names.sql',
     'Fix_186_Invoice_Line_Unit_Names.sql',

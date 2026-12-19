@@ -10,7 +10,7 @@ import { siteUrl, crossOriginUrl } from "../config/portals";
 import ProtectedImage from "./ProtectedImage";
 
 export default function AdminTopbar({
-  children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, profilePath = "/account/profile" }) {
+  children, managerView, profile, pageTitle, onToggleMobileSidebar, logout, beforeLogout, profilePath = "/account/profile" }) {
   const { t, lang } = useLanguage();
   const operationsTitle = lang === "vi" ? "Trưởng phòng Vận hành Kinh doanh" : "Business Operations Manager";
   const { key } = useLocation();
@@ -119,6 +119,7 @@ export default function AdminTopbar({
               <button
                 type="button"
                 onClick={() => {
+                  if (beforeLogout?.() === false) return;
                   logout?.();
                   // Signed out: back to the public home page.
                   window.location.assign(crossOriginUrl(siteUrl("/home")));

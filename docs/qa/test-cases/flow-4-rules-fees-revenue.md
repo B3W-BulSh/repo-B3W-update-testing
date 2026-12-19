@@ -1,7 +1,7 @@
 # Test Cases: Flow 4 — Business Rules, Fee Management & Revenue Monitoring
 
 - **Baseline:** `dev` @ `206fe44`; các TC ghi trong `#311` rà lại trên `dev` @ `1cba986` (19/12/2026). Bao gồm (bao gồm `#159` đặt giá theo ngày hiệu lực, `#158` deposit months policy, `#156` renewal policy, `#150` exclusive `valid_to`)
-- **Nguồn:** `docs/SRS.md` (§4.4 `FR-4-01`..`FR-4-13`, `UC-17`..`UC-21`, `BR-FIN-01,03,04`)
+- **Nguồn:** `docs/SRS.md` (§4.4 `FR-4-01`..`FR-4-13`, `FR-4-17`..`FR-4-20`, `UC-37`, `UC-17`..`UC-21`, `BR-FIN-01,03,04`)
 - **Tài khoản mẫu:** `operations@example.test` (BOM), `administrator@example.test` (Admin), `manager.hcm@example.test` (FM), `customer.one@example.test` (mật khẩu `1`)
 
 ---
@@ -25,13 +25,24 @@
 
 ---
 
+### UC-37 · Thiết kế mặt bằng 3D (SRS 1.17)
+
+| ID | Title | Type | Preconditions | Steps | Test data | Expected result | Priority | Actual result | Note | SRS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-F4-13 | Tạo nhanh và giới hạn khu | UI/API | BOM, cơ sở có một khu | Thêm khu, chọn số lượng, tạo nhanh, bỏ khu nháp, Ctrl+Z từng bước. Gửi 3 khu khi lưu và xuất bản. Thử tạo ô qua API Manager ở cơ sở chưa xuất bản khi còn chỗ và sau khi BOM lưu nháp. | 12 vị trí/khu, cơ sở thứ hai có 1 ô ẩn | Khôi phục từng bước, khóa nút thêm sau khu 2, từ chối 3 khu. API tạo ô cũ trả 405, giữ nguyên nháp và các ô cũ. | High | Chưa chạy thủ công | Kiểm tra thêm dữ liệu cũ 25 ô trả 409 khi đọc | FR-4-17 |
+| TC-F4-14 | Tạo nhanh và xóa mềm | UI/API | BOM có 4 vị trí trống | Thử tạo 5 rồi 4 ô, xuất bản, chọn ô mới, hủy rồi xác nhận xóa. Tạo lại và thử xóa ô đã có lịch sử. | Ô mới, ô có đơn đã hủy, revision cũ, FM | Chặn vượt 4. Xóa đúng 1 ô, có audit, ID mới khi tạo lại, không dời ô khác. Chặn lịch sử và revision cũ với 409, FM nhận 403. | High | Chưa chạy thủ công | Kiểm tra cả nháp, tổng diện tích và tiền thuê | FR-4-18, FR-4-20 |
+| TC-F4-15 | Giá còn thiếu | UI/API | BOM có hai phiên, loại chưa có giá tại cơ sở | Thử xuất bản, nhập giá ngoài khung rồi trong khung. Thử ghi từ phiên cũ. | Khung 2.000–2.000.000 đ, thử 1.000 và 5.000 đ/tháng | Chặn xuất bản khi thiếu giá. Chỉ lưu giá hợp lệ, cập nhật doanh thu dự kiến, không ghi đè giá phiên khác. | High | Chưa chạy thủ công | Dùng ngày hiệu lực tại cơ sở | FR-4-19 |
+| TC-F4-16 | Xóa bản nháp | UI/API | BOM có ô đã công bố và thay đổi nháp | Lưu, tải lại, hủy xác nhận xóa, sau đó xác nhận xóa và tải lại. Gửi lại revision cũ. | Một ô mới, discardDraft=true, zones=[] | Hủy giữ nháp. Xác nhận chỉ xóa nháp, giữ giá và ô đã công bố. Phiên cũ nhận 409. | High | Chưa chạy thủ công | Kiểm tra cả hai khu | FR-4-18, FR-4-19 |
+| TC-F4-17 | Đồng bộ sau xuất bản | UI/API | BOM, FM và Staff cùng cơ sở, Admin và khách thuê | Ẩn L-05 trước khi xuất bản, thêm khu 2 rồi hiện lại. Ẩn ô đầu khu 1, lưu nháp, xuất bản thêm ô, hiện lại và xem theo từng vai trò. | L-01 đến L-12, khách được gán khu 2 | Vị trí và mã giữ nguyên trên BOM/FM/Staff. Ô ẩn không cho đặt. Có audit, Admin chỉ đọc, khách chỉ thấy khu được gán. | High | Chưa chạy thủ công | Xóa vật lý ô đã công bố trong DB thử nghiệm để kiểm tra MissingUnit | FR-4-20 |
+
 ### Coverage Note
 
 - **Truy vết yêu cầu:**
   - `FR-4-01`..`FR-4-04` / `UC-17`, `UC-19`, `BR-FIN-03` (`#159`, `#150`): `TC-F4-01`..`TC-F4-06`
   - `FR-4-05`..`FR-4-09` / `UC-18`, `UC-20`, `BR-FIN-01`, `BR-FIN-04` (`#156`, `#158`, `#162`): `TC-F4-07`..`TC-F4-09`
   - `FR-4-10`..`FR-4-13` / `UC-21`: `TC-F4-10`..`TC-F4-12`
+  - `FR-4-17`..`FR-4-20`: `TC-F4-13`..`TC-F4-17`
 - **Gaps & Rủi ro (rà lại trên `dev` @ `1cba986`):**
-  - **Khung giá (`FR-4-03`):** SRS ghi ✅; e2e `frontend/e2e/admin/ops-pricing-ranges.spec.js` kiểm BOM xem khung giá trên `/ops/pricing`. Chưa kiểm lại cách chuẩn bị giá demo 5.000 đ.
+  - **Khung giá (`FR-4-03`):** SRS ghi ✅; e2e `frontend/e2e/admin/ops-pricing-ranges.spec.js` kiểm BOM xem khung giá trên `/ops/pricing`. Chưa kiểm lại cách chuẩn bị giá demo 5.000 đ. Đặt giá nhanh trên mặt bằng dùng khung hiệu lực của loại kho.
   - **Phân tách doanh thu (`FR-4-10`) & miễn phí trễ hạn cấp BOM (`FR-4-12`):** Theo `docs/SRS.md` §4.4, công thức 4 cột doanh thu (thuê, phí, hoàn, cọc đang giữ) và quyền BOM miễn phí trễ hạn toàn hệ thống chưa được xác minh đầy đủ.
   - **Chính sách `move_out`:** Đang bị khóa trong danh sách chính sách áp dụng ở `#156`/`#158`/`#162`.

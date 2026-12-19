@@ -21,6 +21,7 @@ Mục lục duy nhất của tài liệu. Tìm dòng mô tả điều cần bi�
 | Vai trò nào được làm gì | [ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md) |
 | Chuẩn giao diện | [design/HOME_CORE.md](design/HOME_CORE.md) |
 | Sơ đồ kiến trúc tương tác | [architecture/interactive/architecture.md](architecture/interactive/architecture.md) |
+| Xóa mềm ô kho chưa sử dụng | [Migration_Warehouse_Archive.sql](../database/Migration_Warehouse_Archive.sql) |
 | Database local: cài mới, đồng bộ, seed, đặt lại | [database/README.md](../database/README.md) |
 | Chạy frontend, biến môi trường | [frontend/README.md](../frontend/README.md) |
 | Tách site công khai và app (`/home`, `app.`) | [frontend/PORTALS.md](../frontend/PORTALS.md) |

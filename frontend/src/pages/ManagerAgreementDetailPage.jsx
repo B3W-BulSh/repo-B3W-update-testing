@@ -1,31 +1,9 @@
+import RentalContractDialog from "../components/RentalContractDialog";
 import { GoodsSummary } from "../components/BookingGoods";
 import { useLanguage } from "../context/LanguageContext";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  Printer,
-  RefreshCw,
-  Calendar,
-  Clock,
-  User,
-  Phone,
-  Mail,
-  MapPin,
-  Building2,
-  ShieldCheck,
-  AlertTriangle,
-  FileText,
-  Boxes,
-  Receipt,
-  CheckCircle2,
-  AlertCircle,
-  FileCheck,
-  Scale,
-  Flame,
-  Lock,
-  Warehouse,
-} from "lucide-react";
+import { ArrowLeft, Eye, RefreshCw, Clock, User, Building2, Boxes, Receipt } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { formatVnd } from "../lib/utils";
 import { useStorageNames } from "../hooks/useStorageNames";
@@ -92,31 +70,21 @@ export default function ManagerAgreementDetailPage() {
   const hhmm = (value) => String(value || "").slice(0, 5);
   const { id } = useParams();
   const navigate = useNavigate();
-  const [agreement, setAgreement] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadDetail = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError("");
-    try {
-      const data = await managerService.getAgreementDetail(id);
-      setAgreement(data);
-    } catch (err) {
-      setError(err?.message || t("fm.could_not_load_the_rental_agreement"));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  const [showContract, setShowContract] = useState(false);
+  const loading = result?.id !== id || result?.attempt !== attempt;
+  const agreement = result?.agreement;
+  const error = result?.error;
 
   useEffect(() => {
-    loadDetail();
-  }, [loadDetail]);
-
-  const handlePrint = () => {
-    window.print();
-  };
+    let active = true;
+    managerService.getAgreementDetail(id).then(
+      data => { if (active) setResult({ id, attempt, agreement: data }); },
+      err => { if (active) setResult({ id, attempt, error: err?.message }); },
+    );
+    return () => { active = false; };
+  }, [id, attempt]);
 
   if (loading) {
     return (
@@ -151,34 +119,9 @@ export default function ManagerAgreementDetailPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
-      {/* Print Specific CSS */}
-      <style>{`
-        @media print {
-          body {
-            background: #ffffff !important;
-            color: #0f172a !important;
-            font-size: 11pt !important;
-          }
-          nav, aside, header, footer, .screen-only {
-            display: none !important;
-          }
-          .contract-document-wrapper {
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-          }
-          .page-break-inside-avoid {
-            break-inside: avoid !important;
-            page-break-inside: avoid !important;
-          }
-        }
-      `}</style>
 
       {/* Top Action Bar (Screen Only) */}
-      <div className="screen-only flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
           <Link
             to="/manager/agreements"
@@ -210,7 +153,7 @@ export default function ManagerAgreementDetailPage() {
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={loadDetail}
+            onClick={() => setAttempt(n => n + 1)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-xs"
           >
             <RefreshCw size={14} />
@@ -219,57 +162,22 @@ export default function ManagerAgreementDetailPage() {
 
           <button
             type="button"
-            onClick={handlePrint}
+            onClick={() => setShowContract(true)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
           >
-            <Printer size={15} />
-            <span>{t("fm.print_agreement_export_pdf")}</span>
+            <Eye size={15} />
+            <span>{lang === "vi" ? "Xem hợp đồng" : "View agreement"}</span>
           </button>
         </div>
       </div>
 
-      {/* Official Paper Contract Layout */}
-      <div className="contract-document-wrapper rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm text-slate-900 space-y-8">
-        {/* Formal Header: Nation Motto & Storage System Header */}
-        <header className="border-b-2 border-slate-900 pb-6 page-break-inside-avoid">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-            <div>
-              <div className="flex items-center gap-2 font-black tracking-wider text-slate-900 text-sm">
-                <Warehouse className="text-blue-600" size={20} />
-                <span>GOBOX SELF STORAGE SYSTEM</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {t("fm.smart_storage_and_automated_management_24_7")}
-              </p>
-              <p className="text-[11px] text-slate-500">
-              </p>
-            </div>
-
-            <div className="text-left sm:text-right">
-              <p className="font-bold uppercase tracking-wider text-slate-800 text-[11px]">
-                {t("fm.socialist_republic_of_vietnam")}
-              </p>
-              <p className="text-[11px] font-semibold italic text-slate-600">
-                {t("fm.independence_freedom_happiness")}
-              </p>
-              <div className="mt-1 font-mono text-[11px] text-slate-500">
-                {t("fm.agreement_id")} <strong className="text-slate-900 font-bold">{agreement.agreementNo || agreement.id}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 text-center">
-            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-slate-900">
-              {t("fm.personal_storage_unit_rental_agreement")}
-            </h2>
-            <p className="text-xs text-slate-500 mt-1 italic">
-              {t("fm.no")} <span className="font-mono font-bold text-slate-700">{agreement.agreementNo || agreement.id}</span> {t("fm.under_the_civil_code_and_gobox_self_storage_operati")}
-            </p>
-          </div>
-        </header>
-
+      {showContract && <RentalContractDialog rental={agreement} approved
+        storedDetail={{ ...agreement, depositSnapshot: agreement.depositAmount }}
+        onClose={() => setShowContract(false)} />}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-8">
+        <h2>{lang === "vi" ? "Thông tin vận hành hiện tại" : "Current operational details"}</h2>
         {/* 1. Mốc thời gian & Ngày giờ chi tiết (Milestones & Timestamps) */}
-        <section className="page-break-inside-avoid">
+        <section>
           <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <Clock size={16} className="text-blue-600" />
             <span>{t("fm.agreement_dates_and_term")}</span>
@@ -323,12 +231,12 @@ export default function ManagerAgreementDetailPage() {
         <GoodsSummary categories={agreement.goodsCategories} description={agreement.goodsDescription} />
 
         {/* 2. Điều I: Thông tin các bên ký kết (Hai bên tham gia hợp đồng) */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               01
             </span>
-            <span>{t("fm.article_1_parties_to_the_agreement")}</span>
+            <span>{lang === "vi" ? "Các bên" : "Parties"}</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -414,12 +322,12 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 3. Điều II: Quy cách Ô kho thuê & Thông số kỹ thuật */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               02
             </span>
-            <span>{t("fm.article_2_unit_specifications_and_location")}</span>
+            <span>{lang === "vi" ? "Ô kho" : "Unit"}</span>
           </h3>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-slate-50/70 p-4 rounded-xl border border-slate-100 text-xs">
@@ -470,12 +378,12 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 4. Điều III: Điều khoản tài chính, Tiền cọc & Lịch sử hóa đơn */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               03
             </span>
-            <span>{t("fm.article_3_rent_security_deposit_and_payment_obligati")}</span>
+            <span>{lang === "vi" ? "Tài chính" : "Finances"}</span>
           </h3>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -568,12 +476,12 @@ export default function ManagerAgreementDetailPage() {
         </section>
 
         {/* 5. Điều IV: Danh mục hàng hóa ký gửi & Tài sản lưu kho */}
-        <section className="page-break-inside-avoid space-y-3">
+        <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
               04
             </span>
-            <span>{t("fm.article_4_declared_property_and_stored_goods")}</span>
+            <span>{lang === "vi" ? "Hàng hóa" : "Goods"}</span>
           </h3>
 
           <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white">
@@ -629,155 +537,6 @@ export default function ManagerAgreementDetailPage() {
                 </table>
               </div>
             )}
-          </div>
-        </section>
-
-        {/* 6. Điều V: Nội quy cơ sở kho & Quy định an toàn PCCC (CRITICAL REQUIREMENTS) */}
-        <section className="page-break-inside-avoid space-y-3">
-          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 font-extrabold text-[11px]">
-              05
-            </span>
-            <span>{t("fm.article_5_facility_rules_and_fire_safety")}</span>
-          </h3>
-
-          <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs leading-relaxed">
-            <div className="flex items-center gap-2 font-bold text-rose-900 text-xs">
-              <Flame size={16} className="text-rose-600" />
-              <span>{t("fm.5_1_the_following_items_are_strictly_prohibited_in_s")}</span>
-            </div>
-
-            <ul className="list-disc pl-5 space-y-1 text-slate-700 text-[11px]">
-              <li>
-                <strong className="text-rose-800">{t("fm.flammable_or_explosive_materials")}</strong> {t("fm.petrol_oil_gas_cylinders_industrial_alcohol_corrosiv")}
-              </li>
-              <li>
-                <strong className="text-rose-800">{t("fm.weapons_and_prohibited_materials")}</strong> {t("fm.firearms_ammunition_military_weapons_and_restricted")}
-              </li>
-              <li>
-                <strong className="text-rose-800">{t("fm.living_organisms_and_perishable_food")}</strong> {t("fm.live_animals_insects_and_perishable_food_that_may_ha")}
-              </li>
-              <li>
-                <strong className="text-rose-800">{t("fm.illegal_goods")}</strong> {t("fm.smuggled_counterfeit_or_banned_goods_narcotics_stimu")}
-              </li>
-              <li>
-                <strong className="text-rose-800">{t("fm.special_assets")}</strong> {t("fm.large_amounts_of_cash_gold_silver_or_precious_metals")}
-              </li>
-            </ul>
-
-            <div className="border-t border-rose-200/70 pt-2.5 flex items-center gap-2 font-bold text-slate-900 text-xs">
-              <ShieldCheck size={16} className="text-blue-600" />
-              <span>{t("fm.5_2_security_and_fire_safety_rules")}</span>
-            </div>
-
-            <ul className="list-disc pl-5 space-y-1 text-slate-700 text-[11px]">
-              <li>{t("fm.smoking_heat_sources_open_flames_and_unauthorised_el")}</li>
-              <li>{t("fm.party_b_must_safeguard_their_pin_access_card_and_key")}</li>
-              <li>{t("fm.keep_shared_aisles_unit_entrances_and_emergency_exit")}</li>
-              <li>{t("fm.do_not_use_the_unit_as_a_residence_overnight_accommo")}</li>
-            </ul>
-          </div>
-        </section>
-
-        {/* 7. Điều VI, VII, VIII: Quyền & Nghĩa vụ, Xử lý vi phạm */}
-        <section className="page-break-inside-avoid space-y-4 text-xs leading-relaxed text-slate-700">
-          <div className="space-y-2">
-            <h4 className="font-bold text-slate-900 uppercase text-xs flex items-center gap-1.5">
-              <Scale size={15} className="text-blue-600" />
-              <span>{t("fm.article_6_rights_and_obligations")}</span>
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1.5">
-                <span className="font-bold text-blue-800 text-[11px] block">{t("fm.6_1_party_a_gobox_self_storage")}</span>
-                <p className="text-[11px] text-slate-600">
-                  {t("fm.maintain_the_premises_lighting_round_the_clock_surv")}<br />
-                  {t("fm.provide_access_during_posted_operating_hours")}<br />
-                  {t("fm.may_open_and_inspect_the_unit_in_emergencies_includ")}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1.5">
-                <span className="font-bold text-emerald-800 text-[11px] block">{t("fm.6_2_party_b_customer")}</span>
-                <p className="text-[11px] text-slate-600">
-                  {t("fm.use_the_unit_for_its_intended_purpose_and_comply_wi")}<br />
-                  {t("fm.pay_rent_by_the_due_date_on_each_monthly_invoice")}<br />
-                  {t("fm.safeguard_stored_property_and_compensate_party_a_fo")}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-1.5">
-            <h4 className="font-bold text-slate-900 uppercase text-xs flex items-center gap-1.5">
-              <AlertTriangle size={15} className="text-amber-600" />
-              <span>{t("fm.article_7_overdue_payments_and_disposal_of_property")}</span>
-            </h4>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              {t("fm.if_rent_remains_unpaid")} <strong>{t("fm.one_day")}</strong> {t("fm.after_the_due_date_access_will_be_suspended_until_th")}<br />
-              {t("fm.if_payment_is_overdue_by_more_than")} <strong>{t("fm.30_days")}</strong>{t("fm.party_a_may_terminate_the_agreement_apply_the_full")}<br />
-              {t("fm.after_at_least_15_days_notice_by_letter_email_or_ph")}
-            </p>
-          </div>
-        </section>
-
-        {/* 8. Xác nhận ký kết điện tử hai bên (Digital Signatures) */}
-        <section className="page-break-inside-avoid border-t-2 border-slate-900 pt-6">
-          <div className="grid grid-cols-2 gap-8 text-center text-xs">
-            {/* Bên A */}
-            <div className="space-y-12">
-              <div>
-                <p className="font-bold uppercase tracking-wider text-slate-900">
-                  {t("fm.storage_provider_party_a")}
-                </p>
-                <p className="text-[11px] text-slate-500 italic">
-                  {t("fm.signature_electronic_seal_and_system_confirmation")}
-                </p>
-              </div>
-
-              {agreement.signedAt && <div className="inline-block rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-2.5 text-blue-900">
-                <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-blue-800">
-                  <CheckCircle2 size={16} className="text-blue-600" />
-                  <span>{t("fm.signed_electronically_by_gobox")}</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-1">
-                  {t("fm.time")} {formatDateTime(agreement.createdAt)}
-                </div>
-              </div>}
-
-              <p className="font-bold text-slate-800">
-                {t("fm.gobox_facility_management")}
-              </p>
-            </div>
-
-            {/* Bên B */}
-            <div className="space-y-12">
-              <div>
-                <p className="font-bold uppercase tracking-wider text-slate-900">
-                  {t("fm.tenant_party_b")}
-                </p>
-                <p className="text-[11px] text-slate-500 italic">
-                  {t("fm.customer_signature_or_electronic_verification")}
-                </p>
-              </div>
-
-              {agreement.signedAt && <div className="inline-block rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-emerald-900">
-                <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-emerald-800">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                  <span>{t("fm.electronic_account_verification")}</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-1">
-                  {t("fm.time")} {formatDateTime(agreement.signedAt)}
-                </div>
-              </div>}
-
-              <p className="font-bold text-slate-800">
-                {agreement.customerName || t("fm.customer")}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-8 border-t border-slate-100 pt-3 text-center text-[10px] text-slate-400 italic">
-            {t("fm.this_agreement_is_stored_electronically_in_gobox_sel")}
           </div>
         </section>
       </div>

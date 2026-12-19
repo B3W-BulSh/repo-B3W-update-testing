@@ -227,7 +227,7 @@ Thiếu `backend/SelfStorageSystem/appsettings.json` thì một số test HTTP f
 ```powershell
 cd frontend
 npm ci
-npm run dev        # cổng mặc định 5174 (vite.config.js)
+npm run dev        # cổng mặc định 5173 (vite.config.js)
 ```
 
 - Đăng nhập Google chỉ chạy trên origin đã khai báo (`http://localhost:5173`): `npm run dev -- --port 5173`.

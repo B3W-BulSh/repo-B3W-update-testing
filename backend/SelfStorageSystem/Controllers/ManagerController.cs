@@ -34,6 +34,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách ô kho chi tiết kỹ thuật tại cơ sở.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/units")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/units")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerStorageUnitDto>>), StatusCodes.Status200OK)]
@@ -56,28 +57,9 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Thêm mới ô kho vào hệ thống.
-    /// </summary>
-    [HttpPost("facilities/{facilityId:long}/units")]
-    [HttpPost("~/api/v1/manager/facilities/{facilityId:long}/units")]
-    [ProducesResponseType(typeof(ApiResponse<ManagerStorageUnitDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CreateUnit(
-        [FromRoute] long facilityId,
-        [FromBody] ManagerCreateStorageUnitRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _managerService.CreateUnitAsync(
-            facilityId, request, userId, isSystemAdmin, cancellationToken);
-
-        return Ok(ApiResponse<ManagerStorageUnitDto>.Ok(result, "Storage unit created successfully."));
-    }
-
-    /// <summary>
     /// Cập nhật ảnh, ghi chú, người phụ trách lượt thuê hoặc trạng thái vận hành của ô kho.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPut("units/{unitId:long}")]
     [HttpPut("~/api/v1/manager/units/{unitId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ManagerStorageUnitDto>), StatusCodes.Status200OK)]
@@ -95,25 +77,7 @@ public class ManagerController : ControllerBase
         return Ok(ApiResponse<ManagerStorageUnitDto>.Ok(result, "Storage unit updated successfully."));
     }
 
-    /// <summary>
-    /// Xóa ô kho khỏi hệ thống.
-    /// </summary>
-    [HttpDelete("units/{unitId:long}")]
-    [HttpDelete("~/api/v1/manager/units/{unitId:long}")]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteUnit(
-        [FromRoute] long unitId,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        await _managerService.DeleteUnitAsync(unitId, userId, isSystemAdmin, cancellationToken);
-        return Ok(ApiResponse<object>.Ok(new { unitId }, "Storage unit deleted successfully."));
-    }
-
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/map-layout")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/map-layout")]
     [ProducesResponseType(typeof(ApiResponse<ManagerMapLayoutDto>), StatusCodes.Status200OK)]
@@ -131,28 +95,9 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Cập nhật tọa độ sơ đồ bản đồ kho.
-    /// </summary>
-    [HttpPut("facilities/{facilityId:long}/map-layout")]
-    [HttpPut("~/api/v1/manager/facilities/{facilityId:long}/map-layout")]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateMapLayout(
-        [FromRoute] long facilityId,
-        [FromBody] ManagerUpdateMapLayoutRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var updatedCount = await _managerService.UpdateMapLayoutAsync(
-            facilityId, request, userId, isSystemAdmin, cancellationToken);
-
-        return Ok(ApiResponse<object>.Ok(new { updatedCount }, "Facility map layout updated successfully."));
-    }
-
-    /// <summary>
     /// Danh sách yêu cầu đổi kho của khách hàng.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/transfer-requests")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/transfer-requests")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerTransferRequestDto>>), StatusCodes.Status200OK)]
@@ -172,6 +117,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Phê duyệt hoặc từ chối yêu cầu chuyển kho.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPut("transfer-requests/{id:long}/decide")]
     [HttpPut("~/api/v1/manager/transfer-requests/{id:long}/decide")]
     [ProducesResponseType(typeof(ApiResponse<ManagerTransferRequestDto>), StatusCodes.Status200OK)]
@@ -198,6 +144,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách nhân sự phụ trách thuộc điểm kho (Facility Staff).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/staff")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/staff")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerFacilityStaffDto>>), StatusCodes.Status200OK)]
@@ -217,6 +164,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager chủ động giao task/nhiệm vụ cho Staff.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("facilities/{facilityId:long}/staff-tasks")]
     [HttpPost("~/api/v1/manager/facilities/{facilityId:long}/staff-tasks")]
     [HttpPost("facilities/{facilityId:long}/tickets")]
@@ -237,6 +185,7 @@ public class ManagerController : ControllerBase
     }
 
     // ==========================================
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("facilities/{facilityId:long}/staff-tasks/{taskId:long}/cancel")]
     [HttpPost("~/api/v1/manager/facilities/{facilityId:long}/staff-tasks/{taskId:long}/cancel")]
     public async Task<IActionResult> CancelStaffTask(long facilityId, long taskId,
@@ -255,6 +204,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách phụ phí hư hỏng chờ ban quản lý duyệt.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/charge-proposals")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/charge-proposals")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerChargeProposalDto>>), StatusCodes.Status200OK)]
@@ -274,6 +224,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Phê duyệt phụ phí hư hỏng & tự động xuất hóa đơn (invoices).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPut("charge-proposals/{id:long}/decide")]
     [HttpPut("~/api/v1/manager/charge-proposals/{id:long}/decide")]
     [ProducesResponseType(typeof(ApiResponse<ManagerChargeProposalDecisionDto>), StatusCodes.Status200OK)]
@@ -294,6 +245,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách yêu cầu hoàn cọc trả kho chờ duyệt.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/refund-approvals")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/refund-approvals")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerRefundApprovalDto>>), StatusCodes.Status200OK)]
@@ -313,6 +265,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Phê duyệt hoàn cọc theo công thức: Cọc - Hư hại - Phạt quá hạn.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPut("refund-approvals/{id:long}/decide")]
     [HttpPut("~/api/v1/manager/refund-approvals/{id:long}/decide")]
     [ProducesResponseType(typeof(ApiResponse<ManagerRefundDecisionDto>), StatusCodes.Status200OK)]
@@ -337,6 +290,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// #62: danh sách đơn đặt kho của cơ sở, mọi trạng thái (kể cả đơn đang chờ thanh toán).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/reservations")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/reservations")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerReservationSummaryDto>>), StatusCodes.Status200OK)]
@@ -375,7 +329,7 @@ public class ManagerController : ControllerBase
         [FromQuery] int pageSize = AdminConstants.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         var result = await _managerService.GetAgreementsAsync(
@@ -394,7 +348,7 @@ public class ManagerController : ControllerBase
         [FromRoute] long agreementId,
         CancellationToken cancellationToken = default)
     {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         var result = await _managerService.GetAgreementDetailAsync(
@@ -406,6 +360,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Chuyển đổi trực tiếp khách hàng sang ô kho khác (cùng cơ sở/tương đương) do sự cố hỏng hóc hoặc bảo trì mà không cần khách hàng tạo transfer-request.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("agreements/{agreementId:long}/reassign-unit")]
     [ProducesResponseType(typeof(ApiResponse<ManagerReassignUnitResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -430,6 +385,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Hủy hợp đồng và hoàn tiền 100% khi kho gặp sự cố nặng và cơ sở hết sạch kho thay thế.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("agreements/{agreementId:long}/emergency-cancel-refund")]
     [ProducesResponseType(typeof(ApiResponse<ManagerEmergencyCancelRefundResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -451,6 +407,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách kho quá hạn > 30 ngày (delinquency_cases).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("facilities/{facilityId:long}/delinquent-cases")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/delinquent-cases")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerDelinquencyCaseDto>>), StatusCodes.Status200OK)]
@@ -470,6 +427,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Ghi nhận niêm phong / xử lý tài sản theo quy tắc nghiệp vụ BR-REN-04.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("delinquent-cases/{id:long}/actions")]
     [HttpPost("~/api/v1/manager/delinquent-cases/{id:long}/actions")]
     [ProducesResponseType(typeof(ApiResponse<ManagerDelinquencyActionDto>), StatusCodes.Status200OK)]
@@ -501,18 +459,29 @@ public class ManagerController : ControllerBase
         [FromRoute] long facilityId,
         CancellationToken cancellationToken = default)
     {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         var result = await _managerService.GetFacilityDashboardAsync(
             facilityId, userId, isSystemAdmin, cancellationToken);
 
+        // Cross-facility reporting permits totals, not the facility's task queue.
+        if (isSystemAdmin)
+        {
+            var assignedManager = User.IsInRole(RoleConstants.FacilityManager) &&
+                (await _managerService.GetMyFacilitiesAsync(userId, false, cancellationToken))
+                    .Any(facility => facility.Id == facilityId);
+            if (!assignedManager)
+                result.DailySchedule.WorkItems = [];
+        }
+
         return Ok(ApiResponse<ManagerFacilityDashboardDto>.Ok(result, "Retrieved facility dashboard successfully."));
     }
 
     /// <summary>
-    /// Danh sách cơ sở mà Manager hiện tại được phân công quản lý (hoặc toàn bộ nếu là Admin).
+    /// Danh sách cơ sở mà Manager hiện tại được phân công quản lý.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("my-facilities")]
     [HttpGet("~/api/v1/manager/my-facilities")]
     [HttpGet("facilities")]
@@ -545,10 +514,12 @@ public class ManagerController : ControllerBase
         [FromQuery] OperationsRateQueryParameters query,
         CancellationToken cancellationToken)
     {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         var targetFacilityId = facilityId ?? query.FacilityId;
+        if (!targetFacilityId.HasValue && !isSystemAdmin)
+            return Forbid();
         if (targetFacilityId.HasValue)
         {
             await _managerService.ValidateFacilityAccessAsync(targetFacilityId.Value, userId, isSystemAdmin, cancellationToken);
@@ -621,7 +592,7 @@ public class ManagerController : ControllerBase
         [FromBody] BulkUpsertRatesRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetCurrentUser(out var userId, out var hasGlobalAccess))
+        if (!TryGetCurrentUser(out var userId, out var hasGlobalAccess, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         if (facilityId.HasValue && facilityId.Value > 0)
@@ -665,7 +636,7 @@ public class ManagerController : ControllerBase
         [FromBody] OperationsUpsertFeeRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin, allowBusinessScope: true))
             return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
 
         if (!isSystemAdmin)
@@ -743,14 +714,10 @@ public class ManagerController : ControllerBase
     // HELPER
     // ==========================================
 
-    private bool TryGetCurrentUser(out long userId, out bool isSystemAdmin)
+    // A second role never broadens the facility scope of an operational FM action.
+    private bool TryGetCurrentUser(out long userId, out bool isSystemAdmin, bool allowBusinessScope = false)
     {
-        isSystemAdmin = User.IsInRole(RoleConstants.SystemAdministrator) ||
-                        User.IsInRole("system_administrator") ||
-                        User.IsInRole("admin") ||
-                        User.IsInRole(RoleConstants.BusinessOperationsManager) ||
-                        User.IsInRole("BusinessOperationsManager") ||
-                        User.IsInRole("business_operations_manager");
+        isSystemAdmin = allowBusinessScope && User.IsInRole(RoleConstants.BusinessOperationsManager);
         userId = 0;
         var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return !string.IsNullOrEmpty(claim) && long.TryParse(claim, out userId);
@@ -763,6 +730,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách nhân viên (Staff) thuộc cơ sở của Manager phụ trách.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("staffs")]
     [HttpGet("~/api/v1/manager/staffs")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerStaffItemDto>>), StatusCodes.Status200OK)]
@@ -783,6 +751,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager tạo mới tài khoản Staff tại cơ sở mình quản lý.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("staffs")]
     [HttpPost("~/api/v1/manager/staffs")]
     [ProducesResponseType(typeof(ApiResponse<ManagerStaffItemDto>), StatusCodes.Status201Created)]
@@ -800,6 +769,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager cập nhật thông tin nhân viên tại cơ sở.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPut("staffs/{staffUserId:long}")]
     [HttpPut("~/api/v1/manager/staffs/{staffUserId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ManagerStaffItemDto>), StatusCodes.Status200OK)]
@@ -818,6 +788,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager bật/tắt trạng thái hoạt động (Active/Inactive) của nhân viên tại cơ sở.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPatch("staffs/{staffUserId:long}/status")]
     [HttpPatch("~/api/v1/manager/staffs/{staffUserId:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<ManagerStaffItemDto>), StatusCodes.Status200OK)]
@@ -836,6 +807,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách khách hàng đang có hợp đồng hoặc đặt chỗ tại cơ sở của Manager.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("customers")]
     [HttpGet("~/api/v1/manager/customers")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerCustomerItemDto>>), StatusCodes.Status200OK)]
@@ -860,6 +832,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Hàng đợi Ticket sự cố cơ sở gửi về cho Manager.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("tickets")]
     [HttpGet("~/api/v1/manager/tickets")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerTicketDetailDto>>), StatusCodes.Status200OK)]
@@ -881,6 +854,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager tạo ticket sự cố/hỗ trợ mới tại cơ sở và tùy chọn giao việc ngay cho Staff.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("tickets")]
     [HttpPost("~/api/v1/manager/tickets")]
     [ProducesResponseType(typeof(ApiResponse<ManagerTicketDetailDto>), StatusCodes.Status200OK)]
@@ -898,6 +872,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager phân công nhân viên xử lý Ticket sự cố.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("tickets/{ticketId:long}/assign-staff")]
     [HttpPost("~/api/v1/manager/tickets/{ticketId:long}/assign-staff")]
     [ProducesResponseType(typeof(ApiResponse<ManagerTicketDetailDto>), StatusCodes.Status200OK)]
@@ -916,6 +891,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Gửi phản hồi hoặc ghi chú nội bộ của quản lý.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("~/api/v1/manager/tickets/{ticketId:long}/messages")]
     public async Task<IActionResult> AddTicketMessage(
         long ticketId, [FromBody] AddStaffTicketMessageRequest request, CancellationToken cancellationToken)
@@ -927,6 +903,7 @@ public class ManagerController : ControllerBase
         return Ok(ApiResponse<object>.Ok(new { id }, "Message sent."));
     }
 
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("tickets/{ticketId:long}/messages")]
     [HttpGet("~/api/v1/manager/tickets/{ticketId:long}/messages")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<StaffTicketMessageDto>>), StatusCodes.Status200OK)]
@@ -944,6 +921,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Lấy danh sách đề xuất phụ phí của một ticket cụ thể cho Manager duyệt.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("tickets/{ticketId:long}/charge-proposals")]
     [HttpGet("~/api/v1/manager/tickets/{ticketId:long}/charge-proposals")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerChargeProposalDto>>), StatusCodes.Status200OK)]
@@ -961,6 +939,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager đóng Ticket sự cố sau khi đã xử lý xong (Resolved -> Closed).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("tickets/{ticketId:long}/close")]
     [HttpPost("~/api/v1/manager/tickets/{ticketId:long}/close")]
     [ProducesResponseType(typeof(ApiResponse<ManagerTicketDetailDto>), StatusCodes.Status200OK)]
@@ -982,6 +961,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách hợp đồng sắp hết hạn hoặc có yêu cầu trả kho chờ Manager phân công nghiệm thu.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("agreements/expiring-cases")]
     [HttpGet("~/api/v1/manager/agreements/expiring-cases")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerAgreementDetailDto>>), StatusCodes.Status200OK)]
@@ -999,6 +979,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Manager phân công nhân viên kiểm tra nghiệm thu trả kho.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("agreements/{agreementId:long}/assign-inspection")]
     [ProducesResponseType(typeof(ApiResponse<ManagerInspectionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> AssignMoveOutInspection(
@@ -1021,6 +1002,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Danh sách các khoản hoàn cọc tại cơ sở (bao gồm thông tin ngân hàng của khách và trạng thái chuyển khoản).
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpGet("refunds")]
     [HttpGet("~/api/v1/manager/refunds")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerRefundItemDto>>), StatusCodes.Status200OK)]
@@ -1042,6 +1024,7 @@ public class ManagerController : ControllerBase
     /// <summary>
     /// Facility Manager trực tiếp xác nhận đã chuyển khoản ngân hàng hoàn cọc cho khách ngoài đời thực.
     /// </summary>
+    [Authorize(Roles = RoleConstants.FacilityManager)]
     [HttpPost("refunds/{refundId:long}/process-payout")]
     [HttpPost("~/api/v1/manager/refunds/{refundId:long}/process-payout")]
     [HttpPost("refund-approvals/{refundId:long}/payout")]

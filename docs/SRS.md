@@ -6,7 +6,7 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.15 |
+| Document version | 1.20 |
 | Date | 19/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `dev` of the monorepo (commit `1cba986`) |
@@ -31,6 +31,11 @@
 | 1.13 | 18/12/2026 | Added original agreement snapshots and historical extracts (FR-1-16a). Clarified damage liability, settlement evidence, payment deadline and civil remedies in booking section 7 and rental agreement Article 10 (FR-3-13a). |
 | 1.14 | 18/12/2026 | FR-1-16b and FR-1-16c. Added pre-payment agreement review, pricing confirmation, protection details and shared bilingual clauses. FR-4-08 and BR-REN-02 clarify zero fees without an applicable rule and remove the separate SQL surcharge. |
 | 1.15 | 19/12/2026 | #298. Updated Baseline code, FR 4.4–4.6 status, section 9 NFRs (`NFR-04`, `NFR-20`, `NFR-24`) and section 11 traceability against `dev` (`1cba986`). |
+| 1.16 | 19/12/2026 | Defined portal access, facility scope for mixed roles, BOM policy operations and Admin oversight (FR-8-04, section 10). |
+| 1.17 | 19/12/2026 | FR-4-17–20. BOM designs and publishes warehouse zones. Updated the shared map rules and role matrix. |
+| 1.18 | 19/12/2026 | Bind expired redirects to the account, share the archived contract across portals, add layout undo, discard and quick rates. Limit each facility to two zones. |
+| 1.19 | 19/12/2026 | FR-4-17, FR-5-02. Restrict layout changes and capacity expansion to BOM. Retire FM inventory and layout write endpoints. |
+| 1.20 | 19/12/2026 | FR-4-17–20 and FR-5-02. Quantity generation only, BOM archive of unused units, conflict recovery. |
 
 ---
 
@@ -73,7 +78,7 @@ The system lets a self-storage company with several facilities:
 - Automatic bank payouts for refunds. Refunds are recorded and paid out manually (bank transfer or cash at the counter).
 - Delivery/moving services and accounting/ERP export.
 - Integration with a real insurance company. Goods insurance (BR-INS-01) is a GoBox cover plan: GoBox pays approved compensation from its own funds. Recovery of money from an insurer is not handled by the system.
-- Sharing a unit with other people (authorized members). This feature was deliberately removed.
+- Sharing a unit with other people (authorized members). This feature was deliberately removed from scope. The legacy authorized_access_members table and GET/POST/DELETE authorized-members routes still exist in the backend. They are not part of the supported customer workflow.
 
 ### 1.3 Definitions and abbreviations
 
@@ -132,7 +137,7 @@ flowchart LR
 | Facility Staff | Assigned facility | Run daily operations at the counter and in the aisles | Trained employee; uses a phone/tablet with a camera |
 | Facility Manager | Assigned facility(ies) | Run one facility: units, contracts, staff, approvals | Trained employee |
 | Business Operations Manager | All facilities | Set company policies and fees, monitor business performance | Business user, uses reports |
-| System Administrator | Whole system (technical) | Manage accounts, roles, permissions, audit | Technical user |
+| System Administrator | Whole system (technical) | Manage accounts, roles, permissions and audit. Review business reports and configuration | Technical user |
 
 ### 2.3 Operating environment
 - Client: current Chrome, Edge, Safari or Firefox on desktop and mobile. Camera access is needed for staff QR scanning.
@@ -226,6 +231,7 @@ flowchart LR
 | UC-34 | Manage user accounts (create, lock/unlock) | System Admin | — | Must |
 | UC-35 | Assign roles and facility access | System Admin | — | Must |
 | UC-36 | View login history and audit logs | System Admin | — | Must |
+| UC-37 | Design, save and publish facility zones | Business Operations Manager | 4 | Must |
 
 ---
 
@@ -240,6 +246,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-C-01 | The system shall let a visitor register as a Storage Customer with email and password, confirmed by an email OTP. |
 | FR-C-02 | The system shall let users log in with email/password or Google Sign-In and issue a JWT. |
 | FR-C-03 | The system shall show each user only the menus and data allowed by their role and assigned facility ([section 10](#10-permission-matrix)). |
+| FR-C-03a | On session expiry, resume a permitted return path only for the same account in the same tab. For a different or unknown account, use its default dashboard. Ordinary direct links remain role-checked. |
 | FR-C-04 | The system shall let users reset a forgotten password through email. |
 | FR-C-05 | The system shall send in-app real-time notifications (SignalR) and emails for important events: payment received, reservation expiring, check-in confirmed, renewal due, overdue, ticket updated. |
 | FR-C-06 | The system shall let users view and update their own profile. Customers also store phone number, address and identity document information. |
@@ -269,7 +276,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-1-01 | The system shall list active facilities with address, opening hours, photos and a summary of available units. |
 | FR-1-02 | The system shall let the customer filter units by facility, unit type, size (width × length × height, m²) and price range. |
 | FR-1-03 | The system shall show, for each unit type at a facility, the monthly rent, deposit, booking fee and the number of available units for the chosen start date and period. |
-| FR-1-04 | In My Units, the customer shall open the location map for their own agreement. The map shall highlight their assigned unit, support focus and zoom, and show the shared layout defined in FR-5-04. Other units shall reveal no tenant, contract, staff or status information. If the unit is unassigned, missing from the map or the facility has a listed count other than 12, show the applicable explanation without inventing units. |
+| FR-1-04 | In My Units, the customer shall open the location map for their own agreement. The map shall highlight their assigned unit, support focus and zoom, and show the shared layout defined in FR-5-04. Other units shall reveal no tenant, contract, staff or status information. Render the assigned zone only. Leave unused positions empty. If the unit is unassigned, missing or part of a legacy facility without a published plan and without exactly 12 listed units, show the applicable explanation without inventing units. |
 | FR-1-05 | The customer shall create a reservation by choosing facility, unit type (or a specific available unit), start date (at most `max_advance_booking_days` from today in the facility timezone, default 30 days) and rental period in months (BR-RSV-02). Future-dated allocations shall not block availability today. |
 | FR-1-06 | The system shall calculate and show the quote before confirmation: rent for the first period, deposit, booking fee, discount (promotion code), tax and total (BR-FIN-01, BR-FIN-04). |
 | FR-1-07 | On confirmation the system shall create the reservation in status `awaiting_deposit`, create an `open` invoice, and hold the unit for 15 minutes (BR-RSV-01). |
@@ -295,6 +302,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-1-16a | At booking, record the accepted bilingual wording, release, applicable policy and offered protection prices on the server. Reject stale versions or prices and require renewed confirmation. On agreement creation, freeze those terms with the original parties, unit, location, rent, initial deposit, term and Vietnam signing date. Only the owning customer can retrieve this copy via rental detail. Reprinting after a profile edit, handover, transfer, renewal, charge or policy change shall preserve the original. Changes require separate records. Where no acceptance was archived, show a clearly labelled historical extract using known original fields only. Never impute today's clauses or signature date. | Contract snapshot v1 |
 | FR-1-16b | Before creating a new reservation or requesting a payment QR, show the customer the 14-article agreement in the same printable layout, explicitly marked as an unsigned preview. Show the booking contact, facility, requested type, dates, base rent, original deposit, first payment, selected protection, declared value, coverage limit, term premium and indicative daily late rent fee for that facility at quotation. The agreement number, exact unit and signing date remain pending until assigned. Require explicit agreement before submission. Closing the preview creates no reservation. A change of contact, terms, selection or price requires a new review. Reopening an existing confirmed hold does not create a second agreement. Show the representative signature and seal only after payment. | Booking review and FR-1-16a |
 | FR-1-16c | The public terms, booking terms and agreement shall share the same ten bilingual sections in articles 4–13, including facility maintenance, lessee duties, personal data protection, force majeure, early termination, deductions, evidence, dispute handling and liability for damage. Article 2 records the quoted prices. Preserve the version accepted by the lessee. New wording does not amend existing agreements. | Terms release 2026-12-18.4 |
+| FR-1-16d | Customers and assigned facility managers shall view and print the same archived agreement, including the original terms and seal. Without an archive both see a marked historical record. Live operational data stays separate. | Flow 1 |
 
 **Main scenario**
 1. Customer opens the catalog and filters by facility and unit type.
@@ -399,7 +407,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 **Goal:** the Business Operations Manager (BOM) sets company-wide rules, prices and fees, and monitors business results of all facilities.
 **Actor:** Business Operations Manager (primary).
-**Preconditions:** the user has the BOM role. The BOM sees business data of all facilities.
+**Preconditions:** the user has the BOM role. The BOM can manage policy and review business performance across facilities. This includes read-only access to agreements, their payment status and aggregate facility dashboards. Detailed work items require an FM assignment at the requested facility. Reservation queues, unit maps, staff and customer lists, work assignments, support conversations, transfers, inspections, charge approvals and refunds belong to facility operations. The BOM role alone grants no access to those operations.
 
 **How to read sections 4.4–4.7.** These sections were rewritten on 12/12/2026. Sections 4.4 and 4.5 were rewritten again on 14/12/2026 (version 1.5). Ideas for the rules came from the public QueenKho project of another team for the same assignment (`Duyhoang1004/QueenKho_Self-Storage-Facility-Rental-and-Management-System`, `docs/business-rules.md` and `docs/kich-ban-demo-7-flow.md`). Each rule was rewritten for GoBox and checked against GoBox code. No text was copied. Numbers that conflict with GoBox decisions (for example the QueenKho cancellation tiers) were not taken. The **Code** column shows what exists on `dev`: commit `206fe44` for sections 4.4 and 4.5 and for every row added in version 1.5; commit `68f501d` for the other rows of sections 4.6 and 4.7.
 
@@ -421,7 +429,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 | ID | Requirement | Code |
 |---|---|---|
-| FR-4-05 | Rental policies shall be **versioned per policy type for the whole system**, not per facility. Policy types: `rental_terms`, `deposit`, `cancellation`, `renewal`, `overdue`, `insurance` (applied), and `move_out` (view only, BR-FIN-02, #154). A version is in effect on the dates [valid from, valid to); valid to is exclusive. On a date, exactly one version of a type is in effect. A change publishes a new version from today or a later date. The system closes the version in effect on that date, and removes later versions that no agreement uses. A version is never overwritten. The BOM can bring a scheduled version forward to today. The BOM cannot reopen an ended version; to go back to old values, the BOM publishes a new version with those values. An agreement keeps the version that was in effect when it was created. The BOM sees the version history and the state of each version (scheduled, in effect, ended). | ✅ `GET/POST api/admin/policies`, `PUT policies/{id}/activate` (`AdminController.cs:341-381`); `BusinessOperationsService.CreatePolicyVersionAsync`, `ActivatePolicyVersionAsync`, `ClearTimelineFromAsync` (#27, #145); screens `/ops/policies`, `/admin/policies` |
+| FR-4-05 | Rental policies shall be **versioned per policy type for the whole system**, not per facility. Policy types: `rental_terms`, `deposit`, `cancellation`, `renewal`, `overdue`, `insurance` (applied), and `move_out` (view only, BR-FIN-02, #154). A version is in effect on the dates [valid from, valid to); valid to is exclusive. On a date, exactly one version of a type is in effect. Only BOM may publish or activate versions. Admin may review them. A change publishes a new version from today or a later date. The system closes the version in effect on that date, and removes later versions that no agreement uses. A version is never overwritten. The BOM can bring a scheduled version forward to today. The BOM cannot reopen an ended version; to go back to old values, the BOM publishes a new version with those values. An agreement keeps the version that was in effect when it was created. The BOM sees the version history and the state of each version (scheduled, in effect, ended). | ✅ `GET/POST api/admin/policies`, `PUT policies/{id}/activate` (`AdminController.cs:341-381`); `BusinessOperationsService.CreatePolicyVersionAsync`, `ActivatePolicyVersionAsync`, `ClearTimelineFromAsync` (#27, #145); screens `/ops/policies`, `/admin/policies` |
 | FR-4-06 | The system shall check the values of an applied policy type on save and reject a value out of range: deposit 1–3 whole months (#151); renewal invoice lead time 1–14 days before the end date, renewal length 1–12 months, minimum ≤ maximum (#153); cancellation: full refund from 1–60 days' notice, partial refund from 1 day up to the full-refund notice, partial refund 0–100 % (#152, BR-RSV-05); overdue: grace 0–90 days, days to default 1–365, grace ≤ days to default. | ✅ `BusinessOperationsService.ValidateAndNormalizePolicyContent`; limits in `RentalPolicyConstants` and `CancellationRefundPolicy.MaxNoticeDays` |
 | FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one rule for the whole system (BR-RSV-05). The BOM changes them only by publishing a new `cancellation` policy version. The FM cannot change them, and there is no value per facility. | ✅ Values decided on 13/12/2026 (#152). `cancellation` is an applied policy type (`PolicyVersionHelper.AppliedPolicyTypes`) |
 
@@ -439,6 +447,10 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 |---|---|---|
 | FR-4-15 | The BOM shall manage the goods insurance plans as a versioned policy (FR-4-05): plan code and name, monthly premium (0 VND or more), cover cap per agreement, and the cover limit used when the customer declares no goods value (BR-INS-01, BR-INS-02). At least one free plan shall stay active. A change applies to new reservations from its valid-from date. An agreement keeps the plan and cover cap it was created with. A renewal keeps the plan and uses the premium in effect on the renewal date (FR-4-04). | ◐ `GET /api/v1/insurance-plans` reads the active policy. Booking uses this catalog for the selection, estimate and terms. On catalog failure the customer must retry before checkout. |
 | FR-4-16 | The BOM shall see all compensation claims of all facilities (read only): facility, agreement, category, status, amount claimed, amount approved, amount paid and payout date (FR-7-12 to FR-7-18). | ◐ `GET api/admin/compensation-claims` (`AdminController.cs:488`) exists; full claim workflow remains pending |
+| FR-4-17 | Only BOM may design or expand a facility through the warehouse builder. Physical units are created only on publication. Discarding a draft never deletes physical units. Each zone has 12 fixed slots (3 rows × 4 columns), a shared entrance and the existing 3D models. Empty slots are allowed. A facility may have at most two zones (24 slots total), including draft zones. | /ops/warehouse-builder |
+| FR-4-18 | BOM generates a zone from quantities per bookable type only. Fill free positions in row order, preserving published positions. Confirm before replacing existing draft units. Map clicks inspect slots only. A trailing draft zone may be removed. Generation preserves the viewing angle. Preview counts, area and potential full monthly rent. Undo unsaved layout edits using the toolbar or Ctrl+Z. Confirm before discarding the entire facility draft. Warn before leaving with unsaved edits, including browser Back, Forward and sign-out. Confirm before clearing the session. Cancelling preserves the session and current work. Published positions remain fixed until an eligible unit is archived under FR-4-20. | Flow 4 |
+| FR-4-19 | Save drafts separately from live inventory. BOM can set a missing facility rate effective today within the applicable range without leaving the editor. Saved rates survive undo and draft removal. Opening pricing from the builder must preserve the selected facility and block editing if that destination is unavailable. Validate slots, active bookable types, effective positive facility rates and concurrent changes before atomic publication. Publish at least one new unit, initially available. Record actor, time, facility and changes in the audit log. Never overwrite published units, reservations, allocations, history or prices. On a revision conflict, stop writes and offer a reload with a read-only comparison of unsaved positions. | Flow 4 |
+| FR-4-20 | Manager, Staff and Admin can inspect published zones within their scope. Customer sees the assigned zone and own unit only highlighted. Unpublished slots cannot be booked. Adding a unit or zone shall not move existing units. Hidden units retain their slots, count toward the 24-unit limit and cannot be booked. Reject a 25th unit even before first publication. Report legacy overflow without truncating inventory. Only BOM may explicitly confirm soft deletion of an available unit with no allocation (including cancelled or ended reservations or rentals), status history, inspection, transfer in either direction, support ticket, maintenance order or maintenance task. Recheck revision and history inside the transaction. Retain the archived row and audit the actor, time, facility, original code, type, ID and slot. Free only this position in the publication and saved draft. Never move remaining units. Reusing a slot creates a new ID. Hiding a unit alone does not archive it. | FR-5-04 |
 
 **4.4.5 Revenue monitoring and audit**
 
@@ -471,7 +483,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | ID | Requirement | Code |
 |---|---|---|
 | FR-5-01 | The FM shall see a facility dashboard with real figures only: units by status and occupancy rate (FR-4-11), reservations waiting for a unit, today's tasks (open, in progress, overdue), agreements that end in 7 days or less, overdue agreements, refunds waiting, revenue of the month (FR-4-10). Each figure opens the matching screen. | ◐ `GET api/v1/manager/facilities/{id}/dashboard` returns units by status, occupancy, daily schedule, open and urgent tickets, revenue of the month and outstanding debt (`ManagerFacilityDashboardDto`). The Manager dashboard links to the work board filtered by category or status. Today's open work includes unfinished earlier deadlines (UTC+7). Paid reservations pending check-in are shown separately from unpaid holds. |
-| FR-5-02 | The FM may edit the image and notes of a unit at their assigned facility and change its responsible employee under FR-5-04. Code, type, dimensions, price, zone and map position are read-only. The map offers no create, delete or layout editor. Removal through existing APIs shall still be rejected for occupied, reserved or allocated units and units with linked history. | ◐ Local ManagerUnitDialog and UpdateUnitAsync restrict edits. Legacy inventory and layout APIs remain separate. |
+| FR-5-02 | At assigned facilities FM may view layouts, edit unit images and notes, toggle listing, manage maintenance under FR-5-03 and change the responsible employee under FR-5-04. FM cannot create or delete units or change the layout through the UI or API, including before first publication and while a draft exists. Code, type, dimensions, price, zone and position are read-only. Only BOM can archive eligible units under FR-4-20. | FR-4-17–20, FR-5-03–04 |
 | FR-5-03 | The FM shall use a separate action in the unit detail to switch between `available` and `maintenance` only when no active allocation exists. Entering maintenance requires a reason of 10–500 characters. Show it in the detail opened from the map until maintenance ends and retain it in status history. The system controls `occupied` and `reserved`. See FR-5-19 for future allocations. | ✅ Local Manager API and unit dialog. Future reassignment remains a separate gap. |
 | FR-5-04 | The FM shall open one interactive 3D map with status indicators. Selecting a unit or its label opens the unit code, type, image, status, area, monthly rent, notes, next reservation date and, when available, tenant, phone, agreement, rental dates and responsible employee. Closing the detail preserves the view. | ✅ Local ManagerUnitMap, ManagerUnitDialog and WarehouseOrbit. See the shared map rules below. |
 | FR-5-18 | The FM shall see a schedule of each unit for a chosen range (1, 3, 6 or 12 months): booked periods (reservation, agreement, transfer) and free periods, from the unit allocations. The FM opens a reservation or agreement from the schedule. | ○ No endpoint returns the allocations of a unit by date |
@@ -480,8 +492,8 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Shared map and responsibility rules (FR-1-04, FR-5-02–04)**
 
 - The [GoBox Core SQL dataset](../database/README.md) defines the inventory. GoBox 1 and GoBox 2 each have 12 listed units in F1-ZA, two of each standard and frozen size S, M and L, for 24 units total. This is the demo baseline. Availability and assignments come from live records.
-- Both roles use the same illustrative layout. Sort listed units by unit code in ordinal order, then by ID. Fill three rows of four from left to right. Show the shared entrance on the left beside the middle row in the initial view. Manager places unlisted units after listed units and paginates excess units in groups of 12.
-- The map shall support 360° horizontal rotation, tilt, zoom and reset. Use the six My Units models by type and size. Provide a 2.5D view with quarter turns when selected or when WebGL2 is unavailable. Changing the view must preserve unit identity. Legacy `unit_map_positions` coordinates and the floor layout editor do not determine this view. The diagram does not represent surveyed physical locations or determine allocation, access or pricing.
+- Use persisted zone and slot coordinates. Preserve legacy units in their ordinal code/ID order regardless of listing status, 12 per zone. The shared entrance remains on the left beside the middle row. Published zones may be partially filled. Empty slots do not count as inventory.
+- The map shall support 360° horizontal rotation, tilt, zoom and reset. Use the six My Units models by type and size. Provide a 2.5D view with quarter turns when selected or when WebGL2 is unavailable. In the builder, empty slots remain selectable in 2.5D and rotating or zooming preserves the selection. Changing the view must preserve unit identity. Legacy `unit_map_positions` coordinates and the floor layout editor do not determine this view. The diagram does not represent surveyed physical locations or determine allocation, access or pricing.
 - After successful check-in, default responsibility to the employee assigned to the reservation, falling back to the recorded check-in handler. The FM may select an active staff member assigned to the same facility or restore the default. Store the override on the current allocation only. Return or transfer ends that override. Preserve the original handover record.
 
 
@@ -578,7 +590,9 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-8-01 | The Admin shall list, search, create, lock and unlock user accounts. |
 | FR-8-02 | The Admin shall assign one or more roles to a user: Storage Customer, Facility Staff, Facility Manager, Business Operations Manager, System Administrator. |
 | FR-8-03 | The Admin shall assign Facility Staff and Facility Managers to one or more facilities. This assignment defines which facility data they can see and change. |
-| FR-8-04 | The system shall enforce data access on the server for every request: customers see only their own data; staff and FMs see only their assigned facilities; BOM sees all facilities' business data; Admin sees account and audit data and may review rates and price ranges across facilities. |
+| FR-8-04 | The server shall check each request against section 10. Customers access their own records. Staff and FM operations require facility assignment. BOM manages business rules and monitors results across facilities. Admin manages accounts and audits and has read-only business oversight. Roles are additive (FR-8-02). A second role never expands the facility scope of an FM operation. |
+| FR-8-04a | Direct links, aliases and post-login redirects shall require the corresponding portal role. Only Staff may open `/staff/*`, FM `/manager/*`, BOM `/ops/*` and Admin `/admin/*`. Redirect other authenticated users to their authorized dashboard. FM may still call shared Staff APIs where section 10 permits the operation. |
+| FR-8-04b | Both versioned and legacy APIs shall deny authenticated users without the required role (403). An API prefix alone grants no permissions. In particular, BOM may change prices and vouchers through designated manager routes. Admin may review prices, fees and policies through admin routes but cannot change them without the BOM role. |
 | FR-8-05 | The Admin shall view login history (user, time, IP, device, result) and activity (audit) logs with filters by user, action, entity and date. |
 | FR-8-06 | A locked account shall not be able to log in, and its existing sessions shall be rejected. |
 
@@ -796,8 +810,8 @@ Data rules:
 - Customer portal: reservations, my units (shared location map, credentials, items, invoices, transfer, move-out), renewals, support tickets, profile.
 - Staff portal: task board and daily work list, reservation lookup/QR scan, handover, units, move-out inspections, tickets, refunds queue.
 - Facility Manager portal: dashboard, interactive unit map and unit details, prices and promotions (facility scope), agreements, transfers, charge and refund approvals, delinquency, staff and the task board.
-- Business Operations Manager portal: facilities, policies, price ranges, fees, promotions, system dashboard, reports and export.
-- Admin portal: users, roles, facility assignments, login history, audit logs.
+- Business Operations Manager portal: facilities, 3D zone builder, policies, price ranges, fees, promotions, system dashboard, reports and export.
+- Admin portal: users, roles, facility assignments, login history, audit logs and read-only business oversight.
 - Layouts must work on screens from 360 px (phone) to desktop.
 
 ### 8.2 Software interfaces
@@ -913,13 +927,16 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 | Inspect returned unit, propose charge | | fac (assigned only) | fac | | |
 | Approve transfer, charge, refund | | | fac | | |
 | Record refund payout | | fac | fac | | |
-| Manage units on the shared map | | | fac | | |
+| Design and publish zones | | | | all | |
+| View published zones | assigned | fac | fac | all | all |
+| Edit unit notes, images and operational status | | | fac | | |
 | Assign / reassign unit | | fac | fac | | |
 | View facility rates | | | fac | all | all |
 | Monitor agreements and payment status | | | fac | all (read) | |
 | Check-in and move-out task board | | fac (view own, do assigned) | fac (view, assign, reassign, withdraw) | | |
 | Daily work list | | fac | fac | | |
-| Facility dashboard/report | | | fac | all | |
+| Facility dashboard/report | | | fac | all | reports (read) |
+| Waive late fee under FR-4-12 | | | | all | |
 | Overdue cases: actions | | lock unit (fac) | fac | | |
 | Support ticket: create | own | fac | fac | | |
 | Support ticket: assign / handle | | fac | fac | | |
@@ -929,10 +946,12 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 | Compensation claim: assess, approve, record payout | | | fac | | |
 | Compensation claims of all facilities | | | | all (read) | |
 | Facility reservation list (all statuses) | | | fac | | |
-| Manage facilities list | | | | all | |
-| Rental policies, fee catalog, insurance plans | | | | all | |
-| Set facility rates (single or bulk), manage price ranges and create or toggle vouchers | | | | all | |
-| System-wide reports and export | | | | all | |
+| Facilities and unit type catalog | | | | all | all (read) |
+| Rental policies and insurance plans | | | | all | all (read) |
+| Fee catalog and price ranges | | | read | all | all (read) |
+| Set facility rates (single or bulk) | | | | all | |
+| Vouchers | | | read | create, toggle, read | |
+| System-wide reports and export | | | | all | all (read) |
 | User accounts, roles, facility assignment | | | | | ✔ |
 | Login history, audit logs | | | | | ✔ |
 
@@ -949,7 +968,7 @@ Status of the current code (branch `dev`, commit `1cba986`, checked 19/12/2026).
 | Flow 1 | Reservation | 🟡 | Expected arrival time at booking is implemented (FR-2-01, `#booking-arrival-time`). Payment works with SePay QR and is covered end-to-end via the Development-only SePay simulate endpoint (`flow1-booking-payment.spec.js`). Cancellation refund follows BR-RSV-05 (#152). No-show handling (FR-2-11) is not implemented. |
 | Flow 2 | Check-in & handover | 🟡 | Check-in uses an 8-character code and manual KYC fallback (#215, closed); staff verify the original document and inspect the unit, and staff eligibility is checked at assignment and handover (#211, closed). Expected arrival is advisory. **BR-OPS-02 gap (#308)**: handover check-in accepts inspection reports without items and photos. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
-| Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, unit types (`AdminController` create/update), fee catalog (late fee defaults to zero without a rule), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Waive late fee (`AdminController`) and compensation claims read (`GET`) exist; full claim workflow (FR-7-12 to FR-7-18) and FR-4-15 remain partial. Revenue filters and the 12-month trend are available (FR-4-11). |
+| Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, warehouse builder (FR-4-17–20), unit types (`AdminController` create/update), fee catalog (late fee defaults to zero without a rule), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Waive late fee (`AdminController`) and compensation claims read (`GET`) exist; full claim workflow (FR-7-12 to FR-7-18) and FR-4-15 remain partial. Revenue filters and the 12-month trend are available (FR-4-11). |
 | Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard (with `exportCsv`) exist. Manager shift routes/UI were removed (#184, FR-5-16), and the `/staff/shifts` URL now shows the task calendar (`AppRoutes.jsx:206`), while historical shift records remain in DB/code. Persistent auto-created tasks, the +24h fallback on legacy ticket assignment, the 30-day assignment window and a dedicated my-tasks filter remain open (FR-5-09, FR-5-10, FR-5-13, FR-5-15). Missing/partial: unit schedule (FR-5-18), affected future bookings/transfers on maintenance (FR-5-19), full facility report criteria (FR-5-20), staff deactivation guard (FR-5-21). |
 | Flow 6 | Renewal & overdue | 🟡 | Renewal, delinquency cases, suspension and liquidation exist, but **#307** (liquidation does not enforce the 30-day overdue threshold or customer notice, FR-6-11) and **#306** / PR #316 (late fee calculated on monthly rent instead of daily rent, pending merge) remain open. Needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. The booking premium and its cancellation refund are implemented (BR-INS-06). Compensation claims remain planned (FR-7-12 to FR-7-18). |
@@ -962,7 +981,7 @@ Status of the current code (branch `dev`, commit `1cba986`, checked 19/12/2026).
 
 Decisions the team must confirm with the teacher:
 
-1. **Fee catalog and policy versions:** confirm whether Admin should retain these permissions. The 17/12/2026 decision assigns facility rates, price ranges and voucher changes exclusively to BOM.
+1. **Resolved on 18/12/2026.** Only BOM can change prices, ranges, vouchers, fees and policy versions. Admin reviews prices, ranges, fees and policy versions (section 10).
 2. **Cancellation policy (BR-RSV-05):** decided on 13/12/2026 (#152). ≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %. The deposit is always refunded. The booking fee is never refunded. No-show (FR-2-11) is still open.
 3. **Liquidation threshold (BR-REN-04):** confirm the 30-day default used by the code, and the required notices before goods can be disposed of.
 4. **Transfers:** whether changing facility, upgrade and downgrade are all allowed, and who approves each case (ROADMAP §0).

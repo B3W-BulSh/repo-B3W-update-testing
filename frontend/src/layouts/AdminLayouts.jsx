@@ -5,7 +5,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import { useManagementShell } from "../hooks/useManagementShell";
-import { ManagerFacilityProvider } from "../context/ManagerFacilityContext";
+import { ManagerFacilityProvider, useManagerFacility } from "../context/ManagerFacilityContext";
 import "../styles/admin.css";
 import "../styles/admin-reference.css";
 import "../styles/admin-tasks.css";
@@ -30,6 +30,7 @@ function ManagementShell({ children }) {
   } = useManagementShell();
 
   const { pathname } = useLocation();
+  const { beforeLogout } = useManagerFacility();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
@@ -68,7 +69,7 @@ function ManagementShell({ children }) {
           navGroups={sidebarNav}
           activeId={activeId}
           pageTitle={sidebarNav.flatMap((group) => group.items).find((item) => item.id === activeId)?.label}
-          logout={logout}
+          logout={logout} beforeLogout={beforeLogout}
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
         >
           {!isAdminView && <ManagerSections groups={sidebarNav} active={activeId} />}
@@ -97,8 +98,10 @@ function ManagementShell({ children }) {
  * nhưng vẫn phân quyền và tách biệt các chức năng và Dashboard của từng bên.
  */
 export function AdminLayouts({ children }) {
+  const { pathname } = useLocation();
+  const centralPricing = pathname === "/ops/pricing";
   return (
-    <ManagerFacilityProvider>
+    <ManagerFacilityProvider key={centralPricing ? "pricing" : "main"} centralPricing={centralPricing}>
       <ManagementShell>{children}</ManagementShell>
     </ManagerFacilityProvider>
   );

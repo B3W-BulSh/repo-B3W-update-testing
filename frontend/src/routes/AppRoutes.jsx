@@ -43,6 +43,7 @@ const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 
 // Lazy-loaded staff portal
 const StaffDashboard = lazy(() => import("../pages/StaffDashboard"));
+const WarehouseBuilder = lazy(() => import("../pages/WarehouseBuilder"));
 const AdminUnitTypesPage = lazy(() => import("../pages/AdminUnitTypesPage"));
 const AdminDelinquentAndClaimsPage = lazy(() => import("../pages/AdminDelinquentAndClaimsPage"));
 const StaffInspectionsPage = lazy(() => import("../pages/StaffInspectionsPage"));
@@ -91,6 +92,9 @@ function GuestAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <RouteSuspenseFallback />;
+  // PortalAuthPage owns the one-time return after expiry. Do not race its
+  // navigation when adoptSession updates the user before the router commits.
+  if (new URLSearchParams(location.search).get("sessionExpired") === "true") return <PortalAuthPage />;
   if (user) {
     const origin = location.state?.from;
     const query = new URLSearchParams(location.search);
@@ -200,7 +204,7 @@ function AppRoutes() {
           </Route>
 
           {/* Protected staff portal */}
-          <Route element={<RequireAuth allowedRoles={[...STAFF_ROLES, ...MANAGER_ROLES]} />}>
+          <Route element={<RequireAuth allowedRoles={STAFF_ROLES} />}>
             <Route element={<StaffLayouts />}>
               <Route path="/staff/dashboard" element={<StaffDashboard />} />
               <Route path="/staff/shifts" element={<StaffDashboard initialTab="shifts" />} />
@@ -245,6 +249,7 @@ function AppRoutes() {
               <Route path="/ops/revenue" element={<AdminDashboard section="revenue" />} />
               <Route path="/ops/capacity" element={<AdminDashboard section="capacity" />} />
               <Route path="/ops/facility-report" element={<AdminDashboard section="facilities" />} />
+              <Route path="/ops/warehouse-builder" element={<WarehouseBuilder />} />
               <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
               <Route path="/ops/pricing" element={<ManagerPricing />} />
@@ -260,6 +265,7 @@ function AppRoutes() {
               <Route path="/admin/revenue" element={<AdminDashboard key="revenue" section="revenue" />} />
               <Route path="/admin/capacity" element={<AdminDashboard key="capacity" section="capacity" />} />
               <Route path="/admin/facility-report" element={<AdminDashboard key="facilities" section="facilities" />} />
+              <Route path="/admin/warehouse-builder" element={<WarehouseBuilder readOnly />} />
               <Route path="/admin/facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
               <Route path="/admin/facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
               <Route path="/admin/users" element={<AdminUsers />} />

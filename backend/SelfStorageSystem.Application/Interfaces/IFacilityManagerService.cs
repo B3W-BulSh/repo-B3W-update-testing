@@ -21,13 +21,6 @@ public interface IFacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
 
-    Task<ManagerStorageUnitDto> CreateUnitAsync(
-        long facilityId,
-        ManagerCreateStorageUnitRequest request,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
     Task<ManagerStorageUnitDto> UpdateUnitAsync(
         long unitId,
         ManagerUpdateStorageUnitRequest request,
@@ -35,21 +28,8 @@ public interface IFacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
 
-    Task DeleteUnitAsync(
-        long unitId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
     Task<ManagerMapLayoutDto> GetMapLayoutAsync(
         long facilityId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default);
-
-    Task<int> UpdateMapLayoutAsync(
-        long facilityId,
-        ManagerUpdateMapLayoutRequest request,
         long currentUserId,
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);

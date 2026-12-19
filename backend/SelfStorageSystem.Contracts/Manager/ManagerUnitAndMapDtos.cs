@@ -8,6 +8,7 @@ public sealed record ManagerCurrentRentalDto(
 
 public class ManagerStorageUnitDto
 {
+    public int? MapSlot { get; set; }
     public ManagerCurrentRentalDto? CurrentRental { get; set; }
     public string? MaintenanceReason { get; set; }
     public bool HasAllocation { get; set; }
@@ -42,39 +43,6 @@ public class ManagerStorageUnitDto
     public string? ImageUrl { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
-}
-
-public class ManagerCreateStorageUnitRequest
-{
-    [Required]
-    public string UnitCode { get; set; } = string.Empty;
-
-    public long UnitTypeId { get; set; }
-
-    public long? AreaId { get; set; }
-
-    public string? FloorLabel { get; set; }
-
-    public string? ZoneLabel { get; set; }
-
-    public string? PhysicalStatus { get; set; }
-
-    public bool IsListed { get; set; } = true;
-
-    public string? Notes { get; set; }
-
-    public string? ImageUrl { get; set; }
-
-    public decimal? LengthM { get; set; }
-    public decimal? WidthM { get; set; }
-    public decimal? HeightM { get; set; }
-    public decimal? CustomLengthM { get; set; }
-    public decimal? CustomWidthM { get; set; }
-    public decimal? CustomHeightM { get; set; }
-    public decimal? CustomAreaM2 { get; set; }
-    public string? CategoryName { get; set; }
-    public string? StorageCategory { get; set; }
-    public decimal? CustomMonthlyRate { get; set; }
 }
 
 public class ManagerUpdateStorageUnitRequest
@@ -145,12 +113,6 @@ public class ManagerMapLayoutDto
     public string FacilityName { get; set; } = string.Empty;
     public List<ManagerAreaLayoutDto> Areas { get; set; } = new();
     public List<ManagerUnitMapPositionDto> UnitPositions { get; set; } = new();
-}
-
-public class ManagerUpdateMapLayoutRequest
-{
-    [Required]
-    public List<ManagerUnitMapPositionDto> Positions { get; set; } = new();
 }
 
 public class ManagerTransferRequestDto

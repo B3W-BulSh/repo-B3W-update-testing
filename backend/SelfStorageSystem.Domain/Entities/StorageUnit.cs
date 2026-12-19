@@ -24,6 +24,9 @@ public partial class StorageUnit
 
     public string PhysicalStatus { get; set; } = null!;
 
+    [Column("archived_at")]
+    public DateTimeOffset? ArchivedAt { get; set; }
+
     public bool IsListed { get; set; }
 
     public string? Notes { get; set; }
