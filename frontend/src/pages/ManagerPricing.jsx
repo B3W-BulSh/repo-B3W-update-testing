@@ -214,8 +214,8 @@ function OperationsPricing() {
   return (
     <div className="space-y-4">
       {/* #157: facility rates used by booking quotes (BOM sets a new price from a date). */}
-      <FacilityRatesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} />
-      {!loadingFacilities && <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} refreshKey={ratesReloadKey} />}
+      <FacilityRatesPanel key={`rates-${facilityId}`} facilityId={facilityId} canEdit={canEditPricing} />
+      {!loadingFacilities && <FeeRulesPanel key={`fees-${facilityId}`} facilityId={facilityId} canEdit={canEditPricing} refreshKey={ratesReloadKey} />}
 
       {/* Top Facility Bar Action: Refresh button placed in FacilitySwitcher */}
       <FacilityBarActions>

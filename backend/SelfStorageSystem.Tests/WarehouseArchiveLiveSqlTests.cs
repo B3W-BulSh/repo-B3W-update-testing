@@ -38,7 +38,7 @@ public class WarehouseArchiveLiveSqlTests(SqlServerCleanInstallFixture fixture)
         await Assert.ThrowsAsync<AppValidationException>(() => Assign(after, ids[0]));
 
         // Exactly between validation and INSERT, try the actual archive on a second connection.
-        var gate = new BeforeInsert(async () =>
+        var gate = new BeforeSave(async () =>
         {
             await using var competing = Open();
             await competing.Database.OpenConnectionAsync();
@@ -56,7 +56,27 @@ public class WarehouseArchiveLiveSqlTests(SqlServerCleanInstallFixture fixture)
         Assert.Single(await db.StaffTasks.Where(t => t.MaintenanceUnitId == ids[1]).ToListAsync());
     }
 
-    private sealed class BeforeInsert(Func<Task> check) : SaveChangesInterceptor
+    [Fact]
+    public async Task ManagerEditingUnitArchivedBeforeSaveGetsConflict()
+    {
+        await using var db = Open();
+        var plans = new WarehousePlanService(db);
+        var plan = await plans.ReadAsync(1, true, default);
+        var unit = plan.Published.SelectMany(z => z).First(u => u?.CanArchive == true)!;
+        var gate = new BeforeSave(() => plans.ArchiveAsync(1, unit.Id, plan.Revision, 4, default));
+        await using var manager = Open(gate);
+        var service = new FacilityManagerService(manager, NullLogger<FacilityManagerService>.Instance);
+        var error = await Assert.ThrowsAsync<AppConflictException>(() => service.UpdateUnitAsync(
+            unit.Id, new ManagerUpdateStorageUnitRequest { Notes = "Concurrent change" }, 4, false));
+        Assert.True(gate.Checked);
+        Assert.Equal("Manager.UnitChanged", error.Error.Code);
+        Assert.IsType<DbUpdateConcurrencyException>(error.InnerException);
+        var archived = await db.StorageUnits.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == unit.Id);
+        Assert.NotNull(archived.ArchivedAt);
+        Assert.NotEqual("Concurrent change", archived.Notes);
+    }
+
+    private sealed class BeforeSave(Func<Task> check) : SaveChangesInterceptor
     {
         public bool Checked { get; private set; }
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(

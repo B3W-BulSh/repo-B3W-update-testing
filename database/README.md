@@ -2,6 +2,23 @@
 
 Khi nâng cấp cơ sở dữ liệu cũ, chạy `Migration_Warehouse_Archive.sql` trước khi chạy backend. Script chỉ thêm cột nullable `archived_at`, chạy lại được và không seed dữ liệu.
 
+### Cơ sở cũ vượt 24 ô
+
+Khi nhận 409 `Layout.CapacityExceeded`, cả đọc mặt bằng và xóa mềm qua Builder đều bị chặn. Kiểm tra sau khi thêm cột `archived_at`. Ô ẩn vẫn chiếm vị trí.
+
+```sql
+SELECT facility_id, COUNT(*) AS live_units
+FROM core.storage_units
+WHERE archived_at IS NULL
+GROUP BY facility_id
+HAVING COUNT(*) > 24;
+```
+
+1. Dừng ghi tại cơ sở liên quan, sao lưu và phục hồi sang DB thử. Không reset hoặc chạy seed để giảm số ô.
+2. Nhờ BOM và người quản trị DB đối chiếu mã, ID, lịch sử và vị trí trong bản xuất bản lẫn bản nháp. Chỉ xem xét ô khả dụng chưa từng phát sinh nghiệp vụ theo FR-4-20. Nếu không đủ ô hợp lệ, giữ dữ liệu và chuyển nhóm nghiệp vụ xử lý giới hạn sức chứa.
+3. Yêu cầu bản sửa dữ liệu riêng được duyệt cho cơ sở đó. Trong một giao dịch, kiểm tra lại các điều kiện của `WarehousePlanService.Unused`, lưu trữ ô theo quy tắc `ArchiveAsync`, giải phóng đúng vị trí ở cả hai bản, đổi phiên bản và ghi audit. Không xóa vật lý hoặc chỉ sửa cột `archived_at`.
+4. Thử trên bản sao trước khi áp dụng. Kiểm tra lại truy vấn trên, mở Builder, đối chiếu số ô và vị trí với Manager, kiểm tra lịch sử thuê và audit. Khôi phục bản sao lưu nếu đối soát không khớp.
+
 `Migration_Disable_Automatic_Late_Fee.sql` bỏ phí 150% tính cứng trong thủ tục xử lý quá hạn. Phí mặc định là 0 đồng khi không có biểu phí `late_fee` đang áp dụng. Migration không thay đổi hóa đơn cũ.
 
 Bản lưu hợp đồng dùng `Migration_Contract_Snapshots.sql` sau khi có bảng `core.booking_terms`. Script đồng bộ chạy migration này tự động. Không cần cài mới hoặc điền lại dữ liệu lịch sử. Hạn 7 ngày chỉ áp dụng cho hóa đơn thiếu hụt mới.

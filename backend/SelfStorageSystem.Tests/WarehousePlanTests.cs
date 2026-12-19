@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Exceptions;
 using SelfStorageSystem.Infrastructure.Persistence;
@@ -8,6 +9,55 @@ namespace SelfStorageSystem.Tests;
 
 public class WarehousePlanTests
 {
+    [Theory]
+    [InlineData("cancelled reservation")]
+    [InlineData("ended rental")]
+    [InlineData("inspection")]
+    [InlineData("transfer out")]
+    [InlineData("transfer in")]
+    [InlineData("ticket")]
+    [InlineData("work order")]
+    public async Task AvailableUnitWithOneHistoricalReferenceCannotBeArchived(string source)
+    {
+        await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Facilities.Add(new Facility { Id = 1, Code = "F", Name = "Test", AddressLine = "1", City = "HN",
+            Status = "active", Timezone = "Asia/Ho_Chi_Minh" });
+        db.UnitTypes.Add(new UnitType { Id = 1, Name = "Small", Code = "STD-S", IsActive = true, IsBookable = true });
+        db.StorageUnits.Add(new StorageUnit { Id = 1, FacilityId = 1, UnitTypeId = 1, UnitCode = "A1",
+            PhysicalStatus = StorageUnitStatusConstants.Available, IsListed = true });
+        await db.SaveChangesAsync();
+        var service = new WarehousePlanService(db);
+        var before = await service.ReadAsync(1, true, default);
+        Assert.True(before.Published[0][0]!.CanArchive);
+
+        // No status history or other reference may mask a missing predicate in Unused().
+        object reference = source switch
+        {
+            "cancelled reservation" => new UnitAllocation { StorageUnitId = 1, ReservationId = 2,
+                AllocationKind = AllocationKindConstants.Reservation, Status = AllocationStatusConstants.Cancelled, EndedAt = DateTimeOffset.UtcNow },
+            "ended rental" => new UnitAllocation { StorageUnitId = 1, AgreementId = 2,
+                AllocationKind = AllocationKindConstants.Rental, Status = AllocationStatusConstants.Completed, EndedAt = DateTimeOffset.UtcNow },
+            "inspection" => new Inspection { StorageUnitId = 1, FacilityId = 1, InspectionType = "check_out", Status = "completed" },
+            "transfer out" => new UnitTransferRequest { FromUnitId = 1, ToUnitId = 2, Reason = "Move", Status = "completed" },
+            "transfer in" => new UnitTransferRequest { FromUnitId = 2, ToUnitId = 1, Reason = "Move", Status = "completed" },
+            "ticket" => new SupportTicket { StorageUnitId = 1, FacilityId = 1, TicketNo = "T1", Category = "other",
+                Subject = "Door", Description = "Check door", Priority = "normal", Status = "closed" },
+            "work order" => new MaintenanceWorkOrder { StorageUnitId = 1, FacilityId = 1, WorkOrderNo = "W1",
+                Title = "Door", Description = "Check door", Priority = "normal", Status = "completed" },
+            _ => throw new ArgumentOutOfRangeException(nameof(source))
+        };
+        db.Add(reference);
+        await db.SaveChangesAsync();
+        var current = await service.ReadAsync(1, true, default);
+        Assert.False(current.Published[0][0]!.CanArchive);
+        var error = await Assert.ThrowsAsync<AppConflictException>(() =>
+            service.ArchiveAsync(1, 1, current.Revision, 10, default));
+        Assert.Equal("Layout.UnitInUse", error.Error.Code);
+        Assert.Null((await db.StorageUnits.IgnoreQueryFilters().SingleAsync()).ArchivedAt);
+        Assert.Empty(db.AuditLogs);
+    }
+
     [Fact]
     public async Task ArchiveChecksHistoryAndRevisionAndPreservesOtherSlotsAndDraft()
     {

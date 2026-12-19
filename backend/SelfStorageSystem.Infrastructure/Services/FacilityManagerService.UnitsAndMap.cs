@@ -359,7 +359,15 @@ public partial class FacilityManagerService : IFacilityManagerService
         }
         unit.UpdatedAt = now;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new AppConflictException(Error.Conflict("Manager.UnitChanged",
+                "Ô kho đã thay đổi hoặc đã bị xóa. Vui lòng tải lại mặt bằng."), ex);
+        }
 
         var (updatedCleanNotes, updatedImageUrl) = ExtractNotesAndImageUrl(unit.Notes);
         var finalUpdatedImg = !string.IsNullOrWhiteSpace(unit.ImageUrl) ? unit.ImageUrl : updatedImageUrl;

@@ -181,6 +181,16 @@ test("BOM pricing follows the selected warehouse and rejects an unavailable dest
   await expect(page).toHaveURL(/\/ops\/pricing$/);
   await expect.poll(() => rates.length).toBeGreaterThan(initialCalls);
   expect([...new Set(rates)]).toEqual(["/api/v1/manager/facilities/101/pricing/rates"]);
+  const minimum = page.getByLabel(/^(Giá tối thiểu|Minimum price)$/);
+  for (const [from, to, id] of [[/South/, /North 0/, 1], [/North 0/, /South/, 101]]) {
+    await page.getByRole("button", { name: from }).first().click();
+    await page.getByRole("option", { name: to }).click();
+    await expect.poll(() => rates.at(-1)).toBe(`/api/v1/manager/facilities/${id}/pricing/rates`);
+    await expect(page.getByTestId("price-ranges-section")).toHaveCount(1);
+    await expect(minimum).toHaveValue("");
+    await minimum.pressSequentially("2000");
+    await expect(minimum).toHaveValue("2000");
+  }
 });
 
 test("BOM cancels logout without losing the session or edits and confirms only once", async ({ page, request }) => {
