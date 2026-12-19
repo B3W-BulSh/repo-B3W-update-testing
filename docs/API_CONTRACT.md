@@ -299,6 +299,13 @@
   }
   ```
 
+### `4.5` `POST /api/v1/manager/reservations/{reservationId:long}/reschedule-check-in` — `[Authorize(Roles = "Manager")]`
+- **Nghiệp vụ (Issue #346 / FR-2-04):** Facility Manager dời lịch hẹn check-in (`AppointmentType = check_in`, `Status = scheduled`) cho đơn `confirmed` sau khi liên hệ khách trễ hẹn. Không thay đổi `Reservation.StartDate`/`EndDate` hoặc `RentalAgreement.StartDate`/`EndDate`.
+- **Ràng buộc:** `startsAt` phải nằm trong giờ mở cửa cơ sở (mặc định `07:00`–`21:00`, cơ sở mở 24/7 khi `OpeningTime == ClosingTime`), không trước ngày hôm nay theo múi giờ cơ sở, và trong khoảng `StartDate` .. `StartDate + 3 ngày` (và `< EndDate`).
+- **Request:** `{ "startsAt": "2026-11-21T09:00:00+07:00", "reason": "Khách báo kẹt xe, dời sang sáng hôm sau" }`
+- **Response `200 OK`:** `{ "reservationId": 105, "reservationCode": "RSV-...", "appointmentId": 12, "startsAt": "2026-11-21T09:00:00+07:00", "endsAt": "2026-11-21T10:00:00+07:00", "expectedArrivalTime": "09:00", "customerNotifiedByEmail": true }`
+- **Codes:** `200`, `401`, `403`, `404`, `409` (`Staff.ReservationNotConfirmed`), `422` (`CheckIn.RescheduleDateOutOfRange`, `CheckIn.RescheduleTimeOutsideOpeningHours`).
+
 ---
 
 ## 5. FLOW 3: RENTED STORAGE UNIT MANAGEMENT FLOW (QUẢN LÝ KHO ĐANG THUÊ)

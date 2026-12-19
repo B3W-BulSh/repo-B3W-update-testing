@@ -1,4 +1,5 @@
 import CoverageReceipt from "../components/CoverageReceipt";
+import CheckInPass from "../components/CheckInPass";
 import { GoodsSummary } from "../components/BookingGoods";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -146,6 +147,29 @@ export default function CustomerReservationDetail() {
               <section>
                 <h2 className="font-bold">{lang === "en" ? "Check-in instructions" : "Hướng dẫn nhận kho"}</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm">{detail.checkInInstructions}</p>
+              </section>
+            )}
+            {detail.status?.toLowerCase() === "confirmed" && (
+              <section className="flex items-center justify-between gap-4 rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-4">
+                <div>
+                  <h2 className="font-bold">{lang === "en" ? "Check-in code" : "Mã Check-in"}</h2>
+                  <p className="mt-1 text-sm text-[#4f627f]">
+                    {lang === "en"
+                      ? "Generate a single-use 8-character code to show at the desk."
+                      : "Tạo mã 8 ký tự dùng một lần để đưa cho nhân viên khi nhận kho."}
+                  </p>
+                </div>
+                <CheckInPass
+                  rental={{
+                    checkInReservationId: detail.id,
+                    checkInReservationCode: detail.reservationCode,
+                    facilityName: detail.facilityName,
+                    unitCode: detail.unitCode || detail.assignedUnitCode || "",
+                  }}
+                  date={detail.startDate || ""}
+                  text={(vi, en) => (lang === "en" ? en : vi)}
+                  onRefresh={() => {}}
+                />
               </section>
             )}
             {detail.checkInQrToken && (

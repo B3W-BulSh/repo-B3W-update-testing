@@ -60,15 +60,29 @@ public partial class FacilityStaffService
                 "Hồ sơ thiếu số giấy tờ. Vui lòng xác minh trực tiếp tại quầy."));
     }
 
+    private static DateOnly GetEffectiveCheckInDate(Reservation r, TimeZoneInfo tz)
+    {
+        var appt = r.Appointments
+            .Where(a => a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn &&
+                        a.Status == CheckInAppointmentHelper.StatusScheduled)
+            .OrderByDescending(a => a.UpdatedAt)
+            .ThenByDescending(a => a.Id)
+            .FirstOrDefault();
+        if (appt == null) return r.StartDate;
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(appt.StartsAt, tz).DateTime);
+    }
+
     private static void EnsureHandoverTime(Reservation r, DateTimeOffset now)
     {
-        var local = TimeZoneInfo.ConvertTime(now, TimeZoneHelper.ResolveTimeZone(r.Facility.Timezone)).DateTime;
+        var tz = TimeZoneHelper.ResolveTimeZone(r.Facility.Timezone);
+        var local = TimeZoneInfo.ConvertTime(now, tz).DateTime;
         var time = TimeOnly.FromDateTime(local);
         var open = r.Facility.OpeningTime ?? CheckInAppointmentHelper.DefaultOpeningTime;
         var close = r.Facility.ClosingTime ?? CheckInAppointmentHelper.DefaultClosingTime;
-        if (DateOnly.FromDateTime(local) != r.StartDate || (open != close && !time.IsBetween(open, close)))
+        var effectiveDate = GetEffectiveCheckInDate(r, tz);
+        if (DateOnly.FromDateTime(local) != effectiveDate || (open != close && !time.IsBetween(open, close)))
             throw AppException.FromError(Error.Validation("CheckIn.OutsideHours",
-                $"Chỉ bàn giao ngày {r.StartDate:dd/MM/yyyy} trong giờ mở cửa của cơ sở ({open:HH:mm} – {close:HH:mm})."));
+                $"Chỉ bàn giao ngày {effectiveDate:dd/MM/yyyy} trong giờ mở cửa của cơ sở ({open:HH:mm} – {close:HH:mm})."));
     }
 
     // Bind proof to the exact customer profile reviewed by the employee.
@@ -78,7 +92,7 @@ public partial class FacilityStaffService
     public async Task<VerifiedCheckInIdentity> VerifyCheckInCodeAsync(long employeeId, VerifyCheckInCodeRequest request, CancellationToken ct)
     {
         var r = await _dbContext.Reservations.AsNoTracking().Include(x => x.Customer)
-            .Include(x => x.Facility).Include(x => x.RentalAgreement)
+            .Include(x => x.Facility).Include(x => x.RentalAgreement).Include(x => x.Appointments)
             .SingleOrDefaultAsync(x => x.Id == request.ReservationId, ct)
             ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
         await EnsureStrictFacilityAccessAsync(employeeId, r.FacilityId, ct);

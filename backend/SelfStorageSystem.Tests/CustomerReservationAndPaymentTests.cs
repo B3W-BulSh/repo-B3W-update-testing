@@ -837,7 +837,7 @@ public class CustomerReservationAndPaymentTests
         Assert.NotNull(savedReservation);
         Assert.NotNull(savedReservation.UnitAllocation);
         Assert.Equal(55, savedReservation.UnitAllocation.StorageUnitId);
-        Assert.Equal(StorageUnitStatusConstants.Reserved, unit.PhysicalStatus);
+        Assert.Equal(StorageUnitStatusConstants.Available, unit.PhysicalStatus);
     }
 
     [Theory]

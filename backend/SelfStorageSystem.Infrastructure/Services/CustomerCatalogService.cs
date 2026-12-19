@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SelfStorageSystem.Application.Interfaces;
+using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Customer.Facilities;
 using SelfStorageSystem.Domain.Constants;
@@ -78,6 +79,8 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
             return Array.Empty<FacilitySummaryDto>();
 
         var facilityIds = facilities.Select(f => f.Id).ToList();
+        var today = GetBusinessDate(TimezoneConstants.DefaultVietnam, now);
+        var minWindowEnd = today.AddMonths(1);
         var unitRows = await ListedUnits()
             .Where(u => facilityIds.Contains(u.FacilityId))
             .Select(u => new
@@ -86,6 +89,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 u.PhysicalStatus,
                 IsBlocked = u.UnitAllocations.Any(a =>
                     a.Status == AllocationStatusConstants.Active &&
+                    a.AllocationStartDate < minWindowEnd && a.AllocationEndDate > today &&
                     (a.AgreementId != null ||
                      (a.Reservation != null && (
                          a.Reservation.Status == ReservationStatusConstants.Confirmed ||
@@ -150,6 +154,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
         var now = DateTimeOffset.UtcNow;
         var today = GetBusinessDate(f.Timezone, now);
 
+        var minEnd = today.AddMonths(1);
         var units = await ListedUnits()
             .Where(u => u.FacilityId == id)
             .Select(u => new
@@ -159,6 +164,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 u.UnitType,
                 IsBlocked = u.UnitAllocations.Any(a =>
                     a.Status == AllocationStatusConstants.Active &&
+                    a.AllocationStartDate < minEnd && a.AllocationEndDate > today &&
                     (a.AgreementId != null ||
                      (a.Reservation != null && (
                          a.Reservation.Status == ReservationStatusConstants.Confirmed ||
@@ -365,6 +371,9 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
 
         if (startDate.HasValue && startDate.Value < today)
             throw AppException.FromError(ReservationErrors.StartDateInPast);
+
+        if (startDate.HasValue && startDate.Value > today.AddDays(ReservationSettings.DefaultMaxAdvanceBookingDays))
+            throw AppException.FromError(ReservationErrors.StartDateTooFarInAdvance(ReservationSettings.DefaultMaxAdvanceBookingDays));
 
         var targetStart = startDate ?? today;
         var targetEnd = targetStart.AddMonths(durationMonths);

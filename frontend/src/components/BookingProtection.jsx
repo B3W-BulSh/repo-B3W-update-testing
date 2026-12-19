@@ -7,10 +7,11 @@ import { useLanguage } from "../context/LanguageContext";
 import { coverageOptions } from "../domain/usecases/bookingProtection";
 import "../styles/booking-protection.css";
 
-export function BookingDate({ date, today, onChange, en }) {
+export function BookingDate({ date, today, maxDate, onChange, en }) {
+  const disabled = maxDate ? { before: today, after: maxDate } : { before: today };
   return <div className="start-picker">
     <Calendar mode="single" required selected={date} defaultMonth={date || today}
-      onSelect={onChange} disabled={{before:today}} startMonth={today} today={today}
+      onSelect={onChange} disabled={disabled} startMonth={today} endMonth={maxDate} today={today}
       footer={<AnimatedSelectedDate label={en ? "Selected date:" : "Ngày đã chọn:"}
         value={date?.toLocaleDateString("en-GB")} />} />
   </div>;

@@ -384,6 +384,7 @@ public partial class FacilityStaffService
                 .Include(r => r.Facility)
                 .Include(r => r.Customer)
                 .Include(r => r.RentalAgreement)
+                .Include(r => r.Appointments)
                 .Include(r => r.UnitAllocation).ThenInclude(ua => ua!.StorageUnit)
                 .FirstOrDefaultAsync(r => r.Id == request.ReservationId, cancellationToken)
                 ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
