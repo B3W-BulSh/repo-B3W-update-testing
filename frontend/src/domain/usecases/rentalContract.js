@@ -1,4 +1,6 @@
 import { rentalTermSections } from "./rentalTerms.js";
+import { facilityAddress, facilityName, placeText, unitTypeName } from "./storageNames.js";
+import { customerEnglish } from "../../locales/customerEnglish.js";
 
 export const CONTRACT_SIGNER = {
   name: "Nguyễn Ngọc Thạch",
@@ -25,19 +27,22 @@ export function buildRentalContract({ rental, customer, approved, en, signer = C
   const dateText = dd
     ? t(`ngày ${dd} tháng ${mm} năm ${yyyy}`, `${dd}/${mm}/${yyyy}`)
     : DASH;
-  const address = [r.facilityAddress, r.facilityCity].filter(Boolean).join(", ");
+  const lang = en ? "en" : "vi";
+  const address = facilityAddress([r.facilityAddress, r.facilityCity], lang);
+  const facility = facilityName(r.facilityName, lang);
 
   const lesseeRows = [
     [t("Họ và tên", "Full name"), c.fullName || DASH],
     ["Email", c.email],
     [t("Điện thoại", "Phone"), c.phoneNumber],
+    // The lessee's own declaration: printed exactly as entered, never translated.
     [t("Địa chỉ liên hệ", "Contact address"), c.address],
   ].filter(([, value], index) => index === 0 || value);
 
   const unitLine = [r.unitCode];
   if (r.floorLabel) unitLine.push(t(`tầng ${r.floorLabel}`, `floor ${r.floorLabel}`));
   if (r.zoneLabel) unitLine.push(t(`khu ${r.zoneLabel}`, `zone ${r.zoneLabel}`));
-  const typeParts = [r.unitTypeName];
+  const typeParts = [unitTypeName(r.unitTypeName, lang, customerEnglish)];
   if (r.dimensions) typeParts.push(t(`kích thước ${r.dimensions}`, `dimensions ${r.dimensions}`));
   if (r.areaM2 != null) typeParts.push(t(`diện tích ${r.areaM2} m²`, `area ${r.areaM2} m²`));
   if (r.volumeM3 != null) typeParts.push(t(`thể tích ${r.volumeM3} m³`, `volume ${r.volumeM3} m³`));
@@ -52,7 +57,7 @@ export function buildRentalContract({ rental, customer, approved, en, signer = C
     {
       title: t("Thông tin ô kho cho thuê", "Rented storage unit"),
       paragraphs: numbered([
-        `${t("Cơ sở", "Facility")}: ${[r.facilityName, address].filter(Boolean).join(" – ")}`,
+        `${t("Cơ sở", "Facility")}: ${[facility, address].filter(Boolean).join(" – ")}`,
         `${t("Mã ô kho", "Unit code")}: ${unitLine.join("; ")}`,
         `${t("Loại kho", "Unit type")}: ${typeParts.filter(Boolean).join("; ")}`,
       ]),
@@ -102,7 +107,7 @@ export function buildRentalContract({ rental, customer, approved, en, signer = C
       t("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "SOCIALIST REPUBLIC OF VIETNAM"),
       t("Độc lập - Tự do - Hạnh phúc", "Independence - Freedom - Happiness"),
     ],
-    place: r.facilityCity ? `${r.facilityCity}, ${dateText}` : dateText,
+    place: r.facilityCity ? `${placeText(r.facilityCity, lang)}, ${dateText}` : dateText,
     number: r.preview ? t("BẢN XEM TRƯỚC · Chờ thanh toán", "PREVIEW · Awaiting payment") : t(`Số: ${r.agreementNo}`, `No.: ${r.agreementNo}`),
     title: t("HỢP ĐỒNG THUÊ KHO", "STORAGE UNIT RENTAL AGREEMENT"),
     bases: [
@@ -116,7 +121,7 @@ export function buildRentalContract({ rental, customer, approved, en, signer = C
       heading: t("I. BÊN CHO THUÊ (sau đây gọi tắt là Bên cho thuê):", "I. THE LESSOR (hereinafter the Lessor):"),
       rows: [
         [t("Tên tổ chức", "Organisation"), signer.organisation ?? "GoBox Self Storage"],
-        [t("Cơ sở cho thuê", "Facility"), r.facilityName],
+        [t("Cơ sở cho thuê", "Facility"), facility],
         [t("Địa chỉ", "Address"), address],
         [t("Người đại diện", "Representative"),
           `${signer.name} – ${t("Chức vụ", "Position")}: ${t(signer.roleVi, signer.roleEn)}`],

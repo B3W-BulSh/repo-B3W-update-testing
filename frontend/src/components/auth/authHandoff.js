@@ -1,5 +1,5 @@
 import { loginReturnPath } from "../../domain/usecases/loginDestination";
-import { appUrl } from "../../config/portals";
+import { appUrl, crossOriginUrl } from "../../config/portals";
 
 // The public site (gobox.com / localhost) and the app (app.gobox.com / app.localhost) keep
 // separate browser storage. After signing in from the home-page popup, the access token is
@@ -15,5 +15,5 @@ export function handOffToApp(accessToken, nextPath) {
   const onApp = new URL(appUrl("/")).origin === window.location.origin;
   const target = loginReturnPath(nextPath || (onApp ? window.location.pathname + window.location.search : ""));
   const next = target ? `?next=${encodeURIComponent(target)}` : "";
-  window.location.assign(`${appUrl("/auth-handoff")}${next}${HANDOFF_PREFIX}${encodeURIComponent(accessToken)}`);
+  window.location.assign(crossOriginUrl(`${appUrl("/auth-handoff")}${next}${HANDOFF_PREFIX}${encodeURIComponent(accessToken)}`));
 }

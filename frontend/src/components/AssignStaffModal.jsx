@@ -1,5 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
+import { ticketSubject } from "../domain/usecases/supportTicketText";
 import { useEffect, useState } from "react";
 import managerTicketService from "../api/managerTicketService";
 import managerUserService from "../api/managerUserService";
@@ -16,7 +17,7 @@ function getStaffName(s) {
 
 export default function AssignStaffModal({
  ticket, facilityId, isOpen, onClose, onSuccess }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [staffList, setStaffList] = useState([]);
   const [loadingStaff, setLoadingStaff] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState("");
@@ -119,7 +120,7 @@ export default function AssignStaffModal({
             <p className="mt-1 text-xs text-slate-500">
               Ticket: <strong className="text-slate-700">{ticket.ticketNo || `#${ticket.id}`}</strong>
               {ticket.unitCode && ` · Kho ${ticket.unitCode}`}
-              {ticket.subject && ` · ${ticket.subject}`}
+              {ticket.subject && ` · ${ticketSubject(ticket.subject, lang)}`}
             </p>
           </div>
           <button

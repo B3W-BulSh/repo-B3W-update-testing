@@ -2,6 +2,7 @@ import MaintenanceDetails from "./MaintenanceDetails";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Package, Ticket, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import SelectDropdown from "./ui/select-dropdown";
 import {
   JOB_TYPES,
@@ -105,6 +106,7 @@ export default function StaffWeeklyTimetable({
   onOpenTicket,
 }) {
   const { lang } = useLanguage();
+  const names = useStorageNames();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const thisWeek = useMemo(() => startOfWeek(new Date()), []);
   const [weekStart, setWeekStart] = useState(thisWeek);
@@ -447,7 +449,7 @@ export default function StaffWeeklyTimetable({
                       />
                       <InfoRow
                         label={L("Loại kho", "Unit type")}
-                        value={selectedItem.event.reservation.unitTypeName}
+                        value={names.unitType(selectedItem.event.reservation.unitTypeName)}
                       />
                       <InfoRow
                         label={L("Khách hàng", "Customer")}

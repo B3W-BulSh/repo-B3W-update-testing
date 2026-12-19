@@ -16,6 +16,8 @@ import {
   ChartNoAxesCombined,
 } from "lucide-react";
 import adminDashboardService from "../api/adminDashboardService";
+import { useStorageNames } from "../hooks/useStorageNames";
+import { facilityName } from "../domain/usecases/storageNames";
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
@@ -92,7 +94,7 @@ function exportFacilities(facilities, lang, statuses) {
     lang === "vi" ? ["Mã cơ sở", "Tên cơ sở", "Thành phố", "Trạng thái", "Tổng ô kho", "Đang thuê", "Đã giữ chỗ", "Còn trống", "Tỷ lệ lấp đầy (%)"] : ["Facility Code", "Facility Name", "City", "Status", "Total Units", "Occupied", "Reserved", "Available", "Occupancy Rate (%)"],
     ...facilities.map((item) => [
       item.facilityCode,
-      item.facilityName,
+      facilityName(item.facilityName, lang),
       cityLabel(item.city, lang),
       statuses[String(item.status).toLowerCase()] || item.status,
       item.totalUnits,
@@ -207,6 +209,7 @@ function OccupancyChart({ occupancy }) {
 }
 
 export default function AdminDashboard({ section = "overview" }) {
+  const names = useStorageNames();
   const isOperations = useLocation().pathname.startsWith("/ops/");
   const portal = isOperations ? "/ops" : "/admin";
   const { t, lang } = useLanguage();
@@ -295,7 +298,7 @@ export default function AdminDashboard({ section = "overview" }) {
   const occupancy = overview?.occupancyKpi || {};
   const users = overview?.userKpi || {};
   const facilities = (overview?.facilityBreakdown || []).filter((item) =>
-    [item.facilityName, item.facilityCode, item.city, cityLabel(item.city, lang)].some((value) =>
+    [item.facilityName, facilityName(item.facilityName, lang), item.facilityCode, item.city, cityLabel(item.city, lang)].some((value) =>
       String(value || "").toLowerCase().includes(query.trim().toLowerCase())
     )
   );
@@ -328,7 +331,7 @@ export default function AdminDashboard({ section = "overview" }) {
           >
             <option value="">{label("Tất cả cơ sở", "All facilities")}</option>
             {filterOptions.facilities.map((f) => (
-              <option key={f.id} value={f.id}>{f.code} — {f.name}</option>
+              <option key={f.id} value={f.id}>{f.code} — {names.facility(f.name)}</option>
             ))}
           </select>
           <select
@@ -339,7 +342,7 @@ export default function AdminDashboard({ section = "overview" }) {
           >
             <option value="">{label("Tất cả loại kho", "All unit types")}</option>
             {filterOptions.unitTypes.map((ut) => (
-              <option key={ut.id} value={ut.id}>{ut.code} — {ut.name}</option>
+              <option key={ut.id} value={ut.id}>{ut.code} — {names.unitType(ut.name)}</option>
             ))}
           </select>
           <select
@@ -601,7 +604,7 @@ export default function AdminDashboard({ section = "overview" }) {
                                 <Building2 size={16} strokeWidth={1.8} />
                               </span>
                               <div>
-                                <strong>{facility.facilityName || "—"}</strong>
+                                <strong>{names.facility(facility.facilityName) || "—"}</strong>
                                 <small>{facility.facilityCode || "—"}</small>
                               </div>
                             </div>

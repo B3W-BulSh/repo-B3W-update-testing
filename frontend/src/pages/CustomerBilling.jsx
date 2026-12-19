@@ -5,6 +5,9 @@ import { useLanguage } from "../context/LanguageContext";
 import { useCustomerActivity } from "../context/CustomerActivityContext";
 import { useBilling } from "../hooks/useBilling";
 import { filterBilling, localDay } from "../domain/usecases/billingOverview";
+import { invoiceLineText } from "../domain/usecases/invoiceLineText";
+import { customerEnglish } from "../locales/customerEnglish";
+import { unitTypeName as storageUnitTypeName } from "../domain/usecases/storageNames";
 import reservationService from "../api/customerReservationService";
 import CustomerReturns from "./CustomerReturns";
 import Footer from "../components/Footer";
@@ -14,7 +17,9 @@ const defaults = { group:"", type:"", query:"", from:"", to:"", failed:false, as
 const size = 8;
 const icons = [ReceiptText, ArrowUpRight, Clock3, ArrowDownLeft];
 
-function Receipt({ row, data, text, money, close, cancel, busy }) {
+const unitTypeName = (value, lang) => storageUnitTypeName(value, lang, customerEnglish);
+
+function Receipt({ row, data, lang, text, money, close, cancel, busy }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
   const lines = data.lines.filter(l => l.invoiceId === row.invoiceId);
@@ -31,7 +36,7 @@ function Receipt({ row, data, text, money, close, cancel, busy }) {
         [text("Hạn thanh toán","Due date"),row.dueDate]].map(([k,v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
     {!!lines.length && <><h3>{text("Các khoản trên hóa đơn","Invoice items")}</h3>
-      {lines.map((l,i) => <div className="bill-row" key={i}><span>{l.description}</span><b>{money(l.amount)}</b></div>)}</>}
+      {lines.map((l,i) => <div className="bill-row" key={i}><span>{invoiceLineText(l.description, lang, unitTypeName)}</span><b>{money(l.amount)}</b></div>)}</>}
     {row.group === "offset" && <><div className="bill-row">{text("Cọc bù tiền thuê","Deposit applied to rent")}<b>{money(row.overdue)}</b></div>
       <div className="bill-row">{text("Thiệt hại ghi nhận","Assessed damage")}<b>{money(row.damage)}</b></div></>}
     <div className="bill-row bill-total"><b>{row.label}</b><strong>{money(row.amount)}</strong></div>
@@ -151,6 +156,6 @@ export default function CustomerBilling() {
         {pages > 1 && <div className="bill-pages"><button aria-label={text("Trang trước","Previous")} disabled={page===1} onClick={() => setIndex(page-1)}><ChevronLeft size={17}/></button>{page} / {pages}<button aria-label={text("Trang sau","Next")} disabled={page===pages} onClick={() => setIndex(page+1)}><ChevronRight size={17}/></button></div>}
       </section>
     </>}
-    {current && <Receipt row={current} data={data} money={money} text={text} busy={busy} cancel={cancel} close={() => setSelected(null)}/>}
+    {current && <Receipt row={current} data={data} lang={lang} money={money} text={text} busy={busy} cancel={cancel} close={() => setSelected(null)}/>}
   </main><Footer/></>;
 }

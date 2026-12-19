@@ -65,6 +65,7 @@ import {
 } from "../constants/sepayConfig";
 import "../styles/booking.css";
 import "../styles/booking-stack.css";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function Panel({ title, icon: Icon, children, className = "" }) {
   return (
@@ -107,6 +108,7 @@ function BookingSupport({ isEn }) {
 }
 
 export default function CustomerStorageBooking() {
+  const names = useStorageNames();
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isEn = lang === "en";
   const { user } = useAuth();
@@ -983,15 +985,15 @@ export default function CustomerStorageBooking() {
                               {storageMode === "frozen" ? tx("Kho đông lạnh") : tx("Kho thường")}
                             </span>
                             <span className="booking-size-pill">
-                              {selectedSize?.name} · {num(selectedCatalogType.areaM2)} m²
+                              {names.unitType(selectedSize?.name)} · {num(selectedCatalogType.areaM2)} m²
                             </span>
                           </div>
                           <h3 className="booking-selected-facility">
                             <MapPin size={17} aria-hidden="true" />
-                            {facility.name}
+                            {names.facility(facility.name)}
                           </h3>
                           <p className="booking-selected-address">
-                            {[facility.address, facility.city].filter(Boolean).join(", ")}
+                            {names.address(facility.address, facility.city)}
                             {facility.openingTime ? ` · ${facility.openingTime.slice(0, 5)} - ${(facility.closingTime || "").slice(0, 5)}` : ""}
                           </p>
                           <p className="booking-selected-dims">
@@ -1187,7 +1189,7 @@ export default function CustomerStorageBooking() {
                   <BookingInvoicePreview
                     isEn={isEn}
                     money={localizedMoney}
-                    facilityName={facility.name}
+                    facilityName={names.facility(facility.name)}
                     unitLabel={[selectedSize?.name ? tx(selectedSize.name) : null, `${num(selectedCatalogType.areaM2)} m²`].filter(Boolean).join(" · ")}
                     date={hasValidDate ? draft.date : null}
                     months={draft.durationMonths}

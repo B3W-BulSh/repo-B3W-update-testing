@@ -30,7 +30,7 @@ function cleanUnitCode(code) {
 }
 
 export default function StaffInspectionsPage() {
-  const { t, formatCurrency } = useLanguage();
+  const { t, lang, formatCurrency } = useLanguage();
   const [facilityId, setFacilityId] = useState("");
   const [date, setDate] = useState(() => today());
   const [filterAll, setFilterAll] = useState(true);
@@ -195,7 +195,7 @@ export default function StaffInspectionsPage() {
         )}
 
         {/* List of Expiring Units Assigned for Inspection */}
-        <section aria-label="Inspection list" aria-busy={loading} className="mt-5">
+        <section aria-label={lang === "en" ? "Inspection list" : "Danh sách nghiệm thu"} aria-busy={loading} className="mt-5">
           {loading ? (
             <p role="status" className="p-8 text-center text-sm text-slate-500">
               {t("common.loading", "Đang tải...")}

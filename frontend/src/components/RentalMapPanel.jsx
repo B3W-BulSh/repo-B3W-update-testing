@@ -4,10 +4,12 @@ import { Expand, MapPin, RotateCw, Scan } from "lucide-react";
 import rentalService from "../api/customerRentalService";
 import { buildCustomerSlots, classifyUnitLocationState, formatCustomerUnitName } from "../domain/usecases/unitLocationMap";
 import FacilityIsometricMap from "./FacilityIsometricMap";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const WarehouseOrbit = lazy(() => import("./WarehouseOrbit"));
 
 export default function RentalMapPanel({ unit, units, lang, text, select, expand, highlightModel }) {
+  const names = useStorageNames();
   const { t } = useLanguage();
   const [result, setMap] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -54,7 +56,7 @@ export default function RentalMapPanel({ unit, units, lang, text, select, expand
         <p>{text("Chưa có sơ đồ cho ô kho này.","Map unavailable for this unit.")}</p>
         <button type="button" onClick={() => { setMap(null); setRetry(n => n + 1); }}>{text("Thử lại","Retry")}</button>
       </div> : flat ?
-        <FacilityIsometricMap {...{lang, slots, turns}} facilityTitle={unit.facilityName} customerSlot={current}
+        <FacilityIsometricMap {...{lang, slots, turns}} facilityTitle={names.facility(unit.facilityName)} customerSlot={current}
           onSelect={pick} scaledWidth="100%" scaledHeight="100%" tooltipText={formatCustomerUnitName(unit.unitCode)}/> :
         <Suspense fallback={loading}>
           <WarehouseOrbit showPin {...{slots, lang, zoom, setZoom, turns, reset}} onSelect={pick} fallback={() => setFlat(true)} />

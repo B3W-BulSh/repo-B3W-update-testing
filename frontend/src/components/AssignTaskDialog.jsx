@@ -6,6 +6,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { loadFacilityUnits } from "../api/loadFacilityUnits";
 import managerService from "../api/managerCoreService";
 import { workDeadline } from "../domain/usecases/managerWork";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function MaintenanceFields({ facilityId }) {
   const { t } = useLanguage();
@@ -40,6 +41,7 @@ function MaintenanceFields({ facilityId }) {
 }
 
 export default function AssignTaskDialog({ staff, facilityId, closing, onSaved, close, today, now }) {
+  const names = useStorageNames();
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -81,7 +83,7 @@ export default function AssignTaskDialog({ staff, facilityId, closing, onSaved, 
     onCancel={event=>{event.preventDefault(); if (!busy) close();}}>
     <form onSubmit={submit}>
       <header>
-        <div><h2 id="assignment-title">{t("work.create")}</h2><p>{activeFacility?.name}</p></div>
+        <div><h2 id="assignment-title">{t("work.create")}</h2><p>{names.facility(activeFacility?.name)}</p></div>
         <button type="button" disabled={busy} onClick={close} aria-label={t("common.close")}><X size={19}/></button>
       </header>
       <div className="fm-task-fields">

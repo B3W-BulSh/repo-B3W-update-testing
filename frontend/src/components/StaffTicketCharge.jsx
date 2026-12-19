@@ -10,7 +10,8 @@ function formatCurrency(val) {
 }
 
 export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const fieldId = useId();
   const lock = useRef(false);
   const [reason, setReason] = useState("");
@@ -33,7 +34,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
         setPhotoUrl(res.url);
       }
     } catch (err) {
-      setError(err.message || "Tải ảnh bằng chứng thất bại.");
+      setError(err.message || L("Tải ảnh bằng chứng thất bại.", "Could not upload the evidence photo."));
     } finally {
       setUploadingPhoto(false);
     }
@@ -45,11 +46,11 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
     setError("");
     const numericAmount = Number(amount);
     if (!amount.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError("Vui lòng nhập số tiền phụ phí hợp lệ lớn hơn 0 đ.");
+      setError(L("Vui lòng nhập số tiền phụ phí hợp lệ lớn hơn 0 đ.", "Enter a charge amount greater than 0."));
       return;
     }
     if (!reason.trim() && !description.trim()) {
-      setError("Vui lòng nhập lý do hoặc mô tả chi tiết cho khoản phụ phí đề xuất.");
+      setError(L("Vui lòng nhập lý do hoặc mô tả chi tiết cho khoản phụ phí đề xuất.", "Enter a reason and details for the proposed charge."));
       return;
     }
 
@@ -75,7 +76,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
       setPhotoUrl("");
       onChargeProposed?.(createdProposal);
     } catch (err) {
-      setError(err.message || "Không thể gửi đề xuất phụ phí. Vui lòng thử lại.");
+      setError(err.message || L("Không thể gửi đề xuất phụ phí. Vui lòng thử lại.", "Could not send the charge proposal. Please try again."));
     } finally {
       lock.current = false;
       setSubmitting(false);
@@ -86,10 +87,10 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
     <section className="mt-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-xs">
       <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
         <span className="material-symbols-outlined text-amber-700 text-[18px]">receipt_long</span>
-        <span>Đề xuất thu phụ phí / Bồi thường (Staff Proposal)</span>
+        <span>{L("Đề xuất thu phụ phí / Bồi thường (Staff Proposal)", "Propose an extra charge / compensation")}</span>
       </div>
       <p className="text-[11px] text-amber-800 mb-3">
-        Gửi đề xuất thu phụ phí phát sinh (khách làm hỏng ổ khóa, trầy xước, xả rác...) để Quản lý cơ sở (Facility Manager) xem xét phê duyệt.
+        {L("Gửi đề xuất thu phụ phí phát sinh (khách làm hỏng ổ khóa, trầy xước, xả rác...) để Quản lý cơ sở (Facility Manager) xem xét phê duyệt.", "Propose a charge for damage caused by the customer (broken lock, scratches, rubbish left behind...) for the Facility Manager to review.")}
       </p>
 
       <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-3">
@@ -97,7 +98,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor={`${fieldId}-amount`} className="mb-1 block text-xs font-semibold text-slate-700">
-                Số tiền phụ phí đề xuất (₫) *
+                {L("Số tiền phụ phí đề xuất (₫)", "Proposed charge (₫)")} *
               </label>
               <input
                 id={`${fieldId}-amount`}
@@ -105,7 +106,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
                 min="1000"
                 step="1000"
                 required
-                placeholder="Ví dụ: 200000"
+                placeholder={L("Ví dụ: 200000", "e.g. 200000")}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-900 focus:border-zinc-900 dark:border-zinc-100 focus:outline-none"
@@ -114,13 +115,13 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
 
             <div>
               <label htmlFor={`${fieldId}-reason`} className="mb-1 block text-xs font-semibold text-slate-700">
-                Lý do / Phân loại hư hại *
+                {L("Lý do / Phân loại hư hại", "Reason / damage type")} *
               </label>
               <input
                 id={`${fieldId}-reason`}
                 type="text"
                 required
-                placeholder="Ví dụ: Hỏng ổ khóa cửa cuốn, xả rác tồn..."
+                placeholder={L("Ví dụ: Hỏng ổ khóa cửa cuốn, xả rác tồn...", "e.g. Broken roller door lock, rubbish left behind...")}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800 focus:border-zinc-900 dark:border-zinc-100 focus:outline-none"
@@ -130,13 +131,13 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
 
           <div>
             <label htmlFor={`${fieldId}-desc`} className="mb-1 block text-xs font-semibold text-slate-700">
-              Mô tả chi tiết nguyên nhân &amp; hiện trạng *
+              {L("Mô tả chi tiết nguyên nhân & hiện trạng", "Cause and current condition")} *
             </label>
             <textarea
               id={`${fieldId}-desc`}
               rows={2}
               required
-              placeholder="Ghi rõ chi tiết hư hại do khách hàng gây ra và căn cứ tính phí..."
+              placeholder={L("Ghi rõ chi tiết hư hại do khách hàng gây ra và căn cứ tính phí...", "Describe the damage caused by the customer and how the charge was calculated...")}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800 focus:border-zinc-900 dark:border-zinc-100 focus:outline-none resize-none"
@@ -144,11 +145,11 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
           </div>
 
           <div>
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Ảnh bằng chứng hiện trường (tùy chọn)</span>
+            <span className="mb-1 block text-xs font-semibold text-slate-700">{L("Ảnh bằng chứng hiện trường (tùy chọn)", "Evidence photo (optional)")}</span>
             <div className="flex items-center gap-3">
               <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition shadow-2xs">
                 <span className="material-symbols-outlined text-[16px] text-blue-600">upload_file</span>
-                <span>{uploadingPhoto ? "Đang tải ảnh..." : "Chọn ảnh chụp hiện trường"}</span>
+                <span>{uploadingPhoto ? L("Đang tải ảnh...", "Uploading photo...") : L("Chọn ảnh chụp hiện trường", "Choose a photo")}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -159,8 +160,8 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
               </label>
               {photoUrl && (
                 <div className="flex items-center gap-2">
-                  <ProtectedImage src={photoUrl} alt="Bằng chứng" className="h-8 w-8 rounded object-cover border border-slate-300" />
-                  <span className="text-[11px] text-emerald-700 font-medium">✓ Đã tải ảnh lên</span>
+                  <ProtectedImage src={photoUrl} alt={L("Bằng chứng", "Evidence")} className="h-8 w-8 rounded object-cover border border-slate-300" />
+                  <span className="text-[11px] text-emerald-700 font-medium">✓ {L("Đã tải ảnh lên", "Photo uploaded")}</span>
                   <button
                     type="button"
                     onClick={() => setPhotoUrl("")}
@@ -182,7 +183,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">send</span>
-              <span>{submitting ? "Đang gửi đề xuất..." : "Nộp đề xuất phụ phí cho Manager duyệt"}</span>
+              <span>{submitting ? L("Đang gửi đề xuất...", "Sending proposal...") : L("Nộp đề xuất phụ phí cho Manager duyệt", "Send charge proposal for Manager approval")}</span>
             </button>
           </div>
         </fieldset>
@@ -195,7 +196,7 @@ export default function StaffTicketCharge({ ticketId, onChargeProposed }) {
             <span>{t("tickets.charge_sent", "Đã gửi đề xuất thu phụ phí thành công!")}</span>
           </div>
           <p className="text-[11px] text-emerald-900">
-            Số tiền đề xuất: <strong>{formatCurrency(charge.amount)}</strong>. Trạng thái: <em>{t("tickets.pending_manager_approval", "Chờ Quản lý phê duyệt")}</em>.
+            {L("Số tiền đề xuất", "Proposed amount")}: <strong>{formatCurrency(charge.amount)}</strong>. {L("Trạng thái", "Status")}: <em>{t("tickets.pending_manager_approval", "Chờ Quản lý phê duyệt")}</em>.
           </p>
         </div>
       )}

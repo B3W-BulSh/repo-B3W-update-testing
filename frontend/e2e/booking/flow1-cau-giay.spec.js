@@ -19,7 +19,8 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await bookingPage.openFacilityChoice("Kho Nhỏ", "Kho thường");
     const option = bookingPage.facilityOption(CAU_GIAY);
     await expect(option).toContainText(CAU_GIAY.address);
-    await expect(option).toContainText(CAU_GIAY.city);
+    // The seed stores "Ha Noi"; the UI shows the city in the selected language (vi: "Hà Nội").
+    await expect(option).toContainText("Hà Nội");
     await expect(option).toContainText("07:00 - 21:00");
     await expect(option).toContainText(/[\d.]+ đ/);
     await expect(option).toContainText(/Hiện còn \d+ ô/);

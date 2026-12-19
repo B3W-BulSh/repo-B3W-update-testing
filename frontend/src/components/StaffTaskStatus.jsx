@@ -2,12 +2,13 @@ import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useRef, useState } from "react";
 import staffTaskService from "../api/staffTaskService";
+import { operationsLabel } from "../locales/operations";
 
 const options = [
-  ["todo", "Chưa bắt đầu (To Do)"],
-  ["in_progress", "Đang kiểm tra / Xử lý (In Progress)"],
-  ["done", "Đã khắc phục xong (Resolved / Done)"],
-  ["blocked", "Hư hỏng nặng - Báo Manager đổi kho (Severe / Blocked)"],
+  ["todo", "Chưa bắt đầu", "To do"],
+  ["in_progress", "Đang kiểm tra / xử lý", "In progress"],
+  ["done", "Đã khắc phục xong", "Resolved / done"],
+  ["blocked", "Hư hỏng nặng - báo Quản lý đổi kho", "Severe - ask the manager to relocate"],
 ];
 
 function getAutoProgress(st) {
@@ -25,7 +26,8 @@ function getAutoProgress(st) {
 }
 
 export default function StaffTaskStatus({ task, onUpdated }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = operationsLabel(lang);
   const currentStatus = task.status === "completed" ? "done" : task.status;
   const isTaskInitiallyDone = currentStatus === "done";
 
@@ -52,7 +54,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
     return (
       <div className="w-full border-t border-slate-100 pt-2 flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg shadow-2xs">
-          ✓ Đã hoàn thành
+          ✓ {L("Đã hoàn thành", "Completed")}
         </span>
         <button
           type="button"
@@ -64,7 +66,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
           }}
           className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 underline transition cursor-pointer"
         >
-          Mở lại nhiệm vụ
+          {L("Mở lại nhiệm vụ", "Reopen task")}
         </button>
       </div>
     );
@@ -77,7 +79,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
     setSaved(false);
 
     if (status === "blocked" && !reportNote.trim()) {
-      setError("Vui lòng nhập ghi chú chi tiết tình trạng hư hỏng nặng để báo cáo Manager đổi kho.");
+      setError(L("Vui lòng nhập ghi chú chi tiết tình trạng hư hỏng nặng để báo cáo Quản lý đổi kho.", "Describe the severe damage so the manager can relocate the customer."));
       return;
     }
 
@@ -106,7 +108,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
         setReportNote("");
       }
     } catch (err) {
-      setError(err.message || "Không thể cập nhật nhiệm vụ.");
+      setError(err.message || L("Không thể cập nhật nhiệm vụ.", "Unable to update the task."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -116,14 +118,14 @@ export default function StaffTaskStatus({ task, onUpdated }) {
   return (
     <form
       onSubmit={submit}
-      aria-label={`Update task ${task.id}`}
+      aria-label={`${L("Cập nhật nhiệm vụ", "Update task")} ${task.id}`}
       aria-busy={busy}
       className="w-full border-t border-[#dfe7f5] pt-3 text-xs space-y-2.5"
     >
       <fieldset disabled={busy} className="space-y-2.5">
         <div className="flex flex-wrap items-end gap-2.5">
           <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
-            <span className="font-semibold text-slate-700">{t("common.status", "Trạng thái nghiệp vụ")}</span>
+            <span className="font-semibold text-slate-700">{L("Trạng thái nghiệp vụ", "Task status")}</span>
             <SelectDropdown
               value={status}
               onChange={(event) => {
@@ -134,9 +136,9 @@ export default function StaffTaskStatus({ task, onUpdated }) {
               }}
               className="rounded-lg border border-slate-200 bg-white p-2 text-xs font-medium"
             >
-              {options.map(([value, label]) => (
+              {options.map(([value, vi, en]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {L(vi, en)}
                 </option>
               ))}
             </SelectDropdown>
@@ -147,7 +149,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
               type="submit"
               className="h-9 rounded-lg bg-zinc-900 px-3.5 font-semibold text-white hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50 shrink-0"
             >
-              {busy ? "Đang lưu..." : "Cập nhật nhiệm vụ"}
+              {busy ? L("Đang lưu...", "Saving...") : L("Cập nhật nhiệm vụ", "Update task")}
             </button>
 
             {isReopening && (
@@ -160,7 +162,7 @@ export default function StaffTaskStatus({ task, onUpdated }) {
                 }}
                 className="h-9 rounded-lg bg-slate-100 border border-slate-200 px-3 font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer shrink-0"
               >
-                Hủy
+                {L("Hủy", "Cancel")}
               </button>
             )}
           </div>
@@ -173,9 +175,9 @@ export default function StaffTaskStatus({ task, onUpdated }) {
               <span>
                 {t("staff.report_note", "Ghi chú báo cáo")}{" "}
                 {status === "blocked" ? (
-                  <span className="text-rose-600 font-bold">* (Bắt buộc cho Manager đổi kho)</span>
+                  <span className="text-rose-600 font-bold">* {L("(Bắt buộc để Quản lý đổi kho)", "(required for relocation)")}</span>
                 ) : (
-                  <span className="text-slate-400 font-normal">(Tùy chọn)</span>
+                  <span className="text-slate-400 font-normal">{L("(Tùy chọn)", "(optional)")}</span>
                 )}
               </span>
             </label>
@@ -189,8 +191,8 @@ export default function StaffTaskStatus({ task, onUpdated }) {
               }}
               placeholder={
                 status === "blocked"
-                  ? "Ví dụ: Hỏng then cài và nẹp cửa rỉ sét nặng không thể sửa tại chỗ, đề nghị Manager đổi kho mới cho khách..."
-                  : "Ví dụ: Đã tra dầu bảo dưỡng và căn chỉnh then cài cửa, hoạt động trơn tru bình thường..."
+                  ? L("Ví dụ: Hỏng then cài và nẹp cửa rỉ sét nặng không thể sửa tại chỗ, đề nghị Quản lý đổi kho mới cho khách...", "Example: The latch and door trim are badly rusted and cannot be fixed on site; please relocate the customer...")
+                  : L("Ví dụ: Đã tra dầu bảo dưỡng và căn chỉnh then cài cửa, hoạt động trơn tru bình thường...", "Example: Lubricated and realigned the door latch; it now works normally...")
               }
               className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs focus:ring-1 focus:ring-zinc-900 focus:outline-hidden"
             />

@@ -5,8 +5,9 @@ import { Receipt, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUs
 import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
+import { notificationText } from "../domain/usecases/notificationText";
 import { useSignalR } from "../context/SignalRContext";
-import { appUrl, siteUrl } from "../config/portals";
+import { appUrl, siteUrl, crossOriginUrl } from "../config/portals";
 import CustomerNavUnderline from "./CustomerNavUnderline";
 import BrandLogo from "./BrandLogo";
 import goboxWordmark from "../assets/brand/gobox-wordmark.png";
@@ -193,7 +194,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const handleLogout = () => {
     logout();
     // Signed out: back to the public home page (the "sảnh chính").
-    window.location.assign(siteUrl("/home"));
+    window.location.assign(crossOriginUrl(siteUrl("/home")));
   };
 
   // Highlight active customer menu item from the route when rendered by the shared shell.
@@ -501,8 +502,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-amber-600">notifications_active</span>
               <span>
-                <strong className="font-bold">{liveNotice.title}</strong>
-                {liveNotice.message ? ` — ${liveNotice.message}` : ""}
+                <strong className="font-bold">{notificationText(liveNotice.title, lang)}</strong>
+                {liveNotice.message ? ` — ${notificationText(liveNotice.message, lang)}` : ""}
               </span>
             </div>
             <div className="flex items-center gap-2">

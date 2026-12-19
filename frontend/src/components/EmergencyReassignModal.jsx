@@ -1,5 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import {useModalDialog} from "../hooks/useModalDialog";
 import {models} from "./rentalModels";
 import {rentalModelCode} from "../domain/usecases/rentalModelCode";
@@ -61,7 +62,9 @@ export default function EmergencyReassignModal({
   unitTypeId = null,
   oldUnitCode = null,
 }) {
-  const { t, translateStatus, formatCurrency } = useLanguage();
+  const { t, translateStatus, formatCurrency, lang } = useLanguage();
+  const names = useStorageNames();
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const [allUnits, setAllUnits] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(false);
   const [allowCrossType, setAllowCrossType] = useState(false);
@@ -746,7 +749,7 @@ export default function EmergencyReassignModal({
 
                         return (
                           <option key={unitId} value={unitId}>
-                            Kho {unit.unitCode} · {unit.unitTypeName || unit.type || "Tiêu chuẩn"} {unit.dimensions ? `(${unit.dimensions})` : ""} · Tầng {unit.floorNumber || "1"} — {badgeTag}
+                            {L("Kho", "Unit")} {unit.unitCode} · {names.unitType(unit.unitTypeName || unit.type) || L("Tiêu chuẩn", "Standard")} {unit.dimensions ? `(${unit.dimensions})` : ""} · {L("Tầng", "Floor")} {unit.floorNumber || "1"} — {badgeTag}
                           </option>
                         );
                       })}
