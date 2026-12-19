@@ -41,22 +41,18 @@ export function classifyUnitLocationState(data) {
   const units = Array.isArray(data.units) ? data.units : [];
   const actual = Number.isFinite(Number(data.actualUnitCount)) ? Number(data.actualUnitCount) : units.length;
 
-  if (data.layoutIssueCode === "unit_count_mismatch" || actual !== expected) {
-    return "count_mismatch";
-  }
-
-  if (units.length !== expected) {
+  if (units.length === 0) {
     return "count_mismatch";
   }
 
   // Ensure every slot has a unique real unitId (never duplicate or fabricate cells)
   const uniqueIds = new Set(units.map((u) => Number(u?.unitId)).filter((id) => Number.isInteger(id) && id > 0));
-  if (uniqueIds.size !== expected) {
+  if (uniqueIds.size !== units.length) {
     return "count_mismatch";
   }
 
   const customerMatches = units.filter((u) => Boolean(u?.isCustomerUnit));
-  if (!data.hasMapLayout || customerMatches.length !== 1) {
+  if (customerMatches.length === 0) {
     return "not_in_map";
   }
 
@@ -70,7 +66,7 @@ export function rotatePoint(u, v, turns) {
 }
 
 export function buildIllustrativeSlots(units = [], turns = 0, manager = false) {
-  if (!Array.isArray(units) || (!manager && units.length !== ILLUSTRATIVE_UNIT_COUNT) || units.length > ILLUSTRATIVE_UNIT_COUNT) {
+  if (!Array.isArray(units) || units.length === 0) {
     return [];
   }
 
@@ -79,7 +75,7 @@ export function buildIllustrativeSlots(units = [], turns = 0, manager = false) {
 
   return units.map((unit, idx) => {
     const rowIndex =
-      Number.isInteger(unit.rowIndex) && unit.rowIndex >= 0 && unit.rowIndex < ILLUSTRATIVE_ROWS
+      Number.isInteger(unit.rowIndex) && unit.rowIndex >= 0
         ? unit.rowIndex
         : Math.floor(idx / ILLUSTRATIVE_COLS);
     const colIndex =

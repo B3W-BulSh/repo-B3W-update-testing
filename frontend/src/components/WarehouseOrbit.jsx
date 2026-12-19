@@ -53,7 +53,7 @@ export default function WarehouseOrbit({
     controls.target.set(0, 3, 0);
     controls.minPolarAngle = 0.06;
     controls.maxPolarAngle = 1.38;
-    controls.minZoom = 1;
+    controls.minZoom = 0.35;
     controls.maxZoom = 3;
     controls.rotateSpeed = 0.72;
     controls.screenSpacePanning = true;

@@ -890,7 +890,7 @@ public partial class CustomerRentalService
         }
         dto.ActualUnitCount = orderedUnits.Count;
 
-        if (orderedUnits.Count != dto.ExpectedUnitCount)
+        if (orderedUnits.Count == 0)
         {
             dto.LayoutIssueCode = "unit_count_mismatch";
             return dto;
@@ -912,7 +912,7 @@ public partial class CustomerRentalService
                 UnitId = u.Id,
                 UnitCode = u.UnitCode,
                 UnitTypeCode = typeCodes.GetValueOrDefault(u.UnitTypeId),
-                RowIndex = (positions?[u.Id] ?? idx) % WarehouseLayout.Capacity / IllustrativeMapCols,
+                RowIndex = (positions?[u.Id] ?? idx) / IllustrativeMapCols,
                 ColIndex = (positions?[u.Id] ?? idx) % IllustrativeMapCols,
                 IsCustomerUnit = u.Id == assignedUnit.Id
             })
