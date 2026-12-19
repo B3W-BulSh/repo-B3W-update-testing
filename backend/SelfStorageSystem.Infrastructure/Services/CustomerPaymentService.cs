@@ -889,6 +889,15 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         if (agreement != null)
         {
+            // #350: Do not extend EndDate, update allocations, or reopen a defaulted agreement on late webhook payment.
+            if (string.Equals(agreement.Status, "defaulted", StringComparison.OrdinalIgnoreCase))
+            {
+                agreement.UpdatedAt = now;
+                return;
+            }
+
+            var businessToday = BusinessDate.FromInstant(now);
+
             agreement.EndDate = renewal.RequestedEndDate;
             if (renewal.NewMonthlyRate.HasValue && renewal.NewMonthlyRate.Value > 0)
             {
@@ -914,21 +923,23 @@ public class CustomerPaymentService : ICustomerPaymentService
 
             foreach (var ovd in overdueInvoices)
             {
-                if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= BusinessDate.FromInstant(now))
-                {
-                    var isAutoRenewalInvoice = !string.IsNullOrWhiteSpace(ovd.BillingPeriod)
-                        && (ovd.BillingPeriod.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
-                            || ovd.BillingPeriod.StartsWith("AUTO-OVD-", StringComparison.OrdinalIgnoreCase));
+                var isAutoRenewalInvoice = !string.IsNullOrWhiteSpace(ovd.BillingPeriod)
+                    && (ovd.BillingPeriod.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
+                        || ovd.BillingPeriod.StartsWith("AUTO-OVD-", StringComparison.OrdinalIgnoreCase));
 
-                    if (isAutoRenewalInvoice && ovd.PaidAmount <= 0m)
-                    {
-                        ovd.Status = InvoiceStatusConstants.Voided;
-                    }
-                    else
-                    {
-                        ovd.PaidAmount = ovd.TotalAmount;
-                        ovd.Status = InvoiceStatusConstants.Paid;
-                    }
+                // #354: Void unpaid AUTO-RNW / AUTO-OVD invoices covered by [OldEndDate, RequestedEndDate) even if not yet due.
+                var coveredByRenewal = ovd.DueDate >= renewal.OldEndDate && ovd.DueDate < renewal.RequestedEndDate;
+
+                if (isAutoRenewalInvoice && ovd.PaidAmount <= 0m
+                    && (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= businessToday || coveredByRenewal))
+                {
+                    ovd.Status = InvoiceStatusConstants.Voided;
+                    ovd.UpdatedAt = now;
+                }
+                else if (ovd.Status == InvoiceStatusConstants.Overdue || ovd.DueDate <= businessToday)
+                {
+                    ovd.PaidAmount = ovd.TotalAmount;
+                    ovd.Status = InvoiceStatusConstants.Paid;
                     ovd.UpdatedAt = now;
                 }
             }
