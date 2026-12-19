@@ -6,7 +6,9 @@ test("Staff check-in tab renders reservation list without runtime error (#336)",
   const pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  await page.route("**/staff/reservations/check-in-lookup*", async (route) => {
+  // StaffDashboard loads the list with staffCheckInApi.lookupReservations (GET /v1/staff/reservations/lookup).
+  // Fields follow StaffReservationLookupDto; the table shows assignedUnitCode and customerName.
+  await page.route("**/staff/reservations/lookup*", async (route) => {
     await route.fulfill({
       json: {
         success: true,
@@ -14,13 +16,23 @@ test("Staff check-in tab renders reservation list without runtime error (#336)",
           {
             reservationId: 9901,
             reservationCode: "RES-DEMO-001",
-            unitCode: "V2-HCM-TD-STD-S-1",
+            customerId: 9901,
             customerName: "Nguyen Van Demo",
-            customerIdentityNumberMasked: "079***123",
             customerPhone: "0900000001",
-            preferredCheckInTimeSlot: "09:00",
-            plannedMoveInDate: "2026-12-20",
+            customerIdentityNumberMasked: "079***123",
+            facilityId: 1,
+            facilityCode: "HCM-TD",
+            unitTypeId: 1,
+            unitTypeName: "Kho thường Nhỏ",
+            assignedUnitId: 9901,
+            assignedUnitCode: "V2-HCM-TD-STD-S-1",
+            startDate: "2026-12-20",
+            endDate: "2027-01-19",
             status: "confirmed",
+            quotedTotal: 5000,
+            depositSnapshot: 0,
+            createdAt: "2026-12-19T08:00:00+07:00",
+            expectedArrivalTime: "09:00",
           },
         ],
       },
