@@ -510,7 +510,7 @@ public class Phase3Group2Flow3And6HttpTests
                 Id = 10,
                 PolicyType = "overdue",
                 Version = "2026.1",
-                Content = "{\"grace_days\":0,\"suspend_pin_from_day\":1,\"default_after_days\":30}",
+                Content = "{\"grace_days\":0,\"suspend_pin_from_day\":1,\"default_after_days\":4}",
                 ValidFrom = today.AddDays(-60),
                 CreatedAt = now
             });
@@ -538,9 +538,9 @@ public class Phase3Group2Flow3And6HttpTests
                 new RentalAgreement
                 {
                     Id = agrOvdId, AgreementNo = "AGR-OVD-702", CustomerId = 10, FacilityId = 1, ReservationId = 0, PolicyVersionId = 1,
-                    StartDate = today.AddDays(-35), EndDate = today.AddDays(-2), MonthlyRateSnapshot = 1_000_000m,
+                    StartDate = today.AddDays(-20), EndDate = today.AddDays(10), MonthlyRateSnapshot = 1_000_000m,
                     DepositSnapshot = 1_000_000m, DepositBalance = 1_000_000m, Status = RentalAgreementStatusConstants.Active,
-                    CheckedInAt = now.AddDays(-35), CreatedAt = now.AddDays(-35), UpdatedAt = now.AddDays(-35)
+                    CheckedInAt = now.AddDays(-20), CreatedAt = now.AddDays(-20), UpdatedAt = now.AddDays(-20)
                 },
                 new RentalAgreement
                 {
@@ -552,7 +552,7 @@ public class Phase3Group2Flow3And6HttpTests
 
             db.UnitAllocations.AddRange(
                 new UnitAllocation { Id = 701, AgreementId = agrT7Id, StorageUnitId = 101, AllocationKind = "rental", AllocationStartDate = today.AddDays(-25), AllocationEndDate = today.AddDays(5), Status = AllocationStatusConstants.Active, CreatedAt = now },
-                new UnitAllocation { Id = 702, AgreementId = agrOvdId, StorageUnitId = 102, AllocationKind = "rental", AllocationStartDate = today.AddDays(-35), AllocationEndDate = today.AddDays(-2), Status = AllocationStatusConstants.Active, CreatedAt = now },
+                new UnitAllocation { Id = 702, AgreementId = agrOvdId, StorageUnitId = 102, AllocationKind = "rental", AllocationStartDate = today.AddDays(-20), AllocationEndDate = today.AddDays(10), Status = AllocationStatusConstants.Active, CreatedAt = now },
                 new UnitAllocation { Id = 703, AgreementId = agrDefId, StorageUnitId = 103, AllocationKind = "rental", AllocationStartDate = today.AddDays(-65), AllocationEndDate = today.AddDays(-35), Status = AllocationStatusConstants.Active, CreatedAt = now });
 
             db.AccessCredentials.AddRange(
@@ -693,7 +693,7 @@ public class Phase3Group2Flow3And6HttpTests
             var db = postRnwScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
             var agrOvd = await db.RentalAgreements.FindAsync(agrOvdId);
             Assert.Equal(RentalAgreementStatusConstants.Active, agrOvd!.Status);
-            Assert.Equal(today.AddDays(-2).AddMonths(2), agrOvd.EndDate);
+            Assert.Equal(today.AddDays(10).AddMonths(2), agrOvd.EndDate);
 
             var cred = await db.AccessCredentials.FindAsync(7021L);
             Assert.Equal(CredentialStatusConstants.Active, cred!.Status);
@@ -744,7 +744,7 @@ public class Phase3Group2Flow3And6HttpTests
 
         var liqResp = await mgrClient.PostAsJsonAsync($"/api/v1/manager/agreements/{agrDefId}/liquidate", new ManagerLiquidateAgreementRequest
         {
-            Reason = "Defaulted >30 days, auctioned contents",
+            Reason = "Defaulted >4 days, auctioned contents",
             AuctionProceedsAmount = 400_000m,
             DeductDeposit = true
         });
@@ -1120,7 +1120,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         ciResp.EnsureSuccessStatusCode();
         var checkedIn = (await ciResp.Content.ReadFromJsonAsync<ApiResponse<ConfirmCheckInResponse>>(JsonOpts))!.Data!;
 
-        // Age EndDate >30 days in past + unpaid overdue invoice -> run StorageLifecycleService -> defaulted -> Manager liquidate
+        // Age EndDate >4 days in past + unpaid overdue invoice -> run StorageLifecycleService -> defaulted -> Manager liquidate
         using (var ageScope = factory.Services.CreateScope())
         {
             var db = ageScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
@@ -1170,7 +1170,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
 
         var liqResp = await mgr.PostAsJsonAsync($"/api/v1/manager/agreements/{checkedIn.AgreementId}/liquidate", new ManagerLiquidateAgreementRequest
         {
-            Reason = "Defaulted >30 days on SQL Server",
+            Reason = "Defaulted >4 days on SQL Server",
             AuctionProceedsAmount = 500_000m,
             DeductDeposit = true
         });

@@ -1021,6 +1021,9 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         if (hasRemainingDebt) return;
 
+        if (string.Equals(agreement.Status, "defaulted", StringComparison.OrdinalIgnoreCase))
+            return;
+
         var openCases = await _dbContext.DelinquencyCases
             .Where(dc => dc.AgreementId == agreementId && dc.ResolvedAt == null
                          && dc.Status != DelinquencyCaseStatusConstants.Cured && dc.Status != DelinquencyCaseStatusConstants.Waived)
@@ -1040,20 +1043,29 @@ public class CustomerPaymentService : ICustomerPaymentService
             });
         }
 
-        var suspendedCreds = await _dbContext.AccessCredentials
-            .Where(ac => ac.AgreementId == agreementId && ac.Status == CredentialStatusConstants.Suspended)
-            .ToListAsync(ct);
-
-        foreach (var cred in suspendedCreds)
+        if (agreement.EndDate >= localToday)
         {
-            cred.Status = CredentialStatusConstants.Active;
-            cred.RevokedAt = null;
+            var suspendedCreds = await _dbContext.AccessCredentials
+                .Where(ac => ac.AgreementId == agreementId && ac.Status == CredentialStatusConstants.Suspended)
+                .ToListAsync(ct);
+
+            foreach (var cred in suspendedCreds)
+            {
+                cred.Status = CredentialStatusConstants.Active;
+                cred.RevokedAt = null;
+            }
+
+            if (agreement.Status is RentalAgreementStatusConstants.Overdue or RentalAgreementStatusConstants.ExpiringSoon or "extended")
+            {
+                agreement.Status = agreement.EndDate <= localToday.AddDays(7)
+                    ? RentalAgreementStatusConstants.ExpiringSoon
+                    : RentalAgreementStatusConstants.Active;
+                agreement.UpdatedAt = now;
+            }
         }
-
-        if (agreement.Status is RentalAgreementStatusConstants.Overdue or RentalAgreementStatusConstants.ExpiringSoon or "extended" or "expired"
-            && agreement.EndDate >= localToday)
+        else if (agreement.Status is RentalAgreementStatusConstants.Overdue or RentalAgreementStatusConstants.ExpiringSoon or "extended")
         {
-            agreement.Status = RentalAgreementStatusConstants.Active;
+            agreement.Status = "expired";
             agreement.UpdatedAt = now;
         }
 

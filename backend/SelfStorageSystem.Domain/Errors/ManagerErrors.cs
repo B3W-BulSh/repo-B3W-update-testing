@@ -136,7 +136,7 @@ public static class ManagerErrors
         Error.NotFound("Manager.InspectionNotFound", "Move-out inspection was not found.");
 
     public static readonly Error CannotLiquidateAgreement =
-        Error.Conflict("Manager.CannotLiquidateAgreement", "Agreement can only be liquidated when overdue or defaulted.");
+        Error.Conflict("Manager.CannotLiquidateAgreement", "Hợp đồng chưa đủ điều kiện thanh lý (cần trạng thái defaulted, quá hạn > ngưỡng quy định từ ngày kết thúc và đã gửi thông báo quá hạn cho khách).");
 
     public static readonly Error AlreadyLiquidated =
         Error.Conflict("Manager.AlreadyLiquidated", "This rental agreement has already been liquidated or terminated.");

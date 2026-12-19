@@ -314,7 +314,7 @@ export default function AdminPoliciesPage() {
                   max={90}
                   step={1}
                   required
-                  value={formValues.grace_days ?? 3}
+                  value={formValues.grace_days ?? 0}
                   onChange={(e) => updateField("grace_days", e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />
@@ -327,7 +327,7 @@ export default function AdminPoliciesPage() {
                   max={365}
                   step={1}
                   required
-                  value={formValues.default_after_days ?? 30}
+                  value={formValues.default_after_days ?? 4}
                   onChange={(e) => updateField("default_after_days", e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />

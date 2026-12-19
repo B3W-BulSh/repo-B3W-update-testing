@@ -360,16 +360,22 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
         }
 
-        // 3. D+1 Overdue Detection, Daily Late-Fee Accrual (idempotent per day), PIN Suspension, & >30d Defaulted
+        // 3. D+1 Overdue Detection, 5-day Call Tickets (EndDate..EndDate+4), Daily Late-Fee Accrual, PIN Suspension, & >4d Defaulted
         var agreementsToEvaluate = await _db.RentalAgreements
             .Include(a => a.Invoices)
                 .ThenInclude(i => i.InvoiceLines)
             .Include(a => a.DelinquencyCases)
             .Include(a => a.AccessCredentials)
             .Include(a => a.MoveOutRequest)
+            .Include(a => a.UnitAllocations)
+                .ThenInclude(ua => ua.StorageUnit)
+            .Include(a => a.Customer)
+                .ThenInclude(c => c.User)
             .Where(a => a.Status == RentalAgreementStatusConstants.Active
                         || a.Status == RentalAgreementStatusConstants.ExpiringSoon
-                        || a.Status == RentalAgreementStatusConstants.Overdue)
+                        || a.Status == "extended"
+                        || a.Status == RentalAgreementStatusConstants.Overdue
+                        || a.Status == "defaulted")
             .OrderBy(a => a.EndDate)
             .ThenBy(a => a.Id)
             .Take(100)
@@ -382,31 +388,88 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 : defaultTz;
             var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
 
-            var unpaidPastDue = ag.Invoices
-                .Where(i => (i.Status == InvoiceStatusConstants.Overdue || i.Status == InvoiceStatusConstants.Open || i.Status == InvoiceStatusConstants.PartiallyPaid)
-                            && i.DueDate < localToday
-                            && (i.TotalAmount - i.PaidAmount) > 0
-                            && (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix, StringComparison.OrdinalIgnoreCase))
-                            && !i.InvoiceNo.StartsWith("INV-PEN-", StringComparison.OrdinalIgnoreCase)
-                            && !i.InvoiceNo.StartsWith(TransferConstants.InvoicePrefix, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(i => i.DueDate)
-                .ThenBy(i => i.Id)
-                .ToList();
+            var activeAlloc = ag.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
+            var daysFromEnd = localToday.DayNumber - ag.EndDate.DayNumber;
 
-            var expiredWithoutMoveOut = ag.EndDate < localToday && ag.MoveOutRequest == null;
+            // 3a. Auto-create daily SupportTicket for FM -> Staff phone call during 5-day window (EndDate .. EndDate + defaultAfterDays)
+            if (ag.Status is RentalAgreementStatusConstants.Active or RentalAgreementStatusConstants.ExpiringSoon or "extended" or RentalAgreementStatusConstants.Overdue
+                && ag.MoveOutRequest?.Status != MoveOutStatusConstants.Completed
+                && activeAlloc != null
+                && daysFromEnd >= 0
+                && daysFromEnd <= policyDefaultAfterDays)
+            {
+                var callTicketNo = $"{LiquidationEligibilityHelper.CallTicketPrefix}{ag.Id}-{localToday:yyyyMMdd}";
+                var ticketExists = await _db.SupportTickets.AnyAsync(t => t.TicketNo == callTicketNo, cancellationToken);
+                var customerExists = await _db.CustomerProfiles.AnyAsync(c => c.UserId == ag.CustomerId, cancellationToken);
+                if (!ticketExists && customerExists)
+                {
+                    var dayIndex = daysFromEnd + 1;
+                    var totalCallDays = policyDefaultAfterDays + 1;
+                    var unitCode = activeAlloc.StorageUnit?.UnitCode ?? "N/A";
+                    var phone = ag.Customer?.User?.PhoneNumber;
+                    var phoneDisplay = string.IsNullOrWhiteSpace(phone) ? "chưa có SĐT" : phone.Trim();
+                    var subject = $"[Nhắc gọi ngày {dayIndex}/{totalCallDays}] HĐ #{ag.AgreementNo} ({unitCode})";
+                    var description = $"Gọi nhắc khách {ag.Customer?.FullName ?? ""} (SĐT: {phoneDisplay}) cho HĐ #{ag.AgreementNo}, ô {unitCode}, hết hạn {ag.EndDate:dd/MM/yyyy} (ngày {dayIndex}/{totalCallDays}). Quá {policyDefaultAfterDays} ngày sau hết hạn sẽ thanh lý.";
+                    var callTicket = new SupportTicket
+                    {
+                        TicketNo = callTicketNo.Length <= 255 ? callTicketNo : callTicketNo[..255],
+                        FacilityId = ag.FacilityId,
+                        CustomerId = ag.CustomerId,
+                        AgreementId = ag.Id,
+                        StorageUnitId = activeAlloc.StorageUnitId,
+                        Category = TicketCategoryConstants.Payment,
+                        Priority = TicketPriorityConstants.High,
+                        Subject = subject.Length <= 255 ? subject : subject[..255],
+                        Description = description.Length <= 255 ? description : description[..255],
+                        Status = TicketStatusConstants.Open,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+                    _db.SupportTickets.Add(callTicket);
+                    await _db.SaveChangesAsync(cancellationToken);
 
-            // Ensure overdue invoice exists if agreement is strictly past EndDate with no move-out and no unpaid invoice
-            if (unpaidPastDue.Count == 0 && expiredWithoutMoveOut && ag.MonthlyRateSnapshot > 0)
+                    if (_realtimeNotifier != null)
+                    {
+                        try
+                        {
+                            await _realtimeNotifier.SendTicketUpdateAsync(ag.FacilityId, new
+                            {
+                                ticketId = callTicket.Id,
+                                ticketNo = callTicket.TicketNo,
+                                status = callTicket.Status,
+                                subject = callTicket.Subject,
+                                facilityId = callTicket.FacilityId
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Skipped realtime broadcast for call ticket {TicketNo}", callTicket.TicketNo);
+                        }
+                    }
+                }
+            }
+
+            var unpaidPastDue = LiquidationEligibilityHelper.GetEligiblePastDueInvoices(ag.Invoices, localToday);
+
+            var hasActiveAlloc = activeAlloc != null;
+            var expiredWithoutMoveOut = ag.EndDate < localToday
+                && hasActiveAlloc
+                && ag.MoveOutRequest?.Status != MoveOutStatusConstants.Completed;
+
+            // Ensure overdue invoice exists if agreement is strictly past EndDate with active allocation and no completed move-out
+            if (unpaidPastDue.Count == 0 && expiredWithoutMoveOut && ag.MonthlyRateSnapshot > 0
+                && ag.Status is RentalAgreementStatusConstants.Active or RentalAgreementStatusConstants.ExpiringSoon or "extended" or RentalAgreementStatusConstants.Overdue)
             {
                 var existingUnpaidAny = ag.Invoices.Any(i =>
                     i.Status is InvoiceStatusConstants.Open or InvoiceStatusConstants.PartiallyPaid or InvoiceStatusConstants.Overdue
                     && (i.TotalAmount - i.PaidAmount) > 0);
-                var allPaid = ag.Invoices.Any(i => i.Status == InvoiceStatusConstants.Paid);
+                var autoPeriod = $"AUTO-OVD-{ag.EndDate:yyyyMMdd}";
+                var hasAutoOvdAlready = ag.Invoices.Any(i =>
+                    string.Equals(i.BillingPeriod, autoPeriod, StringComparison.OrdinalIgnoreCase)
+                    && i.Status != InvoiceStatusConstants.Voided);
 
-                // Only generate auto-renewal overdue invoice if agreement was still active/overdue without an existing paid final settlement
-                if (!existingUnpaidAny && !allPaid)
+                if (!existingUnpaidAny && !hasAutoOvdAlready)
                 {
-                    var autoPeriod = $"AUTO-OVD-{ag.EndDate:yyyyMMdd}";
                     var ovdInv = new Invoice
                     {
                         InvoiceNo = $"INV-OVD-{ag.Id}-{ag.EndDate:yyMMdd}",
@@ -454,7 +517,45 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
 
             if (unpaidPastDue.Count == 0)
+            {
+                if (ag.Status == RentalAgreementStatusConstants.Overdue)
+                {
+                    var hasAnyUnpaidDebt = ag.Invoices.Any(i =>
+                        i.Status is InvoiceStatusConstants.Open or InvoiceStatusConstants.PartiallyPaid or InvoiceStatusConstants.Overdue
+                        && (i.TotalAmount - i.PaidAmount) > 0m);
+
+                    if (!hasAnyUnpaidDebt)
+                    {
+                        foreach (var openCase in ag.DelinquencyCases.Where(c => c.ResolvedAt == null))
+                        {
+                            openCase.Status = DelinquencyCaseStatusConstants.Cured;
+                            openCase.ResolvedAt = now;
+                        }
+
+                        if (ag.EndDate >= localToday)
+                        {
+                            ag.Status = ag.EndDate <= localToday.AddDays(7)
+                                ? RentalAgreementStatusConstants.ExpiringSoon
+                                : RentalAgreementStatusConstants.Active;
+                            ag.UpdatedAt = now;
+
+                            foreach (var cred in ag.AccessCredentials.Where(c => c.Status == CredentialStatusConstants.Suspended))
+                            {
+                                cred.Status = CredentialStatusConstants.Active;
+                                cred.RevokedAt = null;
+                            }
+                        }
+                        else
+                        {
+                            ag.Status = "expired";
+                            ag.UpdatedAt = now;
+                        }
+
+                        await _db.SaveChangesAsync(cancellationToken);
+                    }
+                }
                 continue;
+            }
 
             foreach (var inv in unpaidPastDue.Where(i => i.Status == InvoiceStatusConstants.Open && i.DueDate < localToday))
             {
@@ -593,9 +694,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            // > 30 days overdue -> transition to defaulted + termination_started
-            var overdueFromEndDays = Math.Max(daysPastDue, localToday.DayNumber - ag.EndDate.DayNumber);
-            if (overdueFromEndDays > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
+            // > default_after_days (default 4) past EndDate -> transition to defaulted + termination_started
+            var daysPastEndDate = localToday.DayNumber - ag.EndDate.DayNumber;
+            if (daysPastEndDate > policyDefaultAfterDays && ag.Status == RentalAgreementStatusConstants.Overdue)
             {
                 ag.Status = "defaulted";
                 ag.UpdatedAt = now;
@@ -607,7 +708,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                     ActionType = DelinquencyActionTypeConstants.TerminationStarted,
                     Details = JsonSerializer.Serialize(new
                     {
-                        note = $"Agreement transitioned to defaulted after {overdueFromEndDays} days overdue.",
+                        note = $"Agreement transitioned to defaulted after {daysPastEndDate} days past EndDate.",
                         system = true
                     }),
                     PerformedBy = null,
@@ -656,27 +757,8 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
     private async Task<(int GraceDays, int DefaultAfterDays)> LoadOverduePolicyAsync(CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone(null, _rentalSettings.DefaultTimezone)).DateTime);
-        var policy = await PolicyVersionHelper.GetActivePolicyAsync(_db, PolicyType.Overdue.ToDbValue(), today, cancellationToken);
-
-        int graceDays = 0;
-        int defaultAfterDays = 30;
-        if (!string.IsNullOrWhiteSpace(policy?.Content))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(policy.Content);
-                if (doc.RootElement.TryGetProperty("grace_days", out var g) && g.TryGetInt32(out var gv))
-                    graceDays = Math.Max(0, gv);
-                if (doc.RootElement.TryGetProperty("default_after_days", out var d) && d.TryGetInt32(out var dv))
-                    defaultAfterDays = Math.Max(1, dv);
-            }
-            catch (JsonException)
-            {
-                // Ignore malformed policy JSON
-            }
-        }
-        return (graceDays, defaultAfterDays);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), TimeZoneHelper.ResolveTimeZone(null, _rentalSettings.DefaultTimezone)).DateTime);
+        return await LiquidationEligibilityHelper.LoadOverduePolicyAsync(_db, today, cancellationToken);
     }
 
     internal static FeeRule? ResolveLateFeeRule(IReadOnlyList<FeeRule> rules, long facilityId, DateOnly today)

@@ -535,7 +535,7 @@ public partial class CustomerRentalService
             throw AppException.FromError(RentalErrors.AgreementNotFound);
 
         if (agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled
-            or RentalAgreementStatusConstants.Terminated or "closed")
+            or RentalAgreementStatusConstants.Terminated or "closed" or "defaulted" or "expired")
         {
             throw AppException.FromError(RentalErrors.AgreementNotActive);
         }
@@ -548,6 +548,9 @@ public partial class CustomerRentalService
             .FirstOrDefaultAsync(cancellationToken);
         var tz = TimeZoneHelper.ResolveTimeZone(rnwFacilityTz, _rentalSettings.DefaultTimezone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+
+        if (today > agreement.EndDate)
+            throw AppException.FromError(RentalErrors.AgreementNotActive);
 
         var activePendingRenewals = await _dbContext.RentalRenewals
             .Where(r => r.AgreementId == agreementId && r.Status == RenewalStatusConstants.PendingPayment)

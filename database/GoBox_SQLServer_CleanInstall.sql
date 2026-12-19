@@ -12,7 +12,7 @@
      2) Unrelated dbo.[System.UserAccount] accounting template is removed.
      3) Reservation hold <= 15 minutes; rental term 1..12 months.
      4) One active voucher per reservation/invoice.
-     5) Overdue starts N+1; access is suspended from N+1; default after >30 days.
+     5) Overdue starts N+1; access is suspended from N+1; default after >4 days from end_date.
      6) No SQL late fee. The lifecycle service uses configured fee rules only.
      7) Missing cross-table validation triggers from PostgreSQL are restored.
 
@@ -2175,11 +2175,11 @@ BEGIN
               (d.status='active' AND i.status IN ('expiring_soon','extended','overdue','expired','terminated','move_out_scheduled','checkout_pending','cancelled')) OR
               (d.status='expiring_soon' AND i.status IN ('active','extended','overdue','expired','terminated','move_out_scheduled','checkout_pending')) OR
               (d.status='extended' AND i.status IN ('active','expiring_soon','overdue','expired','terminated','move_out_scheduled','checkout_pending')) OR
-              (d.status='overdue' AND i.status IN ('active','defaulted','terminated','move_out_scheduled')) OR
+              (d.status='overdue' AND i.status IN ('active','expiring_soon','expired','defaulted','terminated','move_out_scheduled')) OR
               (d.status='defaulted' AND i.status IN ('terminated','completed','closed')) OR
               (d.status='move_out_scheduled' AND i.status IN ('checkout_pending','active','completed')) OR
               (d.status='checkout_pending' AND i.status IN ('active','completed','closed')) OR
-              (d.status='expired' AND i.status IN ('extended','completed','closed')) OR
+              (d.status='expired' AND i.status IN ('extended','completed','closed','move_out_scheduled')) OR
               (d.status='terminated' AND i.status IN ('completed','closed')) OR
               (d.status='completed' AND i.status='closed')
           )
@@ -2523,14 +2523,26 @@ BEGIN
     JOIN [core].[rental_agreements] a ON a.id=c.agreement_id
     WHERE a.status='overdue' AND c.status='active';
 
-    -- BR-REN-04: default after more than 30 overdue days.
+    -- BR-REN-04: default after more than default_after_days (default 4) past end_date.
+    DECLARE @defaultAfterDays int = 4;
+    SELECT TOP 1 @defaultAfterDays = ISNULL(TRY_CAST(JSON_VALUE(content, '$.default_after_days') AS int), 4)
+    FROM [core].[policy_versions]
+    WHERE policy_type = 'overdue'
+      AND valid_from <= @today
+      AND (valid_to IS NULL OR valid_to > @today)
+    ORDER BY valid_from DESC, id DESC;
+    IF @defaultAfterDays < 1 SET @defaultAfterDays = 4;
+
     UPDATE a SET status='defaulted',updated_at=SYSUTCDATETIME()
     FROM [core].[rental_agreements] a
     WHERE a.status='overdue'
-      AND EXISTS (
-          SELECT 1 FROM [core].[invoices] i
-          WHERE i.agreement_id=a.id AND i.status='overdue'
-            AND DATEDIFF(day,i.due_date,@today)>30 AND i.paid_amount<i.total_amount
+      AND DATEDIFF(day,a.end_date,@today)>@defaultAfterDays
+      AND (
+          EXISTS (SELECT 1 FROM [core].[unit_allocations] ua WHERE ua.agreement_id=a.id AND ua.status='active')
+          OR EXISTS (
+              SELECT 1 FROM [core].[invoices] i
+              WHERE i.agreement_id=a.id AND i.status='overdue' AND i.paid_amount<i.total_amount
+          )
       );
 
     COMMIT;
@@ -2646,7 +2658,7 @@ VALUES
     (3, 'cancellation', '2026.1', '{"free_before_start_days":3}', CONVERT(date, '2026-01-01', 23), NULL, 5),
     (4, 'renewal', '2026.1', '{"invoice_days_before_expiry":7}', CONVERT(date, '2026-01-01', 23), NULL, 5),
     (5, 'move_out', '2026.1', '{"inspection_required":1}', CONVERT(date, '2026-01-01', 23), NULL, 5),
-    (6, 'overdue', '2026.1', '{"grace_days":0,"late_fee_from_day":1,"suspend_access_from_day":1,"default_after_days":30}', CONVERT(date, '2026-01-01', 23), NULL, 5);
+    (6, 'overdue', '2026.1', '{"grace_days":0,"late_fee_from_day":1,"suspend_access_from_day":1,"default_after_days":4}', CONVERT(date, '2026-01-01', 23), NULL, 5);
 
 SET IDENTITY_INSERT [core].[policy_versions] OFF;
 

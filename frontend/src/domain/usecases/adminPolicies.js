@@ -15,7 +15,7 @@ export const POLICY_TYPE_LABELS = {
 export const APPLIED_POLICY_TYPES = ["overdue", "rental_terms", "renewal", "deposit", "cancellation", "insurance"];
 
 export const DEFAULT_POLICY_CONTENT = {
-  overdue: '{"grace_days":3,"default_after_days":30}',
+  overdue: '{"grace_days":0,"default_after_days":4}',
   rental_terms: '{"minimum_months":1,"billing_cycle":"monthly"}',
   // #152: >= full days before the move-in date 100 % of rent, >= partial days the percent, otherwise 0 %; deposit always refunded.
   cancellation: '{"full_refund_min_days":3,"partial_refund_min_days":1,"partial_refund_percent":50}',
@@ -70,7 +70,7 @@ export function canReusePolicy(policy) {
 }
 
 export const POLICY_FORM_DEFAULTS = {
-  overdue: { grace_days: 3, default_after_days: 30 },
+  overdue: { grace_days: 0, default_after_days: 4 },
   rental_terms: { minimum_months: 1, billing_cycle: "monthly", summary: "" },
   cancellation: { full_refund_min_days: 3, partial_refund_min_days: 1, partial_refund_percent: 50 },
   deposit: { deposit_months: 1 },

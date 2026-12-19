@@ -1,4 +1,4 @@
-export const TERMS_VERSION = "2026-12-18.4";
+export const TERMS_VERSION = "2026-12-19.1";
 
 const section = (key, title, ...paragraphs) => ({ key, title, paragraphs });
 
@@ -47,8 +47,10 @@ export function rentalTermSections(t, money, plans = []) {
         "Article 2 shows the daily late rent fee at quotation. Starting 1 day after rent is due, GoBox notifies the lessee of the number of days overdue, the temporary PIN suspension and how to restore access. This fee does not automatically apply to damage invoices."),
       t("Mỗi bên có thể đơn phương chấm dứt khi bên kia vi phạm nghiêm trọng nghĩa vụ hoặc khi có căn cứ theo thỏa thuận hoặc pháp luật. Bên chấm dứt phải thông báo cho bên kia về lý do và thời điểm chấm dứt. Hai bên phối hợp thu hồi hàng, bàn giao ô kho và quyết toán các khoản còn lại.",
         "Either party may terminate for a serious breach by the other party or on grounds permitted by the agreement or law. The terminating party must notify the other of the reason and effective date. Both parties coordinate removal of goods, handover and settlement of outstanding amounts."),
-      t("Chậm thanh toán có thể phát sinh phí theo ngày. Quyền ra vào bị tạm ngưng từ ngày sau hạn thanh toán cho đến khi thanh toán đủ.","Daily late fees may apply. Access is suspended from the day after the due date until payment is settled."),
-      t("Khi nhận thông báo quá hạn, hãy liên hệ cơ sở để thanh toán và sắp xếp nhận lại hàng. Việc chấm dứt hợp đồng và xử lý tài sản còn lại căn cứ vào thông báo và hợp đồng đã ký.","Contact the facility after an overdue notice to settle the balance and arrange collection. Termination and handling of remaining property follow the notices and signed agreement.")),
+      t("Trong 05 ngày (ngày kết thúc hợp đồng và 04 ngày tiếp theo), nhân viên cơ sở sẽ liên hệ qua điện thoại để nhắc thanh toán và trả kho. Khi đã qua ngày kết thúc hợp đồng, hợp đồng không tự kích hoạt lại hay gia hạn tiếp; muốn thuê tiếp phải ký hợp đồng mới.",
+        "During the 5-day window (the end date and the next 4 days), facility staff will call to remind you to settle and move out. Once past the end date, the agreement cannot be reactivated or renewed; a new agreement is required to rent again."),
+      t("Chậm thanh toán có thể phát sinh phí theo ngày (150% giá thuê ngày khi có biểu phí). Quyền ra vào bị tạm ngưng từ ngày sau hạn thanh toán cho đến khi thanh toán đủ.","Daily late fees (150% of daily rent when configured) may apply. Access is suspended from the day after the due date until payment is settled."),
+      t("Sau 04 ngày kể từ ngày kết thúc hợp đồng mà chưa thanh toán đủ và hoàn tất trả kho, hợp đồng bị thanh lý: 100% tiền đặt cọc và hàng hóa còn lại trong kho thuộc quyền sở hữu của doanh nghiệp.","After 4 days past the agreement end date without full settlement and move-out, the agreement is liquidated: 100% of the deposit and remaining goods in the unit become the property of the enterprise.")),
     section("refunds", t("Hoàn tiền","Refunds"),
       t("Theo dõi yêu cầu tại Thanh toán & trả kho. Bổ sung thông tin ngân hàng chính xác khi được yêu cầu. Hoàn cọc sau khi trả kho cần quản lý phê duyệt.","Track refunds under Payments & returns. Provide accurate bank details when requested. Move-out deposit refunds require manager approval."),
       t("Nếu số tiền không khớp hoặc chưa nhận được tiền, liên hệ hỗ trợ kèm mã đơn và thông tin giao dịch để đối soát.","For a missing or incorrect refund, contact support with the booking and transaction references.")),

@@ -85,11 +85,17 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
   add(Stamp,text("Văn bản hợp đồng","Contract document"), () => onContract(unit), false, "btn-view-contract");
   if (access) add(Share2,text("Chia sẻ","Share access"), () => onAction({kind:"share", unit}));
   if (rental.checkedInAt) add(ScrollText,text("Biên bản","Handover"), () => onHandover(unit), false, "btn-view-handover");
-  if (unit.endDate && !["terminated","move_out"].includes(unit.status) && unit.daysLeft <= 7)
+  const isPastEndDate = Boolean(unit.endDate && rental.facilityToday && unit.endDate < rental.facilityToday);
+  const canRenew = Boolean(unit.endDate)
+    && !["terminated", "move_out"].includes(unit.status)
+    && !["defaulted", "expired"].includes(unit.rawStatus)
+    && !isPastEndDate
+    && unit.daysLeft <= 7;
+  if (canRenew)
     add(CalendarPlus,text("Gia hạn","Renew"), () => onRenew(unit));
-  if (unit.status === "overdue" && unit.endDate && unit.daysLeft > 7)
+  if (unit.status === "overdue" && !canRenew)
     add(Receipt,text("Thanh toán","Pay invoice"), () => navigate("/customer/billing"));
-  const changes = unit.status !== "terminated" && unit.rawStatus !== "checkout_pending" && !unit.penaltyAmount;
+  const changes = unit.status !== "terminated" && unit.rawStatus !== "defaulted" && unit.rawStatus !== "checkout_pending" && !unit.penaltyAmount;
   if (changes) add(ArrowRightLeft,text("Chuyển kho","Transfer"), () => onAction({kind:"transfer",unit}));
   add(TriangleAlert,text("Báo sự cố","Report issue"), () => navigate("/customer/support",{state:{agreementId:unit.agreementId,unitCode:unit.unitCode}}));
   if (changes && unit.status !== "pending") {

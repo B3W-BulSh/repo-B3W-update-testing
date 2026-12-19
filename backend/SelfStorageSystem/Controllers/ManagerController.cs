@@ -449,7 +449,7 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
-    /// Danh sách kho quá hạn > 30 ngày (delinquency_cases).
+    /// Danh sách kho quá hạn (delinquency_cases) và cờ điều kiện thanh lý (BR-REN-04: > 4 ngày sau EndDate).
     /// </summary>
     [HttpGet("facilities/{facilityId:long}/delinquent-cases")]
     [HttpGet("~/api/v1/manager/facilities/{facilityId:long}/delinquent-cases")]

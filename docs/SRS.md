@@ -31,6 +31,7 @@
 | 1.13 | 18/12/2026 | Added original agreement snapshots and historical extracts (FR-1-16a). Clarified damage liability, settlement evidence, payment deadline and civil remedies in booking section 7 and rental agreement Article 10 (FR-3-13a). |
 | 1.14 | 18/12/2026 | FR-1-16b and FR-1-16c. Added pre-payment agreement review, pricing confirmation, protection details and shared bilingual clauses. FR-4-08 and BR-REN-02 clarify zero fees without an applicable rule and remove the separate SQL surcharge. |
 | 1.15 | 19/12/2026 | #298. Updated Baseline code, FR 4.4–4.6 status, section 9 NFRs (`NFR-04`, `NFR-20`, `NFR-24`) and section 11 traceability against `dev` (`1cba986`). |
+| 1.16 | 19/12/2026 | #307 / #340. Changed `BR-REN-04` liquidation threshold from 30 days to **4 days after `EndDate`** (`default_after_days = 4`, `grace_days = 0`); added 5-day customer call follow-up via auto-generated Support Tickets (`EndDate` through `EndDate + 4`); disallowed post-`EndDate` return to `active` or renewal (`overdue -> expired` for move-out only, new contract required to rent again); enforced mandatory 100% deposit forfeiture & goods ownership transfer to enterprise on liquidation (`AGREEMENT_LIQUIDATED` via in-app, SignalR, email). |
 
 ---
 
@@ -526,15 +527,15 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 |---|---|---|
 | FR-6-01 | Seven days before the end date, the system shall set the agreement to `expiring_soon` and remind the customer in the app and by email. The FM is also reminded if the customer has not renewed. Each reminder is sent once. | ✅ T-7 step in `StorageLifecycleService.cs`. FM reminder not verified |
 | FR-6-02 | The customer shall renew an agreement for 1–12 months. The amount uses the current listed price of the facility and any valid voucher. The system creates a renewal invoice and holds it for 15 minutes (BR-REN-01). | ✅ `RenewAgreementAsync`, `RenewalHoldMinutes` |
-| FR-6-03 | When the renewal invoice is paid, the new period continues from the old end date. If the old end date has passed, the new period starts today. | ◐ End date extension exists. "Starts today" rule not verified |
+| FR-6-03 | When the renewal invoice is paid on or before the end date, the new period continues from the old end date. Once the end date has passed (`expired`, `defaulted`, or `today > EndDate`), the agreement cannot become `active` again or be renewed; the customer must sign a new agreement to rent again. | ✅ Enforced in `RenewAgreementAsync` and `StorageLifecycleService` |
 | FR-6-04 | Priority renewal ends at the end of (end date − 3 days). After that, the customer can renew only if no other customer has reserved the same unit. Otherwise the system rejects the renewal with a clear message. | ○ |
-| FR-6-05 | When an invoice is unpaid after its due date, the system shall mark it overdue, open a delinquency case in `grace` status and set the agreement to `overdue`. | ✅ Lifecycle job step 1 |
+| FR-6-05 | When an invoice is unpaid after its due date or an agreement passes `EndDate` without move-out completion, the system marks the agreement `overdue`, opens a `DelinquencyCase`, and during the 5-day window (`EndDate` through `EndDate + 4`) auto-creates one daily `SupportTicket` (`category = payment`, `status = open`) with the customer phone number so the FM can assign Staff to call the customer. | ✅ Lifecycle job step 3 (`TCK-CALL-*`) |
 | FR-6-06 | The system shall add a late fee per day overdue, using the active late fee rule (BR-REN-02). | ✅ `late_fee` rules in the lifecycle job |
-| FR-6-07 | When the grace period ends, the system shall suspend the customer's access credentials until the debt is paid (BR-REN-03). The system does not issue a new PIN for an overdue agreement. | ✅ Step 2b of the lifecycle job. PIN block not verified |
+| FR-6-07 | When the grace period ends (D+1), the system shall suspend the customer's access credentials until the debt is paid (BR-REN-03). The system does not issue a new PIN for an overdue agreement. | ✅ Step 3 of the lifecycle job & PIN guard |
 | FR-6-08 | The FM shall see the delinquency cases of the facility and record actions: reminder sent, customer contacted, payment plan, late fee waived, credential suspended, note. A late fee waiver needs a reason and is allowed once per overdue period. | ◐ `delinquency-cases/{id}/actions`. Once-per-period rule not found |
 | FR-6-09 | Staff shall lock the unit of an overdue agreement and record it. | ✅ `LockAgreementAccessAsync` |
-| FR-6-10 | When the customer pays the full debt, the case becomes `cured` and access is restored. | ◐ Status `cured` exists. Automatic restore not verified |
-| FR-6-11 | When the debt passes the liquidation limit, the FM may liquidate the agreement: seal the unit, notify the customer and handle the goods by the policy (BR-REN-04). | ◐ `agreements/{id}/liquidate` exists; #307 (30-day overdue threshold check and customer notice) remains open |
+| FR-6-10 | When the customer pays the full debt while `overdue`, the case becomes `cured`. If `EndDate >= today`, the agreement returns to `active` (or `expiring_soon`) and PIN access is restored; if `EndDate < today`, the agreement transitions to `expired` (PIN stays suspended; customer schedules move-out to collect goods). `defaulted` agreements never auto-restore. | ✅ `CustomerPaymentService` & `StorageLifecycleService` |
+| FR-6-11 | When overdue past the liquidation limit (> 4 days after `EndDate`, `defaulted`) and after overdue notice (`AGREEMENT_OVERDUE`), the FM may liquidate the agreement: forcibly forfeit 100% of the deposit, transfer remaining goods to enterprise ownership/handling, seal the unit (`pending_inspection`), and notify the customer via in-app, SignalR, and email (BR-REN-04). | ✅ `LiquidateAgreementAsync` & `LiquidationEligibilityHelper` (#307) |
 
 ---
 
@@ -603,7 +604,7 @@ Values in **bold** are the current defaults. Rules marked "policy" must be edita
 | BR-REN-01 | Renewal length and payment hold. | **1–12 months, 15-minute hold** | policy |
 | BR-REN-02 | Late fee per day overdue, as a percentage of the daily rent. | **0 VND without an applicable rule**. Only the lifecycle service applies configured fees. SQL must not add a separate charge. | policy |
 | BR-REN-03 | Access is suspended from 00:00 on the day after an unpaid invoice is due, and restored automatically when paid. | **next day** | policy |
-| BR-REN-04 | An agreement can be liquidated only when overdue/defaulted past the liquidation threshold, after notices to the customer. More than the threshold days overdue moves the agreement to `defaulted` and the delinquency case to `termination_started`. | **30 days overdue** (grace 0 days); final value to be confirmed by BOM | policy |
+| BR-REN-04 | An agreement can be liquidated only when past the liquidation threshold after `EndDate` (`defaulted`), after overdue notices to the customer. During `EndDate` + 4 days (5-day window), Staff calls the customer via daily Support Tickets assigned by FM. More than 4 days past `EndDate` (`D+5+`) moves the agreement to `defaulted` and the delinquency case to `termination_started`; 100% of the deposit and remaining goods belong to the enterprise upon liquidation. | **4 days after `EndDate`** (grace 0 days, 5-day call window) | policy |
 | BR-ACC-01 | PIN: 6 digits; sequential PINs (e.g. 123456, 654321) are rejected; after 5 wrong PINs, PIN change/unlock is locked for 15 minutes. | **5 tries / 15 min** | fixed |
 | BR-ACC-02 | Gate QR token lifetime. | **120 seconds** | fixed |
 | BR-TRF-01 | Maximum transfers per agreement. | **2** | policy |
@@ -715,17 +716,18 @@ stateDiagram-v2
     extended --> expiring_soon
     active --> overdue: unpaid invoice
     expiring_soon --> overdue: unpaid after due date
-    overdue --> active: debt paid
-    overdue --> defaulted: past liquidation threshold (BR-REN-04)
-    defaulted --> terminated: liquidation
+    overdue --> active: debt paid on or before end date
+    overdue --> expired: debt paid after end date
+    overdue --> defaulted: > 4 days past end date (BR-REN-04)
+    defaulted --> terminated: liquidation (100% deposit & goods to enterprise)
     overdue --> terminated
     active --> move_out_scheduled: move-out requested
     expiring_soon --> move_out_scheduled
     overdue --> move_out_scheduled
+    expired --> move_out_scheduled: move-out after debt settled
     move_out_scheduled --> checkout_pending: unit inspected
     checkout_pending --> completed: settlement done
     active --> expired: end date passed
-    expired --> extended
     expired --> completed
     terminated --> completed
     defaulted --> completed
@@ -951,7 +953,7 @@ Status of the current code (branch `dev`, commit `1cba986`, checked 19/12/2026).
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Exists: facilities, unit types (`AdminController` create/update), fee catalog (late fee defaults to zero without a rule), vouchers (at most 3 conditions), system-wide policy versions per type with allowed values and history (FR-4-05 to FR-4-07, #27, #151, #152, #153), rate from a date (FR-4-14, #157). Waive late fee (`AdminController`) and compensation claims read (`GET`) exist; full claim workflow (FR-7-12 to FR-7-18) and FR-4-15 remain partial. Revenue filters and the 12-month trend are available (FR-4-11). |
 | Flow 5 | Facility units & staff | 🟡 | Shared 3D map with 2.5D fallback in the local build (FR-5-04), agreements, reservation list of every status (FR-5-17, #62), unit assignment, staff accounts and dashboard (with `exportCsv`) exist. Manager shift routes/UI were removed (#184, FR-5-16), and the `/staff/shifts` URL now shows the task calendar (`AppRoutes.jsx:206`), while historical shift records remain in DB/code. Persistent auto-created tasks, the +24h fallback on legacy ticket assignment, the 30-day assignment window and a dedicated my-tasks filter remain open (FR-5-09, FR-5-10, FR-5-13, FR-5-15). Missing/partial: unit schedule (FR-5-18), affected future bookings/transfers on maintenance (FR-5-19), full facility report criteria (FR-5-20), staff deactivation guard (FR-5-21). |
-| Flow 6 | Renewal & overdue | 🟡 | Renewal, delinquency cases, suspension and liquidation exist, but **#307** (liquidation does not enforce the 30-day overdue threshold or customer notice, FR-6-11) and **#306** / PR #316 (late fee calculated on monthly rent instead of daily rent, pending merge) remain open. Needs seeded test data for overdue cases. |
+| Flow 6 | Renewal & overdue | 🟡 | Renewal, delinquency cases, 5-day call support tickets (`EndDate`..`EndDate + 4`), suspension, and 4-day post-`EndDate` liquidation with mandatory deposit/goods forfeiture and customer notices (`#307`) are implemented (`BR-REN-02`, `BR-REN-04`). `FR-6-04` priority renewal remains open; needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. The booking premium and its cancellation refund are implemented (BR-INS-06). Compensation claims remain planned (FR-7-12 to FR-7-18). |
 | Non-functional | Section 9 | 🟡 | Met: NFR-03, NFR-04 (`OnTokenValidated`), NFR-06, NFR-11, NFR-13, NFR-14, NFR-16, NFR-18, NFR-20 (`MediaController`), NFR-21, NFR-22, NFR-24 (`/health`). Not met: NFR-15 (no login attempt limit). Partly or not verified: the others; performance (NFR-01, NFR-23) was never measured. |
 | Admin | Accounts, roles, logs | ✅ | Users, roles, facility assignment, audit logs, login history exist. Locked accounts are rejected on login and on existing JWTs via `OnTokenValidated` in `Program.cs` (FR-8-06). |
@@ -964,7 +966,7 @@ Decisions the team must confirm with the teacher:
 
 1. **Fee catalog and policy versions:** confirm whether Admin should retain these permissions. The 17/12/2026 decision assigns facility rates, price ranges and voucher changes exclusively to BOM.
 2. **Cancellation policy (BR-RSV-05):** decided on 13/12/2026 (#152). ≥ 3 days before the start date: 100 % of rent; 1–2 days: 50 %; the start date: 0 %. The deposit is always refunded. The booking fee is never refunded. No-show (FR-2-11) is still open.
-3. **Liquidation threshold (BR-REN-04):** confirm the 30-day default used by the code, and the required notices before goods can be disposed of.
+3. **Resolved on 19/12/2026 (#307 / #340):** Liquidation threshold (`BR-REN-04`) is **4 days after `EndDate`** (`default_after_days = 4`), with 5-day customer call follow-up (`EndDate` through `EndDate + 4`) via Support Tickets; after 4 days, 100% deposit and remaining goods belong to the enterprise.
 4. **Transfers:** whether changing facility, upgrade and downgrade are all allowed, and who approves each case (ROADMAP §0).
 5. **Goods insurance and compensation:** in scope after the demo (BR-INS-01 to BR-INS-06), following the lecturer's feedback of 04/11/2026 to teams with this topic. To confirm: the plan values and caps (BR-INS-01, BR-INS-02), whether the customer can change the plan during an agreement, and the check-in handover photos. Photos are the evidence for claims (FR-7-14) but are not taken at check-in now (D15).
 6. **Appointments:** slot length and capacity per slot.

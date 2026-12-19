@@ -477,8 +477,11 @@
   - `Manager`: `/api/v1/manager/facilities*`, `/api/v1/manager/facilities/{id}/units*`, `/api/v1/manager/facilities/{id}/map-layout`, `/api/v1/manager/facilities/{id}/shifts*`, `/api/v1/manager/facilities/{id}/staff-tasks`
   - `Staff`: `GET /api/v1/staff/daily-queue` (khách nhận kho, trả kho, cần hỗ trợ trong ngày), `PATCH /api/v1/staff/units/{unitId}/physical-status`
 - **Flow 6 (`System`, `Customer`, `Staff`, `Manager`):**
-  - `Customer`: `POST /api/v1/rentals/{agreementId}/renew`, `POST /api/v1/rentals/{agreementId}/overdue-refund-bank-info` (mở tự động khi quá hạn `>= 10` ngày)
-  - `System Background Job`: Chạy hằng ngày để: (1) chuyển `Overdue`, khóa PIN & cộng phí phạt/ngày; (2) nhắc nợ âm (`deposit_balance < 0`); (3) với hợp đồng quá hạn `>= 10` ngày chưa nhập STK ngân hàng, gửi **Email nhắc nhở hằng ngày** kèm link trực tiếp và bật cờ hiển thị **Form nhập thông tin ngân hàng ngay trên Web** khi Customer đăng nhập.
+  - `Customer`: `POST /api/v1/rentals/{agreementId}/renew` (chặn khi đã quá `EndDate` hoặc `expired`/`defaulted`), `POST /api/v1/rentals/{agreementId}/overdue-refund-bank-info` (mở tự động khi quá hạn `>= 10` ngày)
+  - `Manager`:
+    - `GET /api/v1/manager/facilities/{id}/delinquency-cases`: mỗi phần tử có thêm cờ boolean `canLiquidate` (đồng bộ 100% với điều kiện thanh lý ở backend và guard phân bổ `#334`).
+    - `POST /api/v1/manager/agreements/{id}/liquidate`: chỉ cho phép khi hợp đồng `defaulted`, vượt `default_after_days` (**4 ngày kể từ `EndDate`**), còn phân bổ ô kho `active` không trùng chủ hợp đồng khác (`#334`), và đã có thông báo `AGREEMENT_OVERDUE` (`status = sent`) thuộc đúng đợt quá hạn. Khi thanh lý, **bắt buộc tịch thu 100% tiền cọc** và ghi nhận chuyển quyền sở hữu/xử lý hàng hóa sang doanh nghiệp; gửi thông báo `AGREEMENT_LIQUIDATED` (in-app + SignalR + email). Nếu không đủ điều kiện, trả `409 Conflict` và giữ nguyên toàn bộ trạng thái.
+  - `System Background Job`: Chạy hằng ngày để: (1) trong 5 ngày (`EndDate` đến `EndDate + 4`) tự sinh tối đa 1 `SupportTicket` mỗi ngày (`category = payment`, `status = open`, kèm SĐT khách) để FM giao Staff gọi điện nhắc; (2) từ `D+1` chuyển `overdue`, khóa PIN & cộng phí phạt 150%/ngày (khi có `FeeRule`); (3) quá 4 ngày sau `EndDate` (`D+5+`) chuyển `defaulted` và `termination_started`.
 - **Flow 7 (`Customer`, `Staff`, `Manager`):**
   - `Customer`: `/api/v1/support-tickets` (`POST`, `GET /my`, `GET /{id}`, `POST /{id}/messages`, `POST /{id}/confirm-close`)
   - `Staff`: `/api/v1/staff/tickets` (`GET`, `POST /{id}/claim`, `POST /{id}/report`, `POST /{id}/propose-charge`)

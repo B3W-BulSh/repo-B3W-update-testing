@@ -47,7 +47,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
                 { FacilityId = 1, UnitTypeId = 1, StartDate = today, DurationMonths = 1 });
             prices = new(quote.BaseMonthlyRate, quote.DepositAmount, quote.InsuranceAmount, quote.DailyLateFee, quote.FirstPaymentAmount);
             await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppConflictException>(() =>
-                RentalContractSnapshot.AcceptAsync(db, new() { AcceptedTermsVersion = "2026-12-18.4", AcceptedPlans = plans,
+                RentalContractSnapshot.AcceptAsync(db, new() { AcceptedTermsVersion = "2026-12-19.1", AcceptedPlans = plans,
                     AcceptedContract = prices with { Deposit = prices.Deposit + 1 } }, DateTimeOffset.UtcNow, default, quote));
             await Assert.ThrowsAsync<SelfStorageSystem.Domain.Exceptions.AppConflictException>(() =>
                 RentalContractSnapshot.AcceptAsync(db, new() { AcceptedTermsVersion = "obsolete", AcceptedPlans = plans, AcceptedContract = prices }, DateTimeOffset.UtcNow, default, quote));
@@ -69,7 +69,7 @@ public class MoveOutDamageOverDepositLiveSqlTests : IClassFixture<SqlServerClean
         // Reserve, pay by SePay webhook, check in -> active agreement
         var rsvResp = await cust.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
-            AcceptedTermsVersion = "2026-12-18.4", AcceptedPlans = plans, AcceptedContract = prices,
+            AcceptedTermsVersion = "2026-12-19.1", AcceptedPlans = plans, AcceptedContract = prices,
             GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,

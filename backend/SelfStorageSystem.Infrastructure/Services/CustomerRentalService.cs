@@ -1217,6 +1217,9 @@ public partial class CustomerRentalService : ICustomerRentalService
         if (agreement == null)
             throw AppException.FromError(RentalErrors.AgreementNotFound);
 
+        if (agreement.Status is "defaulted" or RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
+            throw AppException.FromError(RentalErrors.AgreementNotActive);
+
         var moveFacilityTz = await _dbContext.Facilities
             .AsNoTracking()
             .Where(f => f.Id == agreement.FacilityId)
@@ -1229,7 +1232,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             throw AppException.FromError(RentalErrors.InvalidMoveOutDate);
 
-        if (request.RequestedMoveOutDate < agreement.StartDate || request.RequestedMoveOutDate > agreement.EndDate)
+        var isExpired = string.Equals(agreement.Status, "expired", StringComparison.OrdinalIgnoreCase);
+        if (!isExpired && (request.RequestedMoveOutDate < agreement.StartDate || request.RequestedMoveOutDate > agreement.EndDate))
             throw AppException.FromError(RentalErrors.MoveOutOutsideContract);
 
         var existingPendingMoveOut = await _dbContext.MoveOutRequests
@@ -1783,6 +1787,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         if (agreement == null)
             throw AppException.FromError(RentalErrors.AgreementNotFound);
+
+        if (agreement.Status is "defaulted" or "expired" or RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
+            throw AppException.FromError(RentalErrors.AgreementNotActive);
 
         agreementId = agreement.Id;
 

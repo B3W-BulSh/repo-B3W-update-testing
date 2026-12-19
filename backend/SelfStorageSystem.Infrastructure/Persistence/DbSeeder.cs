@@ -226,7 +226,7 @@ public static class DbSeeder
         await EnsurePolicyAsync(db, PolicyType.Cancellation, "2026.1-SEED", "{\"free_before_start_days\":3}", rateStart, managerHcm.Id, now, cancellationToken);
         await EnsurePolicyAsync(db, PolicyType.Renewal, "2026.1-SEED", "{\"reminder_days\":[7,3,1]}", rateStart, managerHcm.Id, now, cancellationToken);
         await EnsurePolicyAsync(db, PolicyType.MoveOut, "2026.1-SEED", "{\"inspection_required\":true}", rateStart, managerHcm.Id, now, cancellationToken);
-        await EnsurePolicyAsync(db, PolicyType.Overdue, "2026.1-SEED", "{\"grace_days\":0,\"suspend_pin_from_day\":1,\"default_after_days\":30}", rateStart, managerHcm.Id, now, cancellationToken);
+        await EnsurePolicyAsync(db, PolicyType.Overdue, "2026.1-SEED", "{\"grace_days\":0,\"suspend_pin_from_day\":1,\"default_after_days\":4}", rateStart, managerHcm.Id, now, cancellationToken);
 
         db.FeeRules.AddRange(
             new FeeRule { FacilityId = facHcm.Id, Code = "SEED-LATE-DAILY", FeeType = FeeType.LateFee.ToDbValue(), CalculationMethod = FeeCalculationMethod.PerDay.ToDbValue(), Amount = 50_000m, GraceDays = 0, Conditions = "{}", ValidFrom = rateStart, IsActive = true, CreatedBy = managerHcm.Id, CreatedAt = now },

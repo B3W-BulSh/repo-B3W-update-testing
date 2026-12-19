@@ -111,7 +111,6 @@ function ManagerDelinquentCases() {
   const [liquidatingItem, setLiquidatingItem] = useState(null);
   const [liquidateReason, setLiquidateReason] = useState("");
   const [auctionProceeds, setAuctionProceeds] = useState("");
-  const [deductDeposit, setDeductDeposit] = useState(true);
   const [liquidating, setLiquidating] = useState(false);
 
   async function load() {
@@ -183,7 +182,7 @@ function ManagerDelinquentCases() {
       const res = await managerService.liquidateAgreement(liquidatingItem.agreementId, {
         reason: liquidateReason.trim(),
         auctionProceedsAmount: auctionProceeds !== "" ? Number(auctionProceeds) : undefined,
-        deductDeposit,
+        deductDeposit: true,
       });
       setNotice(
         `${t("fm.terminated")} #${res?.agreementNo || liquidatingItem.agreementNo} (${t("fm.deducted")}: ${formatVnd(res?.deductedDepositAmount || 0)}).`
@@ -191,7 +190,6 @@ function ManagerDelinquentCases() {
       setLiquidatingItem(null);
       setLiquidateReason("");
       setAuctionProceeds("");
-      setDeductDeposit(true);
       await load();
     } catch (err) {
       setError(err?.message || t("fm.could_not_terminate_the_agreement_check_its_overdue"));
@@ -404,7 +402,7 @@ function ManagerDelinquentCases() {
                 </span>
               </button>
 
-              {item.status !== "cured" && item.status !== "waived" && (
+              {Boolean(item.canLiquidate) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -412,7 +410,6 @@ function ManagerDelinquentCases() {
                     setLiquidatingItem(item);
                     setLiquidateReason(t("fm.long_overdue_without_renewal_proceed_with_sealing_an"));
                     setAuctionProceeds("");
-                    setDeductDeposit(true);
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition"
                 >
@@ -834,15 +831,9 @@ function ManagerDelinquentCases() {
               />
             </div>
 
-            <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={deductDeposit}
-                onChange={(e) => setDeductDeposit(e.target.checked)}
-                className="rounded border-slate-300"
-              />
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-900">
               {t("fm.apply_the_remaining_deposit_to_the_outstanding_balan")}
-            </label>
+            </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button

@@ -126,7 +126,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 1. Customer: `/customer/my-units`, `AGR-DEMO-008` sắp hết hạn: gia hạn theo số tháng chính sách cho phép, xem hóa đơn gia hạn. Không chuyển khoản thật lần hai.
 2. FM: `/manager/delinquent-cases`: `AGR-DEMO-011` (đang ân hạn), `AGR-DEMO-010` (hết ân hạn), `AGR-DEMO-006` (đã giải quyết); ghi một hành động nhắc nợ.
-3. Giải thích quy tắc theo SRS `BR-REN-02..04`: phí trễ là 0 đồng nếu không có biểu phí áp dụng. Quy tắc 150% giá thuê ngày chỉ áp dụng khi được cấu hình và có hiệu lực. Khóa truy cập khi hết ân hạn, thanh lý khi quá hạn trên 30 ngày.
+3. Giải thích quy tắc theo SRS `BR-REN-02..04`: phí trễ là 0 đồng nếu không có biểu phí áp dụng. Quy tắc 150% giá thuê ngày chỉ áp dụng khi được cấu hình và có hiệu lực. Khóa truy cập từ `D+1`, hệ thống tự tạo ticket hỗ trợ để FM giao Staff gọi nhắc trong 5 ngày (`EndDate` đến `EndDate + 4`), thanh lý sau 4 ngày kể từ `EndDate` (tịch thu 100% cọc và quyền xử lý hàng hóa).
 
 ### Flow 7 — DungShunNguyen (Customer → FM HCM → Staff HCM)
 

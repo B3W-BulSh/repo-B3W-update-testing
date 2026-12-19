@@ -1,5 +1,8 @@
+using System.Data;
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
@@ -18,29 +21,16 @@ public partial class FacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default)
     {
-        var agreement = await _dbContext.RentalAgreements
-            .Include(a => a.Facility)
-            .Include(a => a.UnitAllocations)
-                .ThenInclude(ua => ua.StorageUnit)
-            .Include(a => a.AccessCredentials)
-            .Include(a => a.Invoices)
-            .Include(a => a.DelinquencyCases)
-            .FirstOrDefaultAsync(a => a.Id == agreementId, cancellationToken);
+        var agreementFacilityId = await _dbContext.RentalAgreements
+            .AsNoTracking()
+            .Where(a => a.Id == agreementId)
+            .Select(a => (long?)a.FacilityId)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (agreement == null)
+        if (!agreementFacilityId.HasValue)
             throw AppException.FromError(ManagerErrors.AgreementNotFound);
 
-        await EnsureFacilityAccessAsync(agreement.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
-
-        if (agreement.Status is RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
-            throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
-
-        if (agreement.Status is not (RentalAgreementStatusConstants.Overdue or "defaulted"))
-            throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
-
-        var now = DateTimeOffset.UtcNow;
-        var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone);
-        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+        await EnsureFacilityAccessAsync(agreementFacilityId.Value, currentUserId, isSystemAdmin, cancellationToken);
 
         await using var tx = _dbContext.Database.IsSqlServer() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -48,6 +38,37 @@ public partial class FacilityManagerService
 
         try
         {
+            if (_dbContext.Database.IsSqlServer())
+            {
+                var lockResource = $"liquidate-agreement-{agreementId}";
+                var rcParam = new SqlParameter("@rc", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                var resParam = new SqlParameter("@res", SqlDbType.NVarChar, 255) { Value = lockResource };
+                await _dbContext.Database.ExecuteSqlRawAsync(
+                    "EXEC @rc = sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
+                    new[] { rcParam, resParam },
+                    cancellationToken);
+                if (rcParam.Value is int rc && rc < 0)
+                    throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
+            }
+
+            var agreement = await _dbContext.RentalAgreements
+                .Include(a => a.Facility)
+                .Include(a => a.Customer)
+                    .ThenInclude(c => c.User)
+                .Include(a => a.UnitAllocations)
+                    .ThenInclude(ua => ua.StorageUnit)
+                .Include(a => a.AccessCredentials)
+                .Include(a => a.Invoices)
+                .Include(a => a.DelinquencyCases)
+                .Include(a => a.MoveOutRequest)
+                .FirstOrDefaultAsync(a => a.Id == agreementId, cancellationToken);
+
+            if (agreement == null)
+                throw AppException.FromError(ManagerErrors.AgreementNotFound);
+
+            if (agreement.Status is RentalAgreementStatusConstants.Terminated or RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Cancelled or "closed")
+                throw AppException.FromError(ManagerErrors.AlreadyLiquidated);
+
             var activeAlloc = agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
             var unit = activeAlloc?.StorageUnit;
             if (activeAlloc == null || unit == null)
@@ -61,11 +82,31 @@ public partial class FacilityManagerService
             if (hasOtherActiveOwner)
                 throw AppException.FromError(ManagerErrors.LiquidationUnitOccupiedByOther);
 
-            var deductedDeposit = request.DeductDeposit ? Math.Max(0m, agreement.DepositBalance) : 0m;
-            if (request.DeductDeposit)
-            {
-                agreement.DepositBalance = 0m;
-            }
+            var now = DateTimeOffset.UtcNow;
+            var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone);
+            var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+
+            var (_, defaultAfterDays) = await LiquidationEligibilityHelper.LoadOverduePolicyAsync(
+                _dbContext, localToday, cancellationToken);
+
+            var noticePrefix = $"overdue-cust-{agreement.Id}-";
+            var candidateNotices = await _dbContext.Notifications
+                .AsNoTracking()
+                .Where(n => n.UserId == agreement.CustomerId
+                            && n.TemplateCode == LiquidationEligibilityHelper.OverdueNoticeTemplateCode
+                            && n.Status == "sent"
+                            && n.SentAt != null
+                            && n.DeduplicationKey != null
+                            && n.DeduplicationKey.StartsWith(noticePrefix))
+                .ToListAsync(cancellationToken);
+
+            if (!LiquidationEligibilityHelper.IsEligible(agreement, localToday, tz, defaultAfterDays, candidateNotices, hasOtherActiveOwner))
+                throw AppException.FromError(ManagerErrors.CannotLiquidateAgreement);
+
+            var previousStatus = agreement.Status;
+            // BR-REN-04: after > 4 days past EndDate, 100% deposit and goods belong to the enterprise.
+            var deductedDeposit = Math.Max(0m, agreement.DepositBalance);
+            agreement.DepositBalance = 0m;
 
             var proceeds = Math.Max(0m, request.AuctionProceedsAmount ?? 0m);
             var availableRecovery = deductedDeposit + proceeds;
@@ -114,6 +155,8 @@ public partial class FacilityManagerService
                         action = "liquidation",
                         reason = request.Reason.Trim(),
                         deductedDeposit,
+                        depositForfeited = true,
+                        goodsOwnershipTransferred = true,
                         auctionProceeds = proceeds,
                         settledAmount,
                         remainingDebt
@@ -177,12 +220,14 @@ public partial class FacilityManagerService
                 Action = "agreement_liquidated",
                 EntityType = "rental_agreement",
                 EntityId = agreement.Id.ToString(),
-                OldValues = "overdue/defaulted",
+                OldValues = previousStatus,
                 NewValues = JsonSerializer.Serialize(new
                 {
                     status = agreement.Status,
                     unitStatus = unit.PhysicalStatus,
                     deductedDeposit,
+                    depositForfeited = true,
+                    goodsOwnershipTransferred = true,
                     auctionProceeds = proceeds,
                     settledAmount,
                     remainingDebt,
@@ -191,8 +236,71 @@ public partial class FacilityManagerService
                 OccurredAt = now
             });
 
+            var liqSubject = $"Hợp đồng #{agreement.AgreementNo} đã bị thanh lý";
+            var liqBody = $"Hợp đồng lưu trữ #{agreement.AgreementNo} (ô kho {unit.UnitCode}) đã bị thanh lý do quá hạn > {defaultAfterDays} ngày kể từ ngày kết thúc. Tiền cọc {deductedDeposit:N0} VND và quyền xử lý hàng hóa đã được chuyển sang doanh nghiệp; dư nợ còn lại: {remainingDebt:N0} VND.";
+            var liqPayload = new
+            {
+                agreementId = agreement.Id,
+                agreementNo = agreement.AgreementNo,
+                unitCode = unit.UnitCode,
+                deductedDeposit,
+                depositForfeited = true,
+                goodsOwnershipTransferred = true,
+                settledAmount,
+                remainingDebt,
+                reason = request.Reason.Trim()
+            };
+            var liqNotifyKey = $"liquidated-cust-{agreement.Id}";
+            if (!await _dbContext.Notifications.AnyAsync(n => n.DeduplicationKey == liqNotifyKey, cancellationToken))
+            {
+                _dbContext.Notifications.Add(new Notification
+                {
+                    UserId = agreement.CustomerId,
+                    Channel = "in_app",
+                    TemplateCode = "AGREEMENT_LIQUIDATED",
+                    Subject = liqSubject.Length <= 255 ? liqSubject : liqSubject[..255],
+                    Payload = JsonSerializer.Serialize(new { body = liqBody, data = liqPayload }),
+                    Status = "sent",
+                    ScheduledAt = now,
+                    SentAt = now,
+                    Attempts = 1,
+                    DeduplicationKey = liqNotifyKey,
+                    CreatedAt = now
+                });
+            }
+
             await _dbContext.SaveChangesAsync(cancellationToken);
             if (tx != null) await tx.CommitAsync(cancellationToken);
+
+            if (_realtimeNotifier != null)
+            {
+                try
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        agreement.CustomerId, liqSubject, liqBody, liqPayload);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send realtime liquidation notice for agreement {AgreementId}", agreement.Id);
+                }
+            }
+
+            var customerEmail = agreement.Customer?.User?.Email;
+            if (_emailService != null && !string.IsNullOrWhiteSpace(customerEmail))
+            {
+                try
+                {
+                    await _emailService.SendEmailAsync(
+                        customerEmail,
+                        liqSubject,
+                        $"<p>{System.Net.WebUtility.HtmlEncode(liqBody)}</p>",
+                        cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send liquidation email for agreement {AgreementId}", agreement.Id);
+                }
+            }
 
             return new ManagerLiquidateAgreementResultDto
             {

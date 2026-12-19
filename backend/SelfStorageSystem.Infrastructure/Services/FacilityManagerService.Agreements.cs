@@ -1141,6 +1141,18 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             .Include(d => d.Agreement)
 
+                .ThenInclude(a => a.Facility)
+
+            .Include(d => d.Agreement)
+
+                .ThenInclude(a => a.Invoices)
+
+            .Include(d => d.Agreement)
+
+                .ThenInclude(a => a.MoveOutRequest)
+
+            .Include(d => d.Agreement)
+
                 .ThenInclude(a => a.Customer)
 
                     .ThenInclude(c => c.User)
@@ -1164,6 +1176,45 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
         var now = DateTimeOffset.UtcNow;
+        var facilityTz = TimeZoneHelper.ResolveTimeZone(cases.FirstOrDefault()?.Agreement.Facility?.Timezone);
+        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, facilityTz).DateTime);
+        var (_, defaultAfterDays) = await LiquidationEligibilityHelper.LoadOverduePolicyAsync(
+            _dbContext, localToday, cancellationToken);
+
+        var customerIds = cases.Select(c => c.Agreement.CustomerId).Distinct().ToList();
+        var overdueNotices = customerIds.Count == 0
+            ? new List<Notification>()
+            : await _dbContext.Notifications
+                .AsNoTracking()
+                .Where(n => customerIds.Contains(n.UserId)
+                            && n.TemplateCode == LiquidationEligibilityHelper.OverdueNoticeTemplateCode
+                            && n.Status == "sent"
+                            && n.SentAt != null
+                            && n.DeduplicationKey != null
+                            && n.DeduplicationKey.StartsWith("overdue-cust-"))
+                .ToListAsync(cancellationToken);
+
+        var activeAllocPairs = cases
+            .Select(c => new
+            {
+                c.AgreementId,
+                UnitId = c.Agreement.UnitAllocations
+                    .FirstOrDefault(u => u.Status == AllocationStatusConstants.Active)?.StorageUnitId
+            })
+            .Where(x => x.UnitId.HasValue)
+            .ToList();
+
+        var candidateUnitIds = activeAllocPairs.Select(x => x.UnitId!.Value).Distinct().ToList();
+        var otherActiveAllocs = candidateUnitIds.Count == 0
+            ? new List<(long StorageUnitId, long? AgreementId)>()
+            : (await _dbContext.UnitAllocations
+                    .AsNoTracking()
+                    .Where(ua => candidateUnitIds.Contains(ua.StorageUnitId)
+                                 && ua.Status == AllocationStatusConstants.Active)
+                    .Select(ua => new { ua.StorageUnitId, ua.AgreementId })
+                    .ToListAsync(cancellationToken))
+                .Select(x => (x.StorageUnitId, x.AgreementId))
+                .ToList();
 
         var result = cases.Select(d =>
         {
@@ -1172,6 +1223,16 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ?? d.Agreement.UnitAllocations.OrderByDescending(u => u.Id).FirstOrDefault();
             var isResolved = string.Equals(d.Status, DelinquencyCaseStatusConstants.Cured, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(d.Status, DelinquencyCaseStatusConstants.Waived, StringComparison.OrdinalIgnoreCase);
+            var hasOtherActiveOwner = activeAlloc != null
+                && string.Equals(activeAlloc.Status, AllocationStatusConstants.Active, StringComparison.OrdinalIgnoreCase)
+                && otherActiveAllocs.Any(o => o.StorageUnitId == activeAlloc.StorageUnitId && o.AgreementId != d.AgreementId);
+            var canLiquidate = !isResolved && LiquidationEligibilityHelper.IsEligible(
+                d.Agreement,
+                localToday,
+                facilityTz,
+                defaultAfterDays,
+                overdueNotices,
+                hasOtherActiveOwner);
 
             return new ManagerDelinquencyCaseDto
             {
@@ -1194,6 +1255,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ResolvedAt = d.ResolvedAt,
 
                 Notes = d.Notes,
+                CanLiquidate = canLiquidate,
 
                 Actions = d.DelinquencyActions
 
