@@ -1,7 +1,7 @@
 import MaintenanceDetails from "../components/MaintenanceDetails";
 import { getUnitStatistics } from "../domain/usecases/unitStatistics";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Activity, CalendarClock, ChevronRight, ClipboardCheck, PackageCheck, RefreshCw, Ticket } from "lucide-react";
 
 const CARD_CLASS =
@@ -23,6 +23,7 @@ import StaffReservationLookup from "../components/StaffReservationLookup";
 
 import StaffMoveOutTab from "../components/StaffMoveOutTab";
 import StaffAccessEventsPanel from "../components/StaffAccessEventsPanel";
+import StaffOverdueAgreements from "../components/StaffOverdueAgreements";
 
 import StaffFacilityUnits from "../components/StaffFacilityUnits";
 
@@ -128,6 +129,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
   // Mục đang mở lấy từ URL (?tab=...) để menu trái dùng link như trang Quản lý.
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
   const navigate = useNavigate();
   const STAFF_TABS = ["overview", "checkin", "moveout", "shifts", "units", "access", "profile"];
   const tabParam = searchParams.get("tab");
@@ -136,6 +138,18 @@ export default function StaffDashboard({ initialTab = "overview" }) {
   const tabPath = (tab) => (tab === "overview" ? "/staff/dashboard" : `/staff/dashboard?tab=${tab}`);
   const setActiveTab = (tab) => navigate(tabPath(tab));
   const [overviewTab, setOverviewTab] = useState(() => (tabParam === "issues" ? "incidents" : "tasks"));
+
+  useEffect(() => {
+    if (tabParam === "issues") setOverviewTab("incidents");
+    else if (tabParam === "tasks") setOverviewTab("tasks");
+  }, [tabParam]);
+
+  useEffect(() => {
+    if (activeTab === "access" && hash === "#overdue") {
+      const el = document.getElementById("overdue");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [activeTab, hash]);
   const [incidentFilter, setIncidentFilter] = useState("all");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -1071,7 +1085,14 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                 {activeTab === "checkin" && checkInModule}
                 {activeTab === "moveout" && <StaffMoveOutTab facilityId={selectedFacilityId} />}
                 {activeTab === "units" && <StaffFacilityUnits initialFacilityId={selectedFacilityId} />}
-                {activeTab === "access" && <StaffAccessEventsPanel facilityId={selectedFacilityId} />}
+                {activeTab === "access" && (
+                  <>
+                    <StaffAccessEventsPanel facilityId={selectedFacilityId} />
+                    <div id="overdue">
+                      <StaffOverdueAgreements initialFacilityId={selectedFacilityId} />
+                    </div>
+                  </>
+                )}
                 {activeTab === "profile" && <StaffProfilePanel />}
                 {activeTab === "shifts" && (
                   <StaffWeeklyTimetable

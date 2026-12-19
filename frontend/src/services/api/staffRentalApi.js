@@ -34,6 +34,13 @@ const staffRentalApi = {
     return unwrap(res, "Unable to load access events.");
   },
 
+  async getRefundsQueue(facilityId) {
+    const res = await apiClient.get("/v1/staff/refunds/queue", {
+      params: facilityId ? { facilityId: Number(facilityId) } : {},
+    });
+    return toList(unwrap(res, "Unable to load pending refund queue."));
+  },
+
   async counterCashPayout(refundId, payload = {}) {
     const res = await apiClient.post(`/v1/staff/refunds/${enc(refundId)}/counter-cash-payout`, payload);
     return unwrap(res, "Unable to confirm the counter cash payout.") ?? true;

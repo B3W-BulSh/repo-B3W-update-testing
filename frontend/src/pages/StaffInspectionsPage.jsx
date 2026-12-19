@@ -2,6 +2,7 @@ import DatePicker from "@/components/ui/date-picker";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PageBackground from "../components/PageBackground";
+import RoleNotificationBell from "../components/RoleNotificationBell";
 import staffInspectionService from "../api/staffInspectionService";
 import InspectionFormModal from "../components/InspectionFormModal";
 import {
@@ -119,14 +120,17 @@ export default function StaffInspectionsPage() {
           <div>
             <h1 className="text-2xl font-bold">{t("staff_inspections.title", "Kiểm tra trả kho & Nghiệm thu cọc")}</h1>
           </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={loadData}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition disabled:opacity-50"
-          >
-            {loading ? t("common.loading", "Đang tải...") : t("common.refresh", "Làm mới")}
-          </button>
+          <div className="flex items-center gap-2.5">
+            <RoleNotificationBell />
+            <button
+              type="button"
+              disabled={loading}
+              onClick={loadData}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition disabled:opacity-50"
+            >
+              {loading ? t("common.loading", "Đang tải...") : t("common.refresh", "Làm mới")}
+            </button>
+          </div>
         </div>
 
         {/* Filter bar */}

@@ -1,4 +1,5 @@
 import ManagerBell from "./ManagerBell";
+import RoleNotificationBell from "./RoleNotificationBell";
 import BrandLogo from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -67,10 +68,15 @@ export default function AdminTopbar({
 
         {managerView || profile?.isOperations ? (
           <>
-            {managerView && <ManagerBell key={key} />}
+            {managerView ? <ManagerBell key={key} /> : <RoleNotificationBell key={key} />}
             <FlagLanguageSwitcher openOnHover={false} />
           </>
-        ) : <LanguageSwitcher className="mx-1" />}
+        ) : (
+          <>
+            <RoleNotificationBell key={key} />
+            <LanguageSwitcher className="mx-1" />
+          </>
+        )}
 
         <div
           className="relative"

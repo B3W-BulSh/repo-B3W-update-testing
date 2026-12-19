@@ -1,5 +1,6 @@
 import { localizeInvalidField, clearFieldError } from "../locales/operations";
 import { ManagerAlertsProvider } from "../context/ManagerAlerts";
+import { RoleAlertsProvider } from "../context/RoleAlertsContext";
 import { Suspense, useCallback, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "../components/AdminSidebar";
@@ -88,7 +89,7 @@ function ManagementShell({ children }) {
       </div>
     </div>
   );
-  return isAdminView ? shell : <ManagerAlertsProvider>{shell}</ManagerAlertsProvider>;
+  return isAdminView ? <RoleAlertsProvider>{shell}</RoleAlertsProvider> : <ManagerAlertsProvider>{shell}</ManagerAlertsProvider>;
 }
 
 /**
