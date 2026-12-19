@@ -89,10 +89,10 @@ export default function CheckInPass({ rental, date, text, onRefresh }) {
   }
 
   return <>
-    <button type="button" className="checkin-pass-button unit-action-wave" onClick={() => issue()} aria-haspopup="dialog">
-      <TicketCheck size={21} /> {text("Mã Check-in", "Check-in code")}
+    <button type="button" className="checkin-pass-button unit-action-wave inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#0e3f35] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 cursor-pointer" onClick={() => issue()} aria-haspopup="dialog">
+      <TicketCheck size={20} /> {text("Mã Check-in", "Check-in code")}
     </button>
-    <dialog ref={dialog} onClose={resetCopy} aria-labelledby="pass-title" className="checkin-pass-dialog bg-ds-surface text-ds-ink dark:bg-zinc-900 dark:text-zinc-100">
+    <dialog ref={dialog} onClose={resetCopy} aria-labelledby="pass-title" className="checkin-pass-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[#dfe7f5] bg-ds-surface p-6 text-ds-ink shadow-2xl backdrop:bg-slate-900/45 dark:bg-zinc-900 dark:text-zinc-100">
       <header className="flex items-center justify-between">
         <h2 id="pass-title" className="text-xl font-bold">{text("Mã Check-in", "Check-in code")}</h2>
         <button type="button" onClick={() => dialog.current.close()} aria-label={text("Đóng", "Close")}><X /></button>
