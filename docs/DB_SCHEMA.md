@@ -12,23 +12,30 @@
 | Bảng / Nhóm Bảng | Hiện trạng trên `main` | Vấn đề đối chiếu với đặc tả 7 Flow mới | Thiết kế điều chỉnh trong `DB_SCHEMA.md` |
 | :--- | :--- | :--- | :--- |
 | **`users` & `customer_profiles`** | `users.phone_number` cho phép `NULL`; `customer_profiles.identity_number` cho phép `NULL`; chưa có cột đếm số lần sửa Profile theo tháng. | Đăng ký bắt buộc `FullName`, `PhoneNumber`, `IdentityNumber (CCCD)`, `Email`, `Password`. Trang Profile khóa `CCCD` và giới hạn sửa `FullName`/`PhoneNumber` tối đa **2 lần/tháng** (`YYYY-MM`). | Bắt buộc `phone_number` & `identity_number` khi Customer đăng ký; thêm `profile_edit_month char(7) NULL` (`'YYYY-MM'`) và `profile_edit_count int NOT NULL DEFAULT 0 CHECK (profile_edit_count BETWEEN 0 AND 2)` vào `[core].[customer_profiles]`. |
-| **`roles` & `staff_facility_assignments`** | 4 roles (`storage_customer`, `facility_staff`, `facility_manager`, `system_administrator`) + alias cũ `business_operations_manager`. `Manager` đang bị chặn bởi `ValidateFacilityAccessAsync` theo từng chi nhánh. | `Manager` là quyền vận hành cao nhất **toàn hệ thống** (không giới hạn theo chi nhánh). `Staff` làm việc theo chi nhánh được phân công. `Admin` quản lý User, Role, `login_history`, `audit_logs`. | Giữ chuẩn 4 Roles (`Customer`, `Staff`, `Manager`, `Admin`), xóa `business_operations_manager`. Chỉ kiểm tra `staff_facility_assignments` bắt buộc đối với `Staff`; gỡ bỏ hoàn toàn rào cản chi nhánh đối với `Manager`. |
+| **`roles` & `staff_facility_assignments`** | Năm vai trò độc lập theo SRS §2.2 và §10. BOM không phải bí danh Manager. | Customer truy cập dữ liệu của mình. Staff và FM chỉ tác nghiệp tại cơ sở được phân công. BOM quản lý kinh doanh toàn mạng lưới. Admin quản trị kỹ thuật và giám sát. | Duy trì kiểm tra phân công đối với FM và Staff. Giữ vai trò riêng `business_operations_manager`. |
 | **`reservations` & `unit_allocations` (Flow 1 & 2)** | Đã có giữ chỗ 15 phút (`hold_until`), `unit_allocations` lưu khoảng ngày `[allocation_start_date, allocation_end_date)`. | Cần đảm bảo index chống đặt trùng ô kho và hỗ trợ Staff lấy danh sách **ô kho dự phòng cùng loại & kích thước** ngay trên màn hình Check-in. | Giữ composite index `unit_allocations_availability_idx (storage_unit_id, status, allocation_start_date, allocation_end_date)` + index `storage_units_catalog_idx (facility_id, unit_type_id, physical_status) WHERE is_listed = 1`. |
 | **`identity_verifications` & `handover_records` (Flow 2)** | Bảng `identity_verifications` tồn tại trong DB nhưng luồng Check-in cũ chưa đối chiếu bắt buộc số CCCD khách nhập tại quầy với `customer_profiles.identity_number`. | Flow 2 yêu cầu **Xác thực kép**: Quét mã QR Check-in **VÀ** nhập trực tiếp số `CCCD` để hệ thống đối chiếu khớp với hồ sơ đăng ký trước khi kích hoạt `Active` & mã PIN. | Khi Check-in, đối chiếu `input.IdentityNumber == customer_profiles.identity_number`, lưu bản ghi vào `identity_verifications` (`verification_method = 'government_id'`, `document_fingerprint = identityNumber`, `result = 'verified'`). |
-| **`access_credentials` & `authorized_access_members` (Flow 3)** | `access_credentials.display_hint` trong một số seed lưu chuỗi che `'****10'` thay vì mã hóa AES 2 chiều, làm `AccessControl.jsx` nhận `keypadPin = null` và ẩn mất khung hiển thị/đổi PIN. `authorized_access_members` từng bị chặn `410 Gone`. | Flow 3 yêu cầu hiển thị **Mã PIN hiện tại** + **Đổi mã PIN** (cùng 2 nút quét QR) khi hợp đồng `Active`, và cho phép thêm/xóa **Người ủy quyền**. | Luôn lưu `display_hint = PinProtectionHelper.Encrypt(pin)` khi tạo/đổi PIN (tự động đồng bộ cho dữ liệu seed) và mở đầy đủ CRUD `[core].[authorized_access_members]`. |
+| **`access_credentials` & `authorized_access_members` (Flow 3)** | PIN của khách thuê nằm trong `access_credentials`. Bảng ủy quyền cũ vẫn tồn tại. | Chia sẻ kho không thuộc phạm vi SRS. | Giữ dữ liệu lịch sử. Xem mục 3.4 về API cũ. |
 | **`unit_transfer_requests` (Flow 3)** | Thiết kế cũ bắt buộc chờ `Manager` duyệt (`status = 'pending' -> 'approved'`). | Flow 3 mới yêu cầu **Nâng/Hạ hạng kho tự động không cần Manager duyệt**: Nâng hạng quét VietQR xong tự động đổi sang ô kho mới; Hạ hạng (`0đ`, không hoàn chênh lệch) tự động đổi sang ô kho mới ngay lập tức. | Bổ sung `transfer_type nvarchar(32) NOT NULL DEFAULT 'upgrade' CHECK (transfer_type IN ('upgrade', 'downgrade', 'same_tier', 'relocation'))` và `target_invoice_id bigint NULL REFERENCES [core].[invoices](id)`. Hạ hạng chuyển thẳng `status = 'completed'`; Nâng hạng tạo `Invoice` và chuyển thẳng `status = 'completed'` ngay trong SePay webhook. |
 | **`move_out_requests` & `rental_agreements` (Flow 3 & Flow 6)** | `move_out_requests` chưa có cột lưu tài khoản ngân hàng hoàn cọc (`FE` phải lưu tạm vào `localStorage`). `rental_agreements.deposit_balance` đang bị ràng buộc `CHECK (deposit_balance >= 0)`. | Khi trả kho sớm (Flow 3) hoặc quá hạn sau 10 ngày (Flow 6), khách nhập **Thông tin tài khoản ngân hàng** trên Web. Khi nghiệm thu trả kho, phí thiệt hại trừ vào tiền cọc; nếu **tiền cọc bị âm (`< 0`)**, kích hoạt cảnh báo nợ âm liên tục (Banner đỏ + Notification + Email định kỳ). | 1. Thêm `bank_name nvarchar(128) NULL`, `bank_account_no nvarchar(64) NULL`, `bank_account_holder nvarchar(128) NULL`, `bank_submitted_at datetimeoffset(7) NULL`, `damage_deduction_amount numeric(14,2) NOT NULL DEFAULT 0`, `net_refund_amount numeric(14,2) NULL` vào `[core].[move_out_requests]`.<br/>2. Cho phép `rental_agreements.deposit_balance < 0` (bỏ điều kiện `deposit_balance >= 0` trong `CK_rental_agreements_amounts`), thêm `negative_debt_notified_at datetimeoffset(7) NULL` và `overdue_bank_reminder_sent_at datetimeoffset(7) NULL` vào `[core].[rental_agreements]`. |
 
 ---
 
-## 2. Phân Quyền 4 Roles Chính Thức
+## 2. Phân quyền theo 5 vai trò
 
 | Role (`UserRoleCode`) | Giá trị `roles.code` trong DB | JWT Role Claim | Phạm vi dữ liệu & Quyền hạn cốt lõi |
 | :--- | :--- | :--- | :--- |
-| **`Customer`** | `storage_customer` | `Customer` | Đăng ký (kèm CCCD + SĐT), quản lý Profile (sửa Tên/SĐT tối đa 2 lần/tháng, khóa CCCD), đặt kho, thanh toán VietQR, nhận QR Check-in, xem/đổi PIN (khi `Active`), thêm/xóa người ủy quyền, tự động nâng/hạ hạng kho, yêu cầu trả kho sớm kèm STK ngân hàng, gia hạn kho quá hạn, nhập STK nhận cọc dư sau 10 ngày quá hạn, gửi ticket hỗ trợ. |
+| **`Customer`** | `storage_customer` | `Customer` | Đăng ký (kèm CCCD + SĐT), quản lý Profile (sửa Tên/SĐT tối đa 2 lần/tháng, khóa CCCD), đặt kho, thanh toán VietQR, nhận QR Check-in, xem/đổi PIN (khi `Active`), tự động nâng/hạ hạng kho, yêu cầu trả kho sớm kèm STK ngân hàng, gia hạn kho quá hạn, nhập STK nhận cọc dư sau 10 ngày quá hạn, gửi ticket hỗ trợ. |
 | **`Staff`** | `facility_staff` | `Staff` | Giới hạn tại chi nhánh được phân công (`staff_facility_assignments`): xem danh sách khách trong ngày (check-in, trả kho, hỗ trợ), xác thực kép Check-in (QR + CCCD), đổi ô kho dự phòng cùng loại tại quầy, nghiệm thu trả kho & lập báo cáo hư hại khấu trừ cọc, cập nhật trạng thái vệ sinh/bảo trì ô kho, xử lý ticket tại chỗ. |
-| **`Manager`** | `facility_manager` | `Manager` | **Toàn quyền vận hành toàn hệ thống (Không giới hạn theo chi nhánh):** Quản lý tất cả chi nhánh, sơ đồ mặt bằng, ô kho (`Maintenance`), ca trực & giao việc cho `Staff`; cấu hình khung giá (`price_ranges`), bảng giá (`facility_rates`), quy tắc phí/phạt (`fee_rules`), chính sách (`policy_versions`), khuyến mãi (`promotions`); duyệt đền bù/hoàn phí ticket; xem & xuất báo cáo doanh thu/lấp đầy/công nợ từng chi nhánh hoặc toàn hệ thống. |
-| **`Admin`** | `system_administrator` | `Admin` | Quản lý tài khoản người dùng (`users`), gán Role (`Customer`, `Staff`, `Manager`, `Admin`), phân công chi nhánh cho `Staff` (`staff_facility_assignments`), giám sát `login_history` và `audit_logs`. |
+| **`Manager`** | `facility_manager` | `Manager` | Điều phối tại cơ sở được phân công. Xem bản đồ và quản lý vận hành. |
+| **`BOM`** | `business_operations_manager` | `BusinessOperationsManager` | Quản lý cơ sở, thiết kế mặt bằng, giá và chính sách, giám sát liên cơ sở. |
+| **`Admin`** | `system_administrator` | `Admin` | Quản trị tài khoản và phân công, nhật ký. Chỉ xem cấu hình kinh doanh. |
+
+### Lưu mặt bằng 3D (FR-4-17–20)
+
+Mỗi cơ sở sử dụng tối đa một dòng `core.facility_areas` có mã dành riêng `GB3D-PLAN-V1`, loại `section`, không hoạt động để tách khỏi các khu vật lý cũ. `map_metadata` chứa `Published` (ID ô thật), `Draft` (ID loại kho) và `Version`. Hai mảng có 12 vị trí mỗi khu, null là vị trí trống. Xóa nháp chỉ đặt `Draft` về null và đổi `Version`, giữ nguyên `Published` và giá. Cột nullable `core.storage_units.archived_at` đánh dấu xóa mềm. Ô bị ẩn vẫn chiếm chỗ khi cột này null. Khi xóa mềm, đặt is_listed = 0, đổi mã nội bộ để giải phóng mã cũ, lưu mã gốc và vị trí vào audit `warehouse.archive`. Truy vấn EF mặc định loại ô đã xóa mềm.
+
+Xuất bản tạo dòng `core.storage_units` với mã `GB{facilityId}-Z{zone:00}-{slot:00}`, nhãn khu và tọa độ lưới bắt đầu từ 0. ID ô cũ giữ nguyên. Giao dịch đồng thời cập nhật cấu hình, xóa nháp và ghi `warehouse.publish` vào nhật ký. Không sao chép đơn, hợp đồng, phân bổ, trạng thái hay giá từ cơ sở nguồn.
 
 ---
 
@@ -39,7 +46,7 @@
 CREATE TABLE [core].[users] (
     id bigint IDENTITY(1,1) PRIMARY KEY,
     email nvarchar(255) NOT NULL UNIQUE,
-    phone_number nvarchar(32) NULL,
+    phone_number nvarchar(255) NULL,
     password_hash nvarchar(255) NOT NULL,
     status nvarchar(255) NOT NULL DEFAULT 'active'
         CONSTRAINT CK_users_status CHECK (status IN ('active', 'locked', 'disabled')),
@@ -51,11 +58,11 @@ CREATE TABLE [core].[users] (
 CREATE TABLE [core].[customer_profiles] (
     user_id bigint PRIMARY KEY REFERENCES [core].[users](id) ON DELETE NO ACTION,
     full_name nvarchar(255) NOT NULL,
-    identity_number nvarchar(32) NULL, -- Bắt buộc NOT NULL ở tầng API khi Customer đăng ký; khóa không cho Customer tự sửa
+    identity_number nvarchar(255) NULL, -- Bắt buộc NOT NULL ở tầng API khi Customer đăng ký; khóa không cho Customer tự sửa
     date_of_birth date NULL,
     address nvarchar(255) NULL,
     emergency_contact_name nvarchar(255) NULL,
-    emergency_contact_phone nvarchar(32) NULL,
+    emergency_contact_phone nvarchar(255) NULL,
     profile_edit_month char(7) NULL, -- Định dạng 'YYYY-MM' (VD: '2026-11')
     profile_edit_count int NOT NULL DEFAULT 0
         CONSTRAINT CK_customer_profiles_edit_count CHECK (profile_edit_count BETWEEN 0 AND 2),
@@ -123,7 +130,7 @@ CREATE TABLE [core].[rental_agreements] (
   - `display_hint`: AES-GCM encrypted PIN qua `PinProtectionHelper.Encrypt(pin)` (dùng để giải mã trả về `keypadPin` cho chính chủ hợp đồng trên trang `AccessControl` sau khi đã Check-in `Active`).
   - `status`: `'pending' | 'active' | 'suspended' | 'revoked' | 'expired'`.
 - **`[core].[authorized_access_members]`**:
-  - Lưu danh sách người được Customer ủy quyền ra/vào kho (`agreement_id`, `full_name`, `identity_fingerprint` (CCCD/SĐT), `relationship_to_customer`, `valid_from`, `valid_to`, `status` `'active' | 'revoked'`).
+  - Bảng còn lại của chức năng chia sẻ kho đã bỏ khỏi SRS. Không dùng để mô tả quyền của Customer trong luồng hiện hành. Các API GET, POST và DELETE `authorized-members` vẫn được triển khai trong `RentalsV1Controller`, có thể đọc hoặc thay đổi dữ liệu cũ. Giao diện hiện hành không cung cấp chức năng này.
 
 ### 3.5. `[core].[unit_transfer_requests]` (Flow 3 — Nâng / Hạ Hạng Tự Động)
 ```sql

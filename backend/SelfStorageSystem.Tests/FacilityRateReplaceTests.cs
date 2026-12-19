@@ -57,6 +57,22 @@ public class FacilityRateReplaceTests
     };
 
     [Fact]
+    public async Task BuilderQuickRateCannotOverwriteAnotherOperatorsNewRate()
+    {
+        await using var db = CreateDbContext();
+        await SeedRateScopeAsync(db);
+        var today = RateToday();
+        db.FacilityRates.Add(OpenRate(1, today));
+        await db.SaveChangesAsync();
+        var request = ReplaceRequest(today);
+        request.CreateOnly = true;
+        request.ReplaceCurrentRate = false;
+        await Assert.ThrowsAsync<AppConflictException>(() =>
+            new BusinessOperationsService(db).UpsertRateAsync(request, ActorId));
+        Assert.Equal(1_000_000m, (await db.FacilityRates.AsNoTracking().SingleAsync()).MonthlyRate);
+    }
+
+    [Fact]
     public async Task UpsertRate_ReplaceCurrent_ClosesTheOpenRateAtTheNewStart_AndAddsTheNewVersion()
     {
         await using var db = CreateDbContext();

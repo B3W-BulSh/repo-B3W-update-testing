@@ -22,6 +22,7 @@ export default function WarehouseOrbit({
   const root = useRef(null);
   const labelStart = useRef(null);
   const viewer = useRef(null);
+  const savedCamera = useRef(null);
   const latest = useRef(null);
   const selected = slots.find((s) => s.isCustomerUnit)?.unitId;
   const key = slots.map((s) => [s.unitId, s.model, s.colIndex, s.rowIndex].join("-")).join(",");
@@ -59,6 +60,11 @@ export default function WarehouseOrbit({
     controls.zoomToCursor = true;
     controls.update();
     controls.saveState();
+    if (savedCamera.current) {
+      camera.position.copy(savedCamera.current.position);
+      controls.target.copy(savedCamera.current.target);
+      controls.update();
+    }
     let frame,
       disposed = false;
     function requestRender() {
@@ -221,6 +227,7 @@ export default function WarehouseOrbit({
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.removeEventListener("change", changed);
+      savedCamera.current = { position: camera.position.clone(), target: controls.target.clone() };
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", switchToFallback);
       canvas.removeEventListener("pointerdown", down);

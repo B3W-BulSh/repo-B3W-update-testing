@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { cityLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
@@ -24,6 +25,15 @@ export function FacilitySwitcher() {
   const names = useStorageNames();
   const { t, lang } = useLanguage();
   const { facilities, facilityId, setFacilityId, loading, error } = useManagerFacility();
+  const [params, setParams] = useSearchParams();
+  function choose(id) {
+    setFacilityId(id);
+    if (params.has("facilityId")) {
+      const next = new URLSearchParams(params);
+      next.delete("facilityId");
+      setParams(next, { replace: true });
+    }
+  }
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 lg:px-8">
@@ -45,7 +55,7 @@ export function FacilitySwitcher() {
         ) : (
           <SelectDropdown
             value={facilityId ?? ""}
-            onChange={(event) => setFacilityId(Number(event.target.value))}
+            onChange={(event) => choose(Number(event.target.value))}
             className="min-w-0 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-zinc-100 shadow-none focus:outline-none focus:border-slate-400"
           >
             {facilities.map((facility) => (

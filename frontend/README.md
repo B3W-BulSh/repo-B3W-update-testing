@@ -1,4 +1,4 @@
-# G5 _StorageFlexible — FE core
+# GoBox — FE core
 
 Bản nền frontend ngày 02/12/2026 để nhóm tiếp tục phát triển trong `main/fe`.
 React 19, Vite và Tailwind CSS. Theme lấy cảm hứng từ Genesis; giữ carousel,
@@ -34,7 +34,7 @@ Mở `http://localhost:5173/home`. Trong `.env.local` đặt:
 
 ```dotenv
 VITE_API_URL=http://localhost:51283/api
-VITE_APP_NAME=G5 _StorageFlexible
+VITE_APP_NAME=GoBox
 ```
 
 Đổi địa chỉ API theo BE thực tế. BE phải cho phép origin FE qua CORS

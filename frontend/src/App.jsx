@@ -1,4 +1,4 @@
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import PortalBoundary from "./components/PortalBoundary";
 import AppRoutes from "./routes/AppRoutes";
 import { AuthProvider } from "./context/AuthContext";
@@ -7,10 +7,10 @@ import { LanguageProvider } from "./context/LanguageContext";
 import SmoothScroll from "./components/SmoothScroll";
 import GlobalShaderBackground from "./components/GlobalShaderBackground";
 
-function App() {
-  return (
-    <BrowserRouter>
-      <PortalBoundary>
+const router = createBrowserRouter([{
+  path: "*",
+  element: (
+    <PortalBoundary>
       <AuthProvider>
         <SignalRProvider>
           <LanguageProvider>
@@ -21,9 +21,12 @@ function App() {
           </LanguageProvider>
         </SignalRProvider>
       </AuthProvider>
-      </PortalBoundary>
-    </BrowserRouter>
-  );
+    </PortalBoundary>
+  ),
+}]);
+
+function App() {
+  return <RouterProvider router={router} />;
 }
 
 export default App;

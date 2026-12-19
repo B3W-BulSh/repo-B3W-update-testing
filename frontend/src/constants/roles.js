@@ -110,10 +110,5 @@ export const CAPABILITIES = Object.freeze({
 export function hasCapability(user, capability) {
   if (!user) return false;
   const permissions = (user?.permissions || []).map((p) => String(p).toLowerCase());
-  if (permissions.includes("*") || permissions.includes(capability.toLowerCase())) {
-    return true;
-  }
-  const roles = (user?.roles || []).map((r) => String(r).toLowerCase());
-  if (hasAnyRole(roles, ADMIN_ROLES)) return true;
-  return false;
+  return capability !== "*" && permissions.includes(capability.toLowerCase());
 }

@@ -28,13 +28,6 @@ public partial class FacilityManagerService : IFacilityManagerService
             && a.Agreement.Status != RentalAgreementStatusConstants.Cancelled
             && a.Agreement.Status != RentalAgreementStatusConstants.Terminated);
 
-    // Category metadata is separate from the monthly rent in FacilityRates.
-    private Task<decimal?> GetUnitCategorySurchargeAsync(string category, CancellationToken ct) =>
-        _dbContext.StorageCategories.AsNoTracking()
-            .Where(c => c.Name.ToLower() == category.ToLower())
-            .Select(c => (decimal?)c.SurchargeAmount)
-            .FirstOrDefaultAsync(ct);
-
     private async Task<Dictionary<long, decimal?>> LoadCurrentUnitRatesAsync(long facilityId, CancellationToken ct)
     {
         var timezone = await _dbContext.Facilities.Where(f => f.Id == facilityId)
@@ -193,6 +186,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             .GroupBy(h => h.StorageUnitId)
             .Select(g => g.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).First())
             .ToListAsync(cancellationToken);
+        var positions = (await WarehouseLayout.FindAsync(_dbContext, facilityId, cancellationToken))?.Positions();
         var items = rawUnits.Select(u =>
         {
             var (cleanNotes, imageUrl) = ExtractNotesAndImageUrl(u.Notes);
@@ -206,6 +200,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             return new ManagerStorageUnitDto
             {
                 Id = u.Id,
+                MapSlot = positions != null && positions.TryGetValue(u.Id, out var slot) ? slot : null,
                 CurrentRental = currentRentals.FirstOrDefault(r => r.StorageUnitId == u.Id)?.Rental,
                 HasAllocation = allocations.Any(a => a.StorageUnitId == u.Id),
                 PaidAwaitingCheckIn = allocations.Any(a => a.StorageUnitId == u.Id && a.Paid),
@@ -247,150 +242,6 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
         return new PagedResult<ManagerStorageUnitDto>(items, totalCount, pageNumber, pageSize);
-
-    }
-
-
-
-    public async Task<ManagerStorageUnitDto> CreateUnitAsync(
-
-        long facilityId,
-
-        ManagerCreateStorageUnitRequest request,
-
-        long currentUserId,
-
-        bool isSystemAdmin,
-
-        CancellationToken cancellationToken = default)
-
-    {
-
-        await EnsureFacilityAccessAsync(facilityId, currentUserId, isSystemAdmin, cancellationToken);
-
-
-
-        var unitCode = request.UnitCode.Trim().ToUpperInvariant();
-
-        var codeExists = await _dbContext.StorageUnits
-
-            .AnyAsync(u => u.FacilityId == facilityId && u.UnitCode.ToUpper() == unitCode, cancellationToken);
-
-
-
-        if (codeExists)
-
-        {
-
-            throw AppException.FromError(ManagerErrors.UnitCodeAlreadyExists);
-
-        }
-
-
-
-        var unitType = request.UnitTypeId > 0
-            ? await _dbContext.UnitTypes.FirstOrDefaultAsync(ut => ut.Id == request.UnitTypeId, cancellationToken)
-            : await _dbContext.UnitTypes.OrderBy(ut => ut.Id).FirstOrDefaultAsync(cancellationToken);
-
-        if (unitType == null)
-        {
-            unitType = await _dbContext.UnitTypes.OrderBy(ut => ut.Id).FirstOrDefaultAsync(cancellationToken)
-                ?? throw AppException.FromError(ManagerErrors.UnitTypeNotFound);
-        }
-
-        if (request.AreaId.HasValue)
-        {
-            var area = await _dbContext.FacilityAreas
-                .FirstOrDefaultAsync(a => a.Id == request.AreaId.Value && a.FacilityId == facilityId, cancellationToken);
-            if (area == null)
-            {
-                throw AppException.FromError(ManagerErrors.AreaNotFound);
-            }
-        }
-
-        var status = !string.IsNullOrWhiteSpace(request.PhysicalStatus) 
-            ? request.PhysicalStatus.Trim().ToLowerInvariant() 
-            : StorageUnitStatusConstants.Available;
-
-        var now = DateTimeOffset.UtcNow;
-
-        if (status != StorageUnitStatusConstants.Available)
-            throw AppException.FromError(Error.Validation("Manager.NewUnitStatus", "Ô mới phải ở trạng thái khả dụng."));
-        var len = request.CustomLengthM ?? request.LengthM ?? unitType.LengthM;
-        var wid = request.CustomWidthM ?? request.WidthM ?? unitType.WidthM;
-        var hei = request.CustomHeightM ?? request.HeightM ?? unitType.HeightM;
-        var areaM2 = request.CustomAreaM2 ?? (len * wid);
-        var catName = !string.IsNullOrWhiteSpace(request.StorageCategory)
-            ? request.StorageCategory.Trim()
-            : (!string.IsNullOrWhiteSpace(request.CategoryName) ? request.CategoryName.Trim() : unitType.Name);
-
-        var rates = await LoadCurrentUnitRatesAsync(facilityId, cancellationToken);
-        var monthlyRate = rates.GetValueOrDefault(unitType.Id);
-
-        var (createdCleanNotes, extractedImg) = ExtractNotesAndImageUrl(request.Notes);
-        var finalImg = !string.IsNullOrWhiteSpace(request.ImageUrl) ? request.ImageUrl.Trim() : extractedImg;
-
-        if (createdCleanNotes?.Length > 255 || finalImg?.Length > 1000)
-            throw AppException.FromError(Error.Validation("Manager.UnitContent", "Ghi chú hoặc URL ảnh quá dài."));
-        var unit = new StorageUnit
-        {
-            FacilityId = facilityId,
-            UnitCode = unitCode,
-            UnitTypeId = unitType.Id,
-            AreaId = request.AreaId,
-            FloorLabel = request.FloorLabel?.Trim(),
-            ZoneLabel = request.ZoneLabel?.Trim(),
-            PhysicalStatus = status,
-            IsListed = request.IsListed,
-            Notes = createdCleanNotes,
-            ImageUrl = finalImg,
-            CustomLengthM = len,
-            CustomWidthM = wid,
-            CustomHeightM = hei,
-            CustomAreaM2 = areaM2,
-            StorageCategory = catName,
-            CategorySurcharge = await GetUnitCategorySurchargeAsync(catName, cancellationToken) ?? 0m,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        _dbContext.StorageUnits.Add(unit);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        _logger.LogInformation("User {UserId} created unit {UnitCode} at facility {FacilityId} with custom size {Len}x{Wid} ({Area}m2), category {Cat}, monthly rate {Rate}.",
-            currentUserId, unitCode, facilityId, len, wid, areaM2, catName, monthlyRate);
-
-        return new ManagerStorageUnitDto
-        {
-            Id = unit.Id,
-            FacilityId = unit.FacilityId,
-            UnitCode = unit.UnitCode,
-            UnitTypeId = unit.UnitTypeId,
-            UnitTypeCode = unitType.Code,
-            UnitTypeName = catName,
-            WidthM = wid,
-            LengthM = len,
-            HeightM = hei,
-            AreaM2 = areaM2,
-            VolumeM3 = (areaM2 * hei),
-            CustomWidthM = wid,
-            CustomLengthM = len,
-            CustomHeightM = hei,
-            CustomAreaM2 = areaM2,
-            StorageCategory = catName,
-            CategoryName = catName,
-            MonthlyRate = monthlyRate,
-            CategorySurcharge = unit.CategorySurcharge,
-            AreaId = unit.AreaId,
-            FloorLabel = unit.FloorLabel,
-            ZoneLabel = unit.ZoneLabel,
-            PhysicalStatus = unit.PhysicalStatus,
-            IsListed = unit.IsListed,
-            Notes = createdCleanNotes,
-            ImageUrl = finalImg,
-            CreatedAt = unit.CreatedAt,
-            UpdatedAt = unit.UpdatedAt
-        };
 
     }
 
@@ -508,7 +359,15 @@ public partial class FacilityManagerService : IFacilityManagerService
         }
         unit.UpdatedAt = now;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new AppConflictException(Error.Conflict("Manager.UnitChanged",
+                "Ô kho đã thay đổi hoặc đã bị xóa. Vui lòng tải lại mặt bằng."), ex);
+        }
 
         var (updatedCleanNotes, updatedImageUrl) = ExtractNotesAndImageUrl(unit.Notes);
         var finalUpdatedImg = !string.IsNullOrWhiteSpace(unit.ImageUrl) ? unit.ImageUrl : updatedImageUrl;
@@ -544,59 +403,6 @@ public partial class FacilityManagerService : IFacilityManagerService
             CreatedAt = unit.CreatedAt,
             UpdatedAt = unit.UpdatedAt
         };
-    }
-
-    public async Task DeleteUnitAsync(
-        long unitId,
-        long currentUserId,
-        bool isSystemAdmin,
-        CancellationToken cancellationToken = default)
-    {
-        var unit = await _dbContext.StorageUnits
-            .Include(u => u.UnitAllocations)
-            .Include(u => u.UnitMapPosition)
-            .Include(u => u.UnitStatusHistories)
-            .FirstOrDefaultAsync(u => u.Id == unitId, cancellationToken);
-
-        if (unit == null)
-        {
-            throw AppException.FromError(ManagerErrors.UnitNotFound);
-        }
-
-        await EnsureFacilityAccessAsync(unit.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
-
-        if (unit.PhysicalStatus == StorageUnitStatusConstants.Occupied ||
-            unit.PhysicalStatus == StorageUnitStatusConstants.Reserved ||
-            unit.UnitAllocations.Any())
-        {
-            throw AppException.FromError(ManagerErrors.UnitCannotDeleteHasRentals);
-        }
-
-        var hasLinkedData = await _dbContext.SupportTickets.AnyAsync(t => t.StorageUnitId == unitId, cancellationToken)
-            || await _dbContext.Inspections.AnyAsync(i => i.StorageUnitId == unitId, cancellationToken)
-            || await _dbContext.MaintenanceWorkOrders.AnyAsync(m => m.StorageUnitId == unitId, cancellationToken)
-            || await _dbContext.UnitTransferRequests.AnyAsync(ut => ut.FromUnitId == unitId || ut.ToUnitId == unitId, cancellationToken);
-
-        if (hasLinkedData)
-        {
-            throw AppException.FromError(ManagerErrors.UnitCannotDeleteHasHistory);
-        }
-
-        if (unit.UnitStatusHistories.Any())
-        {
-            _dbContext.UnitStatusHistories.RemoveRange(unit.UnitStatusHistories);
-        }
-
-        if (unit.UnitMapPosition != null)
-        {
-            _dbContext.UnitMapPositions.Remove(unit.UnitMapPosition);
-        }
-
-        _dbContext.StorageUnits.Remove(unit);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        _logger.LogInformation("User {UserId} deleted storage unit {UnitCode} (Id: {UnitId}) at facility {FacilityId}.",
-            currentUserId, unit.UnitCode, unitId, unit.FacilityId);
     }
 
     public async Task<ManagerMapLayoutDto> GetMapLayoutAsync(
@@ -712,114 +518,6 @@ public partial class FacilityManagerService : IFacilityManagerService
             UnitPositions = unitPositions
 
         };
-
-    }
-
-
-
-    public async Task<int> UpdateMapLayoutAsync(
-
-        long facilityId,
-
-        ManagerUpdateMapLayoutRequest request,
-
-        long currentUserId,
-
-        bool isSystemAdmin,
-
-        CancellationToken cancellationToken = default)
-
-    {
-
-        await EnsureFacilityAccessAsync(facilityId, currentUserId, isSystemAdmin, cancellationToken);
-
-
-
-        var count = 0;
-
-        foreach (var pos in request.Positions)
-
-        {
-
-            var unit = await _dbContext.StorageUnits
-
-                .FirstOrDefaultAsync(u => u.Id == pos.UnitId && u.FacilityId == facilityId, cancellationToken);
-
-            if (unit == null) continue;
-
-
-
-            var area = await _dbContext.FacilityAreas
-
-                .FirstOrDefaultAsync(a => a.Id == pos.AreaId && a.FacilityId == facilityId, cancellationToken);
-
-            if (area == null) continue;
-
-
-
-            var existing = await _dbContext.UnitMapPositions
-
-                .FirstOrDefaultAsync(p => p.UnitId == pos.UnitId, cancellationToken);
-
-
-
-            if (existing != null)
-
-            {
-
-                existing.AreaId = pos.AreaId;
-
-                existing.X = pos.X;
-
-                existing.Y = pos.Y;
-
-                existing.Width = pos.Width;
-
-                existing.Height = pos.Height;
-
-                existing.RotationDegrees = pos.RotationDegrees;
-
-                existing.Metadata = string.IsNullOrWhiteSpace(pos.Metadata) ? ManagerConstants.DefaultMapMetadata : pos.Metadata;
-
-            }
-
-            else
-
-            {
-
-                _dbContext.UnitMapPositions.Add(new UnitMapPosition
-
-                {
-
-                    UnitId = pos.UnitId,
-
-                    AreaId = pos.AreaId,
-
-                    X = pos.X,
-
-                    Y = pos.Y,
-
-                    Width = pos.Width,
-
-                    Height = pos.Height,
-
-                    RotationDegrees = pos.RotationDegrees,
-
-                    Metadata = string.IsNullOrWhiteSpace(pos.Metadata) ? ManagerConstants.DefaultMapMetadata : pos.Metadata
-
-                });
-
-            }
-
-            count++;
-
-        }
-
-
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return count;
 
     }
 

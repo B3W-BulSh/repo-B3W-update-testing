@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
 import { compactStorageType } from "../domain/usecases/storageSize.js";
 import { useLanguage } from "../context/LanguageContext";
@@ -56,11 +56,14 @@ function getUnitStatus(unit) {
   return String(unit?.physicalStatus || unit?.status || "unknown").toLowerCase();
 }
 
+const WarehouseBuilder = lazy(() => import("../pages/WarehouseBuilder"));
+
 export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
   const { t, lang } = useLanguage();
   const names = useStorageNames();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const facilityId = String(initialFacilityId || "1");
+  const [showMap, setShowMap] = useState(false);
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -159,6 +162,10 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
 
   return (
     <div className="space-y-4">
+      <details onToggle={event => setShowMap(event.currentTarget.open)}>
+        <summary className="cursor-pointer font-bold">{lang === "vi" ? "Mặt bằng 3D" : "3D warehouse map"}</summary>
+        {showMap && <Suspense fallback={null}><WarehouseBuilder readOnly staffFacility={facilityId} key={facilityId} /></Suspense>}
+      </details>
       {/* Thanh lọc dropdown và tìm kiếm bo tròn khớp Nhận kho & Trả kho */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="w-full sm:w-56">

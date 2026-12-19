@@ -118,7 +118,7 @@ export function buildIllustrativeSlots(units = [], turns = 0, manager = false) {
 }
 
 export function buildCustomerSlots(units, turns = 0) {
-  return buildIllustrativeSlots(units, turns).map(slot => ({
+  return buildIllustrativeSlots(units, turns, true).map(slot => ({
     ...slot,
     label: formatCustomerUnitName(slot.unitCode),
     shortName: formatCustomerUnitName(slot.unitCode, true),
