@@ -6,6 +6,8 @@ test("BOM sets a missing rate, undoes edits and discards only draft units", asyn
   test.setTimeout(90000);
   const bom = ROLE_ACCOUNTS.find(a => a.role === "Business Operations Manager");
   const headers = { Authorization: "Bearer " + await apiLogin(request, bom.email) };
+  // globalSetup requires an isolated QA database. There is no facility DELETE API.
+  // qa-cleanup.ps1 drops the temporary database including this WB facility and its rates.
   const code = "WB" + Date.now();
   const created = await request.post(API_URL + "/admin/facilities", { headers, data: {
     code, name: code, addressLine: "Demo", city: "Ha Noi", timezone: "Asia/Ho_Chi_Minh",

@@ -9,6 +9,61 @@ namespace SelfStorageSystem.Tests;
 public class WarehousePlanTests
 {
     [Fact]
+    public async Task HiddenUnitsKeepLegacyAndPublishedSlotsAcrossDraftPublishAndRelist()
+    {
+        await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Facilities.Add(new Facility { Id = 1, Code = "F", Name = "Test", AddressLine = "1", City = "HN",
+            Status = "active", Timezone = "Asia/Ho_Chi_Minh" });
+        db.UnitTypes.Add(new UnitType { Id = 1, Name = "Small", Code = "STD-S", IsActive = true, IsBookable = true });
+        await db.SaveChangesAsync();
+        var service = new WarehousePlanService(db);
+        db.FacilityRates.Add(new FacilityRate { FacilityId = 1, UnitTypeId = 1, MonthlyRate = 100,
+            ValidFrom = new DateOnly(2020, 1, 1) });
+        var units = Enumerable.Range(1, 12).Select(i => new StorageUnit
+        {
+            Id = i, FacilityId = 1, UnitTypeId = 1, UnitCode = $"L-{i:D2}",
+            PhysicalStatus = "available", IsListed = i != 5
+        }).ToArray();
+        db.StorageUnits.AddRange(units);
+        await db.SaveChangesAsync();
+
+        var legacy = await service.ReadAsync(1, true, default);
+        var first = Assert.Single(legacy.Published);
+        Assert.Equal("L-05", first[4]!.Code);
+        Assert.False(first[4]!.IsListed);
+        Assert.Equal("L-12", first[11]!.Code);
+        var existing = Enumerable.Repeat<long?>(1, 12).ToArray();
+        var next = new long?[12];
+        next[0] = 1;
+        var live = await service.SaveAsync(1, new(legacy.Revision, [existing, next]), 10, true, default);
+        units[4].IsListed = true;
+        units[0].IsListed = false;
+        await db.SaveChangesAsync();
+
+        var staff = await service.ReadAsync(1, false, default);
+        Assert.False(staff.Published[0][0]!.IsListed);
+        Assert.True(staff.Published[0][4]!.IsListed);
+        next[1] = 1;
+        var draft = await service.SaveAsync(1, new(live.Revision, [existing, next]), 10, false, default);
+        var expanded = await service.SaveAsync(1, new(draft.Revision, [existing, next]), 10, true, default);
+        Assert.False(expanded.Published[0][0]!.IsListed);
+        units[0].IsListed = true;
+        await db.SaveChangesAsync();
+        var restored = await service.ReadAsync(1, true, default);
+        Assert.Equal(2, restored.Published.Length);
+        Assert.Equal(units.Select(u => u.Id), restored.Published[0].Select(u => u!.Id));
+        Assert.Equal(14, await db.StorageUnits.CountAsync());
+
+        db.StorageUnits.Remove(units[0]);
+        await db.SaveChangesAsync();
+        var missing = await service.ReadAsync(1, true, default);
+        var error = await Assert.ThrowsAsync<AppConflictException>(() =>
+            service.SaveAsync(1, new(missing.Revision, [existing, next]), 10, false, default));
+        Assert.Equal("Layout.MissingUnit", error.Error.Code);
+    }
+
+    [Fact]
     public async Task DraftIsPrivateAndPublishValidatesCurrentPricesPositionsAndRevision()
     {
         await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()

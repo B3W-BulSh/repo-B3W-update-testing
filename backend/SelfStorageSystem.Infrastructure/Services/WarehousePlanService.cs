@@ -21,6 +21,15 @@ internal record WarehouseLayout(long?[][] Published, long?[][]? Draft, Guid Vers
     internal const string Key = "GB3D-PLAN-V1";
     internal const int Capacity = 12;
     internal const int MaxZones = 2;
+    internal const int MaxUnits = Capacity * MaxZones;
+
+    // Both legacy creation and publishing take this lock inside their transaction.
+    internal static async Task LockFacilityAsync(SelfStorageDbContext db, long facilityId, CancellationToken ct)
+    {
+        if (db.Database.IsSqlServer())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM core.facilities WITH (UPDLOCK, HOLDLOCK) WHERE id = {facilityId}", ct);
+    }
 
     internal static async Task<WarehouseLayout?> FindAsync(SelfStorageDbContext db, long id, CancellationToken ct)
     {
@@ -65,8 +74,8 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
         var facility = await db.Facilities.AsNoTracking().SingleOrDefaultAsync(f => f.Id == facilityId, ct)
             ?? throw AppException.FromError(ManagerErrors.FacilityNotFound);
         var layout = await WarehouseLayout.FindAsync(db, facilityId, ct);
-        var inventory = await db.StorageUnits.AsNoTracking().Where(u => u.FacilityId == facilityId && u.IsListed)
-            .Select(u => new WarehouseUnit(u.Id, u.UnitCode, u.UnitTypeId, u.PhysicalStatus)).ToListAsync(ct);
+        var inventory = await db.StorageUnits.AsNoTracking().Where(u => u.FacilityId == facilityId)
+            .Select(u => new WarehouseUnit(u.Id, u.UnitCode, u.UnitTypeId, u.PhysicalStatus, u.IsListed)).ToListAsync(ct);
         var byId = inventory.ToDictionary(u => u.Id);
         var zones = layout?.Published.Select(zone => zone.Select(id => id.HasValue
             ? byId.GetValueOrDefault(id.Value) : null).ToArray()).ToList() ?? [];
@@ -78,6 +87,10 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
             group.CopyTo(zone, 0);
             zones.Add(zone);
         }
+
+        if (zones.Count > WarehouseLayout.MaxZones)
+            throw AppException.FromError(Error.Conflict("Layout.CapacityExceeded",
+                $"Cơ sở có {inventory.Count} ô và cần {zones.Count} khu, vượt giới hạn {WarehouseLayout.MaxZones} khu ({WarehouseLayout.MaxUnits} ô). Vui lòng kiểm tra lại mặt bằng."));
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,
             TimeZoneHelper.ResolveTimeZone(facility.Timezone)).DateTime);
@@ -102,10 +115,7 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
 
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
-        // Serialize edits to one facility before reading its revision.
-        if (db.Database.IsSqlServer())
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT id FROM core.facilities WITH (UPDLOCK, HOLDLOCK) WHERE id = {facilityId}", ct);
+        await WarehouseLayout.LockFacilityAsync(db, facilityId, ct);
 
         var plan = await ReadAsync(facilityId, true, ct);
         if (edit.Revision != plan.Revision)
@@ -132,7 +142,7 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
         var stored = await WarehouseLayout.FindAsync(db, facilityId, ct);
         var live = plan.Published.Select(z => z.Select(u => u?.Id).ToArray()).ToList();
         if (stored?.Positions().Keys.Except(live.SelectMany(z => z).OfType<long>()).Any() == true)
-            throw AppException.FromError(Error.Conflict("Layout.MissingUnit", "Có ô đã ẩn hoặc bị xóa. Cần kiểm tra trước khi xuất bản."));
+            throw AppException.FromError(Error.Conflict("Layout.MissingUnit", "Không tìm thấy ô đã xuất bản tại cơ sở. Vui lòng kiểm tra lại mặt bằng."));
 
         var types = plan.Types.ToDictionary(t => t.Id);
         var additions = new List<(int Zone, int Slot, StorageUnit Unit)>();

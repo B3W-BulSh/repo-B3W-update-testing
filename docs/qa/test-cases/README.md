@@ -13,13 +13,13 @@
 | Flow 1 | [flow-1-reservation-payment.md](flow-1-reservation-payment.md) | Must | `UC-02`..`UC-05`, `FR-1-01`..`FR-1-13`, `BR-RSV-01..05`, `BR-FIN-01,04,05`, `#144`, `#158`, `#162` | 20 |
 | Flow 2 | [flow-2-checkin-handover.md](flow-2-checkin-handover.md) | Must | `UC-06`..`UC-08`, `FR-2-01`..`FR-2-11`, `BR-RSV-04`, `BR-OPS-01..03`, `#101`, `#144` | 11 |
 | Flow 3 | [flow-3-rented-unit-management.md](flow-3-rented-unit-management.md) | Must | `UC-09`..`UC-16`, `UC-28`, `FR-3-01`..`FR-3-16`, `BR-ACC-01..02`, `BR-FIN-02`, `BR-TRF-01..05` | 19 |
-| Flow 4 | [flow-4-rules-fees-revenue.md](flow-4-rules-fees-revenue.md) | Must | `UC-17`..`UC-21`, `FR-4-01`..`FR-4-13`, `BR-FIN-01,03,04`, `#150`, `#156`, `#158`, `#159` | 12 |
+| Flow 4 | [flow-4-rules-fees-revenue.md](flow-4-rules-fees-revenue.md) | Must | `UC-17`..`UC-21`, `UC-37`, `FR-4-01`..`FR-4-13`, `FR-4-17`..`FR-4-20`, `BR-FIN-01,03,04`, `#150`, `#156`, `#158`, `#159` | 17 |
 | Flow 5 | [flow-5-facility-units-staff.md](flow-5-facility-units-staff.md) | Must | `UC-22`..`UC-27`, `FR-5-01`..`FR-5-16`, `BR-OPS-01..03` | 11 |
 | Flow 6 | [flow-6-renewal-overdue.md](flow-6-renewal-overdue.md) | Nice | `UC-29`..`UC-30`, `FR-6-01`..`FR-6-11`, `BR-REN-01..04`, `#156`, `#160` | 10 |
 | Flow 7 | [flow-7-support-issues.md](flow-7-support-issues.md) | Nice | `UC-31`..`UC-33`, `FR-7-01`..`FR-7-11`, `#144` | 10 |
 | Flow 8 | [flow-8-admin-rbac-audit.md](flow-8-admin-rbac-audit.md) | Must | `UC-34`..`UC-36`, `FR-8-01`..`FR-8-06`, `NFR-03,04,05,10` | 7 |
 
-**Tổng cộng:** **112 test case** chia thành 9 luồng độc lập.
+**Tổng cộng:** **117 test case** chia thành 9 luồng độc lập.
 
 ## Lưu ý các điểm chưa hoàn thiện / Issue đang mở (rà lại trên `dev` @ `1cba986`)
 

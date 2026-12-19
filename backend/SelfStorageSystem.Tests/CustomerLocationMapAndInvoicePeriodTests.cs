@@ -530,5 +530,13 @@ public class CustomerLocationMapAndInvoicePeriodTests
         Assert.Equal(3, map.Units.Last().ColIndex);
         Assert.Equal(2, map.Units.Last().RowIndex);
         Assert.DoesNotContain(map.Units, u => u.UnitId == published.Published[1][7]!.Id);
+
+        var assigned = await db.StorageUnits.SingleAsync(u => u.Id == map.AssignedUnitId);
+        assigned.IsListed = false;
+        await db.SaveChangesAsync();
+        var hidden = await service.GetUnitLocationMapAsync(88, 501);
+        Assert.True(hidden.HasMapLayout);
+        Assert.Equal(map.Units.Select(u => (u.UnitId, u.RowIndex, u.ColIndex)),
+            hidden.Units.Select(u => (u.UnitId, u.RowIndex, u.ColIndex)));
     }
 }

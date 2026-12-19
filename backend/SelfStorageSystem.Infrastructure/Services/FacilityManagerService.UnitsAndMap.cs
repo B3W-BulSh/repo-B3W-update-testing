@@ -272,8 +272,17 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+        await using var transaction = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
+        await WarehouseLayout.LockFacilityAsync(_dbContext, facilityId, cancellationToken);
+
         if ((await WarehouseLayout.FindAsync(_dbContext, facilityId, cancellationToken))?.Published.Length > 0)
             throw AppException.FromError(Error.Conflict("Manager.PublishedLayout", "Vui lòng thêm ô qua trình thiết kế mặt bằng của BOM."));
+
+        if (await _dbContext.StorageUnits.CountAsync(u => u.FacilityId == facilityId, cancellationToken) >= WarehouseLayout.MaxUnits)
+            throw AppException.FromError(Error.Conflict("Manager.UnitLimitReached",
+                $"Mỗi cơ sở có tối đa {WarehouseLayout.MaxUnits} ô, bao gồm cả ô đang ẩn."));
 
         var unitCode = request.UnitCode.Trim().ToUpperInvariant();
 
@@ -361,6 +370,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         _dbContext.StorageUnits.Add(unit);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         _logger.LogInformation("User {UserId} created unit {UnitCode} at facility {FacilityId} with custom size {Len}x{Wid} ({Area}m2), category {Cat}, monthly rate {Rate}.",
             currentUserId, unitCode, facilityId, len, wid, areaM2, catName, monthlyRate);

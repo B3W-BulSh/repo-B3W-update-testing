@@ -283,6 +283,36 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
+    public async Task CreateUnitAsync_CountsHiddenUnitsAndRejectsLegacyOverflow()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+        db.UnitTypes.Add(new UnitType { Id = 1, Code = "MED", Name = "Medium", IsActive = true });
+        db.StorageUnits.AddRange(Enumerable.Range(1, 23).Select(i => new StorageUnit
+        {
+            FacilityId = 1, UnitTypeId = 1, UnitCode = $"L-{i:D2}",
+            IsListed = i != 5, PhysicalStatus = StorageUnitStatusConstants.Available
+        }));
+        await db.SaveChangesAsync();
+
+        Task Create(string code) => service.CreateUnitAsync(1, new ManagerCreateStorageUnitRequest
+            { UnitCode = code, UnitTypeId = 1, IsListed = true }, 10, false);
+        await Create("L-24");
+        var limit = await Assert.ThrowsAsync<AppConflictException>(() => Create("L-25"));
+        Assert.Equal("Manager.UnitLimitReached", Assert.IsAssignableFrom<IHasAppError>(limit).Error.Code);
+        Assert.Equal(24, await db.StorageUnits.CountAsync());
+
+        db.StorageUnits.Add(new StorageUnit { FacilityId = 1, UnitTypeId = 1, UnitCode = "L-25",
+            IsListed = true, PhysicalStatus = StorageUnitStatusConstants.Available });
+        await db.SaveChangesAsync();
+        var overflow = await Assert.ThrowsAsync<AppConflictException>(() =>
+            new WarehousePlanService(db).ReadAsync(1, true, default));
+        Assert.Equal("Layout.CapacityExceeded", Assert.IsAssignableFrom<IHasAppError>(overflow).Error.Code);
+        Assert.Equal(25, await db.StorageUnits.CountAsync());
+    }
+
+    [Fact]
     public async Task CreateUnitAsync_Success_ReturnsNewUnit()
     {
         // Arrange

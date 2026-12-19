@@ -31,10 +31,9 @@ export default function ManagerUnitMap({ units, facility, lang, statusNames, sel
   const fixedPages = fixed.length ? 1 + Math.floor(Math.max(...fixed.map(u => u.mapSlot)) / capacity) : 0;
   const pages = fixedPages + Math.ceil((units.length - fixed.length) / capacity);
   const page = Math.max(0, Math.min(pageIndex, pages - 1));
-  // Same ordinal order as CustomerRentalService. Hidden units follow listed units.
+  // Match the legacy warehouse plan. Visibility never changes a physical slot.
   const sorted = displayUnits.filter(u => !Number.isInteger(u.mapSlot)).sort(
     (a, b) =>
-      Number(b.isListed) - Number(a.isListed) ||
       (a.unitCode < b.unitCode ? -1 : a.unitCode > b.unitCode ? 1 : a.id - b.id),
   );
   const start = (page - fixedPages) * capacity;

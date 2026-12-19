@@ -306,7 +306,7 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
             {fixed[i] && <LockKeyhole/>}{number(i+1)} · {zone[i] ? types.find(t => t.id===zone[i])?.code || "?" : "+"}
           </button>)}
         </div>
-        <p>{selected !== null ? [slots[selected].unitCode, selectedType?.name, fixed[selected] ? l("Đã xuất bản","Published") : zone[selected] ? l("Bản nháp","Draft") : l("Trống","Empty")].filter(Boolean).join(" · ") :
+        <p>{selected !== null ? [slots[selected].unitCode, selectedType?.name, fixed[selected]?.isListed === false ? l("Đang ẩn","Hidden") : fixed[selected] ? l("Đã xuất bản","Published") : zone[selected] ? l("Bản nháp","Draft") : l("Trống","Empty")].filter(Boolean).join(" · ") :
           l("Biểu tượng khóa đánh dấu ô đã xuất bản.","A lock marks a published unit.")}</p>
       </div>
     </div>

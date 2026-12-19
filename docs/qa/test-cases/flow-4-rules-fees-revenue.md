@@ -1,7 +1,7 @@
 # Test Cases: Flow 4 — Business Rules, Fee Management & Revenue Monitoring
 
 - **Baseline:** `dev` @ `206fe44`; các TC ghi trong `#311` rà lại trên `dev` @ `1cba986` (19/12/2026). Bao gồm (bao gồm `#159` đặt giá theo ngày hiệu lực, `#158` deposit months policy, `#156` renewal policy, `#150` exclusive `valid_to`)
-- **Nguồn:** `docs/SRS.md` (§4.4 `FR-4-01`..`FR-4-13`, `UC-17`..`UC-21`, `BR-FIN-01,03,04`)
+- **Nguồn:** `docs/SRS.md` (§4.4 `FR-4-01`..`FR-4-13`, `FR-4-17`..`FR-4-20`, `UC-37`, `UC-17`..`UC-21`, `BR-FIN-01,03,04`)
 - **Tài khoản mẫu:** `operations@example.test` (BOM), `administrator@example.test` (Admin), `manager.hcm@example.test` (FM), `customer.one@example.test` (mật khẩu `1`)
 
 ---
@@ -27,13 +27,13 @@
 
 ### UC-37 · Thiết kế mặt bằng 3D (SRS 1.17)
 
-| ID | Tình huống | Thao tác và kết quả mong đợi |
-|---|---|---|
-| TC-F4-13 | Thủ công và hoàn tác | Thêm khu thứ hai với 12 vị trí. Nút thêm bị khóa. Gửi 3 khu qua API lưu nháp và xuất bản đều bị từ chối, dữ liệu cũ giữ nguyên. Đặt, thay, gỡ loại kho. Ctrl+Z khôi phục từng bước. Ô đã công bố giữ nguyên. |
-| TC-F4-14 | Tạo nhanh và sao chép | Tạo theo số lượng tối đa bằng số vị trí còn trống. Chép sang khu mới chỉ giữ loại và vị trí, dùng mã và giá cơ sở đích. |
-| TC-F4-15 | Giá còn thiếu | Thử xuất bản khi chưa có giá, đặt giá ngoài khung rồi giá hợp lệ. Chỉ giá hợp lệ được lưu. Kiểm tra doanh thu cập nhật, không ghi đè giá do phiên khác vừa tạo. |
-| TC-F4-16 | Xóa bản nháp | Lưu nháp và tải lại. Hủy xác nhận phải giữ bản nháp. Xác nhận xóa rồi tải lại, đối chiếu giá và ô đã công bố. Phiên cũ nhận 409. |
-| TC-F4-17 | Đồng bộ sau xuất bản | Kiểm tra mã ô, audit, bản đồ Manager và Staff thuộc cơ sở, Admin chỉ đọc và Customer chỉ thấy khu được gán. |
+| ID | Title | Type | Preconditions | Steps | Test data | Expected result | Priority | Actual result | Note | SRS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-F4-13 | Thủ công và giới hạn khu | UI/API | BOM, cơ sở có một khu | Thêm khu, đặt/thay/gỡ loại, Ctrl+Z từng bước. Gửi 3 khu khi lưu và xuất bản. Thử tạo ô thứ 25 qua FM trước khi xuất bản ở cơ sở khác. | 12 vị trí/khu, cơ sở thứ hai đủ 24 ô gồm 1 ô ẩn | Khôi phục từng bước, khóa nút thêm sau khu 2, từ chối 3 khu và ô thứ 25. Không đổi ô cũ. | High | Chưa chạy thủ công | Kiểm tra thêm dữ liệu cũ 25 ô trả 409 khi đọc | FR-4-17 |
+| TC-F4-14 | Tạo nhanh và sao chép | UI | BOM, có khu nguồn đã công bố và cơ sở đích có giá khác | Tạo nhanh vừa đủ rồi thử vượt số chỗ. Sao chép khu nguồn sang khu trống ở đích. | 4 chỗ, thử 4 và 5 ô cùng loại | Chỉ tạo tối đa 4 ô. Bản sao giữ loại và vị trí, dùng mã và giá đích. | High | Chưa chạy thủ công | Đối chiếu tổng diện tích và tiền thuê | FR-4-18 |
+| TC-F4-15 | Giá còn thiếu | UI/API | BOM có hai phiên, loại chưa có giá tại cơ sở | Thử xuất bản, nhập giá ngoài khung rồi trong khung. Thử ghi từ phiên cũ. | Khung 2.000–2.000.000 đ, thử 1.000 và 5.000 đ/tháng | Chặn xuất bản khi thiếu giá. Chỉ lưu giá hợp lệ, cập nhật doanh thu dự kiến, không ghi đè giá phiên khác. | High | Chưa chạy thủ công | Dùng ngày hiệu lực tại cơ sở | FR-4-19 |
+| TC-F4-16 | Xóa bản nháp | UI/API | BOM có ô đã công bố và thay đổi nháp | Lưu, tải lại, hủy xác nhận xóa, sau đó xác nhận xóa và tải lại. Gửi lại revision cũ. | Một ô mới, discardDraft=true, zones=[] | Hủy giữ nháp. Xác nhận chỉ xóa nháp, giữ giá và ô đã công bố. Phiên cũ nhận 409. | High | Chưa chạy thủ công | Kiểm tra cả hai khu | FR-4-18, FR-4-19 |
+| TC-F4-17 | Đồng bộ sau xuất bản | UI/API | BOM, FM và Staff cùng cơ sở, Admin và khách thuê | Ẩn L-05 trước khi xuất bản, thêm khu 2 rồi hiện lại. Ẩn ô đầu khu 1, lưu nháp, xuất bản thêm ô, hiện lại và xem theo từng vai trò. | L-01 đến L-12, khách được gán khu 2 | Vị trí và mã giữ nguyên trên BOM/FM/Staff. Ô ẩn không cho đặt. Có audit, Admin chỉ đọc, khách chỉ thấy khu được gán. | High | Chưa chạy thủ công | Xóa vật lý ô đã công bố trong DB thử nghiệm để kiểm tra MissingUnit | FR-4-20 |
 
 ### Coverage Note
 
