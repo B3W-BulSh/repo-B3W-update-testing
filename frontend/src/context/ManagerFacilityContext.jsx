@@ -60,8 +60,16 @@ export function ManagerFacilityProvider({ children, centralPricing = false }) {
 
         if ((!list || list.length === 0) && isCentral) {
           try {
-            const adminRes = await adminFacilityService.getFacilities({ PageSize: PAGINATION.MAX_PAGE_SIZE });
-            const items = adminRes?.items || [];
+            const items = [];
+            let page = 1;
+            let pages;
+            do {
+              const result = await adminFacilityService.getFacilities({ PageNumber: page, PageSize: PAGINATION.MAX_PAGE_SIZE });
+              if (cancelled) return;
+              items.push(...result.items);
+              pages = result.totalPages ?? Math.ceil(result.totalCount / PAGINATION.MAX_PAGE_SIZE);
+              page++;
+            } while (page <= pages);
             if (Array.isArray(items) && items.length > 0) {
               list = items.map((f) => ({
                 id: f.id,

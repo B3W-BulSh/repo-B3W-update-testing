@@ -76,7 +76,7 @@
   - Xem giá tại cơ sở, biểu phí và chương trình khuyến mãi.
 
 ### Business Operations Manager (Quản lý vận hành kinh doanh)
-- Chỉ BOM được đặt giá nhanh, lưu hoặc xóa nháp và xuất bản mặt bằng tại `/ops/warehouse-builder`. Mỗi khu có 12 vị trí cố định. Tạo thủ công, theo số lượng hoặc sao chép loại và vị trí. Ô đã xuất bản được khóa.
+- Chỉ BOM được đặt giá nhanh, lưu hoặc xóa nháp và xuất bản mặt bằng tại `/ops/warehouse-builder`. Mỗi khu có 12 vị trí cố định. Chỉ tạo nhanh theo số lượng. Chỉ BOM có thể xác nhận xóa mềm ô khả dụng chưa từng phát sinh nghiệp vụ (FR-4-20). Các ô đã xuất bản khác giữ nguyên vị trí.
 - Admin xem sơ đồ đã công bố. Staff và Manager xem theo cơ sở được phân công. Khách xem khu của hợp đồng mình và không thấy thông tin khách khác.
 - Quản lý cơ sở, loại kho, giá, khung giá, biểu phí, chính sách thuê, bảo hiểm và voucher. Miễn phí chậm trả theo FR-4-12.
 - Xem báo cáo, hợp đồng, trạng thái thanh toán và yêu cầu bồi thường liên cơ sở. Không điều phối đơn, nhân sự, hỗ trợ, chuyển kho, phê duyệt phụ phí hay hoàn tiền.

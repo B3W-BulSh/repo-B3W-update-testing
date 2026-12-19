@@ -9,6 +9,8 @@ public sealed class StorageUnitConfiguration : IEntityTypeConfiguration<StorageU
 {
     public void Configure(EntityTypeBuilder<StorageUnit> entity)
     {
+        entity.HasQueryFilter(u => u.ArchivedAt == null);
+        entity.Property(u => u.ArchivedAt).IsConcurrencyToken();
         entity.HasKey(e => e.Id).HasName("PK__storage___3213E83F401545AC");
         entity.ToTable("storage_units", "core", tb =>
         {

@@ -324,7 +324,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 
 - **Page, Component & Service FE chính:**
   - `ManagerPricing.jsx`, `AdminPoliciesPage.jsx`, `AdminUnitTypesPage.jsx`
-  - Mặt bằng 3D (UC-37) dùng `WarehouseBuilder.jsx`, `warehousePlan.js`, `WarehouseRateDialog.jsx` và `warehousePlanService.js`. BOM có thể tạo từng ô, tạo theo số lượng hoặc chép khu đã xuất bản. Mỗi khu có 12 vị trí.
+  - Mặt bằng 3D (UC-37) dùng `WarehouseBuilder.jsx`, `warehousePlan.js`, `WarehouseRateDialog.jsx` và `warehousePlanService.js`. BOM chọn số lượng từng loại, tạo nhanh, kiểm tra giá và xuất bản. Chọn ô để xem. Chỉ xóa mềm sau khi xác nhận ô khả dụng chưa có lịch sử nghiệp vụ. Mỗi khu có 12 vị trí.
   - Khi demo trên dữ liệu dùng chung, thêm khu và thử Ctrl+Z trước khi lưu. Chỉ thử xóa nháp trên cơ sở riêng vì thao tác áp dụng cho toàn cơ sở. Giá nhanh có hiệu lực ngay, kể cả khi bỏ nháp. Muốn xuất bản phải có giá hiệu lực cho từng loại tại cơ sở đích.
   - Service & Usecase: `facilityRates.js`, `voucherErrors.js` (`#250`), `pricingService.js`, `adminPoliciesService.js`
 - **Vì sao thiết kế UI/State như vậy?**

@@ -14,3 +14,6 @@ export function savePlan(id, revision, zones, publish) {
 
 export const discardDraft = (id, revision) =>
   apiClient.put(base + "/" + id + "/draft", { revision, zones: [], discardDraft: true }).then(data);
+
+export const archiveUnit = (id, unitId, revision) =>
+  apiClient.post(base + "/" + id + "/units/" + unitId + "/archive", { revision }).then(data);

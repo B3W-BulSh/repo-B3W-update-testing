@@ -1,5 +1,7 @@
 # SQL demo chuẩn GoBox
 
+Khi nâng cấp cơ sở dữ liệu cũ, chạy `Migration_Warehouse_Archive.sql` trước khi chạy backend. Script chỉ thêm cột nullable `archived_at`, chạy lại được và không seed dữ liệu.
+
 `Migration_Disable_Automatic_Late_Fee.sql` bỏ phí 150% tính cứng trong thủ tục xử lý quá hạn. Phí mặc định là 0 đồng khi không có biểu phí `late_fee` đang áp dụng. Migration không thay đổi hóa đơn cũ.
 
 Bản lưu hợp đồng dùng `Migration_Contract_Snapshots.sql` sau khi có bảng `core.booking_terms`. Script đồng bộ chạy migration này tự động. Không cần cài mới hoặc điền lại dữ liệu lịch sử. Hạn 7 ngày chỉ áp dụng cho hóa đơn thiếu hụt mới.

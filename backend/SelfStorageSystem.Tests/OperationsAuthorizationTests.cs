@@ -225,6 +225,7 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
     }
 
     [Theory]
+    [InlineData("POST", "units/7/archive", false)]
     [InlineData("PUT", "draft", false)]
     [InlineData("POST", "publish", true)]
     public async Task OnlyBomCanWriteWarehousePlans(string method, string action, bool publish)
@@ -240,6 +241,8 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         }
 
+        _fixture.Plans.Setup(p => p.ArchiveAsync(1, 7, "r", OperationsAuthorizationFixture.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WarehousePlan("next", [], null, [], new DateOnly(2026, 1, 1), null));
         _fixture.Plans.Setup(p => p.SaveAsync(1, It.IsAny<WarehouseEdit>(), OperationsAuthorizationFixture.UserId,
                 publish, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WarehousePlan("next", [], null, [], new DateOnly(2026, 1, 1), null));

@@ -69,13 +69,29 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
             .OrderBy(f => f.Name).Select(f => new WarehouseFacility(f.Id, f.Name)).ToListAsync(ct);
     }
 
+    // Test existence, never just active statuses. Cancelled and completed work still counts.
+    private IQueryable<StorageUnit> Unused(long facilityId) => db.StorageUnits.Where(u =>
+        u.FacilityId == facilityId && u.PhysicalStatus == StorageUnitStatusConstants.Available &&
+        !db.UnitAllocations.Any(a => a.StorageUnitId == u.Id) &&
+        !db.UnitStatusHistories.Any(h => h.StorageUnitId == u.Id) &&
+        !db.Inspections.Any(i => i.StorageUnitId == u.Id) &&
+        !db.UnitTransferRequests.Any(t => t.FromUnitId == u.Id || t.ToUnitId == u.Id) &&
+        !db.SupportTickets.Any(t => t.StorageUnitId == u.Id) &&
+        !db.MaintenanceWorkOrders.Any(w => w.StorageUnitId == u.Id) &&
+        !db.StaffTasks.Any(t => t.MaintenanceUnitId == u.Id));
+
     public async Task<WarehousePlan> ReadAsync(long facilityId, bool editor, CancellationToken ct)
     {
         var facility = await db.Facilities.AsNoTracking().SingleOrDefaultAsync(f => f.Id == facilityId, ct)
             ?? throw AppException.FromError(ManagerErrors.FacilityNotFound);
         var layout = await WarehouseLayout.FindAsync(db, facilityId, ct);
         var inventory = await db.StorageUnits.AsNoTracking().Where(u => u.FacilityId == facilityId)
-            .Select(u => new WarehouseUnit(u.Id, u.UnitCode, u.UnitTypeId, u.PhysicalStatus, u.IsListed)).ToListAsync(ct);
+            .Select(u => new WarehouseUnit(u.Id, u.UnitCode, u.UnitTypeId, u.PhysicalStatus, u.IsListed, false)).ToListAsync(ct);
+        if (editor)
+        {
+            var unused = (await Unused(facilityId).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+            inventory = inventory.Select(u => u with { CanArchive = unused.Contains(u.Id) }).ToList();
+        }
         var byId = inventory.ToDictionary(u => u.Id);
         var zones = layout?.Published.Select(zone => zone.Select(id => id.HasValue
             ? byId.GetValueOrDefault(id.Value) : null).ToArray()).ToList() ?? [];
@@ -106,6 +122,54 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
             facilityId, layout?.Version, types, units = inventory.OrderBy(u => u.Id).Select(u => new { u.Id, u.TypeId, u.Code })
         })));
         return new(revision, zones.ToArray(), editor ? layout?.Draft : null, types, today, layout?.Version);
+    }
+
+    public async Task<WarehousePlan> ArchiveAsync(long facilityId, long unitId, string revision, long actor, CancellationToken ct)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        await WarehouseLayout.LockFacilityAsync(db, facilityId, ct);
+        if (db.Database.IsSqlServer())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM core.storage_units WITH (XLOCK,HOLDLOCK) WHERE facility_id = {facilityId} AND id = {unitId}", ct);
+        var plan = await ReadAsync(facilityId, true, ct);
+        if (plan.Revision != revision)
+            throw AppException.FromError(Error.Conflict("Layout.Stale", "Mặt bằng đã thay đổi. Vui lòng tải lại."));
+        var unit = await Unused(facilityId).SingleOrDefaultAsync(u => u.Id == unitId, ct)
+            ?? throw AppException.FromError(Error.Conflict("Layout.UnitInUse", "Ô không khả dụng hoặc đã có lịch sử nghiệp vụ. Không thể xóa."));
+        var published = plan.Published.Select(row => row.Select(u => u?.Id).ToArray()).ToList();
+        var zone = published.FindIndex(row => row.Contains(unitId));
+        if (zone < 0) throw Invalid("Không tìm thấy vị trí ô kho.");
+        var slot = Array.IndexOf(published[zone], (long?)unitId);
+        var previous = await WarehouseLayout.FindAsync(db, facilityId, ct);
+        if (previous?.Positions().Keys.Except(published.SelectMany(row => row).OfType<long>()).Any() == true)
+            throw AppException.FromError(Error.Conflict("Layout.MissingUnit", "Không tìm thấy ô đã xuất bản."));
+        published[zone][slot] = null;
+        if (plan.Draft is { } draft)
+        {
+            if (zone >= draft.Length || draft[zone][slot] != unit.UnitTypeId)
+                throw AppException.FromError(Error.Conflict("Layout.Stale", "Vui lòng kiểm tra lại bản nháp."));
+            draft[zone][slot] = null;
+        }
+        // Trim only trailing empty zones, never renumber a surviving unit.
+        while (published.Count > 0 && published[^1].All(id => id == null)) published.RemoveAt(published.Count - 1);
+        var now = DateTimeOffset.UtcNow;
+        var originalCode = unit.UnitCode;
+        unit.ArchivedAt = unit.UpdatedAt = now;
+        unit.IsListed = false;
+        unit.UnitCode = $"ARCHIVED-{unit.Id}-{Guid.NewGuid():N}";
+        db.AuditLogs.Add(new AuditLog
+        {
+            ActorUserId = actor, ActorRole = RoleConstants.BusinessOperationsManager,
+            EntitySchema = "core", EntityType = "storage_units", EntityId = unitId.ToString(),
+            Action = "warehouse.archive", OccurredAt = now,
+            OldValues = JsonSerializer.Serialize(new { facilityId, unitId, originalCode, unit.UnitTypeId, zone, slot }),
+            NewValues = JsonSerializer.Serialize(new { unit.ArchivedAt, unit.UnitCode })
+        });
+        await StoreLayoutAsync(facilityId, previous, new(published.ToArray(), plan.Draft, Guid.NewGuid()), ct);
+        var result = await ReadAsync(facilityId, true, ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
+        return result;
     }
 
     public async Task<WarehousePlan> SaveAsync(long facilityId, WarehouseEdit edit, long actor, bool publish, CancellationToken ct)
@@ -149,7 +213,7 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
         var now = DateTimeOffset.UtcNow;
         for (int z = 0; z < edit.Zones.Length; z++)
         {
-            if (publish && edit.Zones[z].All(t => t == null))
+            if (publish && z >= plan.Published.Length && edit.Zones[z].All(t => t == null))
                 throw Invalid("Mỗi khu xuất bản phải có ít nhất một ô kho.");
             for (int i = 0; i < WarehouseLayout.Capacity; i++)
             {
@@ -194,6 +258,15 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
             });
         }
 
+        await StoreLayoutAsync(facilityId, stored, new(publish ? live.ToArray() : stored?.Published ?? [],
+            publish ? null : edit.Zones, Guid.NewGuid()), ct);
+        var updated = await ReadAsync(facilityId, true, ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
+        return updated;
+    }
+
+    private async Task StoreLayoutAsync(long facilityId, WarehouseLayout? stored, WarehouseLayout layout, CancellationToken ct)
+    {
         var section = await db.FacilityAreas.SingleOrDefaultAsync(a => a.FacilityId == facilityId && a.Code == WarehouseLayout.Key, ct);
         if (section == null)
         {
@@ -203,11 +276,8 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
         }
         else if (section.AreaType != "section" || stored == null)
             throw Invalid("Mã cấu hình mặt bằng đã được sử dụng.");
-        section.MapMetadata = JsonSerializer.Serialize(new WarehouseLayout(publish ? live.ToArray() : stored?.Published ?? [], publish ? null : edit.Zones, Guid.NewGuid()));
+        section.MapMetadata = JsonSerializer.Serialize(layout);
         await db.SaveChangesAsync(ct);
-        var updated = await ReadAsync(facilityId, true, ct);
-        if (transaction != null) await transaction.CommitAsync(ct);
-        return updated;
     }
 
     private static Exception Invalid(string message) => AppException.FromError(Error.Validation("Layout.Invalid", message));

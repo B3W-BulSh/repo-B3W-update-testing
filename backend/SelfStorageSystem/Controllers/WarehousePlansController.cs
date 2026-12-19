@@ -40,6 +40,14 @@ public class WarehousePlansController(IWarehousePlanService plans) : ControllerB
     [HttpPost("{id:long}/publish")]
     public Task<IActionResult> Publish(long id, WarehouseEdit edit, CancellationToken ct) => Save(id, edit, true, ct);
 
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
+    [HttpPost("{id:long}/units/{unitId:long}/archive")]
+    public async Task<IActionResult> Archive(long id, long unitId, WarehouseArchive request, CancellationToken ct)
+    {
+        if (Actor <= 0) return Unauthorized();
+        return Ok(ApiResponse<WarehousePlan>.Ok(await plans.ArchiveAsync(id, unitId, request.Revision, Actor, ct)));
+    }
+
     private async Task<IActionResult> Save(long id, WarehouseEdit edit, bool publish, CancellationToken ct)
     {
         if (Actor <= 0) return Unauthorized();

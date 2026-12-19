@@ -15,11 +15,6 @@ export function generateZone(published, quantities) {
   return published.map(unit => unit?.typeId ?? queue.shift() ?? null);
 }
 
-export function copyZone(source, published) {
-  if (!source?.some(Boolean) || published.some(Boolean)) return null;
-  return typesOf(source);
-}
-
 export function summarize(zones, published, types) {
   let count = 0, additions = 0, area = 0, revenue = 0, missing = false;
   const blocked = new Set();

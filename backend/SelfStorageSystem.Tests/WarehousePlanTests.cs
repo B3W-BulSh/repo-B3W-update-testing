@@ -9,6 +9,45 @@ namespace SelfStorageSystem.Tests;
 public class WarehousePlanTests
 {
     [Fact]
+    public async Task ArchiveChecksHistoryAndRevisionAndPreservesOtherSlotsAndDraft()
+    {
+        await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Facilities.Add(new Facility { Id = 1, Code = "F", Name = "Test", AddressLine = "1", City = "HN",
+            Status = "active", Timezone = "Asia/Ho_Chi_Minh" });
+        db.UnitTypes.Add(new UnitType { Id = 1, Name = "Small", Code = "STD-S", IsActive = true, IsBookable = true });
+        await db.SaveChangesAsync();
+        var service = new WarehousePlanService(db);
+        db.FacilityRates.Add(new FacilityRate { FacilityId = 1, UnitTypeId = 1, MonthlyRate = 100,
+            ValidFrom = new DateOnly(2020, 1, 1) });
+        await db.SaveChangesAsync();
+        var row = new long?[12];
+        row[0] = row[1] = 1;
+        var current = await service.ReadAsync(1, true, default);
+        var live = await service.SaveAsync(1, new(current.Revision, [row]), 10, true, default);
+        var first = live.Published[0][0]!;
+        var second = live.Published[0][1]!;
+        row[2] = 1;
+        var saved = await service.SaveAsync(1, new(live.Revision, [row]), 10, false, default);
+        await Assert.ThrowsAsync<AppConflictException>(() => service.ArchiveAsync(1, first.Id, live.Revision, 10, default));
+        db.UnitStatusHistories.Add(new UnitStatusHistory { StorageUnitId = second.Id, OldStatus = "maintenance", NewStatus = "available" });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<AppConflictException>(() => service.ArchiveAsync(1, second.Id, saved.Revision, 10, default));
+        var removed = await service.ArchiveAsync(1, first.Id, saved.Revision, 10, default);
+        Assert.Null(removed.Published[0][0]);
+        Assert.Null(removed.Draft![0][0]);
+        Assert.Equal(1L, removed.Draft[0][2]);
+        Assert.Equal(second.Id, removed.Published[0][1]!.Id);
+        Assert.False(removed.Published[0][1]!.CanArchive);
+        Assert.Single(db.StorageUnits);
+        Assert.NotNull((await db.StorageUnits.IgnoreQueryFilters().SingleAsync(u => u.Id == first.Id)).ArchivedAt);
+        Assert.Single(db.AuditLogs.Where(a => a.Action == "warehouse.archive"));
+        var replacement = await service.SaveAsync(1, new(removed.Revision, [row]), 10, true, default);
+        Assert.NotEqual(first.Id, replacement.Published[0][0]!.Id);
+        Assert.Equal(first.Code, replacement.Published[0][0]!.Code);
+    }
+
+    [Fact]
     public async Task HiddenUnitsKeepLegacyAndPublishedSlotsAcrossDraftPublishAndRelist()
     {
         await using var db = new SelfStorageDbContext(new DbContextOptionsBuilder<SelfStorageDbContext>()

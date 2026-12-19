@@ -229,6 +229,7 @@ CREATE TABLE [core].unit_types (
 );
 
 CREATE TABLE [core].storage_units (
+    archived_at datetimeoffset(7) NULL,
     id bigint IDENTITY(1,1) PRIMARY KEY,
     facility_id bigint NOT NULL REFERENCES [core].facilities(id) ON DELETE NO ACTION,
     unit_type_id bigint NOT NULL REFERENCES [core].unit_types(id) ON DELETE NO ACTION,

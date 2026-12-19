@@ -33,7 +33,7 @@
 
 ### Lưu mặt bằng 3D (FR-4-17–20)
 
-Mỗi cơ sở sử dụng tối đa một dòng `core.facility_areas` có mã dành riêng `GB3D-PLAN-V1`, loại `section`, không hoạt động để tách khỏi các khu vật lý cũ. `map_metadata` chứa `Published` (ID ô thật), `Draft` (ID loại kho) và `Version`. Hai mảng có 12 vị trí mỗi khu, null là vị trí trống. Xóa nháp chỉ đặt `Draft` về null và đổi `Version`, giữ nguyên `Published` và giá. Không thay đổi cấu trúc SQL.
+Mỗi cơ sở sử dụng tối đa một dòng `core.facility_areas` có mã dành riêng `GB3D-PLAN-V1`, loại `section`, không hoạt động để tách khỏi các khu vật lý cũ. `map_metadata` chứa `Published` (ID ô thật), `Draft` (ID loại kho) và `Version`. Hai mảng có 12 vị trí mỗi khu, null là vị trí trống. Xóa nháp chỉ đặt `Draft` về null và đổi `Version`, giữ nguyên `Published` và giá. Cột nullable `core.storage_units.archived_at` đánh dấu xóa mềm. Ô bị ẩn vẫn chiếm chỗ khi cột này null. Khi xóa mềm, đặt is_listed = 0, đổi mã nội bộ để giải phóng mã cũ, lưu mã gốc và vị trí vào audit `warehouse.archive`. Truy vấn EF mặc định loại ô đã xóa mềm.
 
 Xuất bản tạo dòng `core.storage_units` với mã `GB{facilityId}-Z{zone:00}-{slot:00}`, nhãn khu và tọa độ lưới bắt đầu từ 0. ID ô cũ giữ nguyên. Giao dịch đồng thời cập nhật cấu hình, xóa nháp và ghi `warehouse.publish` vào nhật ký. Không sao chép đơn, hợp đồng, phân bổ, trạng thái hay giá từ cơ sở nguồn.
 

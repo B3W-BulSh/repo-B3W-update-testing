@@ -41,9 +41,10 @@ function PricingDestination() {
   }, [loading, target, params, setFacilityId, setParams]);
 
   // Never mount editable forms against a fallback while resolving a builder link.
-  if (requested === null) return <OperationsPricing />;
+  if (requested === null) return loading ? null : <OperationsPricing />;
   if (loading || target) return null;
-  return <p role="alert">{lang === "vi" ? "Không tìm thấy cơ sở đã chọn. Vui lòng kiểm tra lại." : "Selected facility unavailable. Please check your selection."}</p>;
+  return <p role="alert">{lang === "vi" ? "Không tìm thấy cơ sở đã chọn. Vui lòng kiểm tra lại." : "Selected facility unavailable. Please check your selection."}
+    <button className="ml-2 underline" onClick={() => setParams({}, { replace: true })}>{lang === "vi" ? "Về biểu giá" : "Back to pricing"}</button></p>;
 }
 
 function OperationsPricing() {

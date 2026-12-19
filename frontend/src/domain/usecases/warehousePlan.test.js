@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blankZone, generateZone, copyZone, summarize, slotCode } from "./warehousePlan.js";
+import { blankZone, generateZone, summarize, slotCode } from "./warehousePlan.js";
 import { buildCustomerSlots } from "./unitLocationMap.js";
 
 test("generate fills only unoccupied slots without overflow", () => {
@@ -13,13 +13,10 @@ test("generate fills only unoccupied slots without overflow", () => {
   assert.equal(generateZone(published, { 5: -1 }), null);
 });
 
-test("copy keeps positions and types only, code is local", () => {
+test("generation preserves a published slot and uses destination codes", () => {
   const zone = blankZone();
-  zone[7] = { id: 42, typeId: 3, status: "occupied", code: "old" };
-  const result = copyZone(zone, blankZone());
-  assert.equal(result[7], 3);
-  assert.equal(result.filter(Boolean).length, 1);
-  assert.equal(copyZone(zone, zone), null);
+  zone[7] = { typeId: 3 };
+  assert.equal(generateZone(zone, { 1: 11 })[7], 3);
   assert.equal(slotCode(2, 1, 7), "GB2-Z02-08");
 });
 
