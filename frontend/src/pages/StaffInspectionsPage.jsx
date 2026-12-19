@@ -7,6 +7,7 @@ import InspectionFormModal from "../components/InspectionFormModal";
 import {
   normalizeInspectionSubmitResult,
   getInspectionPayoutBadgeKind,
+  formatInspectionSummaryText,
 } from "../domain/usecases/staffInspectionResult";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -78,14 +79,14 @@ export default function StaffInspectionsPage() {
   function handleInspectionSuccess(result) {
     const unitCode = selectedInspection?.unitCode || "—";
     const normalized = normalizeInspectionSubmitResult(result);
-    const isOver = normalized.penaltyAmount > 0;
-    setToastMsg(
-      isOver
-        ? `${t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} ${formatCurrency(normalized.penaltyAmount)} (${t("common.unit", "Kho")} ${unitCode})`
-        : normalized.hasDamage
-          ? `${t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} ${formatCurrency(normalized.refundAmount)} (${t("common.unit", "Kho")} ${unitCode})`
-          : `${t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")} (${t("common.unit", "Kho")} ${unitCode})`
-    );
+    const unpaidRentDebt = Number(selectedInspection?.unpaidRentDebt ?? 0);
+    const summaryText = formatInspectionSummaryText({
+      ...normalized,
+      unpaidRentDebt,
+      formatCurrency,
+      t,
+    });
+    setToastMsg(`${summaryText} (${t("common.unit", "Kho")} ${unitCode})`);
 
     // Cập nhật trạng thái item tại local ngay lập tức khớp DTO từ API (#314)
     setInspections((prev) =>
@@ -311,9 +312,14 @@ export default function StaffInspectionsPage() {
                             ) : (
                               <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
                                 <span className="font-bold">
-                                  {Number(item.unpaidRentDebt) > 0
-                                    ? `Kho nguyên vẹn: Hoàn lại ${formatCurrency(refundAmount)} (đã trừ ${formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả)`
-                                    : t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}
+                                  {formatInspectionSummaryText({
+                                    refundAmount,
+                                    penaltyAmount: 0,
+                                    hasDamage: false,
+                                    unpaidRentDebt: Number(item.unpaidRentDebt ?? 0),
+                                    formatCurrency,
+                                    t,
+                                  })}
                                 </span>
                               </div>
                             )}

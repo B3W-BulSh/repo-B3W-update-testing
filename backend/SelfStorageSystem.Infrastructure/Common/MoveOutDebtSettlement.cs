@@ -23,6 +23,18 @@ public static class MoveOutDebtSettlement
               i.Status == InvoiceStatusConstants.PartiallyPaid) &&
              (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix));
 
+    /// <summary>
+    /// #363: Same as <see cref="IsUnpaidRentInvoice(long)"/>, but excludes future-cycle unpaid AUTO-MTH invoices
+    /// whose period starts after <paramref name="moveOutDate"/>.
+    /// </summary>
+    public static Expression<Func<Invoice, bool>> IsUnpaidRentInvoice(long agreementId, DateOnly moveOutDate) =>
+        i => i.AgreementId == agreementId &&
+             (i.Status == InvoiceStatusConstants.Overdue ||
+              i.Status == InvoiceStatusConstants.Open ||
+              i.Status == InvoiceStatusConstants.PartiallyPaid) &&
+             (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix)) &&
+             (i.BillingPeriod == null || !i.BillingPeriod.StartsWith("AUTO-MTH-") || i.DueDate <= moveOutDate);
+
     /// <summary>Same filter as <see cref="IsUnpaidRentInvoice"/>, for several agreements in one query.</summary>
     public static Expression<Func<Invoice, bool>> IsUnpaidRentInvoiceOfAny(IReadOnlyCollection<long> agreementIds) =>
         i => i.AgreementId.HasValue && agreementIds.Contains(i.AgreementId.Value) &&
