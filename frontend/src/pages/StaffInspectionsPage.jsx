@@ -4,6 +4,10 @@ import { Link } from "react-router-dom";
 import PageBackground from "../components/PageBackground";
 import staffInspectionService from "../api/staffInspectionService";
 import InspectionFormModal from "../components/InspectionFormModal";
+import {
+  normalizeInspectionSubmitResult,
+  getInspectionPayoutBadgeKind,
+} from "../domain/usecases/staffInspectionResult";
 import { useLanguage } from "../context/LanguageContext";
 
 function today() {
@@ -73,24 +77,27 @@ export default function StaffInspectionsPage() {
 
   function handleInspectionSuccess(result) {
     const unitCode = selectedInspection?.unitCode || "—";
-    const isOver = result.penaltyAmount > 0;
+    const normalized = normalizeInspectionSubmitResult(result);
+    const isOver = normalized.penaltyAmount > 0;
     setToastMsg(
       isOver
-        ? `${t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} ${formatCurrency(result.penaltyAmount)} (${t("common.unit", "Kho")} ${unitCode})`
-        : `${t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} ${formatCurrency(result.refundAmount)} (${t("common.unit", "Kho")} ${unitCode})`
+        ? `${t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} ${formatCurrency(normalized.penaltyAmount)} (${t("common.unit", "Kho")} ${unitCode})`
+        : normalized.hasDamage
+          ? `${t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} ${formatCurrency(normalized.refundAmount)} (${t("common.unit", "Kho")} ${unitCode})`
+          : `${t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")} (${t("common.unit", "Kho")} ${unitCode})`
     );
 
-    // Cập nhật trạng thái item tại local
+    // Cập nhật trạng thái item tại local ngay lập tức khớp DTO từ API (#314)
     setInspections((prev) =>
       prev.map((item) =>
         item.id === selectedInspection.id
           ? {
               ...item,
               status: "completed",
-              inspectionResult: result,
-              refundAmount: result.refundAmount,
-              penaltyAmount: result.penaltyAmount,
-              hasDamage: result.hasDamage,
+              inspectionResult: { ...result, ...normalized },
+              refundAmount: normalized.refundAmount,
+              penaltyAmount: normalized.penaltyAmount,
+              hasDamage: normalized.hasDamage,
             }
           : item
       )
@@ -217,8 +224,17 @@ export default function StaffInspectionsPage() {
                 {inspections.map((item) => {
                   const deposit = Number(item.depositAmount ?? item.deposit ?? 0);
                   const isCompleted = item.status === "completed" || item.inspectionResult != null;
-                  const hasDamage = item.hasDamage || item.inspectionResult?.hasDamage;
-                  const isOver = (item.penaltyAmount ?? item.inspectionResult?.penaltyAmount) > 0;
+                  const penaltyAmount = Number(
+                    item.penaltyAmount ?? item.inspectionResult?.extraPenalty ?? item.inspectionResult?.penaltyAmount ?? 0
+                  );
+                  const refundAmount = Number(item.refundAmount ?? item.inspectionResult?.refundAmount ?? 0);
+                  const hasDamage =
+                    Boolean(item.hasDamage) ||
+                    Boolean(item.inspectionResult?.hasDamage) ||
+                    Number(item.inspectionResult?.damageCost ?? 0) > 0 ||
+                    penaltyAmount > 0;
+                  const isOver = penaltyAmount > 0;
+                  const payoutBadge = getInspectionPayoutBadgeKind(item);
 
                   return (
                     <article
@@ -280,13 +296,13 @@ export default function StaffInspectionsPage() {
                               <div className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-rose-900">
                                 <span className="font-bold flex items-center gap-1">
                                   <span className="material-symbols-outlined text-[14px] text-rose-600">warning</span>
-                                  {t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} {formatCurrency(item.penaltyAmount ?? item.inspectionResult?.penaltyAmount)}
+                                  {t("staff_inspections.over_deposit", "Hư hỏng vượt cọc: Phạt thêm")} {formatCurrency(penaltyAmount)}
                                 </span>
                               </div>
                             ) : hasDamage ? (
                               <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-900">
                                 <span className="font-bold">
-                                  {t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} {formatCurrency(item.refundAmount ?? item.inspectionResult?.refundAmount)}
+                                  {t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} {formatCurrency(refundAmount)}
                                 </span>
                                 {Number(item.unpaidRentDebt) > 0 && (
                                   <span className="block mt-0.5">Đã trừ {formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả vào cọc.</span>
@@ -296,26 +312,33 @@ export default function StaffInspectionsPage() {
                               <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
                                 <span className="font-bold">
                                   {Number(item.unpaidRentDebt) > 0
-                                    ? `Kho nguyên vẹn: Hoàn lại ${formatCurrency(item.refundAmount ?? 0)} (đã trừ ${formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả)`
+                                    ? `Kho nguyên vẹn: Hoàn lại ${formatCurrency(refundAmount)} (đã trừ ${formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả)`
                                     : t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}
                                 </span>
                               </div>
                             )}
 
-                            {/* Trạng thái chi trả theo Module 2 */}
-                            <div className="pt-1">
-                              {item.refundMethod === "cash" ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 text-[10px]">
-                                  <span className="material-symbols-outlined text-[12px]">payments</span>
-                                  {t("moveout.cash_paid", "Đã chi trả tiền mặt tại quầy")}
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800 text-[10px]">
-                                  <span className="material-symbols-outlined text-[12px]">schedule</span>
-                                  {t("moveout.pending_transfer", "Đang chờ Quản lý chuyển khoản")}
-                                </span>
-                              )}
-                            </div>
+                            {/* Trạng thái chi trả / hóa đơn phạt theo kết quả tất toán (#314) */}
+                            {payoutBadge && (
+                              <div className="pt-1">
+                                {payoutBadge === "cash_paid" ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 text-[10px]">
+                                    <span className="material-symbols-outlined text-[12px]">payments</span>
+                                    {t("moveout.cash_paid", "Đã chi trả tiền mặt tại quầy")}
+                                  </span>
+                                ) : payoutBadge === "awaiting_penalty_payment" ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 font-bold text-rose-800 text-[10px]">
+                                    <span className="material-symbols-outlined text-[12px]">receipt_long</span>
+                                    {t("moveout.awaiting_penalty_payment", "Chờ khách thanh toán hóa đơn phạt")}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800 text-[10px]">
+                                    <span className="material-symbols-outlined text-[12px]">schedule</span>
+                                    {t("moveout.pending_transfer", "Đang chờ Quản lý chuyển khoản")}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

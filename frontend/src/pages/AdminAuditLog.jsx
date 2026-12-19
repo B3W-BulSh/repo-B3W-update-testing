@@ -60,6 +60,27 @@ function formatDate(value, lang) {
   return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "vi-VN", { dateStyle: "short", timeStyle: "medium" }).format(date);
 }
 
+function formatActorRole(role, lang) {
+  const en = lang === "en";
+  switch (String(role || "").toLowerCase()) {
+    case "system_administrator":
+    case "admin":
+      return en ? "System Admin" : "Quản trị viên (Admin)";
+    case "business_operations_manager":
+      return en ? "Business Operations (BOM)" : "Quản lý vận hành (BOM)";
+    case "facility_manager":
+    case "manager":
+      return en ? "Facility Manager (FM)" : "Quản lý cơ sở (FM)";
+    case "facility_staff":
+      return en ? "Facility Staff" : "Nhân viên cơ sở";
+    case "storage_customer":
+    case "customer":
+      return en ? "Customer" : "Khách hàng";
+    default:
+      return role || "—";
+  }
+}
+
 export default function AdminAuditLog() {
   const { t, lang } = useLanguage();
   const L = operationsLabel(lang);
@@ -346,7 +367,7 @@ export default function AdminAuditLog() {
                         </td>
                         <td>
                           <span className="reference-pill !py-0.5 !px-2 !text-[10px]">
-                            {entry.actorRole || "—"}
+                            {formatActorRole(entry.actorRole, lang)}
                           </span>
                         </td>
                         <td>

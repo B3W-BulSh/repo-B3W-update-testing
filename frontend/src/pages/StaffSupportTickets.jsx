@@ -13,8 +13,9 @@ import { useLanguage } from "../context/LanguageContext";
 import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function StaffSupportTickets() {
-  const { t, translateStatus, formatDate } = useLanguage();
+  const { t, lang, translateStatus, formatDate } = useLanguage();
   const names = useStorageNames();
+  const en = lang === "en";
   const location = useLocation();
   const isManagerRoute = location.pathname.startsWith("/manager/");
   const managerFacilityContext = useContext(ManagerFacilityContext);
@@ -301,8 +302,13 @@ export default function StaffSupportTickets() {
               </p>
               <div className="grid items-start gap-4 lg:grid-cols-2">
                 {displayTickets.map((ticket) => {
-                  const isSevere = ticket.reportResult === "Severe_Need_Relocation" || ticket.evaluationResult === "Severe_Need_Relocation";
-                  const isResolved = ticket.reportResult === "Resolved" || ticket.status === "completed" || ticket.status === "resolved";
+                  const normalizedStatus = String(ticket.status || "").toLowerCase();
+                  const isSevere =
+                    normalizedStatus === "severe_need_relocation" ||
+                    ticket.reportResult === "Severe_Need_Relocation";
+                  const isResolved =
+                    ticket.reportResult === "Resolved" ||
+                    ["completed", "resolved", "closed"].includes(normalizedStatus);
 
                   return (
                     <article
@@ -377,13 +383,13 @@ export default function StaffSupportTickets() {
                         <div className="mt-3 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-950 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-rose-800">
                             <span className="material-symbols-outlined text-[16px]">warning</span>
-                            <span>Kết quả: Hư hỏng nặng (Severe_Need_Relocation)</span>
+                            <span>{en ? "Result: Severe Damage (Needs Relocation)" : "Kết quả: Hư hỏng nặng (Severe_Need_Relocation)"}</span>
                           </div>
                           <p className="text-slate-700">
-                            {ticket.reportNote || ticket.note || ticket.resolution || "Kho hư hỏng nghiêm trọng, yêu cầu đổi kho tương đương."}
+                            {ticket.reportNote || ticket.note || ticket.resolution || (en ? "Severe unit damage requires equivalent unit relocation." : "Kho hư hỏng nghiêm trọng, yêu cầu đổi kho tương đương.")}
                           </p>
                           <p className="text-[11px] font-semibold text-rose-700">
-                            → Đang chờ Quản lý cơ sở thực hiện đổi ô kho tương đương 0 VNĐ cho khách.
+                            {en ? "→ Waiting for Facility Manager to reassign an equivalent unit at 0 VND." : "→ Đang chờ Quản lý cơ sở thực hiện đổi ô kho tương đương 0 VNĐ cho khách."}
                           </p>
                         </div>
                       )}
@@ -392,10 +398,10 @@ export default function StaffSupportTickets() {
                         <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-emerald-800">
                             <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                            <span>Kết quả: Đã giải quyết xong (Resolved)</span>
+                            <span>{en ? "Result: Resolved" : "Kết quả: Đã giải quyết xong (Resolved)"}</span>
                           </div>
                           <p className="text-slate-700">
-                            {ticket.reportNote || ticket.note || ticket.resolution || "Đã kiểm tra, vệ sinh và sửa chữa hoàn tất."}
+                            {ticket.reportNote || ticket.note || ticket.resolution || (en ? "Inspection, cleaning, and repair completed." : "Đã kiểm tra, vệ sinh và sửa chữa hoàn tất.")}
                           </p>
                         </div>
                       )}
@@ -426,10 +432,10 @@ export default function StaffSupportTickets() {
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <span className="text-[11px] font-medium text-slate-500">
                           {isSevere
-                            ? "Đã yêu cầu đổi kho"
+                            ? (en ? "Relocation requested" : "Đã yêu cầu đổi kho")
                             : isResolved
-                            ? "Đã hoàn tất nghiệm thu"
-                            : "Đang chờ bạn xử lý & nghiệm thu"}
+                            ? (en ? "Inspection completed" : "Đã hoàn tất nghiệm thu")
+                            : (en ? "Awaiting your inspection & report" : "Đang chờ bạn xử lý & nghiệm thu")}
                         </span>
                         <button
                           type="button"
@@ -437,7 +443,7 @@ export default function StaffSupportTickets() {
                           className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition"
                         >
                           <span className="material-symbols-outlined text-[16px]">assignment_turned_in</span>
-                          <span>{isResolved || isSevere ? "Báo cáo lại" : "Báo cáo kết quả xử lý"}</span>
+                          <span>{isResolved || isSevere ? (en ? "Re-submit report" : "Báo cáo lại") : (en ? "Submit inspection report" : "Báo cáo kết quả xử lý")}</span>
                         </button>
                       </div>
 
@@ -450,10 +456,10 @@ export default function StaffSupportTickets() {
                         <div className="border-t border-[#dfe7f5] bg-white p-3 space-y-3">
                           <StaffTicketReply
                             ticketId={ticket.id}
-                            readOnly={isResolved || isClosed}
+                            readOnly={isResolved}
                           />
 
-                          {!isResolved && !isClosed && (
+                          {!isResolved && (
                             <div className="pt-2 border-t border-slate-200/70">
                               {showChargeForm[ticket.id] ? (
                                 <div className="space-y-2">

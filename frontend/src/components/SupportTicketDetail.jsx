@@ -34,7 +34,8 @@ function Attachments({ items }) {
 
 export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated }) {
   const names = useStorageNames();
-  const { t, formatDate, translateStatus, lang } = useLanguage();
+  const { t, lang, formatDate, translateStatus } = useLanguage();
+  const en = lang === "en";
   const dialogRef = useRef(null);
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -156,8 +157,9 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
     return () => { active = false; };
   }, [ticketId, attempt, t]);
 
-  const canRate = ["resolved", "closed"].includes(ticket?.status?.toLowerCase())
-    || Boolean(ticket?.resolution?.trim() || ticket?.resolvedAt);
+  const normalizedStatus = String(ticket?.status || "").toLowerCase();
+  const canRate = ["resolved", "closed"].includes(normalizedStatus);
+  const publicMessages = (ticket?.messages || []).filter((message) => !message.isInternal);
   const hasExistingRating = Boolean(ticket?.rating || ticket?.ratingScore || ratingSaved);
 
   return (
@@ -210,13 +212,13 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
             <h4 className="font-bold text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
               {t("support.messages", "Trao đổi & Tin nhắn")}
             </h4>
-            {!ticket.messages?.length ? (
+            {!publicMessages.length ? (
               <p className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 {t("common.no_data", "Chưa có tin nhắn phản hồi nào.")}
               </p>
             ) : (
               <ol className="space-y-3 overflow-y-auto max-h-[42vh]" aria-live="polite">
-                {ticket.messages.filter(message => !message.isInternal).map((message) => (
+                {publicMessages.map((message) => (
                   <li key={message.id} className="rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/60 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/50 dark:border-zinc-700/50 pb-2 mb-2">
                       <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
@@ -291,7 +293,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
                 {t("status.resolved", "Kết quả xử lý từ nhân viên")}
               </h4>
               <p className="whitespace-pre-wrap break-words text-emerald-950 dark:text-emerald-200 font-medium">
-                {ticket.resolution || "Đã xử lý xong (Resolved)"}
+                {ticket.resolution || (en ? "Resolved" : "Đã xử lý xong (Resolved)")}
               </p>
             </section>
           )}
@@ -320,7 +322,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
                   />
                 ))}
                 <span className="ml-2 font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                  {(ticket?.rating?.score || ticket?.ratingScore || score)} / 5 sao
+                  {(ticket?.rating?.score || ticket?.ratingScore || score)} / 5 {en ? "stars" : "sao"}
                 </span>
               </div>
               {(ticket?.rating?.comment || comment) && (
@@ -354,7 +356,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
                           onMouseEnter={() => setHoveredScore(val)}
                           onMouseLeave={() => setHoveredScore(0)}
                           className="group p-2 rounded-xl transition-all hover:scale-115 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer"
-                          aria-label={`${val} sao`}
+                          aria-label={`${val} ${en ? "stars" : "sao"}`}
                         >
                           <Star
                             size={30}
@@ -369,11 +371,11 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
                     })}
                     {score ? (
                       <span className="ml-3 font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                        {score} / 5 sao
+                        {score} / 5 {en ? "stars" : "sao"}
                       </span>
                     ) : (
                       <span className="ml-3 text-xs text-zinc-400 dark:text-zinc-500 italic">
-                        (Bấm trực tiếp vào ngôi sao để chọn)
+                        {en ? "(Click a star directly to select)" : "(Bấm trực tiếp vào ngôi sao để chọn)"}
                       </span>
                     )}
                   </div>

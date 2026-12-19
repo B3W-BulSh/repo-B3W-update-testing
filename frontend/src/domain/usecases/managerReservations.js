@@ -75,9 +75,13 @@ export function holdMinutesLeft(item, now = new Date()) {
  * Query parameters for GET /manager/facilities/{id}/reservations.
  * Returns { params } or { error } when the start-date range is reversed (the API rejects it too).
  */
-export function buildReservationQuery({ status = "", search = "", startFrom = "", startTo = "", pageNumber = 1, pageSize = 20 } = {}) {
+export function buildReservationQuery({ status = "", search = "", startFrom = "", startTo = "", pageNumber = 1, pageSize = 20, lang = "vi" } = {}) {
   if (startFrom && startTo && startFrom > startTo) {
-    return { error: "Ngày bắt đầu lọc phải trước hoặc bằng ngày kết thúc lọc." };
+    return {
+      error: lang === "en"
+        ? "Start date filter must be on or before end date filter."
+        : "Ngày bắt đầu lọc phải trước hoặc bằng ngày kết thúc lọc.",
+    };
   }
   const params = { pageNumber, pageSize };
   if (status) params.status = status;

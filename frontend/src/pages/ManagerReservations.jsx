@@ -26,10 +26,10 @@ const english = {
 const date = value => value?.slice(0,10).split("-").reverse().join("/") || "—";
 const localDate = value => value ? new Date(value + "T00:00:00") : undefined;
 const dateKey = day => day?.toLocaleDateString("sv-SE") || "";
-const stamp = value => value ? new Date(value).toLocaleString("en-GB", {
+const stamp = (value, lang = "vi") => value ? new Date(value).toLocaleString(lang === "en" ? "en-GB" : "vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
 }) : "—";
-const money = n => n == null ? "—" : Number(n).toLocaleString("vi-VN") + " ₫";
+const money = (n, lang = "vi") => n == null ? "—" : Number(n).toLocaleString(lang === "en" ? "en-GB" : "vi-VN") + " ₫";
 
 function Modal({ title, close, children }) {
   const ref = useRef(null);
@@ -76,26 +76,34 @@ function Status({ item, en }) {
 function Payment({ item }) {
   const { lang } = useLanguage();
   const { tone, label } = reservationPaymentSummary(item);
-  const description = !item.invoiceId ? "No invoice" : item.invoiceStatus === "voided" ? "Voided" :
-    tone === "emerald" ? "Paid " + money(item.paidAmount) : "Due " + money(item.amountDue);
-  return <span data-tone={tone}>{lang === "en" ? description : label}</span>;
+  const enDesc = !item.invoiceId
+    ? "No invoice"
+    : item.invoiceStatus === "voided"
+    ? "Voided"
+    : tone === "emerald"
+    ? "Paid " + money(item.paidAmount, "en")
+    : item.paidAmount > 0
+    ? `Paid ${money(item.paidAmount, "en")} / ${money(item.invoiceTotal ?? item.quotedTotal, "en")} · Due ${money(item.amountDue, "en")}`
+    : "Due " + money(item.amountDue, "en");
+  return <span data-tone={tone}>{lang === "en" ? enDesc : label}</span>;
 }
 
 function Details({ item, close, en, t, assign }) {
   const confirmed = item.status === "confirmed";
+  const l = en ? "en" : "vi";
   return <Modal title={t("fm.ui_reservation_details")} close={close}>
     <div className="rs-code"><strong>{item.reservationCode}</strong><Status item={item} en={en}/></div>
-    <p>{t("fm.ui_created")} {stamp(item.createdAt)}</p>
+    <p>{t("fm.ui_created")} {stamp(item.createdAt, l)}</p>
     <div className="fm-unit-summary">
       <img src={models[rentalModelCode(item)].image} alt=""/>
-      <div><h3>{item.unitCode || t("fm.ui_unassigned")} · {managerUnitType(item.unitTypeName, en ? "en" : "vi")}</h3>
+      <div><h3>{item.unitCode || t("fm.ui_unassigned")} · {managerUnitType(item.unitTypeName, l)}</h3>
         <p>{date(item.startDate)} – {date(item.endDate)}</p></div>
     </div>
     <dl>
-      {item.confirmedAt && <><dt>{t("fm.ui_confirmed")}</dt><dd>{stamp(item.confirmedAt)}</dd></>}
+      {item.confirmedAt && <><dt>{t("fm.ui_confirmed")}</dt><dd>{stamp(item.confirmedAt, l)}</dd></>}
       {item.holdUntil && ["pending","awaiting_deposit","expired"].includes(item.status) &&
-        <><dt>{t("fm.ui_hold_until")}</dt><dd>{stamp(item.holdUntil)}</dd></>}
-      {item.cancelledAt && <><dt>{t("fm.ui_cancelled")}</dt><dd>{stamp(item.cancelledAt)}</dd></>}
+        <><dt>{t("fm.ui_hold_until")}</dt><dd>{stamp(item.holdUntil, l)}</dd></>}
+      {item.cancelledAt && <><dt>{t("fm.ui_cancelled")}</dt><dd>{stamp(item.cancelledAt, l)}</dd></>}
       {item.cancellationReason && <><dt>{t("fm.ui_reason")}</dt><dd>{item.cancellationReason}</dd></>}
       <dt>{t("fm.ui_customer")}</dt><dd>{item.customerName}</dd>
       <dt>{t("fm.ui_phone")}</dt><dd>{item.customerPhone || "—"}</dd>
@@ -105,9 +113,9 @@ function Details({ item, close, en, t, assign }) {
     <Payment item={item}/>
     {item.invoiceId && <dl>
       <dt>{t("fm.ui_invoice")}</dt><dd>{item.invoiceNo}</dd>
-      <dt>{t("fm.ui_total")}</dt><dd>{money(item.invoiceTotal)}</dd>
-      <dt>{t("fm.ui_paid")}</dt><dd>{money(item.paidAmount)}</dd>
-      <dt>{t("fm.ui_balance_due")}</dt><dd>{money(item.amountDue)}</dd>
+      <dt>{t("fm.ui_total")}</dt><dd>{money(item.invoiceTotal, l)}</dd>
+      <dt>{t("fm.ui_paid")}</dt><dd>{money(item.paidAmount, l)}</dd>
+      <dt>{t("fm.ui_balance_due")}</dt><dd>{money(item.amountDue, l)}</dd>
     </dl>}
     {(confirmed || item.assignedStaffName || item.agreementId) && <dl className="rs-links">
       {(confirmed || item.assignedStaffName) && <><dt>{t("fm.ui_handover_staff")}</dt>
@@ -168,13 +176,13 @@ export default function ManagerReservations() {
     setModal(null);
     setError("");
     if (!facilityId) return;
-    const query = buildReservationQuery({status,search:q,startFrom,startTo,pageNumber,pageSize:PAGE_SIZE});
+    const query = buildReservationQuery({status,search:q,startFrom,startTo,pageNumber,pageSize:PAGE_SIZE,lang:en ? "en" : "vi"});
     if (query.error) { setError(query.error); return; }
     managerService.getReservations(facilityId,query.params).then(result=>{
       if (active) setPage({...result,updatedAt:new Date()});
-    }).catch(err=>{if(active) setError(err.message || "API error");});
+    }).catch(err=>{if(active) setError(err.message || (en ? "API error" : "Lỗi kết nối máy chủ"));});
     return ()=>{active=false;};
-  },[facilityId,status,q,startFrom,startTo,pageNumber,refresh]);
+  },[facilityId,status,q,startFrom,startTo,pageNumber,refresh,en]);
   const loading = facilityLoading || (!!facilityId && !page && !error);
   const reset = () => {setSearch("");setParams({}, {replace:true});};
   const columns = en ? ["Reservation","Customer","Unit","Move-in date","Status","Payment",t("work.owner")] :
@@ -209,7 +217,7 @@ export default function ManagerReservations() {
             <tbody>{page.items.map(item=>{
               const left = holdMinutesLeft(item,now);
               return <tr key={item.reservationId} data-testid="reservation-row" onClick={()=>setModal(item)}>
-                <td><button aria-haspopup="dialog">{item.reservationCode}</button><small>{stamp(item.createdAt)}</small></td>
+                <td><button aria-haspopup="dialog">{item.reservationCode}</button><small>{stamp(item.createdAt, lang)}</small></td>
                 <td>{item.customerName}<small>{item.customerPhone || item.customerEmail}</small></td>
                 <td>{item.unitCode || t("fm.ui_unassigned")}<small>{managerUnitType(item.unitTypeName, lang)}</small></td>
                 <td data-label={columns[3]}>{date(item.startDate)}</td>

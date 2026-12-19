@@ -45,8 +45,8 @@ export default function Charges({
         decision,
         reason:
           decision === "approved"
-            ? "Manager phê duyệt thu phụ phí theo đề xuất của Staff"
-            : "Manager từ chối đề xuất phụ phí",
+            ? (en ? "Manager approved staff charge proposal" : "Manager phê duyệt thu phụ phí theo đề xuất của Staff")
+            : (en ? "Manager rejected charge proposal" : "Manager từ chối đề xuất phụ phí"),
       });
       void refreshAlerts();
       set(null);
@@ -72,7 +72,7 @@ export default function Charges({
         return (
           <section key={item.id} className="ib-charge">
             <div className="ib-line">
-              <strong>{Number(item.amount).toLocaleString("vi-VN")} ₫</strong>
+              <strong>{Number(item.amount).toLocaleString(en ? "en-GB" : "vi-VN")} ₫</strong>
               <span>
                 {{
                   pending: t("fm.action.pending"),

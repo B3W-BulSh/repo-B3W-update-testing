@@ -11,17 +11,18 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 
-function parseTypeAndSize(unitTypeName) {
+function parseTypeAndSize(unitTypeName, lang = "vi") {
+  const en = lang === "en";
   const name = String(unitTypeName || "").toLowerCase();
-  let typeLabel = "Kho hàng khô";
+  let typeLabel = en ? "Dry Storage" : "Kho hàng khô";
   if (name.includes("seafood") || name.includes("freeze") || name.includes("đông lạnh") || name.includes("hải sản")) {
-    typeLabel = "Kho đông lạnh / Hải sản";
+    typeLabel = en ? "Frozen / Seafood Storage" : "Kho đông lạnh / Hải sản";
   } else if (name.includes("warm") || name.includes("heated") || name.includes("sưởi")) {
-    typeLabel = "Kho sưởi ấm";
+    typeLabel = en ? "Heated Storage" : "Kho sưởi ấm";
   } else if (name.includes("climate") || name.includes("nhiệt độ")) {
-    typeLabel = "Kho kiểm soát nhiệt độ";
+    typeLabel = en ? "Climate-Controlled Storage" : "Kho kiểm soát nhiệt độ";
   } else if (name.includes("locker") || name.includes("tủ khóa")) {
-    typeLabel = "Tủ khóa thông minh";
+    typeLabel = en ? "Smart Locker" : "Tủ khóa thông minh";
   }
 
   let sizeLabel = "Small (3 m²)";
@@ -75,7 +76,10 @@ export default function CustomerReservationDetail() {
         return;
       }
       if (!window.confirm(confirm)) return;
-      await reservationService.cancelReservation(detail.id, "Khách hàng hủy trên trang chi tiết đặt chỗ");
+      await reservationService.cancelReservation(
+        detail.id,
+        lang === "en" ? "Cancelled by customer on reservation detail page" : "Khách hàng hủy trên trang chi tiết đặt chỗ"
+      );
       setAttempt((n) => n + 1);
     } catch (err) {
       alert(err?.message || t("common.error", "Không thể hủy đơn đặt chỗ"));
@@ -117,12 +121,12 @@ export default function CustomerReservationDetail() {
             </div>
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               {(() => {
-                const { typeLabel, sizeLabel } = parseTypeAndSize(detail.unitTypeName);
+                const { typeLabel, sizeLabel } = parseTypeAndSize(detail.unitTypeName, lang);
                 return [
                   [t("common.facility", "Facility"), names.facility(detail.facilityName)],
                   [t("common.unit", "Unit"), detail.unitCode],
-                  [t("home.unit_type", "Loại ô kho"), typeLabel],
-                  [t("common.size", "Phân loại kích thước"), sizeLabel],
+                  [t("home.unit_type", lang === "en" ? "Unit Type" : "Loại ô kho"), typeLabel],
+                  [t("common.size", lang === "en" ? "Size Category" : "Phân loại kích thước"), sizeLabel],
                 [t("common.start_date", "Start Date"), detail.startDate ? formatDate(detail.startDate) : "—"],
                 [t("common.end_date", "End Date"), detail.endDate ? formatDate(detail.endDate) : "—"],
                 [t("common.price", "Monthly Rate"), detail.monthlyRateSnapshot == null ? null : formatCurrency(detail.monthlyRateSnapshot)],
@@ -140,7 +144,7 @@ export default function CustomerReservationDetail() {
               <CoverageReceipt id={id}/>
             {detail.checkInInstructions && (
               <section>
-                <h2 className="font-bold">{t("access.keypad_instructions", "Check-in instructions")}</h2>
+                <h2 className="font-bold">{lang === "en" ? "Check-in instructions" : "Hướng dẫn nhận kho"}</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm">{detail.checkInInstructions}</p>
               </section>
             )}

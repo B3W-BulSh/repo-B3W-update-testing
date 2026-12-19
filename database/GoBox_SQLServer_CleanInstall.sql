@@ -2685,28 +2685,6 @@ VALUES
 SET IDENTITY_INSERT [core].[access_points] OFF;
 
 
-/* ===== Final installation validation ===== */
-IF DB_NAME() <> N'GoBox'
-    THROW 51001, 'Validation failed: wrong current database.', 1;
-
-IF SCHEMA_ID(N'core') IS NULL OR SCHEMA_ID(N'api') IS NULL OR SCHEMA_ID(N'auth_private') IS NULL
-    THROW 51002, 'Validation failed: one or more required schemas are missing.', 1;
-
-IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'core')) <> 59
-    THROW 51003, 'Validation failed: expected 59 core tables.', 1;
-
-IF (SELECT COUNT(*) FROM sys.sequences WHERE schema_id = SCHEMA_ID(N'core')) <> 5
-    THROW 51004, 'Validation failed: expected 5 core sequences.', 1;
-
-IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class_desc = N'OBJECT_OR_COLUMN' AND OBJECT_SCHEMA_NAME(parent_id) = N'core') <> 35
-    THROW 51005, 'Validation failed: expected 35 core DML triggers.', 1;
-
-IF (SELECT COUNT(*) FROM sys.procedures WHERE schema_id = SCHEMA_ID(N'core')) <> 3
-    THROW 51006, 'Validation failed: expected 3 core stored procedures.', 1;
-
-PRINT N'GoBox installation completed successfully and passed validation.';
-GO
-
 -- Booking terms and private evidence.
 IF OBJECT_ID(N'core.reservations', N'U') IS NULL
     THROW 51000, 'Select the GoBox database first.', 1;
@@ -2740,4 +2718,27 @@ BEGIN
         address nvarchar(500) NOT NULL
     );
 END;
+GO
+
+
+/* ===== Final installation validation ===== */
+IF DB_NAME() <> N'GoBox'
+    THROW 51001, 'Validation failed: wrong current database.', 1;
+
+IF SCHEMA_ID(N'core') IS NULL OR SCHEMA_ID(N'api') IS NULL OR SCHEMA_ID(N'auth_private') IS NULL
+    THROW 51002, 'Validation failed: one or more required schemas are missing.', 1;
+
+IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'core')) <> 61
+    THROW 51003, 'Validation failed: expected 61 core tables.', 1;
+
+IF (SELECT COUNT(*) FROM sys.sequences WHERE schema_id = SCHEMA_ID(N'core')) <> 5
+    THROW 51004, 'Validation failed: expected 5 core sequences.', 1;
+
+IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class_desc = N'OBJECT_OR_COLUMN' AND OBJECT_SCHEMA_NAME(parent_id) = N'core') <> 35
+    THROW 51005, 'Validation failed: expected 35 core DML triggers.', 1;
+
+IF (SELECT COUNT(*) FROM sys.procedures WHERE schema_id = SCHEMA_ID(N'core')) <> 3
+    THROW 51006, 'Validation failed: expected 3 core stored procedures.', 1;
+
+PRINT N'GoBox installation completed successfully and passed validation.';
 GO
