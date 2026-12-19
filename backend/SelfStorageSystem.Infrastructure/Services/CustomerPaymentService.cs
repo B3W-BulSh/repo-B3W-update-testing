@@ -896,14 +896,7 @@ public class CustomerPaymentService : ICustomerPaymentService
                 return;
             }
 
-            // #359: Reject applying manual renewal paid after EndDate when agreement is already overdue/expired.
             var businessToday = BusinessDate.FromInstant(now);
-            if (businessToday > agreement.EndDate
-                && agreement.Status is RentalAgreementStatusConstants.Overdue or "expired")
-            {
-                agreement.UpdatedAt = now;
-                return;
-            }
 
             agreement.EndDate = renewal.RequestedEndDate;
             if (renewal.NewMonthlyRate.HasValue && renewal.NewMonthlyRate.Value > 0)
