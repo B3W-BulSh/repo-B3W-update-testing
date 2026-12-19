@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import FeeRulesPanel from "../components/FeeRulesPanel";
 import { operationsError, operationsLabel } from "../locales/operations";
 import { useLanguage } from "../context/LanguageContext";
@@ -22,7 +23,27 @@ export default function ManagerPricing({ readOnly = false }) {
       <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={false} />
     </div>;
   }
-  return <OperationsPricing />;
+  return <PricingDestination />;
+}
+
+function PricingDestination() {
+  const { lang } = useLanguage();
+  const { facilities, loading, setFacilityId } = useManagerFacility();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("facilityId");
+  const target = facilities.find(f => String(f.id) === requested);
+  useEffect(() => {
+    if (loading || !target) return;
+    setFacilityId(target.id);
+    const next = new URLSearchParams(params);
+    next.delete("facilityId");
+    setParams(next, { replace: true });
+  }, [loading, target, params, setFacilityId, setParams]);
+
+  // Never mount editable forms against a fallback while resolving a builder link.
+  if (requested === null) return <OperationsPricing />;
+  if (loading || target) return null;
+  return <p role="alert">{lang === "vi" ? "Không tìm thấy cơ sở đã chọn. Vui lòng kiểm tra lại." : "Selected facility unavailable. Please check your selection."}</p>;
 }
 
 function OperationsPricing() {
@@ -192,7 +213,7 @@ function OperationsPricing() {
   return (
     <div className="space-y-4">
       {/* #157: facility rates used by booking quotes (BOM sets a new price from a date). */}
-      <FacilityRatesPanel facilityId={facilityId} canEdit={canEditPricing} />
+      <FacilityRatesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} />
       {!loadingFacilities && <FeeRulesPanel key={facilityId} facilityId={facilityId} canEdit={canEditPricing} refreshKey={ratesReloadKey} />}
 
       {/* Top Facility Bar Action: Refresh button placed in FacilitySwitcher */}

@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import ManagerFacilityContext from "../context/ManagerFacilityContext";
+import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { Link, useBlocker } from "react-router-dom";
 import { Boxes, Check, Copy, Eraser, LockKeyhole, Plus, RotateCcw, RotateCw, Minus, Save, WandSparkles } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
@@ -17,21 +18,31 @@ export default function WarehouseBuilder({ readOnly = false, staffFacility }) {
   const { lang } = useLanguage();
   const l = (vi, en) => lang === "vi" ? vi : en;
   const [facilities, setFacilities] = useState([]);
-  const [id, setId] = useState(staffFacility || "");
+  const management = useContext(ManagerFacilityContext);
+  const registerLogoutGuard = management?.registerLogoutGuard;
+  const [selection, setSelection] = useState("");
+  const id = staffFacility || selection;
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const waitingForSelection = !readOnly && management?.loading;
+  const initialize = useEffectEvent(items => {
+    const preferred = !readOnly && items.find(f => f.id === management?.facilityId);
+    const initial = preferred?.id ?? items[0]?.id;
+    setFacilities(items);
+    setSelection(String(initial ?? ""));
+    if (!readOnly && initial && !preferred) management?.setFacilityId(initial);
+    setLoaded(true);
+  });
   useEffect(() => {
+    if (loaded || waitingForSelection) return;
     let active = true;
     listWarehouses().then(items => {
-      if (!active) return;
-      setFacilities(items);
-      setId(staffFacility || String(items[0]?.id || ""));
-      setLoaded(true);
+      if (active) initialize(items);
     }).catch(e => { if (active) setError(errorText(e)); });
     return () => { active = false; };
-  }, [staffFacility]);
+  }, [loaded, waitingForSelection]);
 
   // Router navigation includes browser Back/Forward and programmatic redirects.
   const blocker = useBlocker(dirty);
@@ -48,8 +59,17 @@ export default function WarehouseBuilder({ readOnly = false, staffFacility }) {
     if (!dirty) return;
     const warn = e => { e.preventDefault(); e.returnValue = true; };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    // Sign-out clears the session before the browser unloads the document.
+    const unregister = registerLogoutGuard?.(() => {
+      if (!window.confirm(lang === "vi" ? "Đăng xuất và bỏ thay đổi chưa lưu?" : "Sign out and discard unsaved changes?")) return false;
+      window.removeEventListener("beforeunload", warn);
+      return true;
+    });
+    return () => {
+      unregister?.();
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty, lang, registerLogoutGuard]);
 
   return <section className="wb">
     {!staffFacility && <header>
@@ -57,7 +77,8 @@ export default function WarehouseBuilder({ readOnly = false, staffFacility }) {
       <select aria-label={l("Cơ sở","Facility")} value={id} disabled={busy} onChange={e => {
         if (dirty && !window.confirm(l("Bỏ thay đổi chưa lưu?","Discard unsaved changes?"))) return;
         setDirty(false);
-        setId(e.target.value);
+        setSelection(e.target.value);
+        if (!readOnly) management?.setFacilityId(Number(e.target.value));
       }}>
         {facilities.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
       </select>
@@ -250,7 +271,7 @@ function Editor({ id, facilities, lang, l, readOnly, dirty, setDirty, busy, setB
     </div>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {!readOnly && !!summary.blocked.length && <p role="alert">{l("Kiểm tra trạng thái và giá hiệu lực của ","Check status and effective rates for ")}{summary.blocked.join(", ")}. {dirty && l("Lưu nháp trước khi chuyển trang. ","Save the draft before leaving. ")}<Link to="/ops/pricing">{l("Biểu giá","Pricing")}</Link></p>}
+    {!readOnly && !!summary.blocked.length && <p role="alert">{l("Kiểm tra trạng thái và giá hiệu lực của ","Check status and effective rates for ")}{summary.blocked.join(", ")}. {dirty && l("Lưu nháp trước khi chuyển trang. ","Save the draft before leaving. ")}<Link to={`/ops/pricing?facilityId=${id}`}>{l("Biểu giá","Pricing")}</Link></p>}
     {!readOnly && available.filter(t => !t.rate && zones.some(row => row.includes(t.id))).map(t =>
       <button className="wb-set-price" key={t.id} onClick={() => setRateType(t)}>
         <Plus/>{l("Đặt giá","Set rate")} · {t.code}

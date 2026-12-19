@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import managerService from "../api/managerCoreService";
 import adminFacilityService from "../api/adminFacilityService";
 import { useAuth } from "./AuthContext";
@@ -13,8 +13,16 @@ const ManagerFacilityContext = createContext(null);
  * - Manager: Lấy danh sách kho được phân công từ /api/manager/my-facilities.
  * - Theo dõi tự động các yêu cầu chuyển kho (Unit Transfer Requests) đang chờ duyệt để thông báo tức thời.
  */
-export function ManagerFacilityProvider({ children }) {
+export function ManagerFacilityProvider({ children, centralPricing = false }) {
   const { user } = useAuth();
+  const logoutGuard = useRef(null);
+  const registerLogoutGuard = useCallback(guard => {
+    logoutGuard.current = guard;
+    return () => {
+      if (logoutGuard.current === guard) logoutGuard.current = null;
+    };
+  }, []);
+  const beforeLogout = useCallback(() => logoutGuard.current?.() ?? true, []);
   const canManageFacility = hasAnyRole(user?.roles || [], MANAGER_ROLES);
   const [facilities, setFacilities] = useState([]);
   const [facilityId, setFacilityIdState] = useState(() => {
@@ -42,7 +50,7 @@ export function ManagerFacilityProvider({ children }) {
       try {
         let list = [];
         try {
-          if (canManageFacility) list = await managerService.getMyFacilities();
+          if (canManageFacility && !centralPricing) list = await managerService.getMyFacilities();
         } catch {
           // If manager endpoint fails or user is admin without assignment, fallback to admin facility service
         }
@@ -96,7 +104,7 @@ export function ManagerFacilityProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [user, canManageFacility]);
+  }, [user, canManageFacility, centralPricing]);
 
   // Polling transfer requests to keep notification count & alerts up-to-date
   const refreshTransferRequests = useCallback(async () => {
@@ -139,6 +147,8 @@ export function ManagerFacilityProvider({ children }) {
   const pendingTransferCount = pendingTransfers.length;
 
   const value = {
+    beforeLogout,
+    registerLogoutGuard,
     facilities,
     facilityId,
     setFacilityId,

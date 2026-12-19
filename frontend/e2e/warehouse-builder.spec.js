@@ -103,3 +103,68 @@ test("BOM preserves unsaved slots on cancelled Back and Forward, including witho
   await page.goBack();
   await expect(page).toHaveURL(/\/ops\/facilities$/);
 });
+
+test("BOM pricing follows the selected warehouse and rejects an unavailable destination", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const bom = ROLE_ACCOUNTS.find(a => a.role === "Business Operations Manager");
+  const facilities = [{ id: 1, name: "North" }, { id: 2, name: "South" }];
+  await page.route("**/api/admin/facilities?*", route =>
+    route.fulfill({ json: { success: true, data: { items: facilities } } }));
+  await page.route("**/api/v1/warehouse-plans**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path.endsWith("warehouse-plans") ? facilities : {
+      revision: "r1", published: [], today: "2026-12-19",
+      draft: path.endsWith("/2") ? [[1, ...Array(11).fill(null)]] : null,
+      types: [{ id: 1, code: "STD-S", name: "Small", areaM2: 4, rate: null, bookable: true }],
+    };
+    return route.fulfill({ json: { success: true, data } });
+  });
+  const rates = [];
+  await page.route("**/api/v1/manager/facilities/*/pricing/rates*", route => {
+    rates.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { success: true, data: { items: [] } } });
+  });
+  await signInViaApi(page, request, bom.email, "/ops/warehouse-builder");
+  const selector = page.locator(".wb header select");
+  await selector.selectOption("2");
+  await page.locator(".wb [role=alert] a").click();
+  await expect.poll(() => rates.length).toBeGreaterThan(0);
+  await page.goBack();
+  await expect(selector).toHaveValue("2");
+  await page.goto(new URL("/ops/pricing?facilityId=99999", page.url()).href);
+  await expect(page.getByRole("alert").filter({ hasText: /Không tìm thấy cơ sở|Selected facility unavailable/ })).toBeVisible();
+  expect([...new Set(rates)]).toEqual(["/api/v1/manager/facilities/2/pricing/rates"]);
+});
+
+test("BOM cancels logout without losing the session or edits and confirms only once", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const bom = ROLE_ACCOUNTS.find(a => a.role === "Business Operations Manager");
+  await page.route("**/api/v1/warehouse-plans**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path.endsWith("warehouse-plans") ? [{ id: 1, name: "Demo" }] : {
+      revision: "r1", published: [], draft: null, today: "2026-12-19",
+      types: [{ id: 1, code: "STD-S", name: "Small", areaM2: 4, rate: 2500, bookable: true }],
+    };
+    return route.fulfill({ json: { success: true, data } });
+  });
+  await signInViaApi(page, request, bom.email, "/ops/warehouse-builder");
+  const cell = page.locator(".wb-grid button").first();
+  await cell.click();
+  await expect(cell).toContainText("STD-S");
+  const prompts = [];
+  page.on("dialog", dialog => {
+    prompts.push(dialog.type());
+    return prompts.length === 1 ? dialog.dismiss() : dialog.accept();
+  });
+  const logout = page.locator("#admin-profile-menu button");
+  await page.locator(".admin-profile-trigger").click();
+  await logout.click();
+  expect(prompts).toEqual(["confirm"]);
+  expect(await page.evaluate(() => Boolean(localStorage.getItem("accessToken")))).toBe(true);
+  await expect(page).toHaveURL(/\/ops\/warehouse-builder$/);
+  await expect(cell).toContainText("STD-S");
+  if (!await logout.isVisible()) await page.locator(".admin-profile-trigger").click();
+  await logout.click();
+  await expect(page).toHaveURL(/\/home$/);
+  expect(prompts).toEqual(["confirm", "confirm"]);
+});
