@@ -154,6 +154,10 @@ export default function CustomerStorageBooking() {
     () => todayInTimeZone(facility?.timezone || facility?.timeZone),
     [facility?.timezone, facility?.timeZone]
   );
+  const maxAdvanceDate = useMemo(() => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+    return d;
+  }, [today]);
 
   // Restore user-scoped non-PII draft on initial mount (strictly isolated by user.id).
   const initialDraft = useMemo(() => {
@@ -379,7 +383,7 @@ export default function CustomerStorageBooking() {
   }, [facility, selectedCatalogType, startDateIso, draft.date, draft.durationMonths, draft.deliveryMethod, today, lang, isEn]);
 
   const goodsError = getGoodsError(draft.goodsCategories, draft.goodsDescription, lang, storageMode);
-  const hasValidDate = Boolean(draft.date && draft.date >= today);
+  const hasValidDate = Boolean(draft.date && draft.date >= today && draft.date <= maxAdvanceDate);
   const datePeriodFull = dateAvailability.status === "full";
   const selectedPlanObj = coverageOptions(draft.declaredValue, draft.insurancePlan, plans).selected;
   const hasCoverage = Boolean(selectedPlanObj);
@@ -927,7 +931,7 @@ export default function CustomerStorageBooking() {
                       </div>
                     )}
                     <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
-                      <BookingDate en={isEn} date={draft.date} today={today} onChange={date => patch({ date })}/>
+                      <BookingDate en={isEn} date={draft.date} today={today} maxDate={maxAdvanceDate} onChange={date => patch({ date })}/>
                       <div className="booking-arrival-field">
                         <label htmlFor="booking-arrival-time">
                           {isEn ? "Expected arrival time" : "Giờ đến nhận kho dự kiến"}

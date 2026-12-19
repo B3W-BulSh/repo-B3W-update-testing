@@ -320,27 +320,15 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
 
   useEffect(() => {
-
-    const unsubTicket = subscribe("TicketUpdated", () => {
-
-      loadDashboardData(selectedFacilityId);
-
-    });
-
-    const unsubTask = subscribe("TaskAssigned", () => {
-
-      loadDashboardData(selectedFacilityId);
-
-    });
-
-    return () => {
-
-      unsubTicket();
-
-      unsubTask();
-
-    };
-
+    const refresh = () => loadDashboardData(selectedFacilityId);
+    const unsubs = [
+      subscribe("TicketUpdated", refresh),
+      subscribe("TaskAssigned", refresh),
+      subscribe("NotificationReceived", refresh),
+      subscribe("ReceiveNotification", refresh),
+      subscribe("ReservationConfirmed", refresh),
+    ];
+    return () => unsubs.forEach((off) => off());
   }, [subscribe, selectedFacilityId]);
 
 

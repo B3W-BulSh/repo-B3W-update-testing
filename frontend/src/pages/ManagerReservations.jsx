@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
+import { useSignalR } from "../context/SignalRContext";
 import { useModalDialog } from "../hooks/useModalDialog";
 import ManagerPageHeader from "../components/ManagerPageHeader";
 import { Calendar } from "../components/ui/Calendar";
@@ -88,7 +89,7 @@ function Payment({ item }) {
   return <span data-tone={tone}>{lang === "en" ? enDesc : label}</span>;
 }
 
-function Details({ item, close, en, t, assign }) {
+function Details({ item, close, en, t, assign, reschedule }) {
   const confirmed = item.status === "confirmed";
   const l = en ? "en" : "vi";
   return <Modal title={t("fm.ui_reservation_details")} close={close}>
@@ -124,8 +125,56 @@ function Details({ item, close, en, t, assign }) {
     </dl>}
     <div className="rs-actions">
       {item.agreementId && <Link to={"/manager/agreements/"+item.agreementId}>{t("fm.ui_view_agreement")} <ArrowUpRight size={16}/></Link>}
+      {confirmed && <button type="button" onClick={()=>reschedule(item)}>{en ? "Reschedule check-in" : "Dời lịch hẹn"}</button>}
       {confirmed && <button type="button" className="rs-primary" onClick={()=>assign(item.reservationId)}>{t("work.handover")}</button>}
     </div>
+  </Modal>;
+}
+
+function RescheduleDialog({ item, close, en, onSaved }) {
+  const [dateTime, setDateTime] = useState(() => item.startDate ? `${item.startDate}T09:00` : "");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!dateTime) {
+      setError(en ? "Please choose a new check-in date and time." : "Vui lòng chọn ngày giờ hẹn mới.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await managerService.rescheduleCheckIn(item.reservationId, {
+        startsAt: new Date(dateTime).toISOString(),
+        reason: reason.trim() || undefined,
+      });
+      onSaved(en ? "Check-in appointment rescheduled." : "Đã dời lịch hẹn nhận kho.");
+    } catch (err) {
+      setError(err?.response?.data?.detail || err?.response?.data?.message || err?.message || (en ? "Failed to reschedule." : "Không thể dời lịch hẹn."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Modal title={en ? "Reschedule check-in" : "Dời lịch hẹn nhận kho"} close={close}>
+    <form className="rs-reschedule-form" onSubmit={submit} style={{ display: "grid", gap: "12px" }}>
+      <p style={{ margin: 0 }}>{item.reservationCode} · {item.customerName}</p>
+      <label style={{ display: "grid", gap: "4px" }}>
+        <span>{en ? "New date & time" : "Ngày giờ hẹn mới"}</span>
+        <input type="datetime-local" value={dateTime} onChange={e => setDateTime(e.target.value)} required />
+      </label>
+      <label style={{ display: "grid", gap: "4px" }}>
+        <span>{en ? "Reason (optional)" : "Lý do (tùy chọn)"}</span>
+        <textarea rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder={en ? "Customer requested a later arrival..." : "Khách xin lùi lịch nhận kho..."} />
+      </label>
+      {error && <p role="alert" style={{ color: "var(--danger, #c62828)", margin: 0 }}>{error}</p>}
+      <div className="rs-actions">
+        <button type="button" onClick={close} disabled={saving}>{en ? "Cancel" : "Hủy"}</button>
+        <button type="submit" className="rs-primary" disabled={saving}>{saving ? (en ? "Saving..." : "Đang lưu...") : (en ? "Save schedule" : "Lưu lịch hẹn")}</button>
+      </div>
+    </form>
   </Modal>;
 }
 
@@ -136,6 +185,7 @@ export default function ManagerReservations() {
   const { facilityId, loading: facilityLoading } = useManagerFacility();
   const [params, setParams] = useSearchParams();
   const [notice, notify] = useState("");
+  const [rescheduling, setRescheduling] = useState(null);
   const selected = Number(params.get("reservation"));
   function assign(id) {
     setModal(null);
@@ -156,6 +206,19 @@ export default function ManagerReservations() {
   const [refresh,setRefresh] = useState(0);
   const [now,setNow] = useState(Date.now);
   const [modal,setModal] = useState(null);
+  const { subscribe, joinFacility } = useSignalR();
+  useEffect(() => {
+    if (!facilityId) return;
+    joinFacility(Number(facilityId));
+    const bump = () => setRefresh((r) => r + 1);
+    const unsubs = [
+      subscribe("ReservationConfirmed", bump),
+      subscribe("NotificationReceived", bump),
+      subscribe("ReceiveNotification", bump),
+      subscribe("TaskAssigned", bump),
+    ];
+    return () => unsubs.forEach((off) => off());
+  }, [facilityId, joinFacility, subscribe]);
   const close = () => setModal(null);
   const update = values => {
     const next = new URLSearchParams(params);
@@ -244,8 +307,10 @@ export default function ManagerReservations() {
     </section>
     {selected > 0 && facilityId ? <ManagerHandoverDialog key={facilityId+"-"+selected} reservationId={selected}
       close={()=>assign(null)} onSaved={message=>{assign(null);notify(message);setRefresh(n=>n+1);}}/> :
+      rescheduling ? <RescheduleDialog item={rescheduling} en={en} close={()=>setRescheduling(null)}
+        onSaved={message=>{setRescheduling(null);notify(message);setRefresh(n=>n+1);}}/> :
       modal==="dates" ? <ArrivalDates from={startFrom} to={startTo} t={t} close={close}
       apply={(from,to)=>{update({from,to});close();}}/> :
-      modal && <Details assign={assign} item={modal} close={close} en={en} t={t}/>}
+      modal && <Details assign={assign} reschedule={item=>{setModal(null);setRescheduling(item);}} item={modal} close={close} en={en} t={t}/>}
   </div>;
 }

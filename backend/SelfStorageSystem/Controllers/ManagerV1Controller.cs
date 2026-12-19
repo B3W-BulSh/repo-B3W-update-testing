@@ -190,6 +190,24 @@ public sealed class ManagerV1Controller(IFacilityManagerService managerService) 
         return Ok(ApiResponse<ManagerAssignReservationUnitResponse>.Ok(result, "Reservation unit reassigned successfully."));
     }
 
+    [HttpPost("reservations/{reservationId:long}/reschedule-check-in")]
+    [ProducesResponseType(typeof(ApiResponse<ManagerRescheduleCheckInResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RescheduleCheckIn(
+        long reservationId,
+        [FromBody] ManagerRescheduleCheckInRequest request,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(out var managerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify manager identity from token.", "Auth.UserTokenInvalid"));
+
+        var result = await managerService.RescheduleCheckInAsync(reservationId, request, managerId, isSystemAdmin: false, ct);
+        return Ok(ApiResponse<ManagerRescheduleCheckInResponse>.Ok(result, "Check-in appointment rescheduled successfully."));
+    }
+
     private bool TryGetUserId(out long userId)
     {
         userId = 0;

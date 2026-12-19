@@ -288,7 +288,7 @@ public class Phase3Group1SkepticVerificationTests
             FacilityRateId = 1,
             ReservationCode = "RSV-M1",
             StartDate = today,
-            EndDate = today.AddMonths(1),
+            EndDate = today.AddDays(10),
             MonthlyRateSnapshot = 1_000_000m,
             DepositSnapshot = 1_000_000m,
             QuotedTotal = 2_000_000m,
@@ -302,7 +302,7 @@ public class Phase3Group1SkepticVerificationTests
             ReservationId = 50,
             AllocationKind = AllocationKindConstants.ReservationHold,
             AllocationStartDate = today,
-            AllocationEndDate = today.AddMonths(1),
+            AllocationEndDate = today.AddDays(10),
             Status = AllocationStatusConstants.Active
         });
         await db.SaveChangesAsync();
@@ -312,8 +312,8 @@ public class Phase3Group1SkepticVerificationTests
         var nowAvail = await catalog.GetAvailableUnitsAsync(1, 1, null, today, 1);
         Assert.Empty(nowAvail);
 
-        // Non-overlapping future search today.AddMonths(2) -> Unit 10 IS returned, orphan Unit 11 is NOT
-        var futureStart = today.AddMonths(2);
+        // Non-overlapping future search within 30-day advance booking window -> Unit 10 IS returned, orphan Unit 11 is NOT
+        var futureStart = today.AddDays(20);
         var futureAvail = await catalog.GetAvailableUnitsAsync(1, 1, null, futureStart, 1);
         var listed = Assert.Single(futureAvail);
         Assert.Equal(10L, listed.Id);
