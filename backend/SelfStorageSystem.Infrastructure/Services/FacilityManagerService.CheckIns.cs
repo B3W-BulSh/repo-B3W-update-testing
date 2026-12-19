@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
+using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Contracts.Staff;
 using SelfStorageSystem.Domain.Constants;
@@ -479,35 +480,28 @@ public partial class FacilityManagerService
         if (!string.Equals(reservation.Status, ReservationStatusConstants.Confirmed, StringComparison.OrdinalIgnoreCase))
             throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
 
-        TimeZoneInfo tz;
-        try
-        {
-            tz = TimeZoneInfo.FindSystemTimeZoneById(
-                string.IsNullOrWhiteSpace(reservation.Facility?.Timezone)
-                    ? TimezoneConstants.DefaultVietnam
-                    : reservation.Facility.Timezone);
-        }
-        catch
-        {
-            tz = TimeZoneInfo.FindSystemTimeZoneById(TimezoneConstants.DefaultVietnam);
-        }
+        var tz = TimeZoneHelper.ResolveTimeZone(reservation.Facility?.Timezone, TimezoneConstants.DefaultVietnam);
+        var now = DateTimeOffset.UtcNow;
+        var facilityToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
         var localStartsAt = TimeZoneInfo.ConvertTime(request.StartsAt, tz);
         var newDate = DateOnly.FromDateTime(localStartsAt.DateTime);
         var newTime = TimeOnly.FromDateTime(localStartsAt.DateTime);
 
-        const int defaultCheckInGraceDays = 3;
-        var maxDate = reservation.StartDate.AddDays(defaultCheckInGraceDays);
-        if (newDate < reservation.StartDate || newDate > maxDate || newDate >= reservation.EndDate)
+        var maxDate = reservation.StartDate.AddDays(ReservationSettings.DefaultCheckInGraceDays);
+        var minDate = reservation.StartDate > facilityToday ? reservation.StartDate : facilityToday;
+        var upperDate = maxDate < reservation.EndDate ? maxDate : reservation.EndDate.AddDays(-1);
+        if (newDate < minDate || newDate > upperDate)
             throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation(
                 "CheckIn.RescheduleDateOutOfRange",
-                $"Ngày hẹn nhận kho phải nằm trong khoảng {reservation.StartDate:dd/MM/yyyy} - {(maxDate < reservation.EndDate ? maxDate : reservation.EndDate.AddDays(-1)):dd/MM/yyyy}."));
+                $"Ngày hẹn nhận kho phải nằm trong khoảng {minDate:dd/MM/yyyy} - {upperDate:dd/MM/yyyy}."));
 
-        if (newTime < CheckInAppointmentHelper.DefaultOpeningTime || newTime >= CheckInAppointmentHelper.DefaultClosingTime)
+        var openingTime = reservation.Facility?.OpeningTime ?? CheckInAppointmentHelper.DefaultOpeningTime;
+        var closingTime = reservation.Facility?.ClosingTime ?? CheckInAppointmentHelper.DefaultClosingTime;
+        var is24x7 = openingTime == closingTime;
+        if (!is24x7 && (newTime < openingTime || newTime >= closingTime))
             throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Validation(
                 "CheckIn.RescheduleTimeOutsideOpeningHours",
-                $"Giờ hẹn nhận kho phải nằm trong giờ mở cửa cơ sở ({CheckInAppointmentHelper.DefaultOpeningTime:HH\\:mm} - {CheckInAppointmentHelper.DefaultClosingTime:HH\\:mm})."));
-
-        var now = DateTimeOffset.UtcNow;
+                $"Giờ hẹn nhận kho phải nằm trong giờ mở cửa cơ sở ({openingTime:HH\\:mm} - {closingTime:HH\\:mm})."));
         var appointment = reservation.Appointments
             .Where(a => a.AppointmentType == CheckInAppointmentHelper.AppointmentTypeCheckIn
                 && a.Status == CheckInAppointmentHelper.StatusScheduled)
@@ -564,7 +558,50 @@ public partial class FacilityManagerService
             CreatedAt = now
         });
 
+        _dbContext.AuditLogs.Add(new AuditLog
+        {
+            ActorUserId = currentUserId,
+            ActorRole = isSystemAdmin ? "admin" : "manager",
+            EntitySchema = "core",
+            Action = "checkin_rescheduled",
+            EntityType = "reservation",
+            EntityId = reservation.Id.ToString(),
+            OldValues = null,
+            NewValues = JsonSerializer.Serialize(new
+            {
+                startsAt = request.StartsAt,
+                endsAt = newEndsAt,
+                reason = request.Reason?.Trim()
+            }),
+            OccurredAt = now
+        });
+
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_realtimeNotifier != null)
+        {
+            var payload = new
+            {
+                reservationId = reservation.Id,
+                reservationCode = reservation.ReservationCode,
+                startsAt = request.StartsAt
+            };
+            var notifTitle = $"Cập nhật lịch hẹn nhận kho: {reservation.ReservationCode}";
+            var notifBody = $"Lịch hẹn nhận kho cho đơn {reservation.ReservationCode} đã được dời sang {localStartsAt:dd/MM/yyyy HH:mm}.";
+            await _realtimeNotifier.SendNotificationToUserAsync(
+                reservation.Customer.UserId,
+                notifTitle,
+                notifBody,
+                payload);
+            if (reservation.AssignedStaffId.HasValue)
+            {
+                await _realtimeNotifier.SendNotificationToUserAsync(
+                    reservation.AssignedStaffId.Value,
+                    notifTitle,
+                    notifBody,
+                    payload);
+            }
+        }
 
         var customerNotifiedByEmail = false;
         var customerEmail = reservation.Customer.User?.Email;

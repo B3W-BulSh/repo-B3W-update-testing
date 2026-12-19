@@ -71,6 +71,20 @@ const TEXT = {
   "Reservation.PromotionInvalidOrExpired": () => ["Mã khuyến mại không hợp lệ hoặc đã hết hạn.", "Promotion code is invalid or has expired."],
   "Reservation.PromotionUsageLimitReached": () => ["Mã khuyến mại đã hết lượt sử dụng.", "Promotion code has reached its usage limit."],
   "Reservation.StartDateInPast": () => ["Ngày bắt đầu thuê không được trước hôm nay.", "Rental start date cannot be in the past."],
+  "Reservation.StartDateTooFarInAdvance": (m) => {
+    const [max] = nums(m);
+    return max
+      ? [`Ngày bắt đầu thuê không được vượt quá ${max} ngày kể từ hôm nay.`, `Rental start date cannot be more than ${max} days in advance.`]
+      : ["Ngày bắt đầu thuê không được vượt quá 30 ngày kể từ hôm nay.", "Rental start date cannot be more than 30 days in advance."];
+  },
+  "CheckIn.RescheduleDateOutOfRange": () => [
+    "Ngày hẹn nhận kho nằm ngoài khoảng cho phép.",
+    "The rescheduled check-in date is out of the allowed range.",
+  ],
+  "CheckIn.RescheduleTimeOutsideOpeningHours": () => [
+    "Giờ hẹn nhận kho phải nằm trong giờ mở cửa cơ sở.",
+    "The rescheduled check-in time must be within the facility's opening hours.",
+  ],
   "Reservation.QuoteChanged": () => [
     "Giá thuê đã thay đổi so với lần báo giá trước. Vui lòng xem lại bảng giá mới trước khi xác nhận.",
     "The price has changed since your last quote. Please review the updated total before confirming.",
