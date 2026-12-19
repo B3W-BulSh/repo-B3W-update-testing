@@ -38,6 +38,7 @@ public static class OperationsErrors
     public static readonly Error InvalidFacility = Error.Validation("Operations.InvalidFacility", "The facility details, coordinates, hours, status or time zone are invalid.");
     public static readonly Error InvalidQuery = Error.Validation("Operations.InvalidQuery", "The query parameters are invalid.");
     public static readonly Error PolicyNotFound = Error.NotFound("Operations.PolicyNotFound", "The policy version was not found.");
+    public static readonly Error DelinquencyCaseNotFound = Error.NotFound("Operations.DelinquencyCaseNotFound", "The delinquency case was not found.");
     public static readonly Error PolicyValueOutOfRange = Error.Validation("Operations.PolicyValueOutOfRange", "One or more policy parameters are outside the allowed range.");
     public static readonly Error PolicyTypeNotApplied = Error.Validation("Operations.PolicyTypeNotApplied", "Loại chính sách này chưa được áp dụng vào nghiệp vụ nên chưa thể tạo hoặc kích hoạt phiên bản mới.");
     public static readonly Error PolicyValidToNotSupported = Error.Validation("Operations.PolicyValidToNotSupported", "Phiên bản chính sách có hiệu lực tới khi có phiên bản mới thay thế; không đặt ngày kết thúc.");

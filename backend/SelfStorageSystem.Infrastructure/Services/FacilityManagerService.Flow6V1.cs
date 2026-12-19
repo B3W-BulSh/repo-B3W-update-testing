@@ -48,6 +48,19 @@ public partial class FacilityManagerService
 
         try
         {
+            var activeAlloc = agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
+            var unit = activeAlloc?.StorageUnit;
+            if (activeAlloc == null || unit == null)
+                throw AppException.FromError(ManagerErrors.LiquidationMissingActiveAllocation);
+
+            var hasOtherActiveOwner = await _dbContext.UnitAllocations.AnyAsync(
+                ua => ua.StorageUnitId == unit.Id
+                      && ua.AgreementId != agreement.Id
+                      && ua.Status == AllocationStatusConstants.Active,
+                cancellationToken);
+            if (hasOtherActiveOwner)
+                throw AppException.FromError(ManagerErrors.LiquidationUnitOccupiedByOther);
+
             var deductedDeposit = request.DeductDeposit ? Math.Max(0m, agreement.DepositBalance) : 0m;
             if (request.DeductDeposit)
             {
@@ -119,25 +132,15 @@ public partial class FacilityManagerService
             }
 
             // Release active allocation and transition unit to pending_inspection
-            var activeAlloc = agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
-                              ?? agreement.UnitAllocations.OrderByDescending(ua => ua.Id).FirstOrDefault();
-            var unit = activeAlloc?.StorageUnit;
+            activeAlloc.Status = AllocationStatusConstants.Released;
+            activeAlloc.EndedAt = now;
+            if (localToday > activeAlloc.AllocationStartDate)
+                activeAlloc.AllocationEndDate = localToday;
+            else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
+                activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
 
-            if (activeAlloc != null && activeAlloc.Status == AllocationStatusConstants.Active)
-            {
-                activeAlloc.Status = AllocationStatusConstants.Released;
-                activeAlloc.EndedAt = now;
-                if (localToday > activeAlloc.AllocationStartDate)
-                    activeAlloc.AllocationEndDate = localToday;
-                else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
-                    activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
-            }
-
-            if (unit != null)
-            {
-                unit.PhysicalStatus = StorageUnitStatusConstants.PendingInspection;
-                unit.UpdatedAt = now;
-            }
+            unit.PhysicalStatus = StorageUnitStatusConstants.PendingInspection;
+            unit.UpdatedAt = now;
 
             agreement.Status = RentalAgreementStatusConstants.Terminated;
             agreement.ActualEndDate ??= localToday;
@@ -178,7 +181,7 @@ public partial class FacilityManagerService
                 NewValues = JsonSerializer.Serialize(new
                 {
                     status = agreement.Status,
-                    unitStatus = unit?.PhysicalStatus,
+                    unitStatus = unit.PhysicalStatus,
                     deductedDeposit,
                     auctionProceeds = proceeds,
                     settledAmount,
@@ -196,9 +199,9 @@ public partial class FacilityManagerService
                 AgreementId = agreement.Id,
                 AgreementNo = agreement.AgreementNo,
                 AgreementStatus = agreement.Status,
-                StorageUnitId = unit?.Id ?? 0,
-                UnitCode = unit?.UnitCode ?? string.Empty,
-                UnitStatus = unit?.PhysicalStatus ?? StorageUnitStatusConstants.PendingInspection,
+                StorageUnitId = unit.Id,
+                UnitCode = unit.UnitCode,
+                UnitStatus = unit.PhysicalStatus,
                 RevokedCredentialsCount = revokedCount,
                 DeductedDepositAmount = deductedDeposit,
                 SettledDebtAmount = settledAmount,
