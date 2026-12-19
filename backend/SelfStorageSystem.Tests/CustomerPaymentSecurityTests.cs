@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Application.Settings;
+using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Customer.Payments;
 using SelfStorageSystem.Controllers;
 using SelfStorageSystem.Domain.Constants;
@@ -36,10 +39,10 @@ public class CustomerPaymentSecurityTests
             SePay = new SePayConfig { ApiKey = "" } // Empty / Unconfigured
         });
 
-        var controller = new CustomerPaymentsController(
+        var controller = new WebhooksV1Controller(
             paymentServiceMock.Object,
             settings,
-            NullLogger<CustomerPaymentsController>.Instance)
+            NullLogger<WebhooksV1Controller>.Instance)
         {
             ControllerContext = new ControllerContext
             {
@@ -57,9 +60,12 @@ public class CustomerPaymentSecurityTests
         // Act
         var result = await controller.SePayWebhook(payload, CancellationToken.None);
 
-        // Assert: Fail-Closed 503 Service Unavailable
+        // Assert: Fail-Closed 503 Service Unavailable with standard ApiResponse
         var objectResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
+        var body = Assert.IsType<ApiResponse>(objectResult.Value);
+        Assert.False(body.Success);
+        Assert.Equal("Payment.WebhookNotConfigured", body.ErrorCode);
     }
 
     [Fact]
@@ -75,10 +81,10 @@ public class CustomerPaymentSecurityTests
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Headers["X-Api-Key"] = "WrongKey";
 
-        var controller = new CustomerPaymentsController(
+        var controller = new WebhooksV1Controller(
             paymentServiceMock.Object,
             settings,
-            NullLogger<CustomerPaymentsController>.Instance)
+            NullLogger<WebhooksV1Controller>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext }
         };
@@ -93,8 +99,11 @@ public class CustomerPaymentSecurityTests
         // Act
         var result = await controller.SePayWebhook(payload, CancellationToken.None);
 
-        // Assert: 401 Unauthorized
-        Assert.IsType<UnauthorizedObjectResult>(result);
+        // Assert: 401 Unauthorized with standard ApiResponse
+        var unauthorizedResult = Assert.IsType<UnauthorizedObjectResult>(result);
+        var body = Assert.IsType<ApiResponse>(unauthorizedResult.Value);
+        Assert.False(body.Success);
+        Assert.Equal("Payment.InvalidWebhookApiKey", body.ErrorCode);
     }
 
     [Fact]
@@ -102,8 +111,8 @@ public class CustomerPaymentSecurityTests
     {
         // Arrange
         var paymentServiceMock = new Mock<ICustomerPaymentService>();
-        paymentServiceMock.Setup(s => s.ProcessSePayWebhookAsync(It.IsAny<SePayWebhookPayload>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        paymentServiceMock.Setup(s => s.ProcessSePayWebhookWithResultAsync(It.IsAny<SePayWebhookPayload>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SePayWebhookResultDto { Processed = true, Action = "paid" });
 
         var settings = Options.Create(new PaymentSettings
         {
@@ -113,10 +122,10 @@ public class CustomerPaymentSecurityTests
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Headers["Authorization"] = "Bearer SecretKey123";
 
-        var controller = new CustomerPaymentsController(
+        var controller = new WebhooksV1Controller(
             paymentServiceMock.Object,
             settings,
-            NullLogger<CustomerPaymentsController>.Instance)
+            NullLogger<WebhooksV1Controller>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext }
         };
@@ -131,9 +140,30 @@ public class CustomerPaymentSecurityTests
         // Act
         var result = await controller.SePayWebhook(payload, CancellationToken.None);
 
-        // Assert: 200 OK
+        // Assert: 200 OK with standard ApiResponse<SePayWebhookResultDto>
         var okResult = Assert.IsType<OkObjectResult>(result);
-        Assert.NotNull(okResult.Value);
+        var body = Assert.IsType<ApiResponse<SePayWebhookResultDto>>(okResult.Value);
+        Assert.True(body.Success);
+        Assert.NotNull(body.Data);
+        Assert.True(body.Data!.Processed);
+        Assert.Equal("paid", body.Data.Action);
+    }
+
+    [Fact]
+    public async Task LegacySePayWebhookRoute_Returns404NotFound()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        using var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/customer/payments/sepay-webhook", new SePayWebhookPayload
+        {
+            Id = 1237,
+            Content = "DH100 Payment",
+            TransferAmount = 100000m
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
