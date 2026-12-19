@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -124,11 +125,21 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             .ToListAsync(cancellationToken);
 
         var reservationIds = candidateT7Agreements.Select(a => a.ReservationId).ToArray();
+        var candidateAgreementIds = candidateT7Agreements.Select(a => a.Id).ToArray();
         // Project only pricing fields. Never load evidence into a billing batch.
         var pricingTerms = await _db.BookingTerms.AsNoTracking()
             .Where(t => reservationIds.Contains(t.ReservationId))
             .Select(t => new { t.ReservationId, t.Months, t.RentDiscountPercent, t.VatPercent })
             .ToDictionaryAsync(t => t.ReservationId, cancellationToken);
+
+        var settledRenewalsByAgreement = candidateAgreementIds.Length == 0
+            ? new Dictionary<long, List<RentalRenewal>>()
+            : (await _db.RentalRenewals.AsNoTracking()
+                .Where(r => candidateAgreementIds.Contains(r.AgreementId)
+                            && (r.Status == RenewalStatusConstants.Approved || r.Status == RenewalStatusConstants.Paid))
+                .ToListAsync(cancellationToken))
+                .GroupBy(r => r.AgreementId)
+                .ToDictionary(g => g.Key, g => g.ToList());
 
         foreach (var ag in candidateT7Agreements)
         {
@@ -149,6 +160,9 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
                 if (!paidUpfrontMultipleMonths)
                 {
+                    settledRenewalsByAgreement.TryGetValue(ag.Id, out var agSettledRenewals);
+                    var renewalsForAg = (IReadOnlyList<RentalRenewal>?)agSettledRenewals ?? [];
+
                     for (var k = 1; k <= 24; k++)
                     {
                         var cycleDueDate = ag.StartDate.AddMonths(k);
@@ -156,9 +170,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                         if (cycleDueDate.DayNumber - localToday.DayNumber > invoiceLeadDays) break;
 
                         var monthPeriod = $"AUTO-MTH-{cycleDueDate:yyyyMMdd}";
-                        var hasMonthInvoice = ag.Invoices.Any(i =>
-                            i.Status != InvoiceStatusConstants.Voided
-                            && string.Equals(i.BillingPeriod, monthPeriod, StringComparison.OrdinalIgnoreCase));
+                        var hasMonthInvoice = IsMonthlyCycleAlreadyCovered(cycleDueDate, ag.Invoices, renewalsForAg);
 
                         if (!hasMonthInvoice)
                         {
@@ -677,6 +689,66 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
         }
         return (graceDays, defaultAfterDays);
+    }
+
+    internal static bool IsMonthlyCycleAlreadyCovered(
+        DateOnly cycleDueDate,
+        IEnumerable<Invoice> invoices,
+        IEnumerable<RentalRenewal> settledRenewals)
+    {
+        var dateStamp = cycleDueDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var monthPeriod = $"AUTO-MTH-{dateStamp}";
+        var ovdPeriod = $"AUTO-OVD-{dateStamp}";
+        var rnwPeriod = $"AUTO-RNW-{dateStamp}";
+
+        foreach (var inv in invoices)
+        {
+            if (string.Equals(inv.Status, InvoiceStatusConstants.Voided, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var bp = inv.BillingPeriod;
+            if (string.IsNullOrWhiteSpace(bp))
+                continue;
+
+            if (string.Equals(bp, monthPeriod, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(bp, ovdPeriod, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(bp, rnwPeriod, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (TryParseAutoPeriodStart(bp, out var periodStart)
+                && cycleDueDate >= periodStart
+                && cycleDueDate < periodStart.AddMonths(1))
+            {
+                return true;
+            }
+        }
+
+        foreach (var renewal in settledRenewals)
+        {
+            var effectiveEnd = renewal.ApprovedEndDate ?? renewal.RequestedEndDate;
+            if (cycleDueDate >= renewal.OldEndDate && cycleDueDate < effectiveEnd)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryParseAutoPeriodStart(string billingPeriod, out DateOnly periodStart)
+    {
+        periodStart = default;
+        ReadOnlySpan<char> span = billingPeriod.AsSpan().Trim();
+        if (!(span.StartsWith("AUTO-OVD-", StringComparison.OrdinalIgnoreCase)
+              || span.StartsWith("AUTO-RNW-", StringComparison.OrdinalIgnoreCase)
+              || span.StartsWith("AUTO-MTH-", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var datePart = span[9..];
+        return datePart.Length == 8
+            && DateOnly.TryParseExact(datePart, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out periodStart);
     }
 
     internal static FeeRule? ResolveLateFeeRule(IReadOnlyList<FeeRule> rules, long facilityId, DateOnly today)
