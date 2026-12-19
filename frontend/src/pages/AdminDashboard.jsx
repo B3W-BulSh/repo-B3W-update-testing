@@ -129,7 +129,7 @@ function SummaryCard({ label, value, detail, icon: Icon, to, linkLabel, badge, t
       <span className="reference-summary-icon">
         <Icon size={22} strokeWidth={1.8} />
       </span>
-      <p className="reference-muted">{detail}</p>
+      {detail && <p className="reference-muted">{detail}</p>}
       <Link className="reference-card-link" to={to}>
         <span>{linkLabel}</span>
         <ArrowRight size={15} strokeWidth={2} />
@@ -427,7 +427,7 @@ export default function AdminDashboard({ section = "overview" }) {
               <SummaryCard
                 label={label("Tổng khách hàng", "Total Customers")}
                 value={users.totalCustomers}
-                detail={`${format(users.totalUsers)} ${label("tài khoản", "accounts")} · ${format(users.totalStaff)} ${label("nhân viên", "staff")}`}
+                detail={isOperations ? null : `${format(users.totalUsers)} ${label("tài khoản", "accounts")} · ${format(users.totalStaff)} ${label("nhân viên", "staff")}`}
                 icon={Users}
                 to={isOperations ? "/ops/facility-report" : "/admin/users"}
                 linkLabel={isOperations ? label("Báo cáo cơ sở", "Facility report") : label("Quản lý tài khoản", "Manage Accounts")}
