@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
+import { useSignalR } from "../context/SignalRContext";
 import { useModalDialog } from "../hooks/useModalDialog";
 import ManagerPageHeader from "../components/ManagerPageHeader";
 import { Calendar } from "../components/ui/Calendar";
@@ -156,6 +157,19 @@ export default function ManagerReservations() {
   const [refresh,setRefresh] = useState(0);
   const [now,setNow] = useState(Date.now);
   const [modal,setModal] = useState(null);
+  const { subscribe, joinFacility } = useSignalR();
+  useEffect(() => {
+    if (!facilityId) return;
+    joinFacility(Number(facilityId));
+    const bump = () => setRefresh((r) => r + 1);
+    const unsubs = [
+      subscribe("ReservationConfirmed", bump),
+      subscribe("NotificationReceived", bump),
+      subscribe("ReceiveNotification", bump),
+      subscribe("TaskAssigned", bump),
+    ];
+    return () => unsubs.forEach((off) => off());
+  }, [facilityId, joinFacility, subscribe]);
   const close = () => setModal(null);
   const update = values => {
     const next = new URLSearchParams(params);
