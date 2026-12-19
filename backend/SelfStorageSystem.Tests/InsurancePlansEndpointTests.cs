@@ -26,7 +26,7 @@ public sealed class InsurancePlansEndpointTests
         Assert.NotNull(payload.Data);
         Assert.Equal(3, payload.Data.Count);
         Assert.Equal(["BASIC", "ADVANCED", "PREMIUM"], payload.Data.Select(p => p.Code).ToArray());
-        Assert.Equal([0m, 2_000m, 5_000m], payload.Data.Select(p => p.MonthlyFee).ToArray());
+        Assert.Equal([0m, 20_000m, 50_000m], payload.Data.Select(p => p.MonthlyFee).ToArray());
     }
 
     [Fact]

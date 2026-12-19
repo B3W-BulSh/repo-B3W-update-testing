@@ -23,7 +23,7 @@ export const DEFAULT_POLICY_CONTENT = {
   deposit: '{"deposit_months":1}',
   // #153: lead time 1-14 days, renewal length 1-12 months (min <= max).
   renewal: '{"invoice_days_before_expiry":7,"min_months":1,"max_months":12}',
-  insurance: '{"plans":[{"code":"BASIC","label":"Cơ bản","monthlyFee":0,"coverCap":100000},{"code":"ADVANCED","label":"Nâng cao","monthlyFee":2000,"coverCap":500000},{"code":"PREMIUM","label":"Cao cấp","monthlyFee":5000,"coverCap":1000000}]}',
+  insurance: '{"plans":[{"code":"BASIC","label":"Cơ bản","monthlyFee":0,"coverCap":2000000},{"code":"ADVANCED","label":"Nâng cao","monthlyFee":20000,"coverCap":10000000},{"code":"PREMIUM","label":"Cao cấp","monthlyFee":50000,"coverCap":20000000}]}',
 };
 
 const STATE_LABELS = {
@@ -78,9 +78,9 @@ export const POLICY_FORM_DEFAULTS = {
   move_out: { refund_percent: 100, summary: "" },
   insurance: {
     plans: [
-      { code: "BASIC", label: "Cơ bản", monthlyFee: 0, coverCap: 100000 },
-      { code: "ADVANCED", label: "Nâng cao", monthlyFee: 2000, coverCap: 500000 },
-      { code: "PREMIUM", label: "Cao cấp", monthlyFee: 5000, coverCap: 1000000 },
+      { code: "BASIC", label: "Cơ bản", monthlyFee: 0, coverCap: 2000000 },
+      { code: "ADVANCED", label: "Nâng cao", monthlyFee: 20000, coverCap: 10000000 },
+      { code: "PREMIUM", label: "Cao cấp", monthlyFee: 50000, coverCap: 20000000 },
     ],
   },
 };
