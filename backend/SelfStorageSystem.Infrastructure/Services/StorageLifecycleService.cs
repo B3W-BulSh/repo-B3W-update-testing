@@ -139,7 +139,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             var daysToEnd = ag.EndDate.DayNumber - localToday.DayNumber;
 
             // Multi-month agreements (>= 45 days): generate monthly installment invoices (T-N before each monthly anniversary, N = renewal policy)
-            if (ag.MonthlyRateSnapshot > 0 && ag.MoveOutRequest == null && (ag.EndDate.DayNumber - ag.StartDate.DayNumber) >= 45)
+            if (ag.MonthlyRateSnapshot > 0 && (ag.MoveOutRequest == null || ag.MoveOutRequest.Status == MoveOutStatusConstants.Cancelled) && (ag.EndDate.DayNumber - ag.StartDate.DayNumber) >= 45)
             {
                 pricingTerms.TryGetValue(ag.ReservationId, out var terms);
                 var paidUpfrontMultipleMonths = terms == null && ag.Invoices.Any(i =>
@@ -229,7 +229,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
             }
 
             // T-N .. T-0 (inclusive, N = renewal policy): generate reminder + auto renewal invoice if customer has not requested move-out
-            if (daysToEnd >= 0 && daysToEnd <= invoiceLeadDays && ag.MoveOutRequest == null)
+            if (daysToEnd >= 0 && daysToEnd <= invoiceLeadDays && (ag.MoveOutRequest == null || ag.MoveOutRequest.Status == MoveOutStatusConstants.Cancelled))
             {
                 if (ag.Status == RentalAgreementStatusConstants.Active)
                 {
@@ -393,7 +393,21 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 .ThenBy(i => i.Id)
                 .ToList();
 
-            var expiredWithoutMoveOut = ag.EndDate < localToday && ag.MoveOutRequest == null;
+            // #357: Auto-cancel stale move-out requests stuck in 'requested' past grace window (RequestedMoveOutDate + 2 days)
+            // so the agreement returns to the normal post-EndDate delinquency/liquidation flow.
+            if (ag.MoveOutRequest != null
+                && ag.MoveOutRequest.Status == MoveOutStatusConstants.Requested
+                && localToday > ag.MoveOutRequest.RequestedMoveOutDate.AddDays(2))
+            {
+                ag.MoveOutRequest.Status = MoveOutStatusConstants.Cancelled;
+                ag.MoveOutRequest.Reason = string.IsNullOrWhiteSpace(ag.MoveOutRequest.Reason)
+                    ? "Auto-cancelled: customer no-show past move-out grace window (#357)."
+                    : $"{ag.MoveOutRequest.Reason} | Auto-cancelled: no-show (#357).";
+                ag.MoveOutRequest.UpdatedAt = now;
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
+            var expiredWithoutMoveOut = ag.EndDate < localToday && (ag.MoveOutRequest == null || ag.MoveOutRequest.Status == MoveOutStatusConstants.Cancelled);
 
             // Ensure overdue invoice exists if agreement is strictly past EndDate with no move-out and no unpaid invoice
             if (unpaidPastDue.Count == 0 && expiredWithoutMoveOut && ag.MonthlyRateSnapshot > 0)
