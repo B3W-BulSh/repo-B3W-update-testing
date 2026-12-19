@@ -355,8 +355,9 @@ public class AdminController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<OperationsPolicyVersionDto>>.Ok(result, "Retrieved policy versions successfully."));
     }
 
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPost("policies")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
@@ -371,8 +372,9 @@ public class AdminController : ControllerBase
         return Ok(ApiResponse<OperationsPolicyVersionDto>.Ok(result, "Policy version created successfully."));
     }
 
-    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsManager)]
     [HttpPut("policies/{id:long}/activate")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<OperationsPolicyVersionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]

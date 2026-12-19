@@ -2,6 +2,17 @@
 
 Khi nâng cấp cơ sở dữ liệu cũ, chạy `Migration_Warehouse_Archive.sql` trước khi chạy backend. Script chỉ thêm cột nullable `archived_at`, chạy lại được và không seed dữ liệu.
 
+### Nâng cấp GoBox_Demo trước khi chạy backend #320
+
+Sao lưu DB và dừng API. Với DB đã tùy chỉnh tài khoản, chạy từ thư mục gốc trên SQL Server local bằng Windows Authentication. Kiểm tra tên máy chủ và DB trước khi chạy.
+
+```powershell
+sqlcmd -S localhost -E -C -b -d GoBox_Demo -i database/Migration_Warehouse_Archive.sql
+sqlcmd -S localhost -E -C -b -d GoBox_Demo -Q "SELECT DB_NAME(), COL_LENGTH('core.storage_units', 'archived_at')"
+```
+
+Chỉ khởi động backend mới khi migration thành công và kết quả là `GoBox_Demo`, `10`. Kiểm tra lại danh sách cơ sở và mặt bằng bằng tài khoản BOM. Thiếu cột này có thể gây lỗi 500 ngay khi đọc ô kho. Nếu preflight của sync-team-db.ps1 từ chối dữ liệu demo, giữ nguyên kiểm tra và dùng migration riêng ở trên. Tránh reset hoặc nạp lại dữ liệu mẫu (#342).
+
 ### Cơ sở cũ vượt 24 ô
 
 Khi nhận 409 `Layout.CapacityExceeded`, cả đọc mặt bằng và xóa mềm qua Builder đều bị chặn. Kiểm tra sau khi thêm cột `archived_at`. Ô ẩn vẫn chiếm vị trí.

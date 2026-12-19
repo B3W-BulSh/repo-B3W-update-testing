@@ -116,6 +116,8 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
     }
 
     [Theory]
+    [InlineData("POST", "/api/admin/policies", "{}", RoleConstants.SystemAdministrator)]
+    [InlineData("PUT", "/api/admin/policies/999999/activate", "{}", RoleConstants.SystemAdministrator)]
     [MemberData(nameof(ForbiddenRoutes))]
     public async Task OtherRoles_AreForbiddenWithoutCallingService(
         string method, string path, string body, string role)

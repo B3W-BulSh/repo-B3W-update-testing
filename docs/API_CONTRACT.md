@@ -476,7 +476,7 @@ Các endpoint sau còn trong backend và có thể thao tác dữ liệu. SRS đ
   - `/api/v1/manager/pricing/price-ranges` (`GET`, `POST`, `POST /{id}/close`)
   - `/api/v1/manager/pricing/rates` (`GET`, `PUT`, `POST /bulk-sync`)
   - `/api/v1/manager/pricing/fees` (`GET`, `PUT`). Xem quy tắc ghi và mã lỗi bên dưới.
-  - `/api/admin/policies` (`GET`, `POST`, `PUT /{id}/activate`)
+  - `/api/admin/policies` — BOM và Admin được `GET`. Chỉ BOM được `POST` tạo phiên bản và `PUT /{id}/activate` kích hoạt. Admin không có vai trò BOM nhận 403 ở cả hai thao tác ghi (FR-4-05, FR-8-04b).
   - `/api/v1/manager/promotions` (`GET`, `POST`, `PUT /{id}/status`)
   - `/api/v1/manager/reports/revenue` (`GET`) & `/api/v1/manager/reports/export` (`GET` CSV/Excel toàn hệ thống hoặc theo từng chi nhánh)
 - **Hợp đồng Manager** — `GET /api/v1/manager/agreements/{id}` kiểm tra phạm vi cơ sở, trả thêm `contractSnapshot` giống chi tiết hợp đồng Customer. Khi không có snapshot, hiển thị bản tra cứu cũ với `depositAmount`, không ghép điều khoản hiện hành.

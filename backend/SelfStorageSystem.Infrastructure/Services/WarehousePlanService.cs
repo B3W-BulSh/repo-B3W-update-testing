@@ -155,6 +155,7 @@ public sealed class WarehousePlanService(SelfStorageDbContext db) : IWarehousePl
         while (published.Count > 0 && published[^1].All(id => id == null)) published.RemoveAt(published.Count - 1);
         var now = DateTimeOffset.UtcNow;
         var originalCode = unit.UnitCode;
+        // Keep the 2D position as history for this archived ID. Republished units get a new ID.
         unit.ArchivedAt = unit.UpdatedAt = now;
         unit.IsListed = false;
         unit.UnitCode = $"ARCHIVED-{unit.Id}-{Guid.NewGuid():N}";
