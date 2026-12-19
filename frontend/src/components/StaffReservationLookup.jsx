@@ -634,7 +634,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       )}
 
       {/* Check-in Table (Manager-style single-line horizontal table) */}
-      {!qrData && displayedReservations.length === 0 && !loading && (
+      {displayedReservations.length === 0 && !loading && (
         <div className="mt-3 rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54] dark:border-zinc-700 dark:text-zinc-400">
           {searched || query.trim() || statusFilter
             ? L("Không tìm thấy đơn nhận kho phù hợp.", "No matching check-in reservation found.")
@@ -642,7 +642,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {!qrData && displayedReservations.length > 0 && (
+      {displayedReservations.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
             <thead>
