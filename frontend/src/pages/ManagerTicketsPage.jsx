@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
+import { ticketDescription, ticketSubject } from "../domain/usecases/supportTicketText";
 import { useSignalR } from "../context/SignalRContext";
 import ProtectedImage, { isProtectedUploadUrl, openProtectedFile } from "../components/ProtectedImage";
 import tickets from "../api/managerTicketService";
@@ -315,7 +316,7 @@ function InboxPage({ facilityId, initial }) {
                   {x.ticketNo || "#" + x.id}
                   <time>{date(x.createdAt, en)}</time>
                 </small>
-                <strong>{x.subject}</strong>
+                <strong>{ticketSubject(x.subject, en ? "en" : "vi")}</strong>
                 <span>
                   {[x.customerName, x.unitCode].filter(Boolean).join(" · ")}
                 </span>
@@ -444,7 +445,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
         <b>{x.ticketNo || "#" + x.id}</b>
         <Tags x={x} t={t} />
       </div>
-      <h2>{x.subject}</h2>
+      <h2>{ticketSubject(x.subject, en ? "en" : "vi")}</h2>
       <div className="ib-context">
         {unit && <img src={models[rentalModelCode(unit)].image} alt="" />}
         <div>
@@ -464,7 +465,7 @@ function Detail({ x, t, en, facilityId, staff, units, load, updated, back }) {
       <div className="ib-columns">
         <section>
           <h3 className="font-bold">{t("fm.action.messages")}</h3>
-          <blockquote className="ib-body border-l-4 border-[#295F56] pl-3 my-3">“{x.description}”</blockquote>
+          <blockquote className="ib-body border-l-4 border-[#295F56] pl-3 my-3">“{ticketDescription(x.description, en ? "en" : "vi")}”</blockquote>
           <Evidence attachments={x.attachments} en={en} />
           <Chat key={x.id} id={x.id} {...{ locked, t, en, updated }} />
         </section>

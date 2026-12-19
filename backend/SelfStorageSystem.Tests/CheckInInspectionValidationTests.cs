@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SelfStorageSystem.Application.Validators;
 using SelfStorageSystem.Contracts.Auth;
 using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Contracts.Media;
 using SelfStorageSystem.Contracts.Staff;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
@@ -78,6 +81,9 @@ public class CheckInInspectionValidationTests
     [InlineData("https://example.com/photo.jpg")]
     [InlineData("/uploads/")]
     [InlineData("/uploads/../secret.jpg")]
+    [InlineData("http://localhost:51493/uploads/")]
+    [InlineData("http://localhost:51493/uploads/../secret.jpg")]
+    [InlineData("ftp://localhost/uploads/media/a.jpg")]
     public void Validator_RejectsNonUploadPhotoUrl(string invalidUrl)
     {
         var req = BuildValidRequest();
@@ -90,6 +96,24 @@ public class CheckInInspectionValidationTests
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("/uploads/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("/uploads/media/u3/20261219/a.png")]
+    [InlineData("http://localhost:51493/uploads/media/u3/20261219/a.png")]
+    [InlineData("https://gobox.example/uploads/media/u3/20261219/a.png")]
+    public void Validator_AcceptsRelativeAndAbsoluteUploadPhotoUrl(string validUrl)
+    {
+        var req = BuildValidRequest();
+        req.Inspection.Items =
+        [
+            new CheckInInspectionItemInput { ItemName = "Door and lock", Condition = "good", PhotoUrl = null },
+            new CheckInInspectionItemInput { ItemName = "Condition photo #1", Condition = "good", PhotoUrl = validUrl }
+        ];
+
+        var result = _validator.Validate(req);
+
+        Assert.True(result.IsValid);
     }
 
     [Fact]
@@ -142,6 +166,127 @@ public class CheckInInspectionValidationTests
         badPhotoReq.Inspection.Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good", PhotoUrl = "x" }];
         var badPhotoResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", badPhotoReq);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, badPhotoResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadMultipleThenConfirmCheckIn_WithReturnedAbsoluteUrl_Returns200()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        factory.Desk.Set(today, 10); // within operating hours
+
+        long reservationId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            var customerProfile = await db.CustomerProfiles.SingleAsync(c => c.UserId == 10);
+            customerProfile.IdentityNumber = "079200012345";
+
+            var now = factory.Desk.GetUtcNow();
+            var unit = await db.StorageUnits.SingleAsync(u => u.Id == 101);
+            unit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
+
+            var rsv = new Reservation
+            {
+                ReservationCode = "RSV-UPLOAD-308",
+                CustomerId = 10,
+                FacilityId = 1,
+                UnitTypeId = 1,
+                StartDate = today,
+                EndDate = today.AddMonths(1),
+                QuotedTotal = 2_000_000m,
+                Status = ReservationStatusConstants.Confirmed,
+                AssignedStaffId = 20,
+                CreatedAt = now.AddHours(-1),
+                UpdatedAt = now.AddHours(-1)
+            };
+            db.Reservations.Add(rsv);
+            await db.SaveChangesAsync();
+            reservationId = rsv.Id;
+
+            db.UnitAllocations.Add(new UnitAllocation
+            {
+                ReservationId = rsv.Id,
+                StorageUnitId = unit.Id,
+                AllocationKind = AllocationKindConstants.ReservationHold,
+                AllocationStartDate = today,
+                AllocationEndDate = today.AddMonths(1),
+                Status = AllocationStatusConstants.Active,
+                CreatedAt = now.AddHours(-1)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        using var client = factory.CreateClient();
+        var loginResp = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest
+        {
+            Email = "staff1@test.local",
+            Password = "Pass@123"
+        });
+        loginResp.EnsureSuccessStatusCode();
+        var token = (await loginResp.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(jsonOpts))!.Data!.AccessToken;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Minimal valid 1x1 PNG bytes
+        byte[] pngBytes = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=");
+
+        string? uploadedRelativePath = null;
+        try
+        {
+            using var form = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(pngBytes);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            form.Add(fileContent, "files", "handover.png");
+
+            var uploadResp = await client.PostAsync("/api/v1/media/upload-multiple", form);
+            uploadResp.EnsureSuccessStatusCode();
+            var uploaded = (await uploadResp.Content.ReadFromJsonAsync<ApiResponse<List<UploadMediaResponse>>>(jsonOpts))!.Data!;
+            var media = Assert.Single(uploaded);
+
+            Assert.StartsWith("http://", media.Url, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("/uploads/", media.Url, StringComparison.OrdinalIgnoreCase);
+            uploadedRelativePath = new Uri(media.Url).AbsolutePath.TrimStart('/');
+
+            // Submit check-in confirm using the EXACT absolute URL returned by /api/v1/media/upload-multiple
+            var confirmReq = new ConfirmCheckInRequest
+            {
+                ReservationId = reservationId,
+                IdentityVerification = new IdentityVerificationInput
+                {
+                    Method = "government_id",
+                    DocumentNumber = "079200012345",
+                    FullNameMatched = true
+                },
+                Inspection = new CheckInInspectionInput
+                {
+                    OverallCondition = "good",
+                    Summary = "Handover verified with uploaded photo",
+                    Items =
+                    [
+                        new CheckInInspectionItemInput { ItemName = "Cửa và khóa điện tử", Condition = "good", PhotoUrl = null },
+                        new CheckInInspectionItemInput { ItemName = "Ảnh hiện trạng #1", Condition = "good", PhotoUrl = media.Url }
+                    ]
+                }
+            };
+
+            var confirmResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", confirmReq);
+            Assert.Equal(HttpStatusCode.OK, confirmResp.StatusCode);
+            var confirmData = (await confirmResp.Content.ReadFromJsonAsync<ApiResponse<ConfirmCheckInResponse>>(jsonOpts))!.Data!;
+            Assert.Equal(RentalAgreementStatusConstants.Active, confirmData.AgreementStatus);
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(uploadedRelativePath))
+            {
+                var env = factory.Services.GetRequiredService<IWebHostEnvironment>();
+                var diskPath = Path.Combine(env.WebRootPath, uploadedRelativePath.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(diskPath)) File.Delete(diskPath);
+            }
+        }
     }
 
     [Fact]

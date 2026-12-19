@@ -20,6 +20,7 @@ import adminStaffAssignmentService from "../api/adminStaffAssignmentService";
 import AdminCreateUserForm from "../components/AdminCreateUserForm";
 import { USER_ROLES } from "../constants/roles";
 import PAGINATION from "../constants/pagination";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const initialFilters = {
   Search: "",
@@ -30,6 +31,7 @@ const initialFilters = {
 };
 
 export default function AdminUsers() {
+  const names = useStorageNames();
   const { t, label, roles, statuses, roleLabel, statusLabel, formatDate } = useAdminUserLabels();
   const [, setFilters] = useState(initialFilters);
   const rolePills = [["", label("Tất cả tài khoản", "All Accounts")], ...roles.slice().reverse()];
@@ -428,12 +430,12 @@ export default function AdminUsers() {
                                 readOnly
                                 value={
                                   user.assignedFacilityNames?.length
-                                    ? user.assignedFacilityNames.join(", ")
+                                    ? user.assignedFacilityNames.map(names.facility).join(", ")
                                     : facilities.find((f) => f.id === user.assignedFacilityIds?.[0])
-                                    ? `${facilities.find((f) => f.id === user.assignedFacilityIds?.[0]).code} — ${facilities.find((f) => f.id === user.assignedFacilityIds?.[0]).name}`
+                                    ? `${facilities.find((f) => f.id === user.assignedFacilityIds?.[0]).code} — ${names.facility(facilities.find((f) => f.id === user.assignedFacilityIds?.[0]).name)}`
                                     : "—"
                                 }
-                                title={user.assignedFacilityNames?.join(", ") || ""}
+                                title={user.assignedFacilityNames?.map(names.facility).join(", ") || ""}
                                 className="w-full max-w-[190px] text-xs bg-slate-50 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-slate-700 dark:text-zinc-200 truncate cursor-default select-none focus:outline-none"
                               />
                             ) : (

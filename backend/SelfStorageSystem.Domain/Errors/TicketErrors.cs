@@ -42,4 +42,10 @@ public static class TicketErrors
 
     public static readonly Error EmptyMessage =
         Error.Validation("Ticket.EmptyMessage", "Message body cannot be empty.");
+
+    public static readonly Error InvalidDescription =
+        Error.Validation("Ticket.InvalidDescription", "Ticket description must be between 10 and 1000 characters.");
+
+    public static readonly Error AgreementStatusInvalid =
+        Error.Validation("Ticket.AgreementStatusInvalid", "Support tickets can only be created for active, overdue, or move-out pending agreements.");
 }

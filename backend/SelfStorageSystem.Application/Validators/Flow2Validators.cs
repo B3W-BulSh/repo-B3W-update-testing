@@ -48,8 +48,17 @@ public sealed class ConfirmCheckInRequestValidator : AbstractValidator<ConfirmCh
         if (trimmed.Contains("..", StringComparison.Ordinal))
             return false;
 
-        return trimmed.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)
-               && trimmed.Length > "/uploads/".Length;
+        var path = Uri.TryCreate(trimmed, UriKind.Absolute, out var abs)
+                   && (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps)
+            ? abs.AbsolutePath
+            : trimmed;
+
+        if (path.Contains("..", StringComparison.Ordinal) ||
+            Uri.UnescapeDataString(path).Contains("..", StringComparison.Ordinal))
+            return false;
+
+        return path.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)
+               && path.Length > "/uploads/".Length;
     }
 
     public ConfirmCheckInRequestValidator()

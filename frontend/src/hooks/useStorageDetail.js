@@ -15,9 +15,12 @@ function toISODate(date) {
   return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
 }
 
-function formatDateCompact(date) {
+const WEEKDAYS_SHORT_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+function formatDateCompact(date, isVi = false) {
   const dayStr = String(date.getDate()).padStart(2, "0");
   const monthStr = String(date.getMonth() + 1).padStart(2, "0");
+  if (isVi) return `${WEEKDAYS_SHORT_VI[date.getDay()]}, ${dayStr}/${monthStr}/${date.getFullYear()}`;
   return `${WEEKDAYS_SHORT[date.getDay()]}, ${monthStr}/${dayStr}/${date.getFullYear()}`;
 }
 
@@ -153,8 +156,8 @@ export function useStorageDetail() {
 
   const moveInOptions = useMemo(
     () => [
-      { id: "today", label: `Today (${formatDateCompact(today)})` },
-      { id: "tomorrow", label: `Tomorrow (${formatDateCompact(tomorrow)})` },
+      { id: "today", label: `${isVi ? "Hôm nay" : "Today"} (${formatDateCompact(today, isVi)})` },
+      { id: "tomorrow", label: `${isVi ? "Ngày mai" : "Tomorrow"} (${formatDateCompact(tomorrow, isVi)})` },
       { id: "fri", label: formatDateCompact(friday, isVi) },
       { id: "custom", label: t("booking.custom_date", "Custom Date") },
     ],

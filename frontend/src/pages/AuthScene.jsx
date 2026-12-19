@@ -42,7 +42,7 @@ export default function AuthScene() {
   const navigate = useNavigate();
   const location = useLocation();
   const { googleLogin } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const isRegister = location.pathname.startsWith("/register");
 
@@ -161,10 +161,9 @@ export default function AuthScene() {
       window.google.accounts.id.prompt((notification) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
           setGoogleError(
-            t(
-              "auth.google_origin_warning",
-              `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console. Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
-            )
+            lang === "en"
+              ? `Google sign-in was blocked: the origin (${currentOrigin}) is not authorised in Google Cloud Console. Try ${altOrigin} or sign in with email and password below.`
+              : `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console. Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
           );
         }
       });

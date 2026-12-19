@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useModalDialog } from "../hooks/useModalDialog";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { daysBetween, moveOutAction, stages } from "../domain/usecases/managerMoveOut";
 import { models } from "./rentalModels";
 import { rentalModelCode } from "../domain/usecases/rentalModelCode";
@@ -148,6 +149,7 @@ function Progress({ item, info, t }) {
 }
 
 export default function AssignInspectionModal({ agreement:item, info, facilityId, onClose, onSuccess, t }) {
+  const names = useStorageNames();
   const ref = useRef(null);
   useModalDialog(ref);
   const [submitting,setSubmitting] = useState(false);
@@ -170,7 +172,7 @@ export default function AssignInspectionModal({ agreement:item, info, facilityId
       </div>
       <div className="fm-unit-summary">
         <img src={models[rentalModelCode(item)].image} alt=""/>
-        <div><h3>{item.unitCode || "—"} · {item.unitTypeName}</h3><p>{item.agreementNo}</p>
+        <div><h3>{item.unitCode || "—"} · {names.unitType(item.unitTypeName)}</h3><p>{item.agreementNo}</p>
           <strong data-stage={info.stage}>{t(...stages[info.stage])}</strong>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { ArrowRightLeft, CalendarCheck, ChartNoAxesCombined, CircleDollarSign, C
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import BrandLogo from "./BrandLogo";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const sections = [
   ["Tổng quan", "Overview", ["dashboard"]],
@@ -37,6 +38,7 @@ export function ManagerSections({ groups, active }) {
 }
 
 export function ManagerRail({ groups, active, close }) {
+  const names = useStorageNames();
   const { lang, t } = useLanguage();
   const { activeFacility } = useManagerFacility();
   const navigation = useSections(groups, active);
@@ -52,7 +54,7 @@ export function ManagerRail({ groups, active, close }) {
     <Link to="/manager/dashboard" onClick={close} className="fm-logo"><BrandLogo /></Link>
     <div className="fm-location">
       <Warehouse size={19} />
-      <div><small>{lang === "en" ? "Facility" : "Cơ sở quản lý"}</small><strong>{activeFacility?.name || "—"}</strong></div>
+      <div><small>{lang === "en" ? "Facility" : "Cơ sở quản lý"}</small><strong>{names.facility(activeFacility?.name) || "—"}</strong></div>
     </div>
     <nav aria-label="Management Navigation">
       {overview ? <>

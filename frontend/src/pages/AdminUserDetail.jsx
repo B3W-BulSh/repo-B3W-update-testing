@@ -1,4 +1,5 @@
 import { useAdminUserLabels } from "../hooks/useAdminUserLabels";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -23,6 +24,7 @@ import adminStaffAssignmentService from "../api/adminStaffAssignmentService";
 
 export default function AdminUserDetail() {
   const { t, label, roleLabel, statusLabel, formatDate: date } = useAdminUserLabels();
+  const names = useStorageNames();
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState("overview"); // "overview" | "logins"
   const [attempt, setAttempt] = useState(0);
@@ -88,7 +90,7 @@ export default function AdminUserDetail() {
     if (deletePending.current || savingStatus || savingRoles || savingAssignment) return;
     if (
       !window.confirm(
-        `${label("Gỡ phân công tại", "Remove facility assignment for")} ${assignment.facilityName || assignment.facilityCode || assignment.facilityId}?`
+        `${label("Gỡ phân công tại", "Remove facility assignment for")} ${names.facility(assignment.facilityName) || assignment.facilityCode || assignment.facilityId}?`
       )
     )
       return;
@@ -462,7 +464,7 @@ export default function AdminUserDetail() {
                       {employee.facilityAssignments.map((r) => (
                         <tr key={r.id}>
                           <td>
-                            <strong className="font-semibold text-slate-900 dark:text-zinc-100">{r.facilityName || r.facilityCode}</strong>
+                            <strong className="font-semibold text-slate-900 dark:text-zinc-100">{names.facility(r.facilityName) || r.facilityCode}</strong>
                           </td>
                           <td>
                             <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{r.facilityCode || `#${r.facilityId}`}</span>

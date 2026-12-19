@@ -18,6 +18,16 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
         _dbContext = dbContext;
     }
 
+    private static readonly HashSet<string> AllowedAgreementStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        RentalAgreementStatusConstants.Draft,
+        RentalAgreementStatusConstants.Active,
+        RentalAgreementStatusConstants.ExpiringSoon,
+        RentalAgreementStatusConstants.Overdue,
+        RentalAgreementStatusConstants.MoveOutScheduled,
+        RentalAgreementStatusConstants.CheckoutPending
+    };
+
     public async Task<SupportTicketSummaryDto> CreateTicketAsync(long customerId, CreateSupportTicketRequest request, CancellationToken cancellationToken = default)
     {
         var facilityExists = await _dbContext.Facilities.AnyAsync(f => f.Id == request.FacilityId, cancellationToken);
@@ -32,6 +42,9 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Id == request.AgreementId && a.CustomerId == customerId && a.FacilityId == request.FacilityId, cancellationToken)
                 ?? throw AppException.FromError(TicketErrors.AgreementNotFound);
+
+            if (!AllowedAgreementStatuses.Contains(agreement.Status))
+                throw AppException.FromError(TicketErrors.AgreementStatusInvalid);
 
             if (!effectiveStorageUnitId.HasValue)
             {
@@ -73,6 +86,10 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
         if (!TicketCategoryConstants.All.Contains(category))
             throw AppException.FromError(TicketErrors.InvalidCategory);
 
+        var description = (request.Description ?? string.Empty).Trim();
+        if (description.Length < 10 || description.Length > 1000)
+            throw AppException.FromError(TicketErrors.InvalidDescription);
+
         var priority = string.IsNullOrWhiteSpace(request.Priority)
             ? TicketPriorityConstants.Normal
             : request.Priority.ToLowerInvariant();
@@ -92,7 +109,7 @@ public class CustomerSupportTicketService : ICustomerSupportTicketService
             Category = category,
             Priority = priority,
             Subject = request.Subject,
-            Description = request.Description,
+            Description = description,
             Status = (category == TicketCategoryConstants.Maintenance || category == TicketCategoryConstants.Unit) 
                 ? TicketStatusConstants.PendingManagerReview 
                 : TicketStatusConstants.Open,

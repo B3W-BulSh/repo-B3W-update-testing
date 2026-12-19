@@ -2,6 +2,7 @@ import { useAuth } from "../context/AuthContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
+import { useStorageNames } from "./useStorageNames";
 
 /**
  * Hook thống nhất shell dữ liệu cho giao diện Quản trị (Admin & Manager).
@@ -10,6 +11,7 @@ import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, hasAnyRole } fro
  * - Cập nhật số lượng thông báo (badge) cho các mục cần duyệt.
  */
 export function useManagementShell() {
+  const names = useStorageNames();
   const { user, logout } = useAuth();
   const { activeFacility, loading: facilityLoading, pendingTransferCount, pendingTransfers } = useManagerFacility();
   const { t, lang } = useLanguage();
@@ -42,10 +44,10 @@ export function useManagementShell() {
   const activeHub = facilityLoading
     ? t("common.loading", "Loading facility...")
     : isAdmin || isOperations
-    ? "Central System"
+    ? label("Hệ thống trung tâm", "Central System")
     : activeFacility
-    ? `${activeFacility.code} — ${activeFacility.name}`
-    : "All Facilities";
+    ? `${activeFacility.code} — ${names.facility(activeFacility.name)}`
+    : label("Tất cả cơ sở", "All Facilities");
 
   const statusBanner = {
     label: isAdmin ? "Admin Governance" : isOperations ? "Business Operations" : "Manager Console",

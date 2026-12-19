@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import staffCheckInApi from "../services/api/staffCheckInApi";
 import MediaUpload from "./MediaUpload";
 import ProtectedImage from "./ProtectedImage";
@@ -71,6 +72,7 @@ const DEFAULT_CHECKLIST = [
 
 export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete, bare = false }) {
   const { t, lang } = useLanguage();
+  const names = useStorageNames();
   const L = (vi, en) => (lang === "en" ? en : vi);
   const CHECKLIST_LABEL_EN = { "Cửa và khóa điện tử": "Door and smart lock", "Vệ sinh và độ khô bên trong": "Clean and dry inside" };
   const checklistLabel = (name) => (lang === "en" ? CHECKLIST_LABEL_EN[name] || name : name);
@@ -464,7 +466,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               </h2>
               <span className="text-sm text-[#626f86]">
                 {checkInTarget.customerName} · {L("Ô", "Unit")} {checkInTarget.unitCode || L("chưa gán", "unassigned")}
-                {checkInTarget.unitTypeName ? ` (${checkInTarget.unitTypeName})` : ""}
+                {checkInTarget.unitTypeName ? ` (${names.unitType(checkInTarget.unitTypeName)})` : ""}
               </span>
             </div>
             <button
@@ -618,8 +620,16 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   disabled={!identityReady || submittingCheckIn}
                   onUploadingChange={setUploadingPhoto}
                   onUploaded={(uploaded) => {
-                    const url = uploaded?.url || (typeof uploaded === "string" ? uploaded : null);
-                    if (url) setHandoverPhotos((prev) => (prev.includes(url) ? prev : [...prev, url]));
+                    const rawUrl = uploaded?.url || (typeof uploaded === "string" ? uploaded : null);
+                    if (!rawUrl) return;
+                    let url = rawUrl;
+                    try {
+                      const parsed = new URL(rawUrl, window.location.origin);
+                      if (parsed.pathname.startsWith("/uploads/")) url = parsed.pathname;
+                    } catch {
+                      // Keep original URL if parsing fails
+                    }
+                    setHandoverPhotos((prev) => (prev.includes(url) ? prev : [...prev, url]));
                   }}
                 />
                 {handoverPhotos.length > 0 && (
@@ -684,7 +694,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       )}
 
       {/* Check-in Table (Manager-style single-line horizontal table) */}
-      {!qrData && displayedReservations.length === 0 && !loading && (
+      {displayedReservations.length === 0 && !loading && (
         <div className="mt-3 rounded-md border border-dashed border-[#d2cfc6] px-3 py-6 text-center text-xs text-[#655e54] dark:border-zinc-700 dark:text-zinc-400">
           {searched || query.trim() || statusFilter
             ? L("Không tìm thấy đơn nhận kho phù hợp.", "No matching check-in reservation found.")
@@ -692,7 +702,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {!qrData && displayedReservations.length > 0 && (
+      {displayedReservations.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
             <thead>
@@ -785,7 +795,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   )}
                 </div>
                 <p className="mt-1 text-xs text-[#655e54]">
-                  {detailTarget.customerName} · {L("Ô kho", "Unit")} <strong>{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({detailTarget.unitTypeName})
+                  {detailTarget.customerName} · {L("Ô kho", "Unit")} <strong>{detailTarget.assignedUnitCode || L("Chưa gán", "Unassigned")}</strong> ({names.unitType(detailTarget.unitTypeName)})
                 </p>
               </div>
               <button

@@ -24,7 +24,7 @@ function CompanyLocation({ label }) {
         target="_blank" rel="noopener noreferrer"
         title={label("Mở trong Google Maps", "Open in Google Maps")}>
         <MapPin size={18} aria-hidden="true" />
-        {label(COMPANY_ADDRESS, "299 Liên Phường, Phú Hữu Ward, District 9, Ho Chi Minh City")}
+        {label(COMPANY_ADDRESS, "299 Lien Phuong, Phu Huu Ward, District 9, Ho Chi Minh City")}
       </a>
       <iframe
         title={label("Bản đồ địa chỉ công ty GoBox", "GoBox company location")}

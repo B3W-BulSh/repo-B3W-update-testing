@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -17,6 +18,7 @@ import AuthorizedMembersPanel from "../components/AuthorizedMembersPanel";
 export default function CustomerAccessControl() {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
+  const names = useStorageNames();
   const isVi = lang === "vi";
   const label = (vi, en) => (isVi ? vi : en);
 
@@ -125,7 +127,7 @@ export default function CustomerAccessControl() {
       id: r.agreementId,
       unitCode: r.unitCode,
       title: `${label("Ô kho", "Unit")} ${r.unitCode}`,
-      description: r.facilityName || "",
+      description: names.facility(r.facilityName) || "",
       media: r.imageUrl || r.image || UNIT_PHOTOS[idx % UNIT_PHOTOS.length],
     }));
   }, [effectiveRentals, isVi]);
@@ -326,7 +328,7 @@ export default function CustomerAccessControl() {
                           {label("Ô kho", "Unit")} {activeUnitCode}
                         </div>
                         <div className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                          {currentUnit?.facilityName || label("Cơ sở lưu trữ", "Self Storage Facility")}
+                          {names.facility(currentUnit?.facilityName) || label("Cơ sở lưu trữ", "Self Storage Facility")}
                         </div>
                       </div>
                     </div>

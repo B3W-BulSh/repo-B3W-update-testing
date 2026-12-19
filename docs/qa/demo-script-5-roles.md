@@ -87,7 +87,7 @@ Tổng khoảng 20 phút. Mỗi phần chỉ dùng dữ liệu ghi ở dưới, 
 ### Flow 2 — DungShunNguyen (FM HCM → Staff HCM)
 
 1. FM: `/manager/reservations`, mở `RES-DEMO-001` (`Gobox1-A1`), đơn đã giao `staff.hcm`. Có thể trình bày đổi Staff, hoặc đổi sang ô trống cùng loại trên bản đồ.
-2. Staff: `/staff/dashboard`, mở việc nhận kho `RES-DEMO-001`, đối chiếu CCCD `079200000001`, tải ít nhất 1 ảnh hiện trạng ô kho (chuẩn bị sẵn tệp ảnh trên máy demo; nút **Hoàn tất bàn giao** chỉ mở sau khi đã có ảnh), rồi bấm **Hoàn tất bàn giao**. PIN 6 số được kích hoạt.
+2. Staff: `/staff/dashboard`, mở việc nhận kho `RES-DEMO-001`, bấm **Xác minh thủ công bằng giấy tờ gốc** rồi nhập CCCD `079200000001` (hoặc dùng mã Check-in của khách), tải ít nhất 1 ảnh hiện trạng ô kho (chuẩn bị sẵn tệp ảnh trên máy demo; nút **Hoàn tất bàn giao** chỉ mở sau khi đã có ảnh), rồi bấm **Hoàn tất bàn giao**. PIN 6 số được kích hoạt.
 3. Tuỳ chọn: chỉ ra đơn vừa đặt ở Flow 1 trong danh sách của FM.
 - **Điểm nhấn:** Staff chỉ thấy việc được giao; PIN chỉ có hiệu lực sau khi Staff xác nhận bàn giao.
 

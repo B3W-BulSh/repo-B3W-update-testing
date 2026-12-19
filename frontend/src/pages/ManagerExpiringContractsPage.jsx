@@ -3,6 +3,7 @@ import { useManagerText } from "../hooks/useManagerText";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, CheckCircle2, ChevronRight, Search } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import service from "../api/managerExpiringContractsService";
 import AssignInspectionModal from "../components/AssignInspectionModal";
@@ -35,6 +36,7 @@ export default function ManagerExpiringContractsPage() {
 
 function Cases({ facilityId,facilityLoading }) {
   const {lang,t:translate} = useLanguage();
+  const names = useStorageNames();
   const en = lang==="en";
   const t = useManagerText();
   const [items,setItems] = useState([]);
@@ -136,7 +138,7 @@ function Cases({ facilityId,facilityLoading }) {
         rows.map(({item,info})=>
           <button className="mo-row" key={item.id} aria-haspopup="dialog" onClick={()=>setSelected(item)}>
             <span className="mo-unit"><img src={models[rentalModelCode(item)].image} alt=""/>
-              <span><strong>{item.unitCode || "—"}</strong><small>{item.unitTypeName}</small></span>
+              <span><strong>{item.unitCode || "—"}</strong><small>{names.unitType(item.unitTypeName)}</small></span>
             </span>
             <span><strong>{item.customerName}</strong><small>{item.customerPhone}</small><small>{item.agreementNo}</small></span>
             <Deadline info={info} t={t}/>

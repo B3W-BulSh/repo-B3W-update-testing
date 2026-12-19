@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import signalRService from "../services/signalrService";
 import { useAuth } from "./AuthContext";
+import { notificationText } from "../domain/usecases/notificationText";
+import { ticketSubject } from "../domain/usecases/supportTicketText";
 
 // SignalRProvider sits outside LanguageProvider (App.jsx), so read the language LanguageProvider
 // writes to <html lang> at the time each event arrives.
 const pick = (vi, en) => (typeof document !== "undefined" && document.documentElement.lang === "en" ? en : vi);
+const lang = () => pick("vi", "en");
 const money = (amount) => pick(
   `${Number(amount || 0).toLocaleString("vi-VN")} đ`,
   `${Number(amount || 0).toLocaleString("en-US")} VND`
@@ -44,8 +47,8 @@ export function SignalRProvider({ children }) {
     const handleNotification = (data) => {
       setRecentEvent({ type: "notification", data, time: Date.now() });
       setLiveToast({
-        title: data?.title || pick("Thông báo mới", "New notification"),
-        message: data?.message || "",
+        title: notificationText(data?.title, lang()) || pick("Thông báo mới", "New notification"),
+        message: notificationText(data?.message, lang()),
         type: "info",
       });
     };
@@ -87,7 +90,7 @@ export function SignalRProvider({ children }) {
         setLiveToast({
           title: pick("Cập nhật Ticket", "Ticket updated"),
           message: data?.title
-            ? `Ticket #${data.ticketCode || data.id}: ${data.title}`
+            ? `Ticket #${data.ticketCode || data.id}: ${ticketSubject(data.title, lang())}`
             : pick("Một ticket vừa được cập nhật", "A ticket has just been updated"),
           type: "warning",
         });

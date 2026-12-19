@@ -5,6 +5,7 @@ import SupportTicketDetail from "../components/SupportTicketDetail";
 import { useSupport } from "../hooks/useSupport";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
+import { ticketSubject } from "../domain/usecases/supportTicketText";
 import SupportDropdown from "../components/SupportDropdown";
 import { SUPPORT_CATEGORIES } from "../data/supportCategories";
 import Header from "../components/Header";
@@ -12,8 +13,10 @@ import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import MediaUpload from "../components/MediaUpload";
 import { openProtectedFile } from "../components/ProtectedImage";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function CustomerSupport() {
+  const names = useStorageNames();
   const navigate = useNavigate();
   const location = useLocation();
   const sourceAgreement = location.state?.agreementId;
@@ -92,7 +95,7 @@ function CustomerSupport() {
             )}
             {facilityName && <div className="flex items-center gap-2 text-sm font-semibold text-stone-600">
               <span aria-hidden="true" className="material-symbols-outlined">support_agent</span>
-              {facilityName}
+              {names.facility(facilityName)}
             </div>}
           </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("support.title", "Support Tickets")}</h1>
@@ -151,7 +154,7 @@ function CustomerSupport() {
                     placeholder={rentalsLoading ? t("common.loading", "Loading...") : t("common.no_data", "No unit")}
                     options={activeRentals.map((unit) => ({
                       value: String(unit.agreementId),
-                      label: `${t("common.unit", "Unit")} ${unit.unitCode} · ${unit.facilityName}`,
+                      label: `${t("common.unit", "Unit")} ${unit.unitCode} · ${names.facility(unit.facilityName)}`,
                     }))}
                   />
                 </div>
@@ -309,7 +312,7 @@ function CustomerSupport() {
                           {translateStatus(ticket.status)}
                         </span>
                       </div>
-                      <p className="mt-1 truncate font-medium text-slate-800">{ticket.title}</p>
+                      <p className="mt-1 truncate font-medium text-slate-800">{ticketSubject(ticket.title, lang)}</p>
                       <div className="mt-0.5 text-xs text-stone-600">{formatDate(ticket.createdAt, { dateStyle: "medium", timeStyle: "short" })}</div>
                     </div>
 

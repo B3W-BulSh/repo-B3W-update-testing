@@ -480,8 +480,24 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
     public string TempDbName { get; private set; } = string.Empty;
     public string ConnectionString { get; private set; } = string.Empty;
 
-    private static readonly string MasterConnectionString =
-        "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True;";
+    internal static string BuildConnectionString(string database, bool multipleActiveResultSets = false)
+    {
+        var server = Environment.GetEnvironmentVariable("LIVESQL_SERVER");
+        if (string.IsNullOrWhiteSpace(server)) server = "localhost";
+        var user = Environment.GetEnvironmentVariable("LIVESQL_USER");
+        var password = Environment.GetEnvironmentVariable("LIVESQL_PASSWORD");
+        var hasUser = !string.IsNullOrWhiteSpace(user);
+        var hasPassword = !string.IsNullOrWhiteSpace(password);
+        if (hasUser != hasPassword)
+            throw new InvalidOperationException("Set both LIVESQL_USER and LIVESQL_PASSWORD, or leave both unset for Windows authentication.");
+        var auth = hasUser
+            ? $"User Id={user};Password={password};"
+            : "Trusted_Connection=True;";
+        var mars = multipleActiveResultSets ? "MultipleActiveResultSets=True;" : string.Empty;
+        return $"Server={server};Database={database};{auth}TrustServerCertificate=True;{mars}";
+    }
+
+    private static string MasterConnectionString => BuildConnectionString("master", multipleActiveResultSets: true);
 
     // Temp DB names are exactly a prefix + 32 hex chars. Only names of that shape are ever dropped.
     // New runs use GoBox_Test_ (same as scripts/test-core-demo.ps1, #191). The sweep also removes
@@ -502,7 +518,7 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
         await StaleSweep.Value;
 
         TempDbName = $"{TempDbPrefix}{Guid.NewGuid():N}";
-        ConnectionString = $"Server=localhost;Database={TempDbName};Trusted_Connection=True;TrustServerCertificate=True;";
+        ConnectionString = BuildConnectionString(TempDbName);
 
         var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "GoBox_SQLServer_CleanInstall.sql"));
         var migrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql"));

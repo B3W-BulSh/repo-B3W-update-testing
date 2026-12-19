@@ -3,6 +3,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ArrowRightLeft, Bell, CheckCircle2, ChevronRight, Map, Search, X, Warehouse } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useModalDialog } from "../hooks/useModalDialog";
 import ManagerPageHeader from "../components/ManagerPageHeader";
@@ -48,12 +49,13 @@ function Status({ status, t }) {
 }
 
 function Unit({ unit, code, type, caption, t }) {
+  const names = useStorageNames();
   const name = unit?.unitTypeName || type;
   const model = unit?.unitTypeCode || name ? models[rentalModelCode(unit || {unitTypeName:name,unitCode:code})] : null;
   return <span className="tr-unit">
     {caption && <small>{caption}</small>}
     {model ? <img key={model.image} src={model.image} alt="" loading="lazy"/> : <Warehouse size={32} aria-hidden/>}
-    <span><strong>{code || t("fm.action.unassigned_transferrequests")}</strong>{name && <small>{name}</small>}</span>
+    <span><strong>{code || t("fm.action.unassigned_transferrequests")}</strong>{name && <small>{names.unitType(name)}</small>}</span>
   </span>;
 }
 
@@ -70,6 +72,7 @@ function Journey({ item, units, target, detail, t }) {
 }
 
 function TransferDialog({ item, units, direction, facility, options, autoPick, draft, change, busy, decide, close, error, t }) {
+  const names = useStorageNames();
   const ref = useRef(null);
   useModalDialog(ref);
   const incoming = direction === "incoming";
@@ -116,12 +119,12 @@ function TransferDialog({ item, units, direction, facility, options, autoPick, d
       {incoming && hasTransferActions(item.status) && <p className="tr-info">{t("fm.action.the_sending_facility_reviews_this_request")}</p>}
       {editable && <fieldset disabled={busy}>
         <div className="tr-sub">
-          <label htmlFor="tr-unit">{t("fm.action.destination_unit")} · {item.requestedUnitTypeName}</label>
+          <label htmlFor="tr-unit">{t("fm.action.destination_unit")} · {names.unitType(item.requestedUnitTypeName)}</label>
           {direction === "local" && <Link to="/manager/units" target="_blank" rel="noopener"><Map size={15}/> {t("fm.action.view_map")}</Link>}
         </div>
         <select id="tr-unit" value={draft.targetUnitId || ""} onChange={e=>change(item.id,"targetUnitId",e.target.value)}>
           <option value="">{suggested}</option>
-          {options.map(u=><option key={u.id} value={u.id}>{u.unitCode} · {u.unitTypeName}</option>)}
+          {options.map(u=><option key={u.id} value={u.id}>{u.unitCode} · {names.unitType(u.unitTypeName)}</option>)}
         </select>
         <label>{t("fm.action.customer_feedback")}
           <textarea rows={2} value={draft.reviewNotes || ""} placeholder={t("fm.action.enter_feedback")}
