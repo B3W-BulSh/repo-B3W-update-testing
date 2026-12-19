@@ -56,6 +56,8 @@ import { TICKET_STATUS } from "../constants/ticketConstants";
 import { useSignalR } from "../context/SignalRContext";
 
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
+import { ticketSubject } from "../domain/usecases/supportTicketText";
 
 
 
@@ -98,6 +100,7 @@ function getTaskTypeLabel(type, isVi) {
 
 
 export default function StaffDashboard({ initialTab = "overview" }) {
+  const names = useStorageNames();
 
   const { user, logout } = useAuth();
 
@@ -515,14 +518,14 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
 
   function taskFacilityLabel(task) {
-    if (task.facilityName) return task.facilityName;
+    if (task.facilityName) return names.facility(task.facilityName);
     if (task.facilityId != null) {
       const id = String(task.facilityId);
       if (id === String(myFacilityInfo?.facilityId) && myFacilityInfo?.facilityName) {
-        return myFacilityInfo.facilityName;
+        return names.facility(myFacilityInfo.facilityName);
       }
       const facility = facilities.find(f => String(f.id) === id);
-      if (facility?.facilityName || facility?.name) return facility.facilityName || facility.name;
+      if (facility?.facilityName || facility?.name) return names.facility(facility.facilityName || facility.name);
     }
     return task.facilityCode || "—";
   }
@@ -555,7 +558,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
         facilityCode: `FAC-${fId}`,
 
-        facilityName: `Facility #${fId}`,
+        facilityName: `${lang === "en" ? "Facility" : "Cơ sở"} #${fId}`,
 
         address: "Ho Chi Minh City",
 
@@ -563,7 +566,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
 
     );
 
-  }, [myFacilityInfo, facilities, dedupedTasks, user, selectedFacilityId]);
+  }, [myFacilityInfo, facilities, dedupedTasks, user, selectedFacilityId, lang]);
 
 
 
@@ -767,7 +770,7 @@ export default function StaffDashboard({ initialTab = "overview" }) {
           <span className="text-xs font-semibold text-[#655e54] dark:text-zinc-400">{L("Cơ sở:", "Facility:")}</span>
           <div className="inline-flex items-center gap-2 rounded-md border border-[#d2cfc6] dark:border-zinc-700 bg-[#f7f5ef] dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-[#282828] dark:text-zinc-100">
             <span>
-              {staffFacility?.facilityCode || "—"} — {staffFacility?.facilityName || L("Chưa xác định cơ sở", "Facility not set")}
+              {staffFacility?.facilityCode || "—"} — {names.facility(staffFacility?.facilityName) || L("Chưa xác định cơ sở", "Facility not set")}
             </span>
             <span className="rounded bg-[#f1f0ea] dark:bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-[#4e493f] dark:text-zinc-300">
               {L("Đã phân công", "Assigned")}
@@ -1026,13 +1029,13 @@ export default function StaffDashboard({ initialTab = "overview" }) {
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-bold text-[#1c1b19]">#{tk.ticketNo}</span>
                                     <span className="rounded bg-[#f1f0ea] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase text-[#4e493f]">
-                                      {tk.category || "issue"}
+                                      {tk.category ? t(`support.cat_${tk.category}`, tk.category) : L("Sự cố", "Issue")}
                                     </span>
                                     <span className="text-[11px] font-semibold text-[#655e54]">
-                                      {tk.status}
+                                      {translateStatus(tk.status)}
                                     </span>
                                   </div>
-                                  <div className="font-semibold text-[#1c1b19]">{tk.subject}</div>
+                                  <div className="font-semibold text-[#1c1b19]">{ticketSubject(tk.subject, lang)}</div>
                                   <div className="text-[11px] text-[#4e493f]">
                                     {tk.unitCode ? `${L("Ô kho", "Unit")} ${tk.unitCode} • ` : ""}
                                     {tk.customerName || L("Khách hàng", "Customer")}

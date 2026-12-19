@@ -26,8 +26,10 @@ import {
   ChevronUp,
 } from "lucide-react";
 import ProtectedImage from "../components/ProtectedImage";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function Profile({ managerView = false }) {
+  const names = useStorageNames();
   const { user } = useAuth();
   const { lang, formatDate } = useLanguage();
   const isVi = lang === "vi";
@@ -167,7 +169,7 @@ export default function Profile({ managerView = false }) {
             {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
           </span>
           <span className="font-bold text-slate-900 mt-0.5 block truncate">
-            {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa được phân công" : "Not assigned")}
+            {names.facility(profile?.assignedFacilityName?.trim()) || (isVi ? "Chưa được phân công" : "Not assigned")}
           </span>
         </div>
 
@@ -344,7 +346,7 @@ export default function Profile({ managerView = false }) {
                     {isVi ? "Vai trò hệ thống" : "System Role"}
                   </span>
                   <span className="font-bold text-purple-900 mt-0.5 block">
-                    Super Admin / System Administrator
+                    {isVi ? "Quản trị hệ thống" : "System Administrator"}
                   </span>
                 </div>
 

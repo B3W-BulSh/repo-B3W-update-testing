@@ -81,6 +81,15 @@ export const DatePickerComponent: React.FC<DatePickerProps> = ({
 
       <ArkDatePicker.Root
         locale={lang === "vi" ? "vi-VN" : "en-US"}
+        translations={lang === "vi" ? {
+          trigger: (open) => (open ? "Đóng lịch" : "Mở lịch"),
+          nextTrigger: () => "Tiếp theo",
+          prevTrigger: () => "Trước",
+          clearTrigger: "Xóa ngày",
+          content: "Lịch",
+          monthSelect: "Chọn tháng",
+          yearSelect: "Chọn năm",
+        } : undefined}
         id={id}
         name={name}
         disabled={disabled}

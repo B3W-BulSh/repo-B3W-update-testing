@@ -1,5 +1,6 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
+import { useStorageNames } from "../hooks/useStorageNames";
 import { useEffect, useState } from "react";
 import { TableSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
@@ -7,7 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { X, ExternalLink, Clock, FileText, ShieldAlert, Phone } from "lucide-react";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
-import { formatStatusToEnglish, formatVnd } from "../lib/utils";
+import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
 
 function formatDate(value) {
@@ -46,6 +47,7 @@ function getStatusBadgeClass(status) {
 
 function ManagerAgreements() {
   const { t, formatCurrency, translateStatus } = useLanguage();
+  const names = useStorageNames();
   const { facilityId, loading: facilityLoading } = useManagerFacility();
   const [agreements, setAgreements] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -119,7 +121,7 @@ function ManagerAgreements() {
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") load(); }}
             onBlur={load}
-            placeholder="Search agreement # / customer..."
+            placeholder={t("manager.search_agreement_customer", "Tìm số hợp đồng / khách hàng...")}
             className="w-64 rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
           />
           <SelectDropdown
@@ -186,7 +188,7 @@ function ManagerAgreements() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium capitalize ${getStatusBadgeClass(agreement.status)}`}>
-                        {formatStatusToEnglish(agreement.status)}
+                        {translateStatus(agreement.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -225,7 +227,7 @@ function ManagerAgreements() {
                 </div>
                 {detail?.status && (
                   <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold capitalize ${getStatusBadgeClass(detail.status)}`}>
-                    {formatStatusToEnglish(detail.status)}
+                    {translateStatus(detail.status)}
                   </span>
                 )}
               </div>
@@ -281,8 +283,8 @@ function ManagerAgreements() {
                     <div className="mt-0.5 font-mono font-black text-slate-900 text-sm">
                       {detail.unitCode ? `Kho ${detail.unitCode}` : t("fm.unassigned")}
                     </div>
-                    <div className="text-[11px] text-slate-600">{detail.unitTypeName || t("fm.standard")}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{detail.facilityName || `${t("fm.branch")} #${detail.facilityId || ""}`}</div>
+                    <div className="text-[11px] text-slate-600">{names.unitType(detail.unitTypeName) || t("fm.standard")}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{names.facility(detail.facilityName) || `${t("fm.branch")} #${detail.facilityId || ""}`}</div>
                   </div>
 
                   <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5">
@@ -311,7 +313,7 @@ function ManagerAgreements() {
                           </span>
                           <span className="font-bold text-slate-900">
                             {formatVnd(invoice.paidAmount)} / {formatVnd(invoice.totalAmount)}
-                            <span className="ml-2 font-semibold capitalize text-[10px] text-slate-500">({formatStatusToEnglish(invoice.status)})</span>
+                            <span className="ml-2 font-semibold capitalize text-[10px] text-slate-500">({translateStatus(invoice.status)})</span>
                           </span>
                         </div>
                       ))

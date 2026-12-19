@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import adminFacilityService from "../api/adminFacilityService";
 import adminStaffAssignmentService from "../api/adminStaffAssignmentService";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const FACILITY_TIMEZONE = "Asia/Ho_Chi_Minh";
 
@@ -70,6 +71,7 @@ const formatLocalDate = (val, lang) => {
 };
 
 export default function AdminCrudPage() {
+  const storageNames = useStorageNames();
   const { t, lang } = useLanguage();
   const label = operationsLabel(lang);
   const names = facilityStatuses(label);
@@ -105,7 +107,7 @@ export default function AdminCrudPage() {
         status: nextStatus,
         reason: `Status switched to ${nextStatus}`,
       });
-      setNotice(label(`Đã đổi trạng thái “${facility.name}” thành ${statusName(nextStatus)}.`, `Facility "${facility.name}" is now ${nextStatus.toUpperCase()}.`));
+      setNotice(label(`Đã đổi trạng thái “${facility.name}” thành ${statusName(nextStatus)}.`, `Facility "${storageNames.facility(facility.name)}" is now ${nextStatus.toUpperCase()}.`));
       loadData();
       if (selectedFacilityId === facility.id) {
         fetchFacilityDetail(facility.id);
@@ -349,7 +351,7 @@ export default function AdminCrudPage() {
         status: targetStatus,
         reason: statusReason.trim() || undefined,
       });
-      setNotice(label(`Đã đổi trạng thái “${statusModalFacility.name}” thành ${statusName(targetStatus)}.`, `Status of "${statusModalFacility.name}" updated to ${targetStatus.toUpperCase()}.`));
+      setNotice(label(`Đã đổi trạng thái “${statusModalFacility.name}” thành ${statusName(targetStatus)}.`, `Status of "${storageNames.facility(statusModalFacility.name)}" updated to ${targetStatus.toUpperCase()}.`));
       setStatusModalFacility(null);
       loadData();
       if (selectedFacilityId === statusModalFacility.id && updated) {
@@ -446,7 +448,7 @@ export default function AdminCrudPage() {
               <h2>{editingFacility ? label("Chỉnh sửa cơ sở", "Edit Facility") : label("Thêm cơ sở mới", "Add New Facility")}</h2>
               <p className="reference-muted">
                 {editingFacility
-                  ? label(`Cập nhật thông tin và thiết lập vận hành cho ${editingFacility.name}.`, `Update configuration and operational parameters for ${editingFacility.name}.`)
+                  ? label(`Cập nhật thông tin và thiết lập vận hành cho ${editingFacility.name}.`, `Update configuration and operational parameters for ${storageNames.facility(editingFacility.name)}.`)
                   : label("Thêm một cơ sở kho vào hệ thống.", "Register a new self-storage branch location into the network.")}
               </p>
             </div>
@@ -799,7 +801,7 @@ export default function AdminCrudPage() {
                             <Building2 size={18} strokeWidth={1.5} />
                           </span>
                           <div>
-                            <strong>{facility.name}</strong>
+                            <strong>{storageNames.facility(facility.name)}</strong>
                           </div>
                         </div>
                       </td>
@@ -929,7 +931,7 @@ export default function AdminCrudPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold text-[#14121b]">
-                      {facilityDetail?.name || label("Chi tiết cơ sở", "Facility Details")}
+                      {storageNames.facility(facilityDetail?.name) || label("Chi tiết cơ sở", "Facility Details")}
                     </h2>
                     {facilityDetail?.code && (
                       <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
@@ -1212,7 +1214,7 @@ export default function AdminCrudPage() {
                 <div>
                   <h3 className="text-base font-bold text-[#14121b]">{label("Cập nhật trạng thái hoạt động", "Update Operational Status")}</h3>
                   <p className="text-xs text-[#767679]">
-                    {statusModalFacility.name} ({statusModalFacility.code})
+                    {storageNames.facility(statusModalFacility.name)} ({statusModalFacility.code})
                   </p>
                 </div>
               </div>

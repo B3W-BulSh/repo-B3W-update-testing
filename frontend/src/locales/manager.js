@@ -1093,9 +1093,11 @@ export const managerEn = {
 // Translate only standard catalog names. Preserve facility-specific names verbatim.
 export function managerUnitType(name, lang) {
   if (!name || lang !== "en") return name;
-  const sizes = { "Nhỏ": "Small", "Vừa": "Medium", "Lớn": "Large" };
+  const sizes = { "nhỏ": "Compact", "vừa": "Medium", "lớn": "Large" };
+  const modes = { "kho thường": "Standard", "kho đông lạnh": "Freezer", "kho lạnh": "Chilled" };
   const match = /^(Kho thường|Kho đông lạnh|Kho lạnh)(?: (Nhỏ|Vừa|Lớn))?$/i.exec(name);
   if (!match) return name;
-  const size = Object.keys(sizes).find(key => key.toLowerCase() === match[2]?.toLowerCase());
-  return [sizes[size], match[1].toLowerCase() === "kho thường" ? "Standard" : "Cold storage"].filter(Boolean).join(" · ");
+  const mode = modes[match[1].toLowerCase()];
+  const size = sizes[match[2]?.toLowerCase()];
+  return size ? `${size} ${mode} Unit` : `${mode} Storage`;
 }

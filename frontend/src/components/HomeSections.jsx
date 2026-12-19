@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import personalStorage from "../assets/home-banners/personal-warehouse-v2.webp";
 import businessStorage from "../assets/home-banners/business-warehouse-v2.webp";
 import movingStorage from "../assets/home-banners/moving-warehouse-v2.webp";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 // Presentational sections of the home page. `label(vi, en)` picks the language.
 
@@ -131,6 +132,7 @@ const facilityAmenities = {
 };
 
 export function HomeFacilities({ label, facilities, formatCurrency, selection, onSelect, locationPage = false }) {
+  const names = useStorageNames();
   const { city, selectedId } = selection;
   const [satellite, setSatellite] = useState(true);
   const [zoom, setZoom] = useState(15);
@@ -178,8 +180,8 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
               const card = (              <button type="button" className="g5-network-location" aria-pressed={selected?.id === f.id} onClick={() => onSelect({ city, selectedId: f.id })}>
                 <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
                 <span>
-                  <span className="g5-network-name">{f.name}</span>
-                  <span className="g5-network-address">{[f.address, f.city].filter(Boolean).join(", ")}</span>
+                  <span className="g5-network-name">{names.facility(f.name)}</span>
+                  <span className="g5-network-address">{names.address(f.address, f.city)}</span>
                   <span className="g5-network-meta">
                     <span>{f.availableCount > 0 ? label(`Còn ${f.availableCount} ô trống`, `${f.availableCount} units available`) : label("Hiện đã hết chỗ", "Currently full")}</span>
                     {f.fromValue != null && <span>{label("Từ", "From")} {formatCurrency(f.fromValue)}/{label("tháng", "month")}</span>}
@@ -196,7 +198,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
           </div>
           {!locationPage && amenities.length > 0 && <div className="g5-network-amenities" aria-live="polite">
             <h3>{label("Tiện ích tại cơ sở", "On-site amenities")}</h3>
-            <p>{selected.name}</p>
+            <p>{names.facility(selected.name)}</p>
             <ul>
               {amenities.map(([vi, en]) => <li key={vi}>
                 <span className="g5-network-check" aria-hidden="true">✓</span>
@@ -207,7 +209,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
         </div>
         {selected && <div id={locationPage ? "locations-selected-map" : undefined} className="g5-network-map">
           <div className="g5-network-toolbar">
-            <h3>{selected.name}</h3>
+            <h3>{names.facility(selected.name)}</h3>
             {mapSrc && <div className="g5-network-controls">
               <button type="button" aria-pressed={satellite} onClick={() => setSatellite(!satellite)}>{label("Vệ tinh", "Satellite")}</button>
               <button type="button" aria-label={label("Thu nhỏ", "Zoom out")} disabled={zoom <= 1} onClick={() => setZoom(zoom - 1)}>−</button>
@@ -215,11 +217,11 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
               <button type="button" aria-label={label("Phóng to", "Zoom in")} disabled={zoom >= 20} onClick={() => setZoom(zoom + 1)}>+</button>
             </div>}
           </div>
-          {mapSrc ? <iframe title={`${label("Bản đồ", "Map")}: ${selected.name}`} src={mapSrc} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> :
+          {mapSrc ? <iframe title={`${label("Bản đồ", "Map")}: ${names.facility(selected.name)}`} src={mapSrc} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> :
             <div className="g5-network-map-empty">
               <span className="material-symbols-outlined" aria-hidden="true">travel_explore</span>
-              <h4>{selected.name}</h4>
-              <p>{[selected.address, selected.city].filter(Boolean).join(", ")}</p>
+              <h4>{names.facility(selected.name)}</h4>
+              <p>{names.address(selected.address, selected.city)}</p>
               <p>{label("Xem vị trí và đường đi trên Google Maps.", "View this location and get directions on Google Maps.")}</p>
             </div>}
           <Link className="g5-network-directions" to={`/storage?facilityId=${selected.id}`}>
@@ -236,6 +238,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
 }
 
 export function HomeFaq({ label, facilities, onSelectFacility }) {
+  const names = useStorageNames();
   const items = [
     [label("GoBox cung cấp những dịch vụ lưu trữ nào?", "What storage services does GoBox offer?"),
       <p>{label("GoBox cung cấp dịch vụ thuê ô kho tự quản với nhiều diện tích và loại kho phù hợp cho đồ dùng cá nhân, nội thất, hồ sơ và hàng hóa kinh doanh. Bạn có thể xem kho còn trống, chọn cơ sở và thời gian thuê, đặt kho, thanh toán và theo dõi hợp đồng trực tuyến. Các lựa chọn bảo quản được hiển thị theo loại kho đang có tại từng cơ sở.", "GoBox offers self-storage units in different sizes and types for personal belongings, furniture, documents and business inventory. Browse availability, choose a location and rental period, book, pay and manage your contract online. Preservation options depend on the unit types available at each facility.")}</p>],
@@ -245,7 +248,7 @@ export function HomeFaq({ label, facilities, onSelectFacility }) {
         <div className="g5-faq-locations">
           {facilities.map((facility) => <a key={facility.id} href="#locations" onClick={() => onSelectFacility(facility.id)}>
             <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
-            <span>{facility.name}<small>{[facility.address, facility.city].filter(Boolean).join(", ")}</small></span>
+            <span>{names.facility(facility.name)}<small>{names.address(facility.address, facility.city)}</small></span>
           </a>)}
         </div>
         <p>{label("Sau khi hoàn tất thanh toán và thủ tục nhận kho tại cơ sở, bạn sử dụng mã PIN cá nhân trong mục Mã PIN mở kho để truy cập ô kho theo quyền truy cập và thời hạn hợp đồng của mình.", "After payment and check-in at the facility, use your personal PIN from the PIN Code page to access your unit according to your access permissions and contract period.")}</p>

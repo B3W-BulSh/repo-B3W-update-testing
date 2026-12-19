@@ -4,6 +4,7 @@ import ManagerUnitDialog from "../components/ManagerUnitDialog";
 import { useLanguage } from "../context/LanguageContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { loadFacilityUnits } from "../api/loadFacilityUnits";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const STATUS_VI_MAP = {
   available: "Khả dụng",
@@ -26,12 +27,13 @@ const STATUS_EN_MAP = {
 };
 
 export default function ManagerUnits() {
+  const names = useStorageNames();
   const { facilityId, activeFacility, loading, error } = useManagerFacility();
   const { lang } = useLanguage();
   if (loading) return <p role="status">{lang === "vi" ? "Đang tải cơ sở…" : "Loading facility…"}</p>;
   if (!facilityId)
     return <p role="alert">{error || (lang === "vi" ? "Chưa có cơ sở." : "No facility assigned.")}</p>;
-  return <FacilityMap key={facilityId} facilityId={facilityId} facility={activeFacility?.name} lang={lang} />;
+  return <FacilityMap key={facilityId} facilityId={facilityId} facility={names.facility(activeFacility?.name)} lang={lang} />;
 }
 
 function FacilityMap({ facilityId, facility, lang }) {

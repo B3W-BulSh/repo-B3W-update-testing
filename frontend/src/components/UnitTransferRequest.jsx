@@ -5,7 +5,8 @@ import rentalService from "../api/customerRentalService";
 import facilityService from "../api/facilityService";
 import SupportDropdown from "./SupportDropdown";
 import { useLanguage } from "../context/LanguageContext";
-import { TRANSFER_PAID_STATUSES, TRANSFER_CLOSED_STATUSES, transferQrUrl } from "../domain/usecases/transferPayment";
+import { TRANSFER_PAID_STATUSES, TRANSFER_CLOSED_STATUSES, transferBlockReason, transferQrUrl } from "../domain/usecases/transferPayment";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function localDate() {
   const date = new Date();
@@ -35,6 +36,9 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
   const resolvedAgreementId = agreementId || unitId;
   const { t, translateStatus, lang } = useLanguage();
   const isVi = lang === "vi";
+  const names = useStorageNames();
+  const perMonth = isVi ? "đ/tháng" : "VND/month";
+  const currency = isVi ? "đ" : "VND";
   const [open, setOpen] = useState(embedded);
   const [facilities, setFacilities] = useState([]);
   const [facilitiesLoading, setFacilitiesLoading] = useState(false);
@@ -87,7 +91,7 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
         const cat = resolveUnitCategory(u);
         if (cat && !seen.has(cat)) {
           seen.add(cat);
-          list.push({ value: cat, label: cat });
+          list.push({ value: cat, label: names.unitType(cat) });
         }
       });
     }
@@ -98,13 +102,13 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
         const cat = resolveUnitCategory(t);
         if (cat && !seen.has(cat)) {
           seen.add(cat);
-          list.push({ value: cat, label: cat });
+          list.push({ value: cat, label: names.unitType(cat) });
         }
       });
     }
 
     return list;
-  }, [facilityUnits, unitTypes]);
+  }, [facilityUnits, unitTypes, names]);
 
   // Real dimensions & sizes for the selected category in this facility
   const sizeOptions = useMemo(() => {
@@ -541,7 +545,7 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
           {targetFacilityObj && (
             <div>
               <span className="block text-[11px] text-slate-500">{t("common.facility", "Cơ sở mới")}:</span>
-              <span className="font-semibold text-slate-800 dark:text-zinc-200">{targetFacilityObj.name}</span>
+              <span className="font-semibold text-slate-800 dark:text-zinc-200">{names.facility(targetFacilityObj.name)}</span>
             </div>
           )}
         </div>
@@ -626,19 +630,19 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
                   {result.diffRentAmount > 0 && (
                     <div className="flex justify-between">
                       <span>{t("transfer.diff_rent", "Tiền thuê chênh lệch:")}</span>
-                      <span>+{Number(result.diffRentAmount).toLocaleString()} đ</span>
+                      <span>+{Number(result.diffRentAmount).toLocaleString()} {currency}</span>
                     </div>
                   )}
                   {result.diffDepositAmount > 0 && (
                     <div className="flex justify-between">
                       <span>{t("transfer.diff_deposit", "Tiền cọc chênh lệch:")}</span>
-                      <span>+{Number(result.diffDepositAmount).toLocaleString()} đ</span>
+                      <span>+{Number(result.diffDepositAmount).toLocaleString()} {currency}</span>
                     </div>
                   )}
                   {result.cleaningFee > 0 && (
                     <div className="flex justify-between">
                       <span>{t("transfer.cleaning_fee", "Phí dọn dẹp vệ sinh kho cũ:")}</span>
-                      <span>+{Number(result.cleaningFee).toLocaleString()} đ</span>
+                      <span>+{Number(result.cleaningFee).toLocaleString()} {currency}</span>
                     </div>
                   )}
                 </div>
@@ -724,7 +728,7 @@ return (
         {preview && !preview.canTransfer && (
           <div role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
             <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">warning</span>
-            <span>{preview.disabledReason || t("transfer.max_transfers_reached", "Hợp đồng đã đạt giới hạn tối đa 2 lần chuyển kho.")}</span>
+            <span>{transferBlockReason(preview.disabledReason, lang) || t("transfer.max_transfers_reached", "Hợp đồng đã đạt giới hạn tối đa 2 lần chuyển kho.")}</span>
           </div>
         )}
 
@@ -777,7 +781,7 @@ return (
               placeholder={facilitiesLoading ? t("common.loading", "Loading...") : t("transfer.target_facility", "Target Facility")}
               options={otherFacilities.map((f) => ({
                 value: String(f.id),
-                label: `${f.name} (${f.city || f.address || "Branch"})`,
+                label: `${names.facility(f.name)} (${names.place(f.city || f.address) || t("common.facility", "Branch")})`,
               }))}
             />
           </div>
@@ -788,7 +792,7 @@ return (
               {t("common.facility", "Facility")}:
             </span>
             <span className="font-bold text-slate-800 dark:text-zinc-100">
-              {currentFacilityName || facilities.find((f) => String(f.id) === String(facilityId))?.name || t("common.facility", "Current")}
+              {names.facility(currentFacilityName || facilities.find((f) => String(f.id) === String(facilityId))?.name) || t("common.facility", "Current")}
             </span>
           </div>
         )}
@@ -828,7 +832,7 @@ return (
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-blue-600 text-[18px]">verified</span>
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-zinc-100">{selectedUnitType.name}</p>
+                  <p className="font-bold text-slate-900 dark:text-zinc-100">{names.unitType(selectedUnitType.name)}</p>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                     {selectedUnitType.lengthM}m × {selectedUnitType.widthM}m × {selectedUnitType.heightM}m
                     {selectedUnitType.areaM2 ? ` • ${selectedUnitType.areaM2} m²` : ""}
@@ -889,11 +893,11 @@ return (
             <div className="grid grid-cols-2 gap-2 pt-1 border-t border-blue-100 dark:border-blue-900/40 text-slate-600 dark:text-zinc-400">
               <div>
                 <span className="block text-[10px] text-slate-500">{t("transfer.current_rate", "Giá thuê hiện tại:")}</span>
-                <span className="font-semibold text-slate-800 dark:text-zinc-200">{Number(preview.currentMonthlyRate || 0).toLocaleString()} đ/tháng</span>
+                <span className="font-semibold text-slate-800 dark:text-zinc-200">{Number(preview.currentMonthlyRate || 0).toLocaleString()} {perMonth}</span>
               </div>
               <div>
                 <span className="block text-[10px] text-slate-500">{t("transfer.target_rate", "Giá thuê kho mới:")}</span>
-                <span className="font-bold text-blue-600 dark:text-blue-400">{Number(preview.targetMonthlyRate || 0).toLocaleString()} đ/tháng</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">{Number(preview.targetMonthlyRate || 0).toLocaleString()} {perMonth}</span>
               </div>
             </div>
 
@@ -901,25 +905,25 @@ return (
               {preview.diffRentAmount > 0 && (
                 <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                   <span>{t("transfer.diff_rent", "Chênh lệch tiền thuê:")}</span>
-                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.diffRentAmount).toLocaleString()} đ</span>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.diffRentAmount).toLocaleString()} {currency}</span>
                 </div>
               )}
               {preview.diffDepositAmount > 0 && (
                 <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                   <span>{t("transfer.diff_deposit", "Chênh lệch tiền cọc:")}</span>
-                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.diffDepositAmount).toLocaleString()} đ</span>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.diffDepositAmount).toLocaleString()} {currency}</span>
                 </div>
               )}
               {preview.cleaningFee > 0 && (
                 <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                   <span>{t("transfer.cleaning_fee", "Phí dọn dẹp kho cũ (chuyển cơ sở):")}</span>
-                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.cleaningFee).toLocaleString()} đ</span>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.cleaningFee).toLocaleString()} {currency}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-zinc-100 pt-1.5 border-t border-blue-200 dark:border-blue-900">
                 <span>{t("transfer.total_payment", "Tổng thanh toán bổ sung:")}</span>
                 <span className={preview.totalRequiredPayment > 0 ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-emerald-700 dark:text-emerald-400"}>
-                  {preview.totalRequiredPayment > 0 ? `${Number(preview.totalRequiredPayment).toLocaleString()} đ` : t("transfer.free_transfer", "0 đ (Miễn phí)")}
+                  {preview.totalRequiredPayment > 0 ? `${Number(preview.totalRequiredPayment).toLocaleString()} ${currency}` : t("transfer.free_transfer", "0 đ (Miễn phí)")}
                 </span>
               </div>
             </div>
@@ -946,7 +950,7 @@ return (
           />
         </label>
 
-        {error && <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 p-2 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/50">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 p-2 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/50">{transferBlockReason(error, lang)}</p>}
 
         <button
           type="submit"

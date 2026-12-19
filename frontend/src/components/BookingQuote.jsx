@@ -6,6 +6,7 @@ import { GoodsSummary } from "./BookingGoods";
 import { EARLY_MOVE_OUT_NOTICE } from "../domain/usecases/earlyMoveOut";
 import { QrCode, ShieldCheck, Tag } from "lucide-react";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 function Card({ title, children }) {
   return (
@@ -29,6 +30,7 @@ export default function BookingQuote({
   initialVoucherError = "",
   onChangePromotion,
 }) {
+  const names = useStorageNames();
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isEn = lang === "en";
   const planName = draft.insurancePlan === "PREMIUM" ? (isEn?"Premium":"Cao cấp") : draft.insurancePlan === "ADVANCED" ? (isEn?"Advanced":"Nâng cao") : (isEn?"Basic":"Cơ bản");
@@ -88,10 +90,10 @@ export default function BookingQuote({
     <div className="booking-review" ref={review}>
         {stage === "details" && <section className="pc-manifest">
           <div className="pc-storage-review">
-            <h2 tabIndex={-1}>{facility?.name}</h2>
+            <h2 tabIndex={-1}>{names.facility(facility?.name)}</h2>
             <dl className="pc-facts">
               <div><dt>{isEn ? "Unit type" : "Loại kho"}</dt><dd>{size?.name ? tx(size.name) : null}</dd></div>
-              <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{[facility?.address, facility?.city].filter(Boolean).join(", ")}</dd></div>
+              <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{names.address(facility?.address, facility?.city)}</dd></div>
               <div><dt>{isEn ? "Specifications" : "Quy cách"}</dt><dd><span className="pc-tag">{tx(draft.storageMode === "frozen" ? "Kho đông lạnh" : "Kho thường")}</span> {size?.dimensions} {size?.area != null && ` · ${size.area}\u00a0m²`}</dd></div>
               <div><dt>{isEn ? "Rental period" : "Thời gian thuê"}</dt><dd>{draft.date?.toLocaleDateString(isEn ? "en-US" : "vi-VN")}{draft.arrivalTime ? ` (${draft.arrivalTime})` : ""} · {tx(draft.duration)}</dd></div>
               <div><dt>{isEn ? "Declared value" : "Giá trị hàng"}</dt><dd>{localizedMoney(Number(draft.declaredValue))}</dd></div>
@@ -114,7 +116,7 @@ export default function BookingQuote({
               <div><dt>{isEn ? "Phone" : "Số điện thoại"}</dt><dd>{draft.contact.phoneNumber}</dd></div>
               <div><dt>Email</dt><dd>{draft.contact.email}</dd></div>
               <div><dt>{isEn ? "ID / Passport" : "CCCD / Hộ chiếu"}</dt><dd>{draft.contact.identityNumber}</dd></div>
-              <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{draft.contact.address}</dd></div>
+              <div><dt>{isEn ? "Address" : "Địa chỉ"}</dt><dd>{names.place(draft.contact.address)}</dd></div>
             </dl>
           </div>
           <div className="pc-manifest-actions">

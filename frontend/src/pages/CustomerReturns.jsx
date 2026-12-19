@@ -7,8 +7,10 @@ import PendingRefundBankInfo from "../components/PendingRefundBankInfo";
 import "../styles/customer-portal.css";
 import "../styles/customer-warehouse-dashboard.css";
 import "../styles/customer-returns.css";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 export default function CustomerReturns({ onChange }) {
+  const names = useStorageNames();
   const { lang, formatCurrency } = useLanguage();
   const text = (vi, en) => lang === "vi" ? vi : en;
   const { rentals, refunds, returning, caseCount, rentalError, refundError, refresh } = useCustomerActivity();
@@ -39,7 +41,7 @@ export default function CustomerReturns({ onChange }) {
             {items.map(r => <li key={r.refundId}>
               <div>
                 <strong>{r.unitCode || r.agreementNo || "#" + r.refundId}</strong>
-                <p>{r.facilityName}</p>
+                <p>{names.facility(r.facilityName)}</p>
               </div>
               <strong>{formatCurrency(r.amount)}</strong>
             </li>)}
@@ -47,7 +49,7 @@ export default function CustomerReturns({ onChange }) {
         </section>
       ))}
       {rows.map(r => <article key={r.agreementId} className="space-y-2 rounded-lg border p-4">
-        <h2 className="font-semibold">{r.unitCode || r.agreementNo} · {r.facilityName}</h2>
+        <h2 className="font-semibold">{r.unitCode || r.agreementNo} · {names.facility(r.facilityName)}</h2>
         {r.penaltyAmount > 0 ? <>
           <p>{text("Phí bồi thường còn phải thanh toán", "Outstanding damage charge")} · {formatCurrency(r.penaltyAmount)}</p>
           {r.penaltyDueDate && <p>{text("Hạn thanh toán", "Pay by")} · {r.penaltyDueDate.split("-").reverse().join("/")}</p>}
@@ -68,7 +70,7 @@ export default function CustomerReturns({ onChange }) {
       {caseCount === 0 && <p>{text("Bạn chưa có hồ sơ trả kho hoặc hoàn cọc đang xử lý.", "You have no open move-out or refund cases.")}</p>}
       {history.length > 0 && <details className="rounded-lg border p-4">
         <summary className="cursor-pointer font-semibold">{text("Hợp đồng đã kết thúc", "Ended agreements")} ({history.length})</summary>
-        <ul className="mt-3 space-y-2">{history.map(r => <li key={r.agreementId}>{r.unitCode || r.agreementNo} · {r.facilityName}</li>)}</ul>
+        <ul className="mt-3 space-y-2">{history.map(r => <li key={r.agreementId}>{r.unitCode || r.agreementNo} · {names.facility(r.facilityName)}</li>)}</ul>
       </details>}
     </div>
   </div>;

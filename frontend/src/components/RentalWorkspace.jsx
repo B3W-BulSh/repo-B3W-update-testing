@@ -10,6 +10,7 @@ import UnitInformation from "./UnitInformation";
 import CheckInPass from "./CheckInPass";
 import RentalMapPanel from "./RentalMapPanel";
 import "../styles/rental-workspace.css";
+import { useStorageNames } from "../hooks/useStorageNames";
 
 const rentAmount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
@@ -48,6 +49,7 @@ const visibleRows = 4;
 const branch = u => u.facilityId || u.facilityName;
 
 export default function RentalWorkspace({ units, unit, select, text, onAction, onRefresh, onMap, onRenew, onHandover, onContract }) {
+  const names = useStorageNames();
   const { lang, formatDate } = useLanguage();
   const navigate = useNavigate();
   const [overlay, setOverlay] = useState(null);
@@ -59,7 +61,7 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
     select(id);
   }
   const rental = unit.rawRental;
-  const sites = [...new Map(units.map(u => [branch(u),u.facilityName]))];
+  const sites = [...new Map(units.map(u => [branch(u),names.facility(u.facilityName)]))];
   const rows = units.filter(u => branch(u) === branch(unit));
   const panelId = useId();
   const tableRef = useRef(null);
@@ -132,7 +134,7 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
       <div className="mu-left">
         <div className="mu-table" ref={tableRef} style={{ "--visible-rows": visibleRows }}
           data-lenis-prevent={rows.length > visibleRows ? "" : undefined}>
-          <table aria-label={unit.facilityName}>
+          <table aria-label={names.facility(unit.facilityName)}>
             <thead><tr><th>{text("Ô kho","Unit")}</th><th>{text("Ngày hết hạn","Rental ends")}</th>
               <th>{text("Trạng thái","Status")}</th><th>{text("Giá Thuê","Monthly rent")}</th><th>{text("Loại kho","Type")}</th><th>{text("Diện tích","Area")}</th><th/></tr></thead>
             <tbody>{rows.map(row => {
@@ -157,8 +159,8 @@ export default function RentalWorkspace({ units, unit, select, text, onAction, o
             </tbody>
           </table>
         </div>
-        <small className="mu-signature" lang="en">
-          © <span>GoBox.</span> All rights reserved.
+        <small className="mu-signature">
+          © <span>GoBox.</span> {text("Bảo lưu mọi quyền.", "All rights reserved.")}
         </small>
       </div>
       <RentalMapPanel key={branch(unit)} {...{lang, text, unit, highlightModel}} select={pickUnit}
