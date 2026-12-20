@@ -817,7 +817,7 @@ public class CustomerReservationAndPaymentTests
             FacilityId = facilityId,
             UnitTypeId = unitTypeId,
             StorageUnitId = null,
-            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            StartDate = PolicyVersionHelper.GetBusinessToday().AddDays(1),
             DurationMonths = 3,
             PromotionCode = null
         };

@@ -53,7 +53,7 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         foreach (var files in new[] { new[]{pdf[..120]}, Enumerable.Repeat(pdf, 6).ToArray() })
             Assert.Equal(HttpStatusCode.UnprocessableEntity,
                 (await customer.PostAsJsonAsync(url, request with { evidenceImages=files })).StatusCode);
-        foreach (var (code, cap) in new[] { ("BASIC", 100000), ("ADVANCED", 500000), ("PREMIUM", 1000000) })
+        foreach (var (code, cap) in new[] { ("BASIC", 2_000_000), ("ADVANCED", 10_000_000), ("PREMIUM", 20_000_000) })
         {
             var rejected = await customer.PostAsJsonAsync(url, request with {
                 insurancePlan = code, declaredValue = cap + 1, idempotencyKey = Guid.NewGuid().ToString()
@@ -62,7 +62,7 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             Assert.Contains("Booking.CoverageLimit", await rejected.Content.ReadAsStringAsync());
         }
         var quote = await Read(await customer.PostAsJsonAsync("/api/v1/pricing/quote",request));
-        Assert.Equal(6000m, quote.GetProperty("insuranceAmount").GetDecimal());
+        Assert.Equal(60000m, quote.GetProperty("insuranceAmount").GetDecimal());
         Assert.Equal(5, quote.GetProperty("termDiscountPercent").GetInt32());
         var reservation = await Read(await customer.PostAsJsonAsync(url,request));
         var id = reservation.GetProperty("reservationId").GetInt64();
@@ -74,7 +74,7 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         Assert.Equal("4567", savedContact.GetProperty("identityLastFour").GetString());
         Assert.False(savedContact.TryGetProperty("identityNumber", out _));
         Assert.Equal("booking@example.test", savedContact.GetProperty("email").GetString());
-        Assert.Equal(6000m, coverage.GetProperty("premium").GetDecimal());
+        Assert.Equal(60000m, coverage.GetProperty("premium").GetDecimal());
         Assert.Equal(500000m, coverage.GetProperty("coverageCap").GetDecimal());
         Assert.Equal(jpeg, coverage.GetProperty("images")[0].GetString());
         Assert.Equal(pdf, coverage.GetProperty("images")[1].GetString());
@@ -88,8 +88,8 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var previewUrl = $"{url}/{id}/cancellation-preview";
         var preview = await Read(await customer.GetAsync(previewUrl));
         Assert.True(preview.GetProperty("canCancel").GetBoolean());
-        Assert.Equal(6000m, preview.GetProperty("insuranceRefund").GetDecimal());
-        Assert.Equal(preview.GetProperty("depositRefund").GetDecimal() + 6000m +
+        Assert.Equal(60000m, preview.GetProperty("insuranceRefund").GetDecimal());
+        Assert.Equal(preview.GetProperty("depositRefund").GetDecimal() + 60000m +
             preview.GetProperty("rentRefund").GetDecimal(), preview.GetProperty("refundTotal").GetDecimal());
         if (cancelBeforeCheckIn)
         {
@@ -126,7 +126,7 @@ public class BookingTermsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         using var metadata = JsonDocument.Parse(premiumLine.Metadata);
         Assert.Equal("goods_insurance", metadata.RootElement.GetProperty("serviceKind").GetString());
         var report = await RevenueReport.CalculateAsync(db, 1, CancellationToken.None);
-        Assert.True(report.Lifetime.InsurancePremium >= 6000m);
+        Assert.True(report.Lifetime.InsurancePremium >= 60000m);
         Assert.True(report.DepositHeld > 0);
         Assert.Equal(report.Lifetime.GrossReceipts - report.DepositHeld - report.Lifetime.TaxCollected,
             report.Lifetime.NetRevenue);

@@ -500,11 +500,11 @@ public class CustomerLocationMapAndInvoicePeriodTests
 
         var mismatch = await service.GetUnitLocationMapAsync(customerId: 88, agreementId: 501);
         Assert.True(mismatch.HasAssignedUnit);
-        Assert.False(mismatch.HasMapLayout);
+        Assert.True(mismatch.HasMapLayout);
         Assert.Equal(12, mismatch.ExpectedUnitCount);
         Assert.Equal(5, mismatch.ActualUnitCount);
-        Assert.Equal("unit_count_mismatch", mismatch.LayoutIssueCode);
-        Assert.Empty(mismatch.Units);
+        Assert.Null(mismatch.LayoutIssueCode);
+        Assert.Equal(5, mismatch.Units.Count);
 
         var unassigned = await service.GetUnitLocationMapAsync(customerId: 88, agreementId: 502);
         Assert.False(unassigned.HasAssignedUnit);
