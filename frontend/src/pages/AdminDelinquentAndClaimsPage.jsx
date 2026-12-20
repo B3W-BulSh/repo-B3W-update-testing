@@ -67,7 +67,7 @@ export default function AdminDelinquentAndClaimsPage({ initialTab = "delinquent"
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{L("Quá hạn & Khiếu nại bồi thường toàn hệ thống", "System-wide overdue agreements & compensation claims")}</h1>
-          <p className="text-sm text-zinc-500">{L("Miễn phí trễ hạn (FR-4-12) và theo dõi danh sách bồi thường (FR-4-16).", "Waive late fees (FR-4-12) and track compensation claims (FR-4-16).")}</p>
+          <p className="text-sm text-zinc-500">{L("Miễn phí trễ hạn và theo dõi danh sách bồi thường.", "Waive late fees and track compensation claims.")}</p>
         </div>
         <div className="flex gap-2">
           <button
