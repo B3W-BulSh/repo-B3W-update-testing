@@ -486,6 +486,7 @@ Các endpoint sau còn trong backend và có thể thao tác dữ liệu. SRS đ
   - `/api/admin/policies` — BOM và Admin được `GET`. Chỉ BOM được `POST` tạo phiên bản và `PUT /{id}/activate` kích hoạt. Admin không có vai trò BOM nhận 403 ở cả hai thao tác ghi (FR-4-05, FR-8-04b).
   - `/api/v1/manager/promotions` (`GET`, `POST`, `PUT /{id}/status`)
   - `/api/v1/manager/reports/revenue` (`GET`) & `/api/v1/manager/reports/export` (`GET` CSV/Excel toàn hệ thống hoặc theo từng chi nhánh)
+  - **Miễn phí trễ hạn (FR-4-12)** — BOM gọi `POST /api/admin/delinquent-cases/{agreementId}/waive-late-fee` với `{"reason":"Cho miễn phí"}` (5–400 ký tự sau khi bỏ khoảng trắng hai đầu). Thành công trả 200 với `isWaived: true` và ghi hành động `waived` cho hồ sơ quá hạn mới nhất. Nếu hồ sơ đó đã được miễn, API trả 409.
 - **Hợp đồng Manager** — `GET /api/v1/manager/agreements/{id}` kiểm tra phạm vi cơ sở, trả thêm `contractSnapshot` giống chi tiết hợp đồng Customer. Khi không có snapshot, hiển thị bản tra cứu cũ với `depositAmount`, không ghép điều khoản hiện hành.
 - **Thiết kế mặt bằng (FR-4-17–20)** dùng tiền tố `/api/v1/warehouse-plans`.
   - `GET /` trả danh sách cơ sở. `GET /{facilityId}` trả `revision`, `published`, `draft`, `types`, `today` (ngày tại cơ sở) và `layoutVersion` (phiên bản bố cục, có thể null). BOM xem và sửa, Admin chỉ xem, Staff chỉ xem cơ sở được phân công. Bản nháp chỉ trả cho BOM. Manager dùng API units hiện có với `mapSlot` (chỉ số từ 0, chia nguyên cho 12 ra khu, phần dư là vị trí).

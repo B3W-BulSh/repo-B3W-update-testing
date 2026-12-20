@@ -29,23 +29,30 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b, gateColor
   sun.shadow.normalBias = 0.035;
   sun.shadow.bias = -0.0003;
   scene.add(sun);
+  const rowCount = Math.max(3, ...slots.map((s) => (Number.isInteger(s.rowIndex) ? s.rowIndex : 0) + 1));
+  const extraRows = rowCount - 3;
+  const padDepth = 44 + extraRows * 14;
+  const padCenterZ = extraRows * 7;
   const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(55, 1.3, 44),
+    new THREE.BoxGeometry(55, 1.3, padDepth),
     new THREE.MeshStandardMaterial({ color: 0xddd9d0 }),
   );
-  pad.position.y = -0.66;
+  pad.position.set(0, -0.66, padCenterZ);
   pad.receiveShadow = true;
   scene.add(pad);
-  block(0, -1.35, 0, 54.5, 0.25, 43.5, 0x857e73);
-  for (let row = 0; row < 3; row++) {
+  block(0, -1.35, padCenterZ, 54.5, 0.25, padDepth - 0.5, 0x857e73);
+  for (let row = 0; row < rowCount; row++) {
     const z = row * 14 - 8;
     for (let x = -23; x < 25; x += 2) block(x, 0.025, z, 1, 0.04, 0.14, 0xfffcf4);
   }
   // One shared entrance on the left perimeter, beside the middle row as in the SVG.
   const gate = new THREE.Vector3(-27.25, 5.4, 2.5);
+  const backZ = -21.75;
+  const frontZ = 21.75 + extraRows * 14;
   for (const side of [-1, 1]) {
-    block(0, 0.15, side * 21.75, 55, 0.3, 0.45, 0xb8ada1);
-    const edge = side * 21.5;
+    const curbZ = side === -1 ? backZ : frontZ;
+    block(0, 0.15, curbZ, 55, 0.3, 0.45, 0xb8ada1);
+    const edge = side === -1 ? -21.5 : 21.5 + extraRows * 14;
     const post = gate.z + side * 3.6;
     const run = Math.abs(edge - post);
     block(gate.x, 0.15, (edge + post) / 2, 0.45, 0.3, run, 0xb8ada1);
@@ -55,8 +62,8 @@ export function warehouseScene(slots, render, outlineColor = 0xd6492b, gateColor
     block(gate.x, 1.25, post, 0.7, 0.38, 0.7, 0xffbd48);
     block(gate.x, 5.5, post, 0.4, 0.26, 0.4, 0xffc04a);
   }
-  block(27.25, 0.15, 0, 0.45, 0.3, 43, 0xb8ada1);
-  block(25, 0.04, 0, 0.14, 0.05, 39, 0xefac40);
+  block(27.25, 0.15, padCenterZ, 0.45, 0.3, padDepth - 1, 0xb8ada1);
+  block(25, 0.04, padCenterZ, 0.14, 0.05, padDepth - 5, 0xefac40);
   block(gate.x, 5, gate.z, 1.5, 0.8, 8.3, gateColor);
   block(gate.x, 4.58, gate.z, 1.1, 0.09, 6.3, 0xfff8cf);
   block(gate.x, -0.14, gate.z, 6.6, 0.4, 6.5, gateFloor);

@@ -296,7 +296,7 @@ export default function FacilityRatesPanel({ facilityId, canEdit, readService = 
 
       <div className="border-t border-slate-100 pt-4 space-y-3" data-testid="price-ranges-section">
         <div>
-          <h4 className="text-sm font-bold text-[#0b1c30]">{label("Khung giá cho phép theo loại kho (FR-4-03)", "Allowed price ranges by unit type")}</h4>
+          <h4 className="text-sm font-bold text-[#0b1c30]">{label("Khung giá cho phép theo loại kho", "Allowed price ranges by unit type")}</h4>
           <p className="mt-0.5 text-xs text-slate-500">
             {label("BOM quy định biên độ tiền thuê tháng hợp lệ theo từng loại kho. Khung giá đã qua không bị sửa đổi để giữ lịch sử.", "Set monthly rent limits for each unit type. Past ranges are kept for reference.")}
           </p>
